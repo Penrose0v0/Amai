@@ -16,19 +16,22 @@ import Foundation
 /// 关键词也会误伤（代码里的 `passwordField` 一类标识符）——误伤的代价是这一行不进任何模型，用户可以手动放开。
 /// 准确率见 `amai-store privacy-eval`（E9）。
 public struct RuleCloudProhibitionDetector: CloudProhibitionDetecting {
-    public let version = "rules-2"
+    public let version = "rules-3"
 
-    /// 用户追加的"内容一律按 L4 处理"的应用（bundle id；以 `.` 结尾的是前缀）。
+    /// 用户追加的"内容一律按 L4 处理"的应用（应用标识；以 `.` 结尾的是前缀）。
     public var additionalApps: [String]
 
     public init(additionalApps: [String] = []) {
         self.additionalApps = additionalApps
     }
 
-    /// 内容只留在本机的应用：密码与密钥管理。
+    /// 内容只留在本机的应用：密码与密钥管理。各平台共用一张表，与 Hub（`src/hub/internal/textrules/l4.go`）相同，
+    /// 用同一份向量核对（`src/proto/conformance/textrules/l4apps.json`）：macOS 是 bundle id，Windows 是可执行文件名或 AUMID。
     static let localOnlyApps = [
         "com.1password.", "com.agilebits.", "com.bitwarden.", "com.lastpass.", "com.dashlane.", "org.keepassxc.",
         "com.apple.keychainaccess", "com.apple.Passwords", "com.apple.systempreferences.Passwords",
+        "1Password.exe", "Agilebits.", "Bitwarden.exe", "8bitSolutionsLLC.", "LastPass.", "LastPass for Desktop.exe",
+        "Dashlane.exe", "KeePassXC.exe", "KeePass.exe",
     ]
 
     /// 凭据相关的字样。英文词的边界不用 `\b`：下划线算单词字符，`OPENAI_API_KEY`、`db_password` 里的词会因此漏掉。
@@ -49,7 +52,7 @@ public struct RuleCloudProhibitionDetector: CloudProhibitionDetecting {
         return Self.credentialPattern.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
     }
 
-    /// bundle id 不区分大小写；清单里以 `.` 结尾的条目是前缀。
+    /// 应用标识不区分大小写；清单里以 `.` 结尾的条目是前缀。
     static func matches(_ bundleId: String, _ list: [String]) -> Bool {
         let id = bundleId.lowercased()
         return list.contains { entry in

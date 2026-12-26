@@ -1,10 +1,14 @@
 package query
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"image/jpeg"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -15,6 +19,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
+	"github.com/Penrose0v0/Amai/src/hub/internal/blob"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
@@ -779,6 +784,68 @@ func TestE2E_ImageMasking(t *testing.T) {
 	// 被拒绝的主体看不到原因（不可区分）。
 	if got := get("external:stranger", "o-img", ""); got.Header.Get(ImageUnavailableHeader) != "" || got.Header.Get(ImageDeniedHeader) != "" {
 		t.Fatalf("a refused principal saw a reason: %v", got.Header)
+	}
+}
+
+// 存储的是 HEIC：缺省原样返回；读取方只能显示 JPEG 时转码，尺寸不变。
+func TestE2E_ImageFormatFollowsTheAcceptHeader(t *testing.T) {
+	h := newHarness(t)
+	heic, err := os.ReadFile(filepath.Join("..", "blob", "testdata", "screen-v0.heic"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.write(surface(at(0), "o-heic", "Notes", []string{"第一行"}, []*domain.PrivacyLevel{l0}, l0))
+	h.attachImageData("o-heic", blob.HEIC, heic)
+	for _, c := range []struct{ accept, contentType string }{
+		{"", "image/heic"}, {"*/*", "image/heic"}, {"image/avif,image/webp,image/*,*/*;q=0.8", "image/heic"},
+		{"image/jpeg", "image/jpeg"}, {"image/jpeg, image/png;q=0.5", "image/jpeg"}, {"image/heic;q=0, image/*", "image/jpeg"},
+	} {
+		request, err := http.NewRequest(http.MethodGet, h.server.URL+ImagePathPrefix+"o-heic/image", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.accept != "" {
+			request.Header.Set("Accept", c.accept)
+		}
+		response, err := h.httpClient("owner").Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := io.ReadAll(response.Body)
+		_ = response.Body.Close()
+		if err != nil || response.StatusCode != http.StatusOK || response.Header.Get("Content-Type") != c.contentType {
+			t.Fatalf("Accept %q: %d %s %v", c.accept, response.StatusCode, response.Header.Get("Content-Type"), err)
+		}
+		if c.contentType == "image/heic" {
+			if !bytes.Equal(body, heic) {
+				t.Errorf("Accept %q: the stored bytes were not delivered as they are", c.accept)
+			}
+			continue
+		}
+		if config, err := jpeg.DecodeConfig(bytes.NewReader(body)); err != nil || config.Width != 400 || config.Height != 300 {
+			t.Errorf("Accept %q: %dx%d %v", c.accept, config.Width, config.Height, err)
+		}
+	}
+}
+
+func TestAcceptedFormats(t *testing.T) {
+	all := []blob.Format{blob.JPEG, blob.PNG, blob.HEIC}
+	for _, c := range []struct {
+		header []string
+		want   []blob.Format
+	}{
+		{nil, nil}, {[]string{""}, nil}, {[]string{"*/*"}, all}, {[]string{"image/*"}, all},
+		{[]string{"image/jpeg"}, []blob.Format{blob.JPEG}}, {[]string{"IMAGE/JPEG"}, []blob.Format{blob.JPEG}},
+		{[]string{"image/jpeg", "image/png"}, []blob.Format{blob.JPEG, blob.PNG}},
+		{[]string{"image/*;q=0.5, image/heic;q=0"}, []blob.Format{blob.JPEG, blob.PNG}},
+		// 不接受 JPEG：没有可转的格式。
+		{[]string{"image/heic"}, nil}, {[]string{"application/json"}, nil}, {[]string{"image/jpeg;q=0, */*"}, nil},
+		// 写坏的一项不影响其余。
+		{[]string{"image/jpeg;;;=, image/jpeg"}, []blob.Format{blob.JPEG}}, {[]string{"image/jpeg;q=abc"}, []blob.Format{blob.JPEG}},
+	} {
+		if got := acceptedFormats(c.header); !slices.Equal(got, c.want) {
+			t.Errorf("%q: %v, want %v", c.header, got, c.want)
+		}
 	}
 }
 

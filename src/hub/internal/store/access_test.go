@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/textrules"
 )
 
 // MARK: BlockLevelAccessTests（StoreTests.swift）
@@ -322,7 +323,7 @@ func TestBlockLevelAccess_RecheckingOnlyRewritesTheLocalVerdicts(t *testing.T) {
 		var out []blockForCloudCheck
 		noError(t, s.read(ctxBg, func(tx *sql.Tx) error {
 			var err error
-			out, err = blocksNeedingCloudCheck(tx, version, 0, 500)
+			out, err = blocksNeedingCloudCheck(tx, recheckScope{current: version}, 0, 500)
 			return err
 		}))
 		return out
@@ -387,6 +388,48 @@ func TestRecheckCloudProhibition_ReevaluatesEverythingNotCheckedByTheCurrentRule
 	equal(t, "engine title", str(engine.WindowTitle), "周报草稿")
 	// 再跑一遍没有可做的。
 	processed, err = s.RecheckCloudProhibition(ctxBg, 2)
+	noError(t, err)
+	equal(t, "processed again", processed, 0)
+}
+
+// 只增加了应用的规则升级：由上一版检测过的内容不重算，只补上后来才加入名单的应用；上一版的 Node 自己标的 L4 不被放开。
+func TestRecheckCloudProhibition_OnlyRevisitsAppsAddedSinceTheEarlierRules(t *testing.T) {
+	s := openStore(t)
+	batch := func(id, app, text string, verdict *domain.PrivacyVerdict) SealedBatch {
+		return SealedBatch{Capture: CaptureWrite{
+			ID: "c-" + id, WallTime: at(0), MonoTime: 1, TriggerKind: "timer", Origin: "test",
+			Observations: []ObservationWrite{{
+				ID: id, Scope: "window",
+				Context:  ContextWrite{AppName: Str(app), BundleID: Str(app), WindowTitle: Str(id + " 的窗口"), CloudCheck: "rules-2"},
+				Blocks:   []BlockWrite{{Text: text, CloudCheck: "rules-2", Privacy: verdict}},
+				OCRState: "fresh", RedactionVersion: 2,
+			}},
+		}}
+	}
+	mustWrite(t, s, batch("vault", "KeePassXC.exe", "银行 · 用户名 someone", nil))
+	mustWrite(t, s, batch("notes", "notepad.exe", "Node 自己标的一行", domain.Verdict(domain.CloudProhibited, domain.BasisCloudCheck("rules-2"))))
+	// 上一版 Hub 存下的样子：名单里还没有 KeePassXC.exe。
+	noError(t, s.write(ctxBg, func(tx *sql.Tx) error {
+		_, err := tx.Exec(`UPDATE block SET privacy_level = NULL, privacy_basis = NULL, own_level = NULL, own_basis = NULL
+			WHERE context_id IN (SELECT id FROM context WHERE bundle_id = 'KeePassXC.exe')`)
+		if err == nil {
+			_, err = tx.Exec("UPDATE context SET title_level = NULL, title_basis = NULL WHERE bundle_id = 'KeePassXC.exe'")
+		}
+		return err
+	}))
+
+	processed, err := s.RecheckCloudProhibition(ctxBg, 1)
+	noError(t, err)
+	equal(t, "processed", processed, 2) // KeePassXC 的一个标题与一个块
+	vault := requireObservation(t, s, owner, "vault")
+	equalSlices(t, "vault levels", levelsOf(vault.Blocks), []int{4})
+	equal(t, "vault basis", *vault.Blocks[0].PrivacyBasis, domain.BasisCloudCheck(textrules.L4RulesVersion))
+	equal(t, "vault title", levelInt(vault.TitlePrivacyLevel), 4)
+	notes := requireObservation(t, s, owner, "notes")
+	equalSlices(t, "notes levels", levelsOf(notes.Blocks), []int{4})
+	equal(t, "notes basis", *notes.Blocks[0].PrivacyBasis, domain.BasisCloudCheck("rules-2"))
+
+	processed, err = s.RecheckCloudProhibition(ctxBg, 1)
 	noError(t, err)
 	equal(t, "processed again", processed, 0)
 }

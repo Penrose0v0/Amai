@@ -16,10 +16,13 @@ use regex::Regex;
 use super::redact::is_alnum_fold;
 
 /// L4 规则集的版本，随每个批次交给 Hub。比 Hub 认识的新时 Hub 会让设备稍后重试，所以要与 Hub 一起升级。
-pub const L4_RULES_VERSION: &str = "rules-2";
+pub const L4_RULES_VERSION: &str = "rules-3";
 
 /// 内容一律按 L4 处理的应用：密码与密钥管理。以 `.` 结尾的是前缀；其余的匹配应用本身与它名下的组件
 /// （`<条目>.…`）。比较时不分大小写。
+///
+/// 各平台共用一张表，与 Hub（`src/hub/internal/textrules/l4.go`）逐项相同，用同一份向量核对：macOS 是 bundle id，
+/// Windows 是可执行文件名，打包应用是 AUMID。打包应用不写发布者散列：从商店安装与从官网安装时散列不同。
 const LOCAL_ONLY_APPS: &[&str] = &[
     "com.1password.",
     "com.agilebits.",
@@ -30,6 +33,15 @@ const LOCAL_ONLY_APPS: &[&str] = &[
     "com.apple.keychainaccess",
     "com.apple.Passwords",
     "com.apple.systempreferences.Passwords",
+    "1Password.exe",
+    "Agilebits.",
+    "Bitwarden.exe",
+    "8bitSolutionsLLC.",
+    "LastPass.",
+    "LastPass for Desktop.exe",
+    "Dashlane.exe",
+    "KeePassXC.exe",
+    "KeePass.exe",
 ];
 
 static CJK_WORDS: LazyLock<Regex> =
@@ -116,6 +128,33 @@ mod tests {
         }
         // 第一次出现在更长的词里，第二次独立出现。
         assert!(is_credential_text("mypasswords and password"));
+    }
+
+    /// 应用名单与每个用例的结论都与 Hub、Swift 版相同。
+    #[test]
+    fn the_app_list_is_the_shared_one() {
+        #[derive(serde::Deserialize)]
+        struct Vectors {
+            version: String,
+            apps: Vec<String>,
+            cases: Vec<Case>,
+        }
+        #[derive(serde::Deserialize)]
+        struct Case {
+            app_id: String,
+            #[serde(default)]
+            additional_apps: Vec<String>,
+            l4: bool,
+        }
+        let vectors = include_str!("../../../../proto/conformance/textrules/l4apps.json");
+        let vectors: Vectors = serde_json::from_str(vectors).unwrap();
+        assert_eq!(vectors.version, L4_RULES_VERSION);
+        assert_eq!(vectors.apps, LOCAL_ONLY_APPS);
+        assert!(vectors.cases.len() >= 30);
+        for case in vectors.cases {
+            let rules = L4Rules::new(case.additional_apps);
+            assert_eq!(rules.is_prohibited("plain text", Some(&case.app_id)), case.l4, "{} {rules:?}", case.app_id);
+        }
     }
 
     #[test]

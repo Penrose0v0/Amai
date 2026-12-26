@@ -291,6 +291,18 @@ func TestImageAccess_MaxHeightScalesTheResultAfterMasking(t *testing.T) {
 	if scaled.Height != 150 || scaled.Masked != 0 || scaled.Format != blob.JPEG {
 		t.Fatalf("delivered %s, height %d, masked %d", scaled.Format, scaled.Height, scaled.Masked)
 	}
+	// 读取方只能显示 JPEG：不缩小也转码，遮挡照旧。
+	for _, principal := range []domain.Principal{owner, imageEngine} {
+		result, err := s.ObservationImage(ctxBg, principal, "o-1", ImageReadOptions{Accepts: []blob.Format{blob.JPEG}})
+		noError(t, err)
+		pixels, converted := expectImage(t, result)
+		if converted.Format != blob.JPEG || converted.Height != 300 {
+			t.Fatalf("delivered %s, height %d", converted.Format, converted.Height)
+		}
+		if hidden := blobtest.Gray(pixels, 140, 19) < 8; hidden != (principal != owner) {
+			t.Fatalf("%s: the protected row is hidden: %t", principal.Identifier(), hidden)
+		}
+	}
 	// 负的高度是调用方的错误，不是"没有图像"。
 	_, err := s.ObservationImage(ctxBg, owner, "o-1", ImageReadOptions{MaxHeight: -1})
 	if !errors.Is(err, ErrImageScalingFailed) {
