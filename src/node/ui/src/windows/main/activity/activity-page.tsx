@@ -1,5 +1,5 @@
 /** 活动页：你做了什么。一天一页，搜索时换成全部日期里符合的活动。 */
-import { Ellipsis, SquarePen } from 'lucide-react'
+import { CircleEllipsis, SquarePen } from 'lucide-react'
 import { Activity, useState, type ReactNode } from 'react'
 import { ToolbarButton } from '@/components/toolbar'
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/components/ui/menu'
@@ -8,6 +8,7 @@ import type { ActivityRecord } from '@/gen/amai/v1/records_pb'
 import { parseDay } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { InspectorLayout, PageActions, useDestination, useMainWindow, usePage } from '../frame'
+import { useMemoryExport } from '../memories/export-dialog'
 import { activityItem, eraseRange, noteItem, useDay, useToday, type DayContent, type DayItem } from './day'
 import { DayView, rowOf } from './day-view'
 import { ActivityDetails, MissingDetails, NoteDetails } from './details'
@@ -31,6 +32,7 @@ export default function ActivityPage() {
   const [selection, setSelection] = useState<Selection>()
   const [notice, setNotice] = useState<string>()
   const [editor, setEditor] = useState<Editor>()
+  const memoryExport = useMemoryExport()
   const reading = useDay(day, today)
   const isSearching = keywords !== ''
 
@@ -85,11 +87,13 @@ export default function ActivityPage() {
         <ToolbarButton icon={SquarePen} label={t('新建笔记')} hint={t('为这一天写一条笔记')} disabled={isSearching} onClick={() => setEditor({ day })} />
         <Menu>
           <MenuTrigger asChild>
-            <ToolbarButton icon={Ellipsis} label={t('更多')} hint={t('更多操作')} menu />
+            <ToolbarButton icon={CircleEllipsis} label={t('更多')} hint={t('更多操作')} menu />
           </MenuTrigger>
           <MenuContent align="end">
             <MenuItem onSelect={() => beginErase(eraseRange(day))}>{t('删除时间段…')}</MenuItem>
             <MenuSeparator />
+            <MenuItem onSelect={() => memoryExport.start('markdown')}>{t('导出为 Markdown…')}</MenuItem>
+            <MenuItem onSelect={() => memoryExport.start('json')}>{t('导出为 JSON…')}</MenuItem>
           </MenuContent>
         </Menu>
       </PageActions>
@@ -131,6 +135,7 @@ export default function ActivityPage() {
           }}
         />
       ) : null}
+      {memoryExport.dialog}
     </InspectorLayout>
   )
 }

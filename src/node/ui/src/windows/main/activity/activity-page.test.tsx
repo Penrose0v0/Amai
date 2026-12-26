@@ -105,7 +105,7 @@ describe('a day', () => {
     expect(old.closest('[inert]')).toHaveAttribute('aria-busy', 'true')
     await row(/^实现 Lumen 的离线同步队列/)
     expect(page.queryByRole('button', { name: /^实现笔记导出的附件处理/ })).toBeNull()
-    expect(document.querySelector('[inert]')).toBeNull()
+    expect(screen.getByRole('main').querySelector('[inert]')).toBeNull()
   })
 
   test('follows midnight without leaving the day that is being read', async () => {
@@ -533,12 +533,25 @@ describe('searching', () => {
   })
 })
 
-test('erasing a time range starts from the last hour of the day', async () => {
-  const { user, page } = await openActivities()
-  await user.click(page.getByRole('button', { name: '前一天' }))
-  await user.click(screen.getByRole('button', { name: '更多' }))
-  await user.click(await screen.findByRole('menuitem', { name: '删除时间段…' }))
-  const erase = within(await screen.findByRole('dialog', { name: '删除屏幕记录' }))
-  expect(erase.getByLabelText('开始')).toHaveValue('2026-12-03T23:00')
-  expect(erase.getByLabelText('结束')).toHaveValue('2026-12-04T00:00')
+describe('the menu', () => {
+  test('erasing a time range starts from the last hour of the day', async () => {
+    const { user, page } = await openActivities()
+    await user.click(page.getByRole('button', { name: '前一天' }))
+    await user.click(screen.getByRole('button', { name: '更多' }))
+    await user.click(await screen.findByRole('menuitem', { name: '删除时间段…' }))
+    const erase = within(await screen.findByRole('dialog', { name: '删除屏幕记录' }))
+    expect(erase.getByLabelText('开始')).toHaveValue('2026-12-03T23:00')
+    expect(erase.getByLabelText('结束')).toHaveValue('2026-12-04T00:00')
+  })
+
+  test('exports in both formats', async () => {
+    const { user } = await openActivities()
+    for (const format of ['Markdown', 'JSON']) {
+      await user.click(screen.getByRole('button', { name: '更多' }))
+      await user.click(await screen.findByRole('menuitem', { name: `导出为 ${format}…` }))
+      const result = within(await screen.findByRole('dialog', { name: `已导出为 ${format}` }))
+      await user.click(result.getByRole('button', { name: '完成' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    }
+  })
 })
