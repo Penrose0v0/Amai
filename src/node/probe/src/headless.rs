@@ -178,7 +178,7 @@ fn hub(options: &Options, home: &Path) -> Result<HubProgram> {
         .map(|(name, value)| (name.into(), value.into()))
         // 测试构建的 Hub 由它们选择按脚本回答的模型。监管者不把外面的 AMAI_* 带给 Hub。
         .chain(
-            std::env::vars().filter(|(name, _)| name.starts_with("AMAI_HUB_TEST_")).map(|(n, v)| (n.into(), v.into())),
+            std::env::vars().filter(|(name, _)| name.starts_with("AMAI_HUB_TEST_")),
         )
         .collect();
     Ok(program)
