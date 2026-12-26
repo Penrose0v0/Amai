@@ -40,26 +40,28 @@ public struct RemoteHubAddress: Sendable, Equatable {
 
     /// `主机:端口`，IPv6 带方括号。
     public var text: String { host.contains(":") ? "[\(host)]:\(port)" : "\(host):\(port)" }
+
+    package var endpoint: NWEndpoint { .hostPort(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: port)!) }
 }
 
 /// 一条 TLS 连接的指纹校验。只看叶证书的指纹：Hub 的证书是自签的，不做链校验，也不看名称与系统的信任设置
 ///（系统信任的证书指纹不符照样拒绝）。TLS 握手同时证明对方持有这张证书的私钥。
-final class PinnedTLS: @unchecked Sendable {
+package final class PinnedTLS: @unchecked Sendable {
     /// nil：接受任何证书，只记下它的指纹（配对前看一眼证书用，之后的连接都固定记下的指纹）。
     private let fingerprint: String?
     private let lock = NSLock()
     private var mismatch = false
     private var seen: String?
 
-    init(fingerprint: String?) { self.fingerprint = fingerprint }
+    package init(fingerprint: String?) { self.fingerprint = fingerprint }
 
     /// 握手时对方出示的叶证书的指纹。
     var seenFingerprint: String? { lock.withLock { seen } }
 
     /// 握手时见到的是别的证书：不是普通的连接失败，重试也不会好。
-    var sawAnotherCertificate: Bool { lock.withLock { mismatch } }
+    package var sawAnotherCertificate: Bool { lock.withLock { mismatch } }
 
-    func parameters(queue: DispatchQueue) -> NWParameters {
+    package func parameters(queue: DispatchQueue) -> NWParameters {
         let tls = NWProtocolTLS.Options()
         let options = tls.securityProtocolOptions
         sec_protocol_options_set_min_tls_protocol_version(options, .TLSv13)

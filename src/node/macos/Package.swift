@@ -73,6 +73,10 @@ let package = Package(
             ]
         ),
 
+        // Amai Agent 的客户端（ADR-0030，amai-agent 的 docs/api.md）：常驻的 WebSocket 与重连、普通请求、配对、安装与登录执行层。
+        // Agent 是另一个项目、另一个进程；这里只有它的接口。固定证书的传输与配对的证明复用 AmaiHubClient。
+        .target(name: "AmaiAgentClient", dependencies: ["AmaiCore", "AmaiHubClient"]),
+
         // 一体形态：App 启动并监管包里的 amai-hub（子进程、崩溃重启的退避、接管、握手），host-client-architecture §8.8。
         // 只依赖协议客户端与系统框架。
         .target(name: "AmaiHubSupervisor", dependencies: ["AmaiHubClient"]),
@@ -117,6 +121,8 @@ let package = Package(
                 "AmaiHubIngest",
                 // 执行得到授权的 Agent 经 Hub 发来的操作。
                 "AmaiDeviceControl",
+                // 助手由 Amai Agent 驱动。
+                "AmaiAgentClient",
                 // 一体形态：启动并监管同机的 amai-hub。
                 "AmaiHubSupervisor",
             ]
@@ -184,6 +190,8 @@ let package = Package(
             exclude: ["Fixtures"]
         ),
         .testTarget(name: "AmaiDeviceControlTests", dependencies: ["AmaiDeviceControl", "AmaiPerception", "AmaiHubClient", "AmaiProtocol", "AmaiCore"]),
+        // 起真实的 amai-agent（模拟的模型后端）；没有它的源码时跳过，见 AgentServer。
+        .testTarget(name: "AmaiAgentClientTests", dependencies: ["AmaiAgentClient", "AmaiHubClient", "AmaiCore"]),
         .testTarget(name: "AmaiHubSupervisorTests", dependencies: ["AmaiHubSupervisor", "AmaiHubClient"]),
         .testTarget(name: "AmaiMCPTests", dependencies: ["AmaiMCP", "AmaiHubClient"]),
     ]
