@@ -38,6 +38,8 @@ pub struct Behavior {
     pub focus_takes: Duration,
     /// 回答的每一段之间隔多久。
     pub answer_pace: Duration,
+    /// 识别人物要多久。
+    pub identify_takes: Duration,
     /// 每发生一件事就写到标准错误。
     pub narrates: bool,
 }
@@ -50,6 +52,7 @@ impl Default for Behavior {
             stop_takes: Duration::from_millis(200),
             focus_takes: Duration::from_millis(30),
             answer_pace: Duration::from_millis(80),
+            identify_takes: Duration::from_secs(3),
             narrates: false,
         }
     }
@@ -506,9 +509,12 @@ impl HubForward for FakeHub {
             }
             match path {
                 // 收到什么就还回什么：检查大的请求与响应。
-                "/amai.v1.ObservationService/ListFrames" => {
-                    let response = Response::builder().header("content-type", "application/proto");
-                    Ok(response.body(full_body(request.into_body())).expect("static headers"))
+                "/amai.v1.ObservationService/ListFrames" => Ok(proto(request.into_body())),
+                "/amai.v1.PeopleService/IdentifyPeople" => {
+                    state.note("identifying people");
+                    tokio::time::sleep(state.behavior().identify_takes).await;
+                    state.note("people identified");
+                    Ok(proto(Bytes::new()))
                 }
                 "/amai.v1.PairingService/ListPairingRequests" => {
                     let requests = state.pairing.borrow().iter().map(pairing_request).collect();
@@ -544,8 +550,11 @@ fn pairing_request(prompt: &PairingPrompt) -> hub::PairingRequest {
 }
 
 fn reply(message: &impl Message) -> Result<Response<Body>, ConnectError> {
-    let response = Response::builder().header("content-type", "application/proto");
-    Ok(response.body(full_body(message.encode_to_vec())).expect("static headers"))
+    Ok(proto(message.encode_to_vec().into()))
+}
+
+fn proto(body: Bytes) -> Response<Body> {
+    Response::builder().header("content-type", "application/proto").body(full_body(body)).expect("static headers")
 }
 
 /// 一张合成的画面：标识决定颜色。`missing` 没有画面，带着原因。

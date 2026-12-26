@@ -280,7 +280,7 @@ impl Parts {
 
     /// 网页的进程崩溃了：重新加载，内容都在核心里，页面会重新取。
     pub fn page_crashed(&self, app: &AppHandle, page: Page) {
-        self.pages.cancel_calls(page);
+        self.pages.page_gone(page);
         if !self.pages.should_reload(page) {
             tracing::error!(page = page.label(), "a page keeps crashing; giving up on it");
             return self.page_lost(app, page);

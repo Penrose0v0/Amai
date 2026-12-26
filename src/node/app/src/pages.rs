@@ -12,7 +12,7 @@ mod system;
 #[cfg(all(feature = "demo", target_os = "macos"))]
 pub(crate) use system::FRAME_NAME;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -41,6 +41,8 @@ pub(crate) struct Pages {
     /// 创建窗口要等网页视图起来，不能在主线程上等；一次只创建一个，连着点两下不会得到两个。
     opening: Mutex<()>,
     unseen: Mutex<Unseen>,
+    /// 用户关掉了、只是藏着的：页面还在等一件事的结果（见 [`Pages::put_away`]）。
+    put_away: Mutex<HashSet<Page>>,
     crashes: Mutex<HashMap<Page, Crashes>>,
 }
 
@@ -61,6 +63,7 @@ impl Pages {
             allows_inspection,
             opening: Mutex::default(),
             unseen: Mutex::default(),
+            put_away: Mutex::default(),
             crashes: Mutex::default(),
         }
     }
@@ -105,6 +108,7 @@ impl Pages {
     /// 已经有的窗口，没有时创建一个。会等主线程，只在后台线程上调用。
     fn obtain(&self, app: &AppHandle, page: Page) -> tauri::Result<WebviewWindow> {
         let _opening = self.opening.lock().unwrap();
+        self.put_away.lock().unwrap().remove(&page);
         match app.get_webview_window(page.label()) {
             Some(window) => Ok(window),
             None => self.create(app, page),
@@ -159,9 +163,24 @@ impl Pages {
         self.unseen.lock().unwrap().loaded(page)
     }
 
-    /// 窗口已经销毁，或者页面的进程没有了：它的调用没有人要。
-    pub fn cancel_calls(&self, page: Page) {
-        self.calls.cancel_all(page);
+    /// 窗口已经销毁，或者页面重新加载、进程没有了：调用的结果没有人收。
+    pub fn page_gone(&self, page: Page) {
+        self.calls.page_gone(page);
+    }
+
+    /// 用户关掉了窗口，页面却还在等结果：识别人物、登录这些要几分钟甚至更久。先藏起来，等到了再销毁；期间再打开，看到的还是
+    /// 原来的页面与它的进度。
+    fn put_away(&self, window: &WebviewWindow, page: Page) {
+        self.put_away.lock().unwrap().insert(page);
+        if let Err(error) = window.hide() {
+            tracing::warn!(page = page.label(), %error, "a window could not be hidden");
+        }
+        let app = window.app_handle().clone();
+        tauri::async_runtime::spawn(async move {
+            let pages = &app.state::<Parts>().pages;
+            pages.calls.answered(page).await;
+            pages.discard(&app, page, move |parts| parts.pages.put_away.lock().unwrap().remove(&page)).await;
+        });
     }
 
     fn create(&self, app: &AppHandle, page: Page) -> tauri::Result<WebviewWindow> {
@@ -212,8 +231,8 @@ impl Pages {
             .on_page_load(move |window, load| {
                 let parts = window.state::<Parts>();
                 match load.event() {
-                    // 重新加载：原来的页面不在了，它的调用没有人要。
-                    PageLoadEvent::Started => parts.pages.cancel_calls(page),
+                    // 重新加载：原来的页面不在了。
+                    PageLoadEvent::Started => parts.pages.page_gone(page),
                     PageLoadEvent::Finished => parts.page_loaded(&window, page),
                 }
             })
@@ -241,13 +260,17 @@ fn on_window_event(window: &WebviewWindow, page: Page, unseen: Option<u64>, even
             api.prevent_close();
             parts.panel.close(app);
         }
+        WindowEvent::CloseRequested { api, .. } if page != Page::Pairing && parts.pages.calls.is_waiting(page) => {
+            api.prevent_close();
+            parts.pages.put_away(window, page);
+        }
         // 从面板到了应用的另一个窗口，又从那里离开了应用：面板也该收起。
         WindowEvent::Focused(false) => parts.panel.lost_focus(app),
         WindowEvent::Destroyed => {
             if let Some(unseen) = unseen {
                 parts.pages.unseen.lock().unwrap().forget(page, unseen);
             }
-            parts.pages.cancel_calls(page);
+            parts.pages.page_gone(page);
             system::closed(page);
             parts.page_closed(app, page);
         }

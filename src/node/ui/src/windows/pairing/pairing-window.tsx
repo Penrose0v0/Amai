@@ -150,7 +150,7 @@ function useApproval() {
   const deny = async () => {
     if (!approval) return
     setAnswering(true)
-    // 没有送到也不要紧：没有人允许，请求会自己过期。先拒绝再关窗口，关掉之后页面的调用就取消了。
+    // 没有送到也不要紧：没有人允许，请求会自己过期。
     await call(PairingService.method.denyPairingRequest, { requestId: approval.request.requestId }).catch(() => undefined)
     setAnswering(false)
     close()
