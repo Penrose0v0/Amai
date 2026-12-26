@@ -142,7 +142,7 @@ extension PreviewFixture {
                 return data.searchActivities(query)
             }
         }
-        env.frames = { from, to, limit in await self.read { $0.observationFrames(from: from, to: to, limit: limit) } }
+        env.frames = { _, from, to, limit in await self.read { $0.observationFrames(from: from, to: to, limit: limit) } }
         env.image = { id, maxHeight in try await self.image(id: id, maxHeight: maxHeight) }
         env.latestObservation = { from, to in
             await self.read { data in

@@ -57,6 +57,9 @@ type HubSettings struct {
 	Backup BackupSettings `json:"backup"`
 	// Embedding：语义检索用的外部向量服务（2026-12-20 追加，docs/project-structure-plan.md §5）。缺省没有配置：检索只用关键词。
 	Embedding EmbeddingSettings `json:"embedding"`
+	// AssistantAccessSet：助手的授权已经设定过（SyncAssistantGrants、InitAssistantGrants 写入）。授权本身在授权表里；
+	// 这一项区分"用户撤销了全部授权"与"还没有人设定过"，后一种情况才接受 Hub 本机 App 给出的初始值（2026-12-26 追加）。
+	AssistantAccessSet bool `json:"assistantAccessSet,omitempty"`
 }
 
 // EmbeddingSettings 是外部向量服务（OpenAI 兼容的 `/embeddings`）的设置。API Key 不在这里（凭据存储里的 `embedding`），可以没有。

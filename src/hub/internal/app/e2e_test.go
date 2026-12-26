@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -480,6 +481,55 @@ func TestEndToEnd_RolesLimitWhatADeviceCanDo(t *testing.T) {
 	// 配对码不能授予不存在的角色。
 	if status, _, _ := th.remote.Do(http.MethodPost, "/v1/admin/pairing-codes", ownerToken, "application/json", []byte(`{"roles":["admin"]}`)); status != http.StatusBadRequest {
 		t.Fatalf("unknown role: %d", status)
+	}
+}
+
+// 设备删除自己上报的一段时间（ADR-0025）：经 TLS 只要 sensor；另一台设备同一时间段的数据不动，删除全部设备的 EraseRange 仍然不给它。
+func TestEndToEnd_ASensorErasesOnlyItsOwnRange(t *testing.T) {
+	th := startHub(t, nil)
+	_, tokenA := th.pairDevice(auth.RoleSensor)
+	_, tokenB := th.pairDevice(auth.RoleSensor)
+	for n := 1; n <= 3; n++ {
+		at := float64(n * 10)
+		submit(t, th.remote, tokenA, "a", it.Record(int64(n), it.Batch(n, at, it.SurfaceSpec{Lines: []string{"两台都有的内容"}})))
+		submit(t, th.remote, tokenB, "b", it.Record(int64(n), it.Batch(100+n, at, it.SurfaceSpec{Lines: []string{"两台都有的内容"}})))
+	}
+	left := func() (batches []int) {
+		for _, n := range []int{1, 2, 3, 101, 102, 103} {
+			if detail, _ := th.hub.Store.Observation(ctxBg, domain.Owner(), it.SurfaceID(n, 0)); detail != nil {
+				batches = append(batches, n)
+			}
+		}
+		return batches
+	}
+	body := func(from, to float64) []byte {
+		encoded, _ := json.Marshal(map[string]string{
+			"fromTime": it.At(from).UTC().Format(time.RFC3339Nano), "toTime": it.At(to).UTC().Format(time.RFC3339Nano),
+		})
+		return encoded
+	}
+	if status, _, _ := th.remote.Do(http.MethodPost, "/amai.v1.ObservationService/EraseRange", tokenA, "application/json", body(0, 100)); status < 400 {
+		t.Fatalf("a sensor erased data of all devices: HTTP %d", status)
+	}
+	if got := left(); len(got) != 6 {
+		t.Fatalf("a refused erase removed data: %v", got)
+	}
+	status, data, err := th.remote.Do(http.MethodPost, "/amai.v1.IngestService/EraseDeviceRange", tokenA, "application/json", body(15, 25))
+	if err != nil || status != http.StatusOK {
+		t.Fatalf("erase: HTTP %d %s %v", status, data, err)
+	}
+	if got := left(); !slices.Equal(got, []int{1, 3, 101, 102, 103}) {
+		t.Fatalf("left after dev-a erased its range: %v", got)
+	}
+	// 重传：A 的不再出现；B 在同一时刻的新数据照常保存。
+	if got := submit(t, th.remote, tokenA, "a", it.Record(4, it.Batch(2, 20, it.SurfaceSpec{Lines: []string{"两台都有的内容"}}))); got.GetResults()[0].GetDisposition() == dStored {
+		t.Fatalf("an erased batch came back: %+v", got)
+	}
+	if got := submit(t, th.remote, tokenB, "b", it.Record(4, it.Batch(104, 21, it.SurfaceSpec{Lines: []string{"B"}}))); got.GetResults()[0].GetDisposition() != dStored {
+		t.Fatalf("the other device is blocked: %+v", got)
+	}
+	if got := left(); !slices.Equal(got, []int{1, 3, 101, 102, 103}) {
+		t.Fatalf("left after resending: %v", got)
 	}
 }
 
@@ -1023,7 +1073,7 @@ func TestStart_TLSOnlyAndTheRuntimeFile(t *testing.T) {
 		t.Fatalf("hello over TLS: %v", err)
 	}
 	// 配对信息里是配置的对外地址。配对码由进程内的认证服务生成（没有本机 socket 时命令行用不了）。
-	code, _, err := hub.Auth.CreatePairingCode([]string{auth.RoleOwner})
+	code, _, err := hub.Auth.CreatePairingCode(store.LocalDeviceID, []string{auth.RoleOwner})
 	if err != nil {
 		t.Fatal(err)
 	}

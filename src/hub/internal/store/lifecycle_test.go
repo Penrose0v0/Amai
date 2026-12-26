@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -22,7 +23,7 @@ func erase(t *testing.T, s *Store, from, to, now float64) EraseOutcome {
 
 func isErased(t *testing.T, s *Store, when float64) bool {
 	t.Helper()
-	hit, err := s.IsErased(ctxBg, at(when))
+	hit, err := s.IsErased(ctxBg, LocalDeviceID, at(when))
 	noError(t, err)
 	return hit
 }
@@ -225,17 +226,17 @@ func TestTombstones_AreNumberedAndAcknowledgedPerDevice(t *testing.T) {
 	noError(t, err)
 	equal(t, "after 1", len(after), 1)
 
-	behind, err := s.DevicesBehindTombstones(ctxBg)
+	behind, err := s.UnconfirmedTombstones(ctxBg)
 	noError(t, err)
-	equalSlices(t, "behind", behind, []string{"local", "phone"})
+	equal(t, "behind", fmt.Sprint(behind), "map[local:2 phone:2]")
 	noError(t, s.AcknowledgeTombstones(ctxBg, "phone", 2, at(200)))
 	// 编号只前进，不后退；不能确认还不存在的编号；不存在的设备报错。
 	noError(t, s.AcknowledgeTombstones(ctxBg, "phone", 1, at(201)))
 	expectError(t, s.AcknowledgeTombstones(ctxBg, "phone", 3, at(202)), domain.ErrInvalidWrite)
 	expectError(t, s.AcknowledgeTombstones(ctxBg, "nobody", 1, at(203)), domain.ErrNotFound)
-	behind, err = s.DevicesBehindTombstones(ctxBg)
+	behind, err = s.UnconfirmedTombstones(ctxBg)
 	noError(t, err)
-	equalSlices(t, "behind after ack", behind, []string{"local"})
+	equal(t, "behind after ack", fmt.Sprint(behind), "map[local:2]")
 	devices, err := s.Devices(ctxBg)
 	noError(t, err)
 	for _, d := range devices {

@@ -345,8 +345,8 @@ func (f *faultyStore) StreamState(ctx context.Context, streamID string) (*store.
 	return inject(f, "StreamState", func() (*store.StreamState, error) { return f.Store.StreamState(ctx, streamID) })
 }
 
-func (f *faultyStore) Tombstones(ctx context.Context, afterSeq int64) ([]store.Tombstone, error) {
-	return inject(f, "Tombstones", func() ([]store.Tombstone, error) { return f.Store.Tombstones(ctx, afterSeq) })
+func (f *faultyStore) DeviceTombstones(ctx context.Context, deviceID string, afterSeq int64) ([]store.Tombstone, error) {
+	return inject(f, "DeviceTombstones", func() ([]store.Tombstone, error) { return f.Store.DeviceTombstones(ctx, deviceID, afterSeq) })
 }
 
 func (f *faultyStore) AcknowledgeTombstones(ctx context.Context, deviceID string, seq int64, now time.Time) error {
@@ -366,8 +366,8 @@ func (f *faultyStore) ObservationIngestStates(ctx context.Context, ids []string)
 	})
 }
 
-func (f *faultyStore) IsErased(ctx context.Context, t time.Time) (bool, error) {
-	return inject(f, "IsErased", func() (bool, error) { return f.Store.IsErased(ctx, t) })
+func (f *faultyStore) IsErased(ctx context.Context, deviceID string, t time.Time) (bool, error) {
+	return inject(f, "IsErased", func() (bool, error) { return f.Store.IsErased(ctx, deviceID, t) })
 }
 
 func (f *faultyStore) AttachImage(ctx context.Context, observationID string, ref store.ImageRef) (store.ImageAttachOutcome, error) {

@@ -14,6 +14,7 @@ struct AmaiApp: App {
     @State private var model: AppModel
 
     init() {
+        VerifyRun.useVerificationHome()
         // 必须在创建 AppModel 之前：它在初始化时就会取出一些界面文字。
         AppModel.applyInterfaceLanguageAtLaunch()
         _model = State(initialValue: AppModel())
@@ -339,6 +340,7 @@ private struct MenuContent: View {
         case .openSettings: showSettings()
         case .openModelSettings: showSettings(tab: .model)
         case .openStatus: showSettings(tab: .status)
+        case .openDevices: showSettings(tab: .devices)
         case .revealConfig: model.revealConfig()
         case .relaunch: model.relaunch()
         case .openDownloads: model.updates.openReleasesPage()

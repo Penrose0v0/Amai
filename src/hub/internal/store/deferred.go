@@ -193,7 +193,7 @@ func (s *Store) CompleteDeferredRecognition(ctx context.Context, results []Defer
 			if err != nil {
 				return err
 			}
-			erased, err := inTombstone(tx, t)
+			erased, err := inTombstone(tx, deviceID, t)
 			if err != nil {
 				return err
 			}

@@ -507,7 +507,10 @@ func runRestore(args []string, stdout, stderr io.Writer, getenv func(string) str
 		fmt.Fprintf(stdout, "；%d 台设备是备份之后才配对的，需要重新配对", report.UnknownDevices)
 	}
 	if report.GapsUnknown {
-		fmt.Fprint(stdout, "；恢复前的数据库读不出来，无法判断缺口")
+		fmt.Fprint(stdout, "；恢复前的数据库读不出来，无法判断缺口，备份之后吊销的设备也重新有效了，请用 amai-hub devices list 核对")
+	}
+	if report.RevokedAgain > 0 {
+		fmt.Fprintf(stdout, "；%d 台设备在备份之后吊销，仍然是吊销的", report.RevokedAgain)
 	}
 	fmt.Fprintln(stdout, "。")
 	if report.PendingFrom != nil {

@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -287,41 +288,87 @@ func (s *Store) Grants(ctx context.Context) ([]AccessGrant, error) {
 // L2 记为已确认：界面在保存 L2 之前单独确认过。图像不授权。在一个事务里完成，不会出现"撤销了一半"的中间状态。
 // 对应 AssistantAccess.swift 的 syncAssistantGrants。
 func (s *Store) SyncAssistantGrants(ctx context.Context, access domain.AssistantAccess, now time.Time) error {
+	return s.write(ctx, func(tx *sql.Tx) error {
+		if err := s.replaceAssistantGrants(tx, access, now); err != nil {
+			return err
+		}
+		_, err := markAssistantAccessSet(tx)
+		return err
+	})
+}
+
+// InitAssistantGrants 写入助手授权的初始值：只在从来没有设定过时生效，返回是否写入。
+//
+// 授权以 Hub 为准（ADR-0026）：几台设备上的 App 都读 Hub 的授权，只在用户修改时写。初始值来自 Hub 本机的 App
+// （新安装的缺省，或 v0.3.x 的配置）。设定过之后，哪怕用户撤销了全部授权，迟来的初始值也不能再放宽。
+func (s *Store) InitAssistantGrants(ctx context.Context, access domain.AssistantAccess, now time.Time) (bool, error) {
+	var applied bool
+	err := s.write(ctx, func(tx *sql.Tx) error {
+		first, err := markAssistantAccessSet(tx)
+		if err != nil || !first {
+			return err
+		}
+		// v0.4.0 及更早没有这个标记：授权表里已经有助手的授权，就是设定过。
+		existing, err := queryStrings(tx, "SELECT scope FROM access_grant WHERE principal = ?", domain.Assistant().Identifier())
+		if err != nil || len(existing) > 0 {
+			return err
+		}
+		applied = true
+		return s.replaceAssistantGrants(tx, access, now)
+	})
+	return applied && err == nil, err
+}
+
+// markAssistantAccessSet 记下助手的授权已经设定过，返回这一次是不是第一次。不推进设置的版本号：它不是用户改的设置，
+// 不应让别处正在进行的修改因为版本不符而失败。
+func markAssistantAccessSet(tx *sql.Tx) (bool, error) {
+	snap, err := readSettings(tx)
+	if err != nil || snap.Settings.AssistantAccessSet {
+		return false, err
+	}
+	snap.Settings.AssistantAccessSet = true
+	document, err := json.Marshal(snap.Settings)
+	if err != nil {
+		return false, err
+	}
+	_, err = tx.Exec("UPDATE host_settings SET document = ? WHERE id = 1", string(document))
+	return err == nil, err
+}
+
+func (s *Store) replaceAssistantGrants(tx *sql.Tx, access domain.AssistantAccess, now time.Time) error {
 	principal := domain.Assistant().Identifier()
 	ceilings := access.Ceilings()
-	return s.write(ctx, func(tx *sql.Tx) error {
-		existing, err := queryStrings(tx, "SELECT scope FROM access_grant WHERE principal = ?", principal)
-		if err != nil {
+	existing, err := queryStrings(tx, "SELECT scope FROM access_grant WHERE principal = ?", principal)
+	if err != nil {
+		return err
+	}
+	wanted := make(map[string]bool, len(ceilings))
+	for scope := range ceilings {
+		wanted[scope.StorageValue()] = true
+	}
+	for _, scope := range existing {
+		if wanted[scope] {
+			continue
+		}
+		if _, err := tx.Exec("DELETE FROM access_grant WHERE principal = ? AND scope = ?", principal, scope); err != nil {
 			return err
 		}
-		wanted := make(map[string]bool, len(ceilings))
-		for scope := range ceilings {
-			wanted[scope.StorageValue()] = true
-		}
-		for _, scope := range existing {
-			if wanted[scope] {
-				continue
-			}
-			if _, err := tx.Exec("DELETE FROM access_grant WHERE principal = ? AND scope = ?", principal, scope); err != nil {
-				return err
-			}
-		}
-		if err := s.fail("assistant-grants.after-revoke"); err != nil {
+	}
+	if err := s.fail("assistant-grants.after-revoke"); err != nil {
+		return err
+	}
+	for scope, level := range ceilings {
+		if _, err := tx.Exec(
+			`INSERT INTO access_grant (principal, scope, max_level, sensitive_confirmed, allows_images, updated_at)
+			 VALUES (?, ?, ?, ?, 0, ?)
+			 ON CONFLICT(principal, scope) DO UPDATE SET
+			     max_level = excluded.max_level, sensitive_confirmed = excluded.sensitive_confirmed,
+			     allows_images = 0, updated_at = excluded.updated_at
+			 WHERE max_level != excluded.max_level OR sensitive_confirmed != excluded.sensitive_confirmed OR allows_images != 0`,
+			principal, scope.StorageValue(), int(level), level > domain.DefaultExternalCeiling, toUnix(now),
+		); err != nil {
 			return err
 		}
-		for scope, level := range ceilings {
-			if _, err := tx.Exec(
-				`INSERT INTO access_grant (principal, scope, max_level, sensitive_confirmed, allows_images, updated_at)
-				 VALUES (?, ?, ?, ?, 0, ?)
-				 ON CONFLICT(principal, scope) DO UPDATE SET
-				     max_level = excluded.max_level, sensitive_confirmed = excluded.sensitive_confirmed,
-				     allows_images = 0, updated_at = excluded.updated_at
-				 WHERE max_level != excluded.max_level OR sensitive_confirmed != excluded.sensitive_confirmed OR allows_images != 0`,
-				principal, scope.StorageValue(), int(level), level > domain.DefaultExternalCeiling, toUnix(now),
-			); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	}
+	return nil
 }

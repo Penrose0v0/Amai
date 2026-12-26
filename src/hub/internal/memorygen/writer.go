@@ -77,6 +77,8 @@ type ActivityDraft struct {
 	Status       store.ActivityStatus
 	PrivacyLevel int
 	Evidence     []string
+	// 模型确认与这条活动同时进行、但是另一件事的已有活动（见 checkActivityDuplicate）。
+	Alongside []string
 }
 
 // MemoryFacts 是 Health / Finance 需要的声明与财务条目的结构化字段。nil 表示没有给。
@@ -202,6 +204,8 @@ type Writer struct {
 	workProjects map[string]string
 	// 这次运行新建的人物数。
 	newPeople int
+	// 这次运行新建的活动的标识。
+	newActivities map[string]bool
 
 	accepted atomic.Int64
 	rejected atomic.Int64

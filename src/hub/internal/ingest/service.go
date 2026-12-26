@@ -57,12 +57,12 @@ type Store interface {
 	ConcludeRecord(ctx context.Context, ref store.StreamRef, now time.Time) (int64, error)
 	DeclareGap(ctx context.Context, g store.GapDeclaration, now time.Time) (int64, error)
 	StreamState(ctx context.Context, streamID string) (*store.StreamState, error)
-	Tombstones(ctx context.Context, afterSeq int64) ([]store.Tombstone, error)
-	LatestTombstoneSeq(ctx context.Context) (int64, error)
+	DeviceTombstones(ctx context.Context, deviceID string, afterSeq int64) ([]store.Tombstone, error)
+	EraseDevice(ctx context.Context, deviceID string, from, to, now time.Time) (store.EraseOutcome, error)
 	AcknowledgeTombstones(ctx context.Context, deviceID string, seq int64, now time.Time) error
 	Devices(ctx context.Context) ([]store.Device, error)
 	ObservationIngestStates(ctx context.Context, ids []string) (map[string]store.ObservationIngestState, error)
-	IsErased(ctx context.Context, t time.Time) (bool, error)
+	IsErased(ctx context.Context, deviceID string, t time.Time) (bool, error)
 	HasStagedImage(sha256Hex, contentType string) bool
 	AttachImage(ctx context.Context, observationID string, ref store.ImageRef) (store.ImageAttachOutcome, error)
 	AttachImageKeepingUpload(ctx context.Context, observationID string, ref store.ImageRef) (store.ImageAttachOutcome, error)
@@ -354,7 +354,7 @@ func (s *Service) pendingTombstones(ctx context.Context, deviceID string) ([]*am
 			acked = d.TombstoneAcked
 		}
 	}
-	pending, err := s.store.Tombstones(ctx, acked)
+	pending, err := s.store.DeviceTombstones(ctx, deviceID, acked)
 	if err != nil {
 		return nil, err
 	}
@@ -514,7 +514,7 @@ func (s *Service) processBatch(ctx context.Context, ref store.StreamRef, msg *am
 	}
 
 	// 落在用户已删除的时间段里的批次不需要图像：直接让存储层丢弃。
-	erased, err := s.store.IsErased(ctx, converted.batch.Capture.WallTime)
+	erased, err := s.store.IsErased(ctx, ref.DeviceID, converted.batch.Capture.WallTime)
 	if err != nil {
 		return s.failed(ctx, ref, err, now)
 	}
@@ -743,7 +743,7 @@ func (s *Service) processCompletion(ctx context.Context, ref store.StreamRef, ms
 	if state.DeviceID != ref.DeviceID {
 		return s.rejected(ctx, ref, reasonSurfaceNotOwned, now)
 	}
-	erased, err := s.store.IsErased(ctx, state.WallTime)
+	erased, err := s.store.IsErased(ctx, ref.DeviceID, state.WallTime)
 	if err != nil {
 		return s.failed(ctx, ref, err, now)
 	}
@@ -818,11 +818,13 @@ func (s *Service) GetStreamState(ctx context.Context, req *connect.Request[amaiv
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("stream_id must be 1-128 characters of [A-Za-z0-9._:-]"))
 	}
 	response := &amaiv1.GetStreamStateResponse{}
-	latest, err := s.store.LatestTombstoneSeq(ctx)
+	tombstones, err := s.store.DeviceTombstones(ctx, caller.Device.ID, 0)
 	if err != nil {
 		return nil, s.unavailable(ctx, err)
 	}
-	response.LatestTombstoneSeq = latest
+	if n := len(tombstones); n > 0 {
+		response.LatestTombstoneSeq = tombstones[n-1].Seq
+	}
 	state, err := s.store.StreamState(ctx, req.Msg.GetStreamId())
 	if err != nil {
 		return nil, s.unavailable(ctx, err)
@@ -840,4 +842,38 @@ func (s *Service) GetStreamState(ctx context.Context, req *connect.Request[amaiv
 		}
 	}
 	return connect.NewResponse(response), nil
+}
+
+// MARK: EraseDeviceRange
+
+// EraseDeviceRange 删除调用方这台设备自己上报的一段时间（ADR-0025）。范围里的设备只来自认证，请求里没有、也不接受设备标识：
+// sensor 角色的设备因此只碰得到自己的数据。响应只有它自己的感知数据的数量，不透露有没有派生数据被一并删除。
+//
+// 可以安全地重发：再删一次同一段时间不会多删任何东西。
+func (s *Service) EraseDeviceRange(
+	ctx context.Context, req *connect.Request[amaiv1.EraseDeviceRangeRequest],
+) (*connect.Response[amaiv1.EraseDeviceRangeResponse], error) {
+	caller, err := sensorCaller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	from, to := req.Msg.GetFromTime(), req.Msg.GetToTime()
+	if !from.IsValid() || !to.IsValid() || to.AsTime().Before(from.AsTime()) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("from_time and to_time must be a valid range"))
+	}
+	outcome, err := s.store.EraseDevice(ctx, caller.Device.ID, from.AsTime(), to.AsTime(), s.now())
+	if errors.Is(err, domain.ErrInvalidWrite) {
+		// 认证之后、执行之前被吊销。
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("the device is not allowed to erase"))
+	}
+	if err != nil {
+		// 包括"行已删除但文件里还有残留"：设备重试，直到删除真正完成。
+		return nil, s.unavailable(ctx, err)
+	}
+	s.counters.add("erases.device", 1)
+	s.log.Info("ingest: a device erased a time range of its own", "device", caller.Device.ID, "observations", outcome.Report.Observations,
+		"activities", outcome.Derived.DeletedActivities, "memories", outcome.Derived.DeletedMemories)
+	return connect.NewResponse(&amaiv1.EraseDeviceRangeResponse{
+		Captures: int32(outcome.Report.Captures), Observations: int32(outcome.Report.Observations), TombstoneSeq: outcome.TombstoneSeq,
+	}), nil
 }

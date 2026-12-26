@@ -666,3 +666,11 @@ HEVC 分段实测（2026-10-20 中午，同参数，质量 0.55，1662×1080）�
 | 2026-12-25 | v0.4.0 候选版本：`main` 上的 `docs/vision.md` 与 README 的定位调整并入分支；部署到日常实例，冒烟测试发现 `get_evidence` 的回归，修复（`fe5499a`）、重新部署并复验后发布。用户接受已解释的 Benchmark 回归，不重新登记基线、不延长观察期 |
 | 2026-12-25 | v0.4.0 收尾：清理已合并的本地分支与不再使用的 worktree；MCP 首次调用延迟、Go Hub 的 Benchmark 基线、隐私授权的一致性整理为「v0.4.0 之后的优先事项」（P1–P3），没有开始实施 |
 | 2026-12-25 | P1 的基线登记完成（尚未独立复跑验证）：Benchmark 新增 MCP 首次与再次调用的耗时、模型调用次数、分类覆盖率，并可保留数据库快照；带模型重录基线（`20261225-202005-baseline-hub-mcp-r3`）；查清遗留的评测问题。P2 只把派生数据的定级改为并发，并把历史数据的一次性积压与持续性的按需延迟分开记录；混合分类只记为候选方案。没有改分类策略与授权语义；没有部署、没有发布 |
+| 2026-12-25 | 跨设备 Hub–Node 的最小 PoC（分支 `feat/remote-node-poc`）：Node 经 TLS 连接远程 Hub，单机两个 Node 进程的验证通过（[E23](../eval/experiments/E23-remote-node/README.md)）；双机验收未做，App 未接入 |
+| 2026-12-25 | 设备可以删除自己上报的一段时间（ADR-0025，同一分支）：只有 sensor 的设备不再因待执行的删除而停止上传；数据库迁移 `0007`，v0.4.0 打不开升级后的数据库 |
+| 2026-12-25 | 吊销设备的本机命令 `amai-hub devices list \| revoke`（同一分支）：凭证、登录与开着的流立即失效，其他设备不受影响；还没有界面 |
+| 2026-12-26 | 跨设备的双机验收通过（[E23](../eval/experiments/E23-remote-node/README.md)，同一分支；睡眠唤醒与换网络未测）；授权原则写入 ADR-0026；App 连接远程 Hub 的[方案](remote-app-plan.md) |
+| 2026-12-26 | App 可以连接另一台 Mac 上的 Hub（同一分支，未合并）：设备页、配对确认、远程 MCP、旧发件箱恢复（[ADR-0027](decisions/0027-pairing-confirmed-on-a-paired-device.md)，双机验收 [E24](../eval/experiments/E24-remote-app/README.md)）；多设备的记忆生成未改，先看实际效果 |
+| 2026-12-26 | 活动可以同时进行（同一分支，未合并，[ADR-0028](decisions/0028-parallel-activities.md)）：感知概览按设备分别生成，同设备与跨设备的活动都可以重叠，时长合计取并集；[E25](../eval/experiments/E25-multi-device-memory/README.md) 33 次，不相干的事不再写进同一条，记忆的事实没有减少。长期记忆的生成规则未改 |
+| 2026-12-26 | 设置里可以选择登录时自动打开 Amai（默认关闭，同一分支）；远程 Mac 上的真实屏幕采集、局域网、睡眠唤醒与重启恢复在真机上通过（[E26](../eval/experiments/E26-remote-capture/README.md)）；Hub 那台的睡眠与重启、换网络未测 |
+| 2026-12-26 | 合并前的检查（同一分支，未合并）：与 main 试合并只有本文件冲突；完整 Benchmark 与 Agent QA 的质量没有退化，活动记录略粗（平均每次少一条，见 [benchmark.md §10.4](benchmark.md)）；从 v0.4.0 升级与回滚在合成库上通过，原来写的回滚步骤会让已删除的数据回来，已改正（[E27](../eval/experiments/E27-upgrade-rollback/README.md)）；经用户同意在日常数据库的本地副本上又演练一遍，数据完整、迁移不到半秒、删掉的数据没有恢复（[E28](../eval/experiments/E28-daily-copy-rehearsal/README.md)）。`TestIdle_OnDemandHubExpiresOnlyWithoutConnections` 在两套全量测试同时运行时失败过一次，单独重跑 15 次通过：空闲上限只有 1 秒，受负载影响 |

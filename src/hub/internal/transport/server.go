@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"os"
 	"runtime"
+	"slices"
 	"sync"
 	"time"
 
@@ -110,6 +111,10 @@ type Server struct {
 	servers   []*http.Server
 	serveErrs chan error
 	started   bool
+	stopping  bool
+	// tcpServer 服务 tcpLn；tcpRequested 是要求监听的地址（端口可以是 0），与实际的地址不一定相同。
+	tcpServer    *http.Server
+	tcpRequested string
 }
 
 // New 装配处理器。不开始监听。
@@ -165,6 +170,7 @@ func (s *Server) routes() (http.Handler, error) {
 	)
 	mux := http.NewServeMux()
 	mux.Handle(amaiv1connect.NewSessionServiceHandler(&sessionService{server: s}, options))
+	mux.Handle(amaiv1connect.NewPairingServiceHandler(&pairingService{server: s}, options))
 	mux.Handle(amaiv1connect.NewIngestServiceHandler(s.cfg.Ingest, options))
 	mux.Handle("PUT /v1/blobs/{sha256}", s.guard("PUT /v1/blobs", auth.RoleSensor, s.putBlob))
 	mux.Handle("HEAD /v1/blobs/{sha256}", s.guard("HEAD /v1/blobs", auth.RoleSensor, s.headBlob))
@@ -201,8 +207,61 @@ func (s *Server) Listen() error {
 			return fmt.Errorf("transport: listen on %s: %w", s.cfg.TCPAddr, err)
 		}
 		s.tcpLn = ln
+		s.tcpRequested = s.cfg.TCPAddr
 	}
 	return nil
+}
+
+// SetTCP 在运行中改变 TLS 的监听地址；addr 为空时停止监听，已有的网络连接随之断开。本机 socket 不受影响。
+// 新的地址打不开时返回错误，这时不监听网络（原来的已经关掉）。地址没有变时什么都不做。
+func (s *Server) SetTCP(addr string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.started || s.stopping {
+		return errors.New("transport: not running")
+	}
+	if addr != "" && s.cfg.Identity == nil {
+		return errors.New("transport: a hub identity is required to listen on TCP")
+	}
+	if addr == s.tcpRequested && (addr == "" || s.tcpLn != nil) {
+		return nil
+	}
+	if s.tcpServer != nil {
+		_ = s.tcpServer.Close()
+	}
+	s.tcpServer, s.tcpLn, s.tcpRequested = nil, nil, ""
+	if addr == "" {
+		return nil
+	}
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		return fmt.Errorf("transport: listen on %s: %w", addr, err)
+	}
+	s.tcpLn, s.tcpRequested = ln, addr
+	server := s.newTLSServer()
+	s.tcpServer = server
+	go func() {
+		// 运行中打开的监听出错时只是不再接受网络连接，不影响本机的服务：清掉它，下一次 SetTCP 会重新打开。
+		if err := serveResult(server.ServeTLS(ln, "", "")); err != nil {
+			s.log.Error("the network listener stopped")
+			s.mu.Lock()
+			if s.tcpServer == server {
+				s.tcpServer, s.tcpLn, s.tcpRequested = nil, nil, ""
+			}
+			s.mu.Unlock()
+		}
+	}()
+	return nil
+}
+
+func (s *Server) newTLSServer() *http.Server {
+	server := s.newHTTPServer()
+	server.TLSConfig = &tls.Config{
+		MinVersion:   tls.VersionTLS13,
+		Certificates: []tls.Certificate{s.cfg.Identity.Certificate},
+		NextProtos:   []string{"h2", "http/1.1"},
+	}
+	return server
 }
 
 // SocketPath 返回 Unix socket 的路径；没有开时为空。
@@ -280,12 +339,8 @@ func (s *Server) Start() error {
 		go func() { s.serveErrs <- serveResult(server.Serve(ln)) }()
 	}
 	if s.tcpLn != nil {
-		server := s.newHTTPServer()
-		server.TLSConfig = &tls.Config{
-			MinVersion:   tls.VersionTLS13,
-			Certificates: []tls.Certificate{s.cfg.Identity.Certificate},
-			NextProtos:   []string{"h2", "http/1.1"},
-		}
+		server := s.newTLSServer()
+		s.tcpServer = server
 		s.servers = append(s.servers, server)
 		ln := s.tcpLn
 		go func() { s.serveErrs <- serveResult(server.ServeTLS(ln, "", "")) }()
@@ -317,7 +372,11 @@ func (s *Server) Wait() error {
 // Shutdown 优雅关闭：停止接收新连接，等在途的请求结束；ctx 到期时强行关闭剩下的连接。最后删掉 socket 文件。
 func (s *Server) Shutdown(ctx context.Context) error {
 	s.mu.Lock()
+	s.stopping = true
 	servers := append([]*http.Server(nil), s.servers...)
+	if s.tcpServer != nil && !slices.Contains(servers, s.tcpServer) {
+		servers = append(servers, s.tcpServer)
+	}
 	unixLn, tcpLn, started := s.unixLn, s.tcpLn, s.started
 	s.mu.Unlock()
 	var errs []error

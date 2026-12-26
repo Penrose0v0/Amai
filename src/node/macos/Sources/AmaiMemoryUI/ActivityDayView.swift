@@ -208,6 +208,7 @@ public struct ActivityDayView: View {
         } else {
             Card {
                 VStack(alignment: .leading, spacing: 0) {
+                    DayTotalLine(statistics: model.statistics)
                     ForEach(model.activities) { record in
                         Group {
                             if record.isPlaceholder {
@@ -403,6 +404,7 @@ struct ActivityTimelineRow: View {
                     HStack(spacing: 8) {
                         if !record.apps.isEmpty { AppList(identifiers: record.apps) }
                         Text(DayText.duration(from: record.start, to: record.end))
+                        ConcurrentLabel(others: model.concurrentActivities(with: record))
                         if record.isUserProtected {
                             Image(systemName: "lock.fill")
                                 .help(String(localized: "受你的保护"))
@@ -419,6 +421,50 @@ struct ActivityTimelineRow: View {
                 }
             }
         }
+    }
+}
+
+/// 时间线开头的一行：这一天的活动一共多久。同时进行的时间只算一次，所以会比各条相加的少；有这种情况时说明。
+struct DayTotalLine: View {
+    let statistics: DayActivityStatistics
+
+    var body: some View {
+        if statistics.total > 0 {
+            Text(Self.text(statistics))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, CardLayout.inset)
+                .padding(.top, 6)
+                .padding(.bottom, 4)
+                .help(statistics.parallel >= 60 ? String(localized: "同时进行的几件事只算一次时间，所以合计会少于各条活动的时长之和。") : "")
+        }
+    }
+
+    static func text(_ statistics: DayActivityStatistics) -> String {
+        let total = DayText.duration(statistics.total)
+        guard statistics.parallel >= 60 else { return String(localized: "活动合计 \(total)") }
+        return String(localized: "活动合计 \(total)，其中 \(DayText.duration(statistics.parallel))同时进行多件事")
+    }
+}
+
+/// 这条活动进行的同时还有别的活动。标题在悬停说明里，也在右侧的详情里列出。
+struct ConcurrentLabel: View {
+    let others: [ActivityRecord]
+
+    var body: some View {
+        if !others.isEmpty {
+            HStack(spacing: 3) {
+                Image(systemName: "square.on.square")
+                Text(Self.text(others.count))
+            }
+            .lineLimit(1)
+            .help(others.map(\.displayTitle).joined(separator: "\n"))
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    static func text(_ count: Int) -> String {
+        count == 1 ? String(localized: "与另一件事同时进行") : String(localized: "与另外 \(count) 件事同时进行")
     }
 }
 
@@ -477,7 +523,7 @@ struct ActivityPlaceholderRow: View {
 /// 一条活动的缩略图：这段时间中间的一张焦点窗口截图。这段时间没有截图时留空（位置保留，标题才能对齐）。
 struct ActivityThumbnail: View {
     let record: ActivityRecord
-    let frames: @Sendable (_ from: Date, _ to: Date, _ limit: Int) async throws -> [ObservationFrame]
+    let frames: @Sendable (_ activity: String, _ from: Date, _ to: Date, _ limit: Int) async throws -> [ObservationFrame]
     let images: ScreenshotLoader
 
     static let size = CGSize(width: 128, height: 80)
@@ -502,7 +548,7 @@ struct ActivityThumbnail: View {
         .accessibilityHidden(true)
         .task(id: "\(record.id)|\(record.end.timeIntervalSince1970)") {
             defer { resolved = true }
-            guard let frame = try? await frames(record.start, record.end, 1).first else {
+            guard let frame = try? await frames(record.id, record.start, record.end, 1).first else {
                 image = nil
                 return
             }
@@ -733,6 +779,25 @@ struct ActivityDetailView: View {
                     .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            let others = model.concurrentActivities(with: record)
+            if !others.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("同时进行")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    ForEach(others) { other in
+                        Button {
+                            Task { await model.select(.activity(other.id)) }
+                        } label: {
+                            Text(verbatim: "\(other.displayTitle) · \(ActivityText.timeRange(other, locale: locale, timeZone: model.displayCalendar.timeZone))")
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .buttonStyle(.link)
+                    }
+                }
+                .font(.callout)
+            }
             if !record.apps.isEmpty {
                 AppList(identifiers: record.apps, limit: 6)
                     .font(.callout)
@@ -802,7 +867,7 @@ struct ActivityDetailView: View {
 /// 一条活动这段时间的截图（均匀抽取）。读不到图的（已过期、文件缺失）不留空位；一张都没有时说明一句。
 struct ActivityScreenshots: View {
     let record: ActivityRecord
-    let frames: @Sendable (_ from: Date, _ to: Date, _ limit: Int) async throws -> [ObservationFrame]
+    let frames: @Sendable (_ activity: String, _ from: Date, _ to: Date, _ limit: Int) async throws -> [ObservationFrame]
     let images: ScreenshotLoader
     let calendar: Calendar
 
@@ -864,7 +929,7 @@ struct ActivityScreenshots: View {
         shots = []
         loading = true
         defer { loading = false }
-        guard let found = try? await frames(record.start, record.end, Self.limit) else { return }
+        guard let found = try? await frames(record.id, record.start, record.end, Self.limit) else { return }
         for frame in found {
             if Task.isCancelled { return }
             if case .image(let image) = await ScreenshotCache.shared.load(frame.id, maxHeight: 720, with: images) {

@@ -1,3 +1,5 @@
+import AmaiHubClient
+import AmaiHubIngest
 import AmaiModels
 import AmaiPreviewStore
 import AmaiMemoryUI
@@ -63,7 +65,7 @@ enum MemoryPreviewTour {
         NSApp.terminate(nil)
     }
 
-    /// 设置里与隐私等级有关的两页（`--memory-preview <目录> --settings-tour <输出目录>`）：助手、隐私。
+    /// 设置里与隐私等级有关的两页（`--memory-preview <目录> --settings-tour <输出目录>`）：助手、隐私；「通用」页，以及「设备」页与配对的界面。
     /// 加上 `-tour-expand-examples YES` 时助手页的"各主题的等级示例"一开始就展开。每页从上到下逐屏截图。
     /// 两页放在检查自己的窗口里（与设置窗口同宽），不切换设置窗口的标签：那会写进与正式安装共用的偏好设置。
     /// 预览模式里保存不生效；为了让隐私页显示助手的授权，把默认的助手授权写进预览的合成数据（只在内存里）。
@@ -72,14 +74,17 @@ enum MemoryPreviewTour {
         var log: [String] = []
         for _ in 0..<120 where model.isPreparingPreview { try? await Task.sleep(for: .milliseconds(250)) }
         await model.previewFixture?.syncAssistantGrants(model.assistantConfiguration.memoryAccess)
+        let waiting = OpenAtLogin(service: .init(state: { .needsApproval }, register: {}, unregister: {}, openSystemSettings: {}))
         let pages: [(String, AnyView)] = [
+            ("general", AnyView(GeneralSettingsView(model: model).frame(width: 620, height: 560))),
+            ("general-login-approval", AnyView(Form { OpenAtLoginSection(model: waiting) }.formStyle(.grouped).frame(width: 620, height: 260))),
             // 设置的「助手」页在预览模式下只显示"不可用"；这里放它的前半部分（模型、可读取的内容与等级示例、隐私、保存），
             // 与引导里是同一组视图，放在同样的 grouped Form 里。后面的检索模型、快捷键、权限、记录几节与等级无关。
-            ("assistant", AnyView(Form { AssistantModelSections(model: model) }.formStyle(.grouped))),
-            ("privacy", AnyView(PrivacySettingsView(model: model.privacySettings))),
-        ]
+            ("assistant", AnyView(Form { AssistantModelSections(model: model) }.formStyle(.grouped).frame(width: 620, height: 560))),
+            ("privacy", AnyView(PrivacySettingsView(model: model.privacySettings).frame(width: 620, height: 560))),
+        ] + devicePages()
         for (name, view) in pages {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: view.frame(width: 620, height: 560)))
+            let window = NSWindow(contentViewController: NSHostingController(rootView: view.followsInterfaceLanguage()))
             window.identifier = NSUserInterfaceItemIdentifier("settings-tour-\(name)")
             window.title = name
             window.makeKeyAndOrderFront(nil)
@@ -91,6 +96,51 @@ enum MemoryPreviewTour {
         }
         try? log.joined(separator: "\n").write(to: output.appendingPathComponent("tour.log"), atomically: true, encoding: .utf8)
         NSApp.terminate(nil)
+    }
+
+    /// 「设备」页、配对的两端与连着另一台 Mac 时的说明：示例数据，不连接任何 Hub（`DevicesModel.preview`）。
+    private static func devicePages() -> [(String, AnyView)] {
+        let fingerprint = String(repeating: "ab", count: 32)
+        guard let address = RemoteHubAddress(address: "192.168.1.5:47800", fingerprint: fingerprint) else { return [] }
+        let hub = RemoteHub(address: address, deviceId: "preview", name: "Studio Mac")
+        let now = Date()
+        func device(_ id: String, _ name: String, caller: Bool = false) -> HubDevice {
+            HubDevice(
+                id: id, name: name, platform: "macos", roles: ["sensor", "owner"], pairedAt: now.addingTimeInterval(-86400 * 3),
+                lastSeenAt: now.addingTimeInterval(-600), isCaller: caller
+            )
+        }
+        let request = HubPairingRequest(
+            id: "r", deviceName: "MacBook Air", platform: "macos", state: .pending, requestedAt: now, expiresAt: now.addingTimeInterval(300)
+        )
+        let setAside = SetAsideOutbox(
+            directory: URL(fileURLWithPath: "/preview/outbox"), hub: RemoteHub.key(fingerprint), records: 128, bytes: 4_200_000,
+            start: now.addingTimeInterval(-7200), end: now.addingTimeInterval(-3600)
+        )
+        func devices(_ model: DevicesModel) -> AnyView { AnyView(DevicesSettingsView(model: model).frame(width: 620, height: 560)) }
+        func approval(_ state: DevicesModel.Approval) -> AnyView { AnyView(PairingApprovalView(model: .preview(approval: state))) }
+        func join(_ state: DevicesModel.Joining, error: String? = nil) -> AnyView { AnyView(JoinHubView(model: .preview(joining: state, joiningError: error))) }
+        return [
+            ("devices-off", devices(.preview(devices: [device("a", "Studio Mac", caller: true)]))),
+            ("devices-hub", devices(.preview(
+                devices: [device("a", "Studio Mac", caller: true), device("b", "MacBook Air")],
+                network: HubNetworkAccess(listen: "[::]:47800", fingerprint: fingerprint)
+            ))),
+            ("devices-remote", devices(.preview(
+                remote: hub, connection: .connected(HubHandshake(hostVersion: "0.4.0", protocolVersion: 1, minClientProtocolVersion: 1)),
+                devices: [device("b", "MacBook Air", caller: true), device("a", "Studio Mac")], setAside: [setAside]
+            ))),
+            ("devices-unreachable", devices(.preview(remote: hub, connection: .unreachable))),
+            ("devices-needs-pairing", devices(.preview(remote: hub, connection: .needsPairing))),
+            ("approval-asking", approval(.asking(request))),
+            ("approval-code", approval(.code(request, "K7QM-3XPD"))),
+            ("approval-finished", approval(.finished(request))),
+            ("join-address", join(.address)),
+            ("join-waiting", join(.waiting(hub: "Studio Mac"))),
+            ("join-code", join(.code(hub: "Studio Mac"), error: String(localized: "验证码不对，还可以再试 \(2) 次。"))),
+            ("join-done", join(.done(hub: "Studio Mac"))),
+            ("remote-notice", AnyView(Form { Section { Text(verbatim: "…") } }.formStyle(.grouped).remoteHubNotice(hub).frame(width: 620, height: 240))),
+        ]
     }
 
     /// 截下窗口；窗口里有能滚动的区域时从顶部开始逐屏滚动截图（`<name>-p1.png`、`-p2.png`……，相邻两屏有少量重叠）。

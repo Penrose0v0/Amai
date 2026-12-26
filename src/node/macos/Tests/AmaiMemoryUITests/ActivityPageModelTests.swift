@@ -1,5 +1,5 @@
 import AmaiCore
-import AmaiModels
+@testable import AmaiModels
 import Foundation
 import Testing
 @testable import AmaiMemoryUI
@@ -34,6 +34,35 @@ struct ActivityPageModelTests {
         await model.show(activityId: scene.a1, day: Scene.today)
         #expect(model.dayKey == Scene.today)
         #expect(model.selectedActivity?.title == "实现截图采集")
+    }
+
+    private static func record(_ id: String, _ from: Double, _ to: Double, category: String = "work", origin: String = "agent:run") -> ActivityRecord {
+        ActivityRecord(
+            id: id, day: Scene.today, start: Scene.time(from * 60), end: Scene.time(to * 60), title: id, summary: "", category: category,
+            apps: [], confidence: nil, origin: origin, status: .closed, userEditedAt: nil, privacyLevel: .personal, privacyBasis: nil,
+            createdAt: Scene.now, updatedAt: Scene.now, topics: nil
+        )
+    }
+
+    @Test("overlapping activities count once in the day's total; idle and skipped spans are not activity")
+    func dayStatistics() {
+        let statistics = DayActivityStatistics([
+            Self.record("late", 50, 60, origin: "user"), Self.record("code", 0, 40), Self.record("video", 10, 30), Self.record("remote", 20, 50),
+            Self.record("next", 58, 100), Self.record("away", 0, 200, category: "idle"), Self.record("skipped", 100, 130, origin: "rule:privacy"),
+            Self.record("instant", 5, 5),
+        ])
+        #expect(statistics.total == 100 * 60)
+        // 10–40 与 58–60。
+        #expect(statistics.parallel == 32 * 60)
+        #expect(statistics.concurrent["code"] == ["video", "remote"])
+        #expect(statistics.concurrent["video"] == ["code", "remote"])
+        #expect(statistics.concurrent["remote"] == ["code", "video"])
+        // 首尾相接、或只在交界处重叠两分钟：不说"同时进行"。
+        #expect(statistics.concurrent["late"] == nil && statistics.concurrent["next"] == nil)
+        #expect(statistics.concurrent["away"] == nil)
+        #expect(DayActivityStatistics([]) == DayActivityStatistics())
+        // 有别的事时，短的一件整段都在里面也算。
+        #expect(DayActivityStatistics([Self.record("long", 0, 60), Self.record("call", 20, 24)]).concurrent == ["long": ["call"], "call": ["long"]])
     }
 
     @Test("an activity's evidence is its observations, and opening one goes through the app's closure")

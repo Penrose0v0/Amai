@@ -141,7 +141,7 @@ func TestMemoryWriterConcurrency_concurrentWritesAreSerialized(t *testing.T) {
 			created++
 		case write.Operation == "link" && write.Accepted:
 			linked++
-		case wtDeref(write.RejectReason) == "overlaps_existing":
+		case wtDeref(write.RejectReason) == "duplicate_activity":
 			overlaps++
 		}
 	}
@@ -297,7 +297,7 @@ func TestWriterConcurrency_twoWritersOnOneDatabaseDoNotInterleave(t *testing.T) 
 	wcExpectAuditCount(t, second, len(suffixes)/2)
 }
 
-// 时间范围相同的活动同时写入：只新建一条，其余 overlaps_existing。
+// 时间范围相同、说的是同一件事的活动同时写入：只新建一条，其余 duplicate_activity。
 func TestWriterConcurrency_overlappingActivitiesYieldOneActivity(t *testing.T) {
 	database := wcSeeded(t)
 	session := wtNewSession(t, database)
@@ -307,7 +307,7 @@ func TestWriterConcurrency_overlappingActivitiesYieldOneActivity(t *testing.T) {
 			Start: &start, End: &end, Title: fmt.Sprintf("评审主数据库选型 %d", index), PrivacyLevel: 1, Evidence: []string{"o:obs-adr"},
 		}, session.principal())
 	})
-	wcExpectTally(t, outcomes, map[string]int{"accepted:create": 1, "overlaps_existing": 9})
+	wcExpectTally(t, outcomes, map[string]int{"accepted:create": 1, "duplicate_activity": 9})
 	if counts := wtCount(t, database); counts.activities != 1 {
 		t.Errorf("activities = %d", counts.activities)
 	}

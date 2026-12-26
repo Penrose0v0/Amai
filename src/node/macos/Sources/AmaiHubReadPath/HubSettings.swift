@@ -1,4 +1,5 @@
 import AmaiModels
+import enum AmaiCore.AccessPrincipal
 import enum AmaiCore.AccessScope
 import enum AmaiCore.PrivacyLevel
 import AmaiHubClient
@@ -420,8 +421,26 @@ extension HubReadPath {
 
     // MARK: 助手的授权
 
-    /// 整体同步助手（`assistant`）的授权，使 Hub 的授权表与助手设置一致。对应 `AmaiDatabase.syncAssistantGrants`。
+    /// 助手（`assistant`）现在的授权。以 Hub 的授权表为准（ADR-0026），设备上不另存一份。
+    public func assistantAccess() async throws -> AssistantAccess {
+        AssistantAccess(try await grants().reduce(into: [:]) { ceilings, grant in
+            guard grant.principal == AccessPrincipal.assistant.identifier, let scope = AccessScope(storageValue: grant.scope) else { return }
+            ceilings[scope] = grant.maxLevel
+        })
+    }
+
+    /// 用户修改了助手的授权：整体替换 Hub 上的。
     public func syncAssistantGrants(_ access: AssistantAccess) async throws {
+        _ = try await sendAssistantGrants(access, onlyIfUnset: false)
+    }
+
+    /// 助手授权的初始值：只在 Hub 上从来没有设定过时写入，返回是否写入。由 Hub 所在机器上的 App 给出。
+    @discardableResult
+    public func initializeAssistantGrants(_ access: AssistantAccess) async throws -> Bool {
+        try await sendAssistantGrants(access, onlyIfUnset: true)
+    }
+
+    private func sendAssistantGrants(_ access: AssistantAccess, onlyIfUnset: Bool) async throws -> Bool {
         var request = Amai_V1_SyncAssistantGrantsRequest()
         request.ceilings = access.ceilings.sorted { $0.key.storageValue < $1.key.storageValue }.map { scope, level in
             var ceiling = Amai_V1_AssistantGrantCeiling()
@@ -429,7 +448,9 @@ extension HubReadPath {
             ceiling.maxLevel = Self.level(level)
             return ceiling
         }
-        let _: Amai_V1_SyncAssistantGrantsResponse = try await call("PrivacyService/SyncAssistantGrants", request)
+        request.onlyIfUnset = onlyIfUnset
+        let reply: Amai_V1_SyncAssistantGrantsResponse = try await call("PrivacyService/SyncAssistantGrants", request)
+        return reply.applied
     }
 
     // MARK: ChatGPT 订阅（在 Hub 上登录）

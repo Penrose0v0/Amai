@@ -41,6 +41,16 @@ func applyMCPTokens(tx *sql.Tx, _ float64) error {
 	return nil
 }
 
+// applyMCPTokenDevice 是第八条迁移：令牌签发给哪台设备。
+func applyMCPTokenDevice(tx *sql.Tx, _ float64) error {
+	for _, st := range splitSchema(mcpTokenDeviceSQL) {
+		if _, err := tx.Exec(st.sql); err != nil {
+			return fmt.Errorf("mcp-token-device statement %q: %w", firstLine(st.sql), err)
+		}
+	}
+	return nil
+}
+
 // mcpTokenPrefix 让令牌在日志、配置文件里一眼可认（便于用户发现误贴的位置）。
 const mcpTokenPrefix = "amai_mcp_"
 
@@ -52,6 +62,11 @@ type MCPToken struct {
 	// ID 是短标识，用于列出与吊销；不是凭据。
 	ID     string
 	Client string
+	// DeviceID 是签发给哪台设备；为空表示 Hub 所在的机器。只说明来源，吊销设备不影响它（ADR-0026）。
+	DeviceID string
+	// Fingerprint 是令牌 SHA-256 的前 8 个字节（十六进制）：持有令牌的一方据此认出哪一条记录是自己手里的。
+	// 令牌有 256 位随机数，这几个字节推不出它。
+	Fingerprint string
 	// CreatedAt 是签发时间。
 	CreatedAt time.Time
 	// RevokedAt 为 nil 表示仍然有效。
@@ -78,9 +93,11 @@ func mcpTokenHash(token string) []byte {
 	return sum[:]
 }
 
-// IssueMCPToken 为客户端签发一个新令牌，返回令牌原文（只此一次）与它的记录。
+func mcpTokenFingerprint(hash []byte) string { return hex.EncodeToString(hash[:min(8, len(hash))]) }
+
+// IssueMCPToken 为客户端签发一个新令牌，返回令牌原文（只此一次）与它的记录。deviceID 为空表示 Hub 所在的机器。
 // 客户端名不合规时返回 domain.ErrInvalidWrite。
-func (s *Store) IssueMCPToken(ctx context.Context, client string, now time.Time) (string, MCPToken, error) {
+func (s *Store) IssueMCPToken(ctx context.Context, client, deviceID string, now time.Time) (string, MCPToken, error) {
 	if !ValidMCPClientName(client) {
 		return "", MCPToken{}, domain.InvalidWrite("mcp client name must be 1-64 letters, digits, '-', '_' or '.'")
 	}
@@ -93,10 +110,11 @@ func (s *Store) IssueMCPToken(ctx context.Context, client string, now time.Time)
 		return "", MCPToken{}, err
 	}
 	token := mcpTokenPrefix + base64.RawURLEncoding.EncodeToString(secret[:])
-	record := MCPToken{ID: "t-" + hex.EncodeToString(id[:]), Client: client, CreatedAt: fromUnix(toUnix(now))}
+	record := MCPToken{ID: "t-" + hex.EncodeToString(id[:]), Client: client, DeviceID: deviceID, Fingerprint: mcpTokenFingerprint(mcpTokenHash(token)),
+		CreatedAt: fromUnix(toUnix(now))}
 	err := s.write(ctx, func(tx *sql.Tx) error {
-		_, err := tx.Exec("INSERT INTO mcp_token (id, client, token_hash, created_at) VALUES (?, ?, ?, ?)",
-			record.ID, record.Client, mcpTokenHash(token), toUnix(now))
+		_, err := tx.Exec("INSERT INTO mcp_token (id, client, token_hash, created_at, device_id) VALUES (?, ?, ?, ?, NULLIF(?, ''))",
+			record.ID, record.Client, mcpTokenHash(token), toUnix(now), record.DeviceID)
 		return err
 	})
 	if err != nil {
@@ -135,16 +153,19 @@ func (s *Store) MCPTokens(ctx context.Context) ([]MCPToken, error) {
 			var t MCPToken
 			var created float64
 			var revoked sql.NullFloat64
-			if err := rows.Scan(&t.ID, &t.Client, &created, &revoked); err != nil {
+			var device sql.NullString
+			var hash []byte
+			if err := rows.Scan(&t.ID, &t.Client, &created, &revoked, &device, &hash); err != nil {
 				return t, err
 			}
+			t.DeviceID, t.Fingerprint = device.String, mcpTokenFingerprint(hash)
 			t.CreatedAt = fromUnix(created)
 			if revoked.Valid {
 				at := fromUnix(revoked.Float64)
 				t.RevokedAt = &at
 			}
 			return t, nil
-		}, "SELECT id, client, created_at, revoked_at FROM mcp_token ORDER BY created_at, id")
+		}, "SELECT id, client, created_at, revoked_at, device_id, token_hash FROM mcp_token ORDER BY created_at, id")
 		return err
 	})
 	return out, err

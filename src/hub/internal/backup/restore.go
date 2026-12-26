@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
@@ -59,6 +60,8 @@ type progress struct {
 	// Current：恢复之前数据库里的确认水位；CurrentUnreadable：当前的数据库读不出来（缺口无法判断）。
 	Current           []store.StreamWatermark `json:"current"`
 	CurrentUnreadable bool                    `json:"current_unreadable"`
+	// Revoked：恢复之前已经吊销的设备。备份里它们可能还有效，恢复不能让它们重新可用。
+	Revoked []string `json:"revoked,omitempty"`
 }
 
 // RestoreOptions 配置一次恢复。
@@ -81,6 +84,8 @@ type RestoreReport struct {
 	Gaps           int  `json:"gaps"`
 	UnknownDevices int  `json:"unknown_devices"`
 	GapsUnknown    bool `json:"gaps_unknown"`
+	// RevokedAgain：备份里还有效、恢复之前已经吊销的设备，恢复后仍然是吊销的。GapsUnknown 时无从得知，要由用户核对。
+	RevokedAgain int `json:"revoked_again"`
 	// PendingRegeneration：记下的待补做范围。
 	PendingFrom *time.Time `json:"pending_from,omitempty"`
 	PendingTo   *time.Time `json:"pending_to,omitempty"`
@@ -151,7 +156,7 @@ func Restore(ctx context.Context, from, dataDir string, opts RestoreOptions) (Re
 			summary, err := store.InspectDatabase(ctx, filepath.Join(dataDir, store.DatabaseFileName), false)
 			switch {
 			case err == nil:
-				state.Current = summary.Streams
+				state.Current, state.Revoked = summary.Streams, summary.RevokedDevices
 			case errors.Is(err, domain.ErrUnusable):
 				// 当前的数据库不存在或读不出来（恢复往往正是因为它坏了）：无法判断缺口，恢复照常进行。
 				state.CurrentUnreadable = true
@@ -360,7 +365,10 @@ func finish(ctx context.Context, dataDir string, manifest Manifest, state progre
 				continue
 			}
 			if !known[current.DeviceID] {
-				unknown[current.DeviceID] = true
+				// 已吊销的设备不需要重新配对。
+				if !slices.Contains(state.Revoked, current.DeviceID) {
+					unknown[current.DeviceID] = true
+				}
 				continue
 			}
 			if _, err := st.DeclareGap(ctx, store.GapDeclaration{
@@ -372,6 +380,15 @@ func finish(ctx context.Context, dataDir string, manifest Manifest, state progre
 			report.Gaps++
 		}
 		report.UnknownDevices = len(unknown)
+		// 缺口记完之后再吊销：吊销的设备不能再有任何写入。
+		for _, id := range state.Revoked {
+			if known[id] {
+				if err := st.RevokeDevice(ctx, id, now); err != nil {
+					return err
+				}
+				report.RevokedAgain++
+			}
+		}
 	}
 
 	from, to := manifest.CreatedAt, now

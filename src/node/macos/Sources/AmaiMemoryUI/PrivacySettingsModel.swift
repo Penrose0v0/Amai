@@ -41,6 +41,8 @@ public struct PrivacySettingsEnvironment: Sendable {
     public var imageRetention: (@Sendable () async throws -> ImageRetention)?
     /// Hub 的定时备份（由 Hub 提供；预览里没有，为 nil 时不显示）。
     public var scheduledBackup: ScheduledBackupAccess?
+    /// 这个名称的 MCP 客户端是不是在另一台设备上（令牌签发给了那台设备）。没有提供时不检查。
+    public var isOnAnotherDevice: (@Sendable (AccessPrincipal) async -> Bool)?
 
     /// Hub 的定时备份设置（生效的取值）。
     public struct ScheduledBackup: Sendable, Equatable {
@@ -300,6 +302,8 @@ public final class PrivacySettingsModel {
     public private(set) var statistics: StoreStatistics?
     /// 撤销失败等列表上的错误。
     public private(set) var listError: String?
+    /// 保存之后要让用户知道的事（不是错误）。
+    public private(set) var listNotice: String?
 
     /// 非 nil 时正在新增或修改一条授权。
     public private(set) var draft: GrantDraft?
@@ -524,6 +528,10 @@ public final class PrivacySettingsModel {
             )
             self.draft = nil
             draftError = nil
+            listNotice = nil
+            if draft.editing == nil, let isOnAnotherDevice = env.isOnAnotherDevice, await isOnAnotherDevice(principal) {
+                listNotice = String(localized: "授权已保存。「\(draft.name)」是另一台设备上的 Agent，这项授权对它生效；要在这台 Mac 上使用，请换一个名称另外授权。")
+            }
             await reloadGrants()
         } catch {
             draftError = Self.message(for: error, level: draft.maxLevel, principal: principal)

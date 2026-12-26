@@ -64,9 +64,9 @@ type sourceLoss interface {
 	invalidateLinks(toKind, where string, args ...any) error
 
 	// finishUserErase 在感知数据删完之后调用（用户删除与墓碑重放）：删除时间范围完全落在 [start, end] 里的活动、
-	// 清理失去全部关键证据的派生数据（迭代到不动点）。preview 非 nil 时把将被删除与保留的条目记进去。
+	// （device 不为空时只删证据全部来自这次删除的）、清理失去全部关键证据的派生数据（迭代到不动点）。preview 非 nil 时把将被删除与保留的条目记进去。
 	// 对应 eraseCaptures 的后半段与 removeUnsupportedDerivedData。
-	finishUserErase(start, end float64, preview *ErasePreview) (DerivedErasure, error)
+	finishUserErase(device string, start, end float64, preview *ErasePreview) (DerivedErasure, error)
 
 	// finishExpiry 在到期清理之后调用：派生数据全部保留。对应 derivedErasure(afterExpiry:)。
 	finishExpiry() (DerivedErasure, error)
@@ -93,7 +93,7 @@ type noSourceLoss struct{}
 
 func (noSourceLoss) invalidateLinks(string, string, ...any) error { return nil }
 
-func (noSourceLoss) finishUserErase(float64, float64, *ErasePreview) (DerivedErasure, error) {
+func (noSourceLoss) finishUserErase(string, float64, float64, *ErasePreview) (DerivedErasure, error) {
 	return DerivedErasure{}, nil
 }
 

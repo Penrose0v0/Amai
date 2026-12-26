@@ -911,7 +911,11 @@ enum DayText {
 
     /// 时长："52 分钟""1 小时 20 分"。不足一分钟按一分钟。
     static func duration(from start: Date, to end: Date) -> String {
-        let minutes = max(1, Int((end.timeIntervalSince(start) / 60).rounded()))
+        duration(end.timeIntervalSince(start))
+    }
+
+    static func duration(_ seconds: TimeInterval) -> String {
+        let minutes = max(1, Int((seconds / 60).rounded()))
         if minutes >= 60 {
             return minutes % 60 == 0
                 ? String(localized: "\(minutes / 60) 小时")

@@ -129,7 +129,7 @@ func (s *Store) UpsertActivity(
 		existing, err := scanActivity(tx.QueryRow("SELECT "+activityColumns+" FROM activity WHERE id = ?", id))
 		if errors.Is(err, sql.ErrNoRows) {
 			if !isUser {
-				overlaps, err := overlapsTombstone(tx, newStart, newEnd)
+				overlaps, err := overlapsTombstone(tx, author, newStart, newEnd)
 				if err != nil {
 					return err
 				}
@@ -178,7 +178,7 @@ func (s *Store) UpsertActivity(
 			start, end = min(existing.start, newStart), max(existing.end, newEnd)
 		}
 		if !isUser {
-			overlaps, err := overlapsTombstone(tx, start, end)
+			overlaps, err := overlapsTombstone(tx, author, start, end)
 			if err != nil {
 				return err
 			}

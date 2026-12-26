@@ -10,12 +10,15 @@ import Foundation
 /// 开发者设置，不进配置文件。来源与默认值见 `HubConnectionSettings`（amai-mcp 读同一套）。
 /// `device`：设备密钥存在钥匙串里，第一次连接时用本地令牌向 Hub 申请配对码完成本机配对，之后挑战登录、令牌到期前续期；
 /// `local`：直接用本地令牌（与 amai-bench 的 Hub 驱动相同）。
+/// Hub 在另一台机器上时（`remote`）经 TLS 连接，身份是配对时存进钥匙串的那一个；没有本地令牌，被吊销之后只能重新配对。
 struct HubReadPathSetting: Equatable {
     var connection: HubConnectionSettings
 
     var socketPath: String { connection.socketPath }
     var dataDirectory: URL { connection.dataDirectory }
     var auth: HubConnectionSettings.Auth { connection.auth }
+    /// 在另一台机器上的 Hub（配对过、正在用）。
+    var remote: RemoteHub? { connection.remote }
 
     static func load(defaults: UserDefaults = .standard, environment: [String: String] = ProcessInfo.processInfo.environment) -> HubReadPathSetting {
         HubReadPathSetting(connection: HubConnectionSettings.locate(defaults: defaults, environment: environment))
@@ -23,6 +26,13 @@ struct HubReadPathSetting: Equatable {
 
     /// 按设置建出协议客户端。不连接：第一次调用时才连（Hub 没有运行时界面显示错误，不影响启动）。
     func makeReadPath() -> HubReadPath {
+        if let remote {
+            AmaiLog.logger("app").notice("hub connection (remote)")
+            let authenticator = DeviceKeyAuthenticator(
+                keyStore: DevicesModel.keyStore(remote.address), enrollment: .none, roles: DeviceKeyAuthenticator.localClientRoles
+            )
+            return HubReadPath(client: HubClient(configuration: .init(endpoint: .remote(remote.address)), authenticator: authenticator))
+        }
         let local = LocalTokenAuthenticator(dataDirectory: dataDirectory)
         let authenticator: any HubAuthenticator = switch auth {
         case .local: local

@@ -2,7 +2,7 @@ import AmaiCore
 import Foundation
 import SwiftProtobuf
 
-/// 同机 Hub 的协议客户端：Unix socket 上的 Connect 一元调用与服务端流（`application/proto` /
+/// Hub 的协议客户端：同机的 Unix socket 或到其他机器的 TLS（`HubEndpoint`）上的 Connect 一元调用与服务端流（`application/proto` /
 /// `application/connect+proto`），加上普通的 HTTP 请求（图像的读取与上传、管理端点）。
 ///
 /// - 每个需要认证的请求都带 `Authorization: Bearer <令牌>` 与 `Amai-Protocol-Version`（session.proto 的约定）；
@@ -11,11 +11,11 @@ import SwiftProtobuf
 /// - 取消：调用方的 Task 被取消时断开这次请求用的连接，Hub 随之取消处理（connect-go 按连接断开取消 context）。
 /// - 错误：Hub 的结论是 `HubCallError`（Connect 错误码与说明），传输层的失败是 `HubTransportError`，认证是 `HubAuthError`。
 ///
-/// 访问主体由连接的认证得出（同机：对端凭据加令牌），请求里没有主体字段。
+/// 访问主体由连接的认证得出（同机：对端凭据加令牌；其他设备：配对登记的设备密钥换来的令牌），请求里没有主体字段。
 public final class HubClient: Sendable {
     public struct Configuration: Sendable {
-        /// Hub 的 Unix socket。
-        public var socketPath: String
+        /// Hub 在哪里。
+        public var endpoint: HubEndpoint
         /// 这个 Node 说的协议版本（`Amai-Protocol-Version`）。
         public var protocolVersion: Int
         /// 没有单独给出时限的调用用它。
@@ -28,15 +28,26 @@ public final class HubClient: Sendable {
         public var maxStreamMessageBytes: Int
 
         public init(
-            socketPath: String, protocolVersion: Int = 1, defaultTimeout: TimeInterval = 30, maxConcurrentUnary: Int = 3,
+            endpoint: HubEndpoint, protocolVersion: Int = 1, defaultTimeout: TimeInterval = 30, maxConcurrentUnary: Int = 3,
             maxResponseBytes: Int = 256 << 20, maxStreamMessageBytes: Int = 64 << 20
         ) {
-            self.socketPath = socketPath
+            self.endpoint = endpoint
             self.protocolVersion = protocolVersion
             self.defaultTimeout = defaultTimeout
             self.maxConcurrentUnary = maxConcurrentUnary
             self.maxResponseBytes = maxResponseBytes
             self.maxStreamMessageBytes = maxStreamMessageBytes
+        }
+
+        /// 同机的 Hub：Unix socket。
+        public init(
+            socketPath: String, protocolVersion: Int = 1, defaultTimeout: TimeInterval = 30, maxConcurrentUnary: Int = 3,
+            maxResponseBytes: Int = 256 << 20, maxStreamMessageBytes: Int = 64 << 20
+        ) {
+            self.init(
+                endpoint: .unixSocket(socketPath), protocolVersion: protocolVersion, defaultTimeout: defaultTimeout,
+                maxConcurrentUnary: maxConcurrentUnary, maxResponseBytes: maxResponseBytes, maxStreamMessageBytes: maxStreamMessageBytes
+            )
         }
     }
 
@@ -54,7 +65,7 @@ public final class HubClient: Sendable {
     public init(configuration: Configuration, authenticator: any HubAuthenticator) {
         self.configuration = configuration
         self.authenticator = authenticator
-        pool = ConnectionPool(socketPath: configuration.socketPath, limit: configuration.maxConcurrentUnary)
+        pool = ConnectionPool(endpoint: configuration.endpoint, limit: configuration.maxConcurrentUnary)
     }
 
     /// 关掉空闲的连接。在途的调用不受影响。
@@ -174,7 +185,7 @@ public final class HubClient: Sendable {
         var rejected: String?
         for attempt in 0..<2 {
             let token = try await authenticator.token(client: self, invalidating: rejected)
-            let connection = HTTPConnection(socketPath: configuration.socketPath)
+            let connection = HTTPConnection(endpoint: configuration.endpoint)
             defer { connection.cancel() }
             let head = try await Self.withTimeout(headTimeout, procedure: procedure) { () async throws -> HTTPHead in
                 try await connection.open()
@@ -255,7 +266,7 @@ public final class HubClient: Sendable {
                 switch transport {
                 case .closed, .connectionFailed:
                     return try await exchange(method: method, path: path, headers: headers, body: body)
-                case .malformedResponse, .timedOut:
+                case .malformedResponse, .timedOut, .hubIdentityMismatch:
                     break
                 }
             }

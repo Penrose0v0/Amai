@@ -139,7 +139,11 @@ func (s *Server) guard(name, role string, handle func(r *http.Request, caller au
 			write(failure(http.StatusForbidden, connect.CodePermissionDenied.String()))
 			return
 		}
-		write(handle(r.WithContext(ctx), caller))
+		out := handle(r.WithContext(ctx), caller)
+		if out.category != "" && revokedDuring(ctx) {
+			out = failure(http.StatusUnauthorized, connect.CodeUnauthenticated.String())
+		}
+		write(out)
 	})
 }
 
@@ -242,7 +246,7 @@ type pairingRequest struct {
 }
 
 // createPairingCode：POST /v1/admin/pairing-codes。只有 owner 角色的设备（含本机 socket 上的命令行）可以发起。
-func (s *Server) createPairingCode(r *http.Request, _ auth.Caller) reply {
+func (s *Server) createPairingCode(r *http.Request, caller auth.Caller) reply {
 	var request pairingRequest
 	data, err := io.ReadAll(io.LimitReader(r.Body, 4096))
 	if err != nil {
@@ -256,7 +260,7 @@ func (s *Server) createPairingCode(r *http.Request, _ auth.Caller) reply {
 	if len(request.Roles) == 0 {
 		request.Roles = []string{auth.RoleSensor, auth.RoleOwner}
 	}
-	code, expires, err := s.cfg.Auth.CreatePairingCode(request.Roles)
+	code, expires, err := s.cfg.Auth.CreatePairingCode(caller.Device.ID, request.Roles)
 	if err != nil {
 		connectErr := authError(err)
 		return failure(httpStatus(connectErr.Code()), connectErr.Code().String())

@@ -3,6 +3,7 @@ package memorygen
 import (
 	"context"
 	"math"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -120,8 +121,9 @@ func (f FallbackTimeline) Fill(ctx context.Context, requestedFrom, to time.Time,
 	}
 
 	location := f.location()
-	for i := range summary.Segments {
-		segment := &summary.Segments[i]
+	segments := fallbackSegments(&summary)
+	for i := range segments {
+		segment := &segments[i]
 		origin, ok := fallbackOrigin(segment.Kind)
 		if !ok || !handles(origin) {
 			continue
@@ -211,6 +213,58 @@ func (f FallbackTimeline) Fill(ctx context.Context, requestedFrom, to time.Time,
 		}
 	}
 	return report, nil
+}
+
+// fallbackSegments 是要写成占位的段。只有一台设备时就是概览的各段。
+//
+// 有几台设备时，活动段照各设备自己的写（可以互相重叠）；空闲与跳过说的是用户，不是某一台设备：任何一台设备上有活动，
+// 就不是"离开或空闲"，也不必提示另一台没有记录。所以它们先去掉别的设备上的活动段，剩下的按时间的并集只写一次
+// （同一时刻既有跳过又有空闲时写跳过：那段时间没有记录，不能说成空闲）。
+func fallbackSegments(summary *overview.Overview) []overview.Segment {
+	if len(summary.Devices) == 0 {
+		return summary.Segments
+	}
+	var segments []overview.Segment
+	var taken []fallbackPiece
+	for i := range summary.Segments {
+		if segment := &summary.Segments[i]; segment.Kind == overview.KindActivity {
+			segments = append(segments, *segment)
+			taken = append(taken, fallbackPiece{fallbackTime(segment.Start), fallbackTime(segment.End)})
+		}
+	}
+	for _, kind := range []overview.Kind{overview.KindSkipped, overview.KindIdle} {
+		var pieces []overview.Segment
+		for i := range summary.Segments {
+			segment := &summary.Segments[i]
+			if segment.Kind != kind {
+				continue
+			}
+			for _, piece := range uncoveredPieces(fallbackTime(segment.Start), fallbackTime(segment.End), taken) {
+				rest := overview.Segment{Kind: kind, Start: fallbackUnix(piece.start), End: fallbackUnix(piece.end), SkipReasons: segment.SkipReasons}
+				pieces = append(pieces, rest)
+				taken = append(taken, piece)
+			}
+		}
+		// 各设备的段首尾不齐，去掉重叠之后会切碎：相接、并且说法相同的并回一段。
+		sort.SliceStable(pieces, func(i, j int) bool { return pieces[i].Start < pieces[j].Start })
+		for _, piece := range pieces {
+			if n := len(segments); n > 0 && segments[n-1].Kind == kind && math.Abs(segments[n-1].End-piece.Start) < 0.001 &&
+				firstReason(&segments[n-1]) == firstReason(&piece) {
+				segments[n-1].End = piece.End
+				continue
+			}
+			segments = append(segments, piece)
+		}
+	}
+	return segments
+}
+
+// firstReason 是一段里时间最长的跳过原因；没有时为空。
+func firstReason(segment *overview.Segment) string {
+	if len(segment.SkipReasons) == 0 {
+		return ""
+	}
+	return segment.SkipReasons[0]
 }
 
 // continuationStart 是紧接在 from 之前结束的空闲或跳过占位（同一天、在容差内）的开头；没有就是 from。
@@ -306,11 +360,7 @@ func (f FallbackTimeline) describe(segment *overview.Segment) (title, summary st
 		return language.Pick("离开或空闲", "Away or idle", "離席・アイドル"), ""
 	case overview.KindSkipped:
 		// 原因取这一段里时间最长的那个（SkipReason 的原始值）。用户自己暂停的不能说成"隐私设置"。
-		reason := ""
-		if len(segment.SkipReasons) > 0 {
-			reason = segment.SkipReasons[0]
-		}
-		switch reason {
+		switch firstReason(segment) {
 		case "userPaused":
 			return language.Pick("已暂停记录", "Recording paused", "記録を一時停止"), ""
 		case "secureInput":
@@ -369,3 +419,6 @@ func fallbackTime(unix float64) time.Time {
 	seconds, fraction := math.Modf(unix)
 	return time.Unix(int64(seconds), int64(math.Round(fraction*1e9))).UTC()
 }
+
+// fallbackUnix 是 fallbackTime 的反向。
+func fallbackUnix(t time.Time) float64 { return float64(t.Unix()) + float64(t.Nanosecond())/1e9 }

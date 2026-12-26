@@ -633,6 +633,7 @@ func (s *DatabaseSource) Timeline(ctx context.Context, date string) (DayTimeline
 	timeline := DayTimeline{
 		Date: date, Exists: len(activities) > 0 || len(notes) > 0,
 		Summary: strings.Join(digest, "\n\n"), UserNotes: strings.Join(userNotes, "\n\n"),
+		Time: store.TimeOfActivities(activities),
 	}
 	for _, activity := range activities {
 		timeline.Entries = append(timeline.Entries, TimelineEntry{

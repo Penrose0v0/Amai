@@ -50,6 +50,8 @@ final class AppModel {
     private(set) var hubModelSettings: HubModelSettings? {
         didSet { if let stores = hubModelSettings?.storesImages { hubImagePolicy.update(stores) } }
     }
+    /// 助手现在的访问授权：Hub 授权表的镜像，与 `hubModelSettings` 一起更新（ADR-0026：以 Hub 为准，别的设备上的 App 也可以改）。
+    private(set) var assistantAccess: AssistantAccess?
     /// "保存画面"的开关（以 Hub 为准；Hub 不可达时沿用最近一次已知的值，从未连上过时不保存）。
     @ObservationIgnored let hubImagePolicy: HubImagePolicy
     /// Hub 上已保存的 API Key 的掩码。
@@ -71,14 +73,15 @@ final class AppModel {
     /// 内置助手（对话面板、全局快捷键）。预览模式与初始化失败时为 nil。
     private(set) var assistant: AssistantController?
     /// 当前的助手配置。修改通过 `applyAssistant` 进行。
-    /// 助手模型、云端确认与用户输入的检测开关以 Hub 为准（Hub 设置的镜像；连不上 Hub 时按"没有选模型"），
-    /// 访问授权与快捷键在这台设备的配置里（授权同步到 Hub）。
+    /// 助手模型、云端确认、用户输入的检测开关与访问授权以 Hub 为准（Hub 设置的镜像；连不上 Hub 时按"没有选模型"），
+    /// 快捷键在这台设备的配置里。
     var assistantConfiguration: AssistantConfiguration {
         var merged = configuration.assistant
         let hub = hubModelSettings?.assistant
         merged.agent = hub?.model.map { AssistantModelChoice(source: $0) }
         merged.cloudAcknowledged = hub?.cloudAcknowledged ?? false
         merged.screenUserInput = hub?.screenUserInput ?? AssistantConfiguration.default.screenUserInput
+        if let assistantAccess { merged.memoryAccess = assistantAccess }
         return merged
     }
     /// 新版本提示与 Homebrew 升级。
@@ -109,6 +112,14 @@ final class AppModel {
     /// Hub 每次就绪之后要做一遍的同步（凭据导入、设置镜像、助手授权），失败带退避重试到成功
     ///（docs/host-client-architecture.md §8.8）。一体形态下随监管器的就绪信号；外部启动的 Hub 在启动时开始。
     @ObservationIgnored private var hubReadySync: HubReadySync?
+    /// 设备、配对与到远程 Hub 的连接（设置的「设备」页、配对确认窗口）。
+    let devices: DevicesModel
+    let openAtLogin = OpenAtLogin()
+    /// Hub 在另一台机器上时：监视连接，连上了才同步、补传。
+    @ObservationIgnored private var connectionMonitor: HubConnectionMonitor?
+    @ObservationIgnored private var pairingApproval: PairingApprovalController?
+    /// 正在用的远程 Hub；nil 表示 Hub 就在这台 Mac 上。
+    var remoteHub: RemoteHub? { devices.remote }
     private var pollTask: Task<Void, Never>?
 
     /// 开发用的隔离预览模式（`--memory-preview <目录>`）：只打开主窗口浏览合成数据。
@@ -169,7 +180,8 @@ final class AppModel {
         // Hub 的位置与身份。预览模式不连接、不启动任何进程。不连接：第一次调用时才连。
         let hubSetting = preview == nil ? HubReadPathSetting.load() : nil
         let hubReadPath = hubSetting?.makeReadPath()
-        let hubImagePolicy = HubImagePolicy()
+        let remoteHub = hubSetting?.remote
+        let hubImagePolicy = HubImagePolicy(hub: remoteHub.map { RemoteHub.key($0.address.fingerprint) })
         let managedHub = hubSetting?.connection.launch == .managed
         do {
             if let preview {
@@ -206,7 +218,7 @@ final class AppModel {
             // 采集 → 封装 → 发件箱（只存已封装的内容，`<数据目录>/outbox`）→ 经 IngestService 交给 Hub。
             // Hub 下发墓碑时清掉这台设备上那段时间的原始缓冲。
             let pipeline = try HubIngestPipeline(
-                directory: resolved.root.appendingPathComponent("outbox", isDirectory: true), client: hubReadPath.client,
+                root: resolved.root, remote: remoteHub.map { ($0.address.fingerprint, $0.deviceId) }, client: hubReadPath.client,
                 storesImages: { [hubImagePolicy] in hubImagePolicy.storesImages },
                 purgeDevice: { [perception] start, end in _ = try await perception.erase(from: start, to: end) }
             )
@@ -257,11 +269,16 @@ final class AppModel {
         self.hubReadPath = hubReadPath
         self.hubImagePolicy = hubImagePolicy
         self.hubDataDirectory = hubSetting?.dataDirectory
+        self.devices = DevicesModel(env: .init(
+            client: hubReadPath?.client, remote: remoteHub, managesHub: managedHub && startupError == nil, ingest: hubIngest
+        ))
         self.isPreparingPreview = preview != nil
         // 引导只在服务就绪时出现。
         self.showsOnboarding = preview == nil
             ? startupError == nil && Self.needsOnboarding()
             : CommandLine.arguments.contains("--onboarding-tour")
+
+        if remoteHub != nil { onboarding.steps.removeAll { $0 == .memoryModel || $0 == .assistant } }
 
         if let deferredRecognizer {
             Task { await deferredRecognizer.start() }
@@ -306,8 +323,9 @@ final class AppModel {
                 steps: [
                     .init(name: Self.hubSecretsStep) { [weak self] in try await self?.importKeychainSecretsIntoHub() },
                     .init(name: Self.hubSettingsStep) { [weak self] in try await self?.loadHubSettingsMirror() },
-                    .init(name: Self.hubGrantsStep) { [weak self] in try await self?.pushAssistantGrantsToHub() },
+                    .init(name: Self.hubGrantsStep) { [weak self] in try await self?.initializeAssistantGrants() },
                     .init(name: Self.hubMCPTokensStep) { [weak self] in try await self?.ensureMCPTokens() },
+                    .init(name: Self.hubNetworkStep) { [weak self] in try await self?.devices.applyNetwork() },
                 ],
                 report: { step, attempt, error, retryIn in
                     AmaiLog.logger("app").error(
@@ -316,8 +334,13 @@ final class AppModel {
                 }
             )
             hubReadySync = sync
-            // 外部启动的 Hub 没有就绪信号：现在开始，连不上就重试。
-            if !managedHub { Task { await sync.hubReady() } }
+            if remoteHub != nil {
+                startConnectionMonitor(client: hubReadPath.client)
+            } else if !managedHub {
+                // 外部启动的 Hub 没有就绪信号：现在开始，连不上就重试。
+                Task { await sync.hubReady() }
+            }
+            startDevices(sync: sync)
         }
         startPolling()
         if managedHub, startupError == nil, let paths, let layout = hubSetting?.connection.managedLayout {
@@ -332,6 +355,7 @@ final class AppModel {
 
         // 发布前的隔离验证（只在变体包里生效）。
         VerifyRun.runIfRequested(model: self)
+        VerifyControl.startIfRequested(model: self)
 
         let args = CommandLine.arguments
         if isMemoryPreview, let i = args.firstIndex(of: "--memory-preview-tour"), i + 1 < args.count {
@@ -410,6 +434,8 @@ final class AppModel {
         await coordinator?.stop()
         // 排着的文字写进发件箱，上传停下（没收到结论的记录留在发件箱里，下次启动续传）。
         await hubIngest?.stop()
+        devices.stopPolling()
+        await connectionMonitor?.stop()
         // 最后停 Hub（SIGTERM，等它优雅关闭）：一体形态下退出 App 即停止全部后台处理。
         await hubReadySync?.stop()
         await hubSupervisor?.stop()
@@ -456,10 +482,51 @@ final class AppModel {
             await stopServices()
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/bin/sh")
-            process.arguments = ["-c", "sleep 1; /usr/bin/open \"$0\"", bundlePath]
+            process.arguments = ["-c", "sleep 1; /usr/bin/open \(VerifyRun.relaunchOptions) \"$0\"", bundlePath]
             try? process.run()
             NSApplication.shared.terminate(nil)
         }
+    }
+
+    // MARK: - 设备与远程 Hub（ADR-0026、ADR-0027）
+
+    private func startDevices(sync: HubReadySync) {
+        devices.relaunch = { [weak self] in self?.relaunch() }
+        devices.networkPreferenceChanged = { Task { await sync.rerun(Self.hubNetworkStep) } }
+        pairingApproval = PairingApprovalController(model: devices)
+        devices.startPolling()
+    }
+
+    private func startConnectionMonitor(client: HubClient) {
+        let monitor = HubConnectionMonitor(
+            client: client, clientVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+        ) { [weak self] phase in
+            Task { @MainActor in self?.remotePhaseChanged(phase) }
+        }
+        connectionMonitor = monitor
+        // 睡眠期间连接断了、网络可能也换了：唤醒后马上重看，不等下一次重试。
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: nil) { _ in
+            Task { await monitor.checkNow() }
+        }
+        Task { await monitor.start() }
+    }
+
+    private func remotePhaseChanged(_ phase: HubConnectionPhase) {
+        devices.connection = phase
+        guard let hubReadySync else { return }
+        if case .connected = phase {
+            // 与本机的 Hub 就绪时相同：读设置镜像与授权、补令牌；攒着的记录不等退避，马上补传。
+            lastGenerationScan = .distantPast
+            Task { await hubReadySync.hubReady() }
+            if let hubIngest { Task { await hubIngest.uploader.retryNow() } }
+        } else {
+            Task { await hubReadySync.hubGone() }
+        }
+    }
+
+    /// 重试到远程 Hub 的连接（设置的「设备」页）。
+    func retryConnection() {
+        if let connectionMonitor { Task { await connectionMonitor.checkNow() } }
     }
 
     // MARK: - Hub 进程（一体形态）
@@ -785,13 +852,14 @@ final class AppModel {
 
     // MARK: - Assistant
 
-    /// 保存助手设置：助手模型、云端确认、用户输入的检测开关写到 Hub（界面先显示新的设置，写入失败时恢复原来的并在菜单里提示）；
-    /// 访问授权与快捷键保存在这台设备的配置文件里，授权同步到 Hub。返回错误说明（成功为 nil）。
+    /// 保存助手设置：助手模型、云端确认、用户输入的检测开关与访问授权写到 Hub（界面先显示新的设置，写入失败时恢复原来的
+    /// 并在菜单里提示）；快捷键保存在这台设备的配置文件里。返回错误说明（成功为 nil）。
     func applyAssistant(_ new: AssistantConfiguration) -> String? {
         guard let paths, !isMemoryPreview else { return String(localized: "预览模式不能修改设置") }
-        guard let hubReadPath, let current = hubModelSettings else { return String(localized: "连不上 Amai Hub。") }
+        guard let hubReadPath, let current = hubModelSettings, let currentAccess = assistantAccess else {
+            return String(localized: "连不上 Amai Hub。")
+        }
         var updated = configuration
-        updated.assistant.memoryAccess = new.memoryAccess
         updated.assistant.chatHotKey = new.chatHotKey
         if updated != configuration {
             do {
@@ -817,28 +885,35 @@ final class AppModel {
                 }
             }
         }
+        // 只在用户改动时写：别的设备上的 App 也管理同一份授权，不能用这台设备上记着的值盖掉它。
+        if new.memoryAccess != currentAccess {
+            assistantAccess = new.memoryAccess
+            Task {
+                do {
+                    try await hubReadPath.syncAssistantGrants(new.memoryAccess)
+                    self.hubSettingsError = nil
+                } catch {
+                    self.assistantAccess = currentAccess
+                    self.hubSettingsError = String(localized: "保存配置失败：\(String(describing: error))")
+                }
+            }
+        }
         assistant?.apply(assistantConfiguration)
-        Task { await self.syncAssistantAccess() }
         return nil
     }
 
-    /// 让 Hub 授权表里助手（主体 `assistant`）的授权与设置一致（启动时、保存助手设置之后）。交给 `HubReadySync`：
-    /// 失败退避重试；Hub 不在时等下一次就绪，那时会做。同步失败时授权表保持原样，助手读不到的内容不会因此变多。
-    func syncAssistantAccess() async {
-        guard !isMemoryPreview else { return }
-        await hubReadySync?.rerun(Self.hubGrantsStep)
-    }
-
-    /// 授权整体同步到 Hub 的授权表（一个事务，幂等）。失败时抛出，由 `HubReadySync` 重试。
-    private func pushAssistantGrantsToHub() async throws {
+    /// Hub 上从来没有设定过助手授权时（新安装、从旧版接管），给出这台设备配置里的初始值；然后读回 Hub 上的授权。
+    /// 设定过之后以 Hub 为准，这里不再写。连着别的机器上的 Hub 时只读：初始值由那台机器上的 App 给。失败时抛出，由 `HubReadySync` 重试。
+    private func initializeAssistantGrants() async throws {
         guard let hubReadPath, !isMemoryPreview else { return }
-        try await hubReadPath.syncAssistantGrants(configuration.assistant.memoryAccess)
+        if remoteHub == nil { try await hubReadPath.initializeAssistantGrants(configuration.assistant.memoryAccess) }
+        assistantAccess = try await hubReadPath.assistantAccess()
     }
 
     /// 有授权的 MCP 客户端都有令牌（`HubMCPTokens.ensureTokens`）：从 v0.3.x 接管过来的授权没有令牌。失败时由 `HubReadySync` 重试。
     private func ensureMCPTokens() async throws {
         guard let hubReadPath, !isMemoryPreview, let hubDataDirectory else { return }
-        let tokens = HubMCPTokens(client: hubReadPath.client, hubDataDirectory: hubDataDirectory)
+        let tokens = HubMCPTokens(client: hubReadPath.client, hubDataDirectory: hubDataDirectory, deviceId: remoteHub?.deviceId)
         try await tokens.ensureTokens(forGrants: hubReadPath.grants())
     }
 
@@ -846,6 +921,7 @@ final class AppModel {
     static let hubMCPTokensStep = "mcp-tokens"
     static let hubSettingsStep = "settings-mirror"
     static let hubGrantsStep = "assistant-grants"
+    static let hubNetworkStep = "network-access"
 
     /// 经 Hub 的助手要"带上屏幕"时：在这台设备上截图，并与进程内的助手一样在交出之前检查（识别文字、涂黑凭据与 L4 的行，
     /// 前台是密码管理器时整张不发，`EgressImageScreening`）。不能发时只给一句说明，由 Hub 按固定的文字告诉模型。
@@ -1122,6 +1198,7 @@ final class AppModel {
         guard let hubReadPath else { return }
         var failure: (any Error)?
         do { hubModelSettings = try await hubReadPath.modelSettings() } catch { failure = error }
+        if let access = try? await hubReadPath.assistantAccess() { assistantAccess = access }
         if let secrets = try? await hubReadPath.secrets() {
             hubAPIKeys = secrets.providers
             embeddingKeyMasked = secrets.embedding
@@ -1137,12 +1214,11 @@ final class AppModel {
     /// 在 Hub 上删除。Hub 不可达时删除留在发件箱里待执行，补做完之前不发任何记录。
     /// 升级前的备份与旧数据（`UpgradeRemnants`）是另外保留的副本，不在这里删除，由用户在设置的「高级」里处理。
     @discardableResult
-    private func eraseEverything(from start: Date, to end: Date) async throws -> EraseReport {
+    func eraseEverything(from start: Date, to end: Date) async throws -> EraseReport {
         guard let hubReadPath else { throw CocoaError(.fileWriteNoPermission) }
         if let coordinator { _ = try await coordinator.erase(from: start, to: end) }
         guard let hubIngest else { return try await hubReadPath.eraseRange(from: start, to: end) }
-        await hubIngest.batches.forget()
-        return try await hubIngest.uploader.erase(from: start, to: end) {
+        return try await hubIngest.erase(from: start, to: end) {
             try await hubReadPath.eraseRange(from: start, to: end)
         }
     }
@@ -1227,7 +1303,7 @@ final class AppModel {
     /// 设置窗口"隐私"页的模型。保留期限、画面的保存方式与 MCP 令牌都在 Hub。
     @ObservationIgnored private(set) lazy var privacySettings: PrivacySettingsModel = {
         if let hubReadPath {
-            let tokens = hubDataDirectory.map { HubMCPTokens(client: hubReadPath.client, hubDataDirectory: $0) }
+            let tokens = hubDataDirectory.map { HubMCPTokens(client: hubReadPath.client, hubDataDirectory: $0, deviceId: remoteHub?.deviceId) }
             return PrivacySettingsModel(env: .hub(
                 hubReadPath, memoryEngine: { [weak self] in await self?.hubMemoryEngineKind() }, mcpTokens: tokens
             ))
@@ -1320,6 +1396,9 @@ final class AppModel {
         if let hubSettingsError {
             list.append(AppIssue(id: "host-settings", message: hubSettingsError, action: .openSettings))
         }
+        if let issue = devices.connectionIssue {
+            list.append(AppIssue(id: "remote-hub", message: issue, action: .openDevices))
+        }
         if let hubProcessIssue {
             // 升级数据库中途重新启动只会从头再来：不给这个按钮。
             let upgrading = if case .upgradingDatabase = hubProcessPhase { true } else { false }
@@ -1408,6 +1487,7 @@ struct AppIssue: Identifiable, Equatable {
         case openSettings
         case openModelSettings
         case openStatus
+        case openDevices
         case revealConfig
         case relaunch
         /// 打开发布页面（下载 v0.3.x 完成旧数据的迁移）。
@@ -1419,6 +1499,7 @@ struct AppIssue: Identifiable, Equatable {
             case .openSettings: String(localized: "打开设置…")
             case .openModelSettings: String(localized: "打开模型设置…")
             case .openStatus: String(localized: "查看运行状态…")
+            case .openDevices: String(localized: "打开设备设置…")
             case .revealConfig: String(localized: "显示配置文件")
             case .relaunch: String(localized: "重新启动 Amai")
             case .openDownloads: String(localized: "打开下载页面…")

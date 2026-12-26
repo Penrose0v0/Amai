@@ -137,6 +137,12 @@ message AssistantGrantCeiling {
 message SyncAssistantGrantsRequest {
   // 空表示撤销助手的全部授权。同一范围出现两次时 INVALID_ARGUMENT。
   repeated AssistantGrantCeiling ceilings = 1;
+  // 只在 Hub 上从来没有设定过助手授权时写入（初始值）。授权以 Hub 为准（ADR-0026）：Hub 本机的 App 启动时带这一项给出
+  // 初始值，不覆盖别的设备改过的、或用户已经全部撤销的授权；用户修改授权时不带。
+  bool only_if_unset = 2;
 }
 
-message SyncAssistantGrantsResponse {}
+message SyncAssistantGrantsResponse {
+  // 是否写入了。只有 only_if_unset 的请求会得到 false：已经设定过，授权保持 Hub 上的样子。
+  bool applied = 1;
+}

@@ -927,7 +927,10 @@ type ListFramesRequest struct {
 	FromTime *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=from_time,json=fromTime,proto3" json:"from_time,omitempty"`
 	ToTime   *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=to_time,json=toTime,proto3" json:"to_time,omitempty"`
 	// 至多返回的条数；0 取 24，上限 500。
-	Limit         int32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	Limit int32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	// 给出时只列这条活动的证据所在的那台设备上的那些窗口：同一时间可以有几件事在进行（同一台或另一台设备上）。
+	// 活动不存在、或没有证据指向的窗口时，与不给相同。
+	ActivityId    string `protobuf:"bytes,4,opt,name=activity_id,json=activityId,proto3" json:"activity_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -981,6 +984,13 @@ func (x *ListFramesRequest) GetLimit() int32 {
 		return x.Limit
 	}
 	return 0
+}
+
+func (x *ListFramesRequest) GetActivityId() string {
+	if x != nil {
+		return x.ActivityId
+	}
+	return ""
 }
 
 type ListFramesResponse struct {
@@ -1999,11 +2009,13 @@ const file_amai_v1_observation_proto_rawDesc = "" +
 	"\n" +
 	"\b_z_orderB\b\n" +
 	"\x06_layerB\x13\n" +
-	"\x11_visible_fraction\"\x97\x01\n" +
+	"\x11_visible_fraction\"\xb8\x01\n" +
 	"\x11ListFramesRequest\x127\n" +
 	"\tfrom_time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\bfromTime\x123\n" +
 	"\ato_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x06toTime\x12\x14\n" +
-	"\x05limit\x18\x03 \x01(\x05R\x05limit\"G\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\x12\x1f\n" +
+	"\vactivity_id\x18\x04 \x01(\tR\n" +
+	"activityId\"G\n" +
 	"\x12ListFramesResponse\x121\n" +
 	"\x06frames\x18\x01 \x03(\v2\x19.amai.v1.ObservationFrameR\x06frames\"\xd2\x01\n" +
 	"\x10ObservationFrame\x12\x0e\n" +

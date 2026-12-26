@@ -71,8 +71,9 @@ public struct MemoryManagementEnvironment: Sendable {
     // 不会把"没有提供"表现成"没有数据"。
     /// 按关键词检索全部日期的活动，新的在前。
     public var searchActivities: (@Sendable (_ keywords: String) async throws -> [ActivityRecord])? = nil
-    /// 这段时间里保存了截图的屏幕记录，均匀抽取至多 `limit` 条。
-    public var frames: (@Sendable (_ from: Date, _ to: Date, _ limit: Int) async throws -> [ObservationFrame])? = nil
+    /// 一条活动（标识）在这段时间里保存了截图的屏幕记录，均匀抽取至多 `limit` 条。同一时间可以有几件事在进行，
+    /// 所以按活动取，不只按时间取。
+    public var frames: (@Sendable (_ activity: String, _ from: Date, _ to: Date, _ limit: Int) async throws -> [ObservationFrame])? = nil
     /// 读一条屏幕记录保存的截图（已脱敏）。
     public var image: (@Sendable (_ observationId: String, _ maxHeight: Int) async throws -> ObservationImage?)? = nil
     /// 这段时间里最新一条屏幕记录的时刻；没有时为 nil。用来判断"有屏幕记录、还没整理成活动"。

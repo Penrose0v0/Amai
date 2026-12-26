@@ -1,3 +1,4 @@
+import AmaiHubClient
 import AmaiHubSupervisor
 import AppKit
 import Foundation
@@ -25,6 +26,35 @@ enum VerifyRun {
         isVariantBundle && CommandLine.arguments.contains("--verify-allow-heavy-work")
     }
 
+    /// 变体包重新启动自己时要带上的 `open` 参数。`open` 不传环境：不带上替身主目录的话，隔离实例重新启动之后就会用真实的主目录，
+    /// 也就是正式安装的数据。正式的包永远是空的。
+    static var relaunchOptions: String {
+        guard isVariantBundle else { return "" }
+        return ["CFFIXED_USER_HOME", "AMAI_SUPPORT_DIR"].compactMap { name in
+            ProcessInfo.processInfo.environment[name].map { "--env '\(name)=\($0.replacingOccurrences(of: "'", with: "'\\''"))'" }
+        }.joined(separator: " ")
+    }
+
+    /// 登录时由 macOS 打开的隔离实例没有任何环境变量：不处理的话它会用真实的主目录，也就是正式安装的数据。
+    /// 验证用的包（`com.amai.app.verify…`）因此把替身主目录另记在自己的偏好 `verifyHome` 里：启动时没有带上它，就让系统带上它
+    /// 重新打开一个、自己退出；偏好里也没有时不继续启动。必须在读写任何数据之前调用。
+    /// 不能用 `execv` 换掉自己：进程号不变而系统记的进程版本变了，菜单栏服务会拒绝它（没有图标）。
+    nonisolated static func useVerificationHome() {
+        guard Bundle.main.bundleIdentifier?.hasPrefix("com.amai.app.verify") == true,
+              ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] == nil
+        else { return }
+        guard let home = UserDefaults.standard.string(forKey: "verifyHome"), FileManager.default.fileExists(atPath: home) else {
+            FileHandle.standardError.write(Data("verification build without its own home: not starting\n".utf8))
+            exit(78)
+        }
+        let open = Process()
+        open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        open.arguments = ["-n", "--env", "CFFIXED_USER_HOME=\(home)", Bundle.main.bundlePath, "--args"] + CommandLine.arguments.dropFirst()
+        try? open.run()
+        open.waitUntilExit()
+        exit(open.terminationStatus)
+    }
+
     static func runIfRequested(model: AppModel) {
         let args = CommandLine.arguments
         if isVariantBundle, let i = args.firstIndex(of: "--verify-open-settings"), i + 1 < args.count,
@@ -49,6 +79,7 @@ enum VerifyRun {
         lines.append("bundle=\(Bundle.main.bundleIdentifier ?? "-") version=\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "-")")
         lines.append("startupError=\(model.startupError == nil ? "none" : "present")")
         lines.append("hub=\(describe(model.hubProcessPhase)) legacyData=\(model.needsLegacyMigration)")
+        if model.remoteHub != nil { lines.append("remoteHub=\(describe(model.devices.connection))") }
         lines.append("showsOnboarding=\(model.showsOnboarding) mainWindowReady=\(model.mainWindow != nil)")
         lines.append("capture=\(model.status.map { String(describing: $0.state) } ?? "not started") screenRecordingGranted=\(model.status?.screenRecordingGranted ?? false)")
         if let generation = model.memoryGenerationState {
@@ -66,8 +97,19 @@ enum VerifyRun {
         model.quit()
     }
 
+    static func describe(_ phase: HubConnectionPhase) -> String {
+        switch phase {
+        case .connecting: "connecting"
+        case .connected: "connected"
+        case .unreachable: "unreachable"
+        case .needsPairing: "needsPairing"
+        case .identityChanged: "identityChanged"
+        case .incompatible: "incompatible"
+        }
+    }
+
     /// Hub 进程的状态，只有种类（失败的细节可能带路径）。
-    private static func describe(_ phase: HubSupervisor.Phase) -> String {
+    static func describe(_ phase: HubSupervisor.Phase) -> String {
         switch phase {
         case .idle: "idle"
         case .starting: "starting"

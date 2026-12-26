@@ -195,8 +195,13 @@ struct MemoryModelSections: View {
                 }
             } else {
                 LabeledContent("账号") {
-                    Button(signingIn ? "等待浏览器授权…" : "Continue with ChatGPT") { signInChatGPT() }
-                        .disabled(signingIn)
+                    if let hub = model.remoteHub {
+                        // 授权回调由 Hub 在它所在的机器上接收：只能在那台 Mac 的浏览器里登录。
+                        Text("请在「\(hub.name)」上的 Amai 里登录").foregroundStyle(.secondary)
+                    } else {
+                        Button(signingIn ? "等待浏览器授权…" : "Continue with ChatGPT") { signInChatGPT() }
+                            .disabled(signingIn)
+                    }
                 }
             }
         } header: {

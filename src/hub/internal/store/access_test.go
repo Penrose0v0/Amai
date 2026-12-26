@@ -490,6 +490,25 @@ func TestAssistantAccess_SyncWritesTheSettingIntoTheGrantTable(t *testing.T) {
 	equal(t, "grants after clearing", len(assistantGrants()), 0)
 }
 
+// v0.4.0 及更早的数据库没有"已设定"的标记：授权表里已有助手的授权就算设定过，初始值不覆盖它；设置的版本号不变。
+func TestAssistantAccess_InitialValueKeepsGrantsWrittenBeforeTheMarkerExisted(t *testing.T) {
+	s := openStore(t)
+	grantFully(t, s, domain.Assistant(), domain.ScopeMemory("work"), domain.Shareable, GrantOptions{})
+	before, err := s.Settings(ctxBg)
+	noError(t, err)
+	wider := domain.NewAssistantAccess(map[domain.AccessScope]domain.PrivacyLevel{domain.ScopeMemory("work"): domain.Sensitive})
+	for range 2 {
+		applied, err := s.InitAssistantGrants(ctxBg, wider, at(1))
+		noError(t, err)
+		equal(t, "applied", applied, false)
+	}
+	equal(t, "level kept", count(t, s, "SELECT max_level FROM access_grant WHERE principal = 'assistant'"), int(domain.Shareable))
+	after, err := s.Settings(ctxBg)
+	noError(t, err)
+	equal(t, "version", after.Version, before.Version)
+	equal(t, "marker", after.Settings.AssistantAccessSet, true)
+}
+
 // 助手按下游规则读取：没有授权被拒绝；未分类读不到；上限之上读不到。
 // Swift 的这条测试用的是记忆（派生数据，不在这次移植的范围）；这里用感知数据验证同一条规则。
 func TestAssistantAccess_TheAssistantFollowsDownstreamRules(t *testing.T) {

@@ -566,6 +566,10 @@ public nonisolated struct Amai_V1_ListFramesRequest: Sendable {
   /// 至多返回的条数；0 取 24，上限 500。
   public var limit: Int32 = 0
 
+  /// 给出时只列这条活动的证据所在的那台设备上的那些窗口：同一时间可以有几件事在进行（同一台或另一台设备上）。
+  /// 活动不存在、或没有证据指向的窗口时，与不给相同。
+  public var activityID: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1592,7 +1596,7 @@ nonisolated extension Amai_V1_ObservationDetail: SwiftProtobuf.Message, SwiftPro
 
 nonisolated extension Amai_V1_ListFramesRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ListFramesRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}from_time\0\u{3}to_time\0\u{1}limit\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}from_time\0\u{3}to_time\0\u{1}limit\0\u{3}activity_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1603,6 +1607,7 @@ nonisolated extension Amai_V1_ListFramesRequest: SwiftProtobuf.Message, SwiftPro
       case 1: try { try decoder.decodeSingularMessageField(value: &self._fromTime) }()
       case 2: try { try decoder.decodeSingularMessageField(value: &self._toTime) }()
       case 3: try { try decoder.decodeSingularInt32Field(value: &self.limit) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.activityID) }()
       default: break
       }
     }
@@ -1622,6 +1627,9 @@ nonisolated extension Amai_V1_ListFramesRequest: SwiftProtobuf.Message, SwiftPro
     if self.limit != 0 {
       try visitor.visitSingularInt32Field(value: self.limit, fieldNumber: 3)
     }
+    if !self.activityID.isEmpty {
+      try visitor.visitSingularStringField(value: self.activityID, fieldNumber: 4)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1629,6 +1637,7 @@ nonisolated extension Amai_V1_ListFramesRequest: SwiftProtobuf.Message, SwiftPro
     if lhs._fromTime != rhs._fromTime {return false}
     if lhs._toTime != rhs._toTime {return false}
     if lhs.limit != rhs.limit {return false}
+    if lhs.activityID != rhs.activityID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

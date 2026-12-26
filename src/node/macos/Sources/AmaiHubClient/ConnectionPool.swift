@@ -6,7 +6,7 @@ import Foundation
 /// 不排队；在这里排队比被拒绝后重试便宜。服务端流不经连接池（各自独占一条连接），但同样占 Hub 的并发位置，
 /// 所以一元调用的上限要给流留出余地。
 actor ConnectionPool {
-    let socketPath: String
+    let endpoint: HubEndpoint
     let limit: Int
     private var idle: [HTTPConnection] = []
     private var active = 0
@@ -14,8 +14,8 @@ actor ConnectionPool {
     /// 空闲连接最多留几条。
     private let maxIdle: Int
 
-    init(socketPath: String, limit: Int, maxIdle: Int = 2) {
-        self.socketPath = socketPath
+    init(endpoint: HubEndpoint, limit: Int, maxIdle: Int = 2) {
+        self.endpoint = endpoint
         self.limit = max(1, limit)
         self.maxIdle = maxIdle
     }
@@ -34,7 +34,7 @@ actor ConnectionPool {
         while let connection = idle.popLast() {
             if !connection.isBroken { return (connection, false) }
         }
-        return (HTTPConnection(socketPath: socketPath), true)
+        return (HTTPConnection(endpoint: endpoint), true)
     }
 
     /// 归还位置。连接完好且 Hub 没有要求关闭时放回空闲列表，否则丢弃。

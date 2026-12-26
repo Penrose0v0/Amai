@@ -111,6 +111,15 @@ public struct AmaiInstance: Sendable, Equatable, CustomStringConvertible {
 
     // MARK: 进程间
 
+    /// 允许其他设备连接时，Hub 监听的端口。正式版的与输入地址时省略的端口相同（`RemotePairing.defaultPort`）；
+    /// 开发变体另用一个，两个实例可以同时打开。
+    public var hubNetworkPort: UInt16 {
+        switch variant {
+        case .official: 47800
+        case .dev: 47810
+        }
+    }
+
     /// socket 路径放不进 `sun_path` 时 `/tmp` 下退路目录名的前缀：`/tmp/<前缀>-<uid>-<哈希>/`。
     public var socketFallbackPrefix: String {
         switch variant {

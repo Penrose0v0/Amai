@@ -153,6 +153,11 @@ public struct PrivacySettingsView: View {
                 if let error = model.listError {
                     Text(error).foregroundStyle(.orange)
                 }
+                if let notice = model.listNotice {
+                    Text(notice)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Button("添加授权…") { model.beginAdd() }
             }
         } header: {

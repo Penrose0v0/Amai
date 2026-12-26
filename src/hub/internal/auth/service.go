@@ -132,9 +132,28 @@ type deviceRecord struct {
 	device  Device
 	key     *ecdsa.PublicKey
 	revoked bool
+	// alive 在设备被吊销时结束：正在处理的请求与已经打开的流据此中止（Alive）。
+	alive context.Context
+	end   context.CancelFunc
+}
+
+func newRecord(device Device, key *ecdsa.PublicKey, revoked bool) *deviceRecord {
+	r := &deviceRecord{device: device, key: key}
+	r.alive, r.end = context.WithCancel(context.Background())
+	if revoked {
+		r.revoke()
+	}
+	return r
+}
+
+func (r *deviceRecord) revoke() {
+	r.revoked = true
+	r.end()
 }
 
 type pairingCode struct {
+	// issuer 是签发它的设备：那台设备被吊销时，它签发的配对码一起作废。
+	issuer  string
 	roles   []string
 	expires time.Time
 	created time.Time
@@ -160,14 +179,19 @@ type Service struct {
 
 	tokenTTL, nonceTTL, pairingTTL time.Duration
 
-	// grantMu 让 GrantRoles 逐个进行（读出、合并、写库、更新内存是一体的），不在写库时占着 mu。
-	grantMu sync.Mutex
-	mu      sync.Mutex
-	devices map[string]*deviceRecord
+	// deviceMu 让对设备表的修改（配对、补角色、吊销）逐个进行：写库与更新内存是一体的，而写库时不占着 mu。
+	deviceMu sync.Mutex
+	mu       sync.Mutex
+	devices  map[string]*deviceRecord
 	// pairing、nonces、tokens 的键都是秘密值的 SHA-256：内存里不留明文。
 	pairing map[[32]byte]pairingCode
-	nonces  map[[32]byte]challenge
-	tokens  map[[32]byte]session
+	// requests：在新设备上发起的配对请求（pairing_requests.go），键是请求标识。
+	requests map[string]*pairingRequest
+	// requested 是最近一段时间里收到请求的时刻，denied 是最近被拒绝的公钥：限制弹窗的频率。
+	requested []time.Time
+	denied    map[[32]byte]time.Time
+	nonces    map[[32]byte]challenge
+	tokens    map[[32]byte]session
 	// localToken 是本地引导令牌的 SHA-256；没有启用时为 nil。
 	localToken     []byte
 	localTokenPath string
@@ -178,10 +202,12 @@ func New(ctx context.Context, st DeviceStore, opts Options) (*Service, error) {
 	s := &Service{
 		store: st, now: opts.Now, random: opts.Random,
 		tokenTTL: opts.TokenTTL, nonceTTL: opts.NonceTTL, pairingTTL: opts.PairingTTL,
-		devices: map[string]*deviceRecord{},
-		pairing: map[[32]byte]pairingCode{},
-		nonces:  map[[32]byte]challenge{},
-		tokens:  map[[32]byte]session{},
+		devices:  map[string]*deviceRecord{},
+		pairing:  map[[32]byte]pairingCode{},
+		requests: map[string]*pairingRequest{},
+		denied:   map[[32]byte]time.Time{},
+		nonces:   map[[32]byte]challenge{},
+		tokens:   map[[32]byte]session{},
 	}
 	if s.now == nil {
 		s.now = time.Now
@@ -200,7 +226,7 @@ func New(ctx context.Context, st DeviceStore, opts Options) (*Service, error) {
 	}
 	if opts.DataDir != "" {
 		// 本机设备：同机的 Node 不需要配对。沿用存储层固定的 local 设备（接管来的数据也归在它名下），补全平台。
-		name, _ := os.Hostname()
+		name := machineName()
 		if name == "" {
 			name = store.LocalDeviceID
 		}
@@ -235,10 +261,10 @@ func (s *Service) reload(ctx context.Context) error {
 	}
 	devices := make(map[string]*deviceRecord, len(stored))
 	for _, d := range stored {
-		record := &deviceRecord{
-			device:  Device{ID: d.ID, Name: d.Name, Platform: d.Platform, Roles: slices.Clone(d.Roles), Local: d.ID == store.LocalDeviceID},
-			revoked: d.RevokedAt != nil,
-		}
+		record := newRecord(
+			Device{ID: d.ID, Name: d.Name, Platform: d.Platform, Roles: slices.Clone(d.Roles), Local: d.ID == store.LocalDeviceID},
+			nil, d.RevokedAt != nil,
+		)
 		if len(d.PublicKey) > 0 {
 			// 读不出来的公钥：这台设备无法登录，但不妨碍其他设备。
 			if key, err := parsePublicKey(d.PublicKey); err == nil {
@@ -271,11 +297,26 @@ func (s *Service) Devices() (devices []Device, revoked map[string]bool) {
 	return devices, revoked
 }
 
+// Registered 是存储里登记过的设备（含已吊销的），带配对与最近活跃的时间。
+func (s *Service) Registered(ctx context.Context) ([]store.Device, error) {
+	return s.store.Devices(ctx)
+}
+
+// HubName 是 Hub 所在机器的名称（本机设备登记的名称）；没有启用本机设备时为空。
+func (s *Service) HubName() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if record := s.devices[store.LocalDeviceID]; record != nil {
+		return record.device.Name
+	}
+	return ""
+}
+
 // MARK: 配对
 
 // CreatePairingCode 生成一个一次性配对码：高熵（100 位）、几分钟过期、单次使用。roles 是用它配对的设备将得到的角色。
-// 调用方必须已经确认发起者有权这样做（已认证的 owner，或本机命令行经本地 socket）。
-func (s *Service) CreatePairingCode(roles []string) (code string, expires time.Time, err error) {
+// issuer 是发起的设备（来自认证）；调用方必须已经确认它有权这样做（已认证的 owner，或本机命令行经本地 socket）。
+func (s *Service) CreatePairingCode(issuer string, roles []string) (code string, expires time.Time, err error) {
 	roles, err = normalizeRoles(roles)
 	if err != nil {
 		return "", time.Time{}, err
@@ -291,6 +332,9 @@ func (s *Service) CreatePairingCode(roles []string) (code string, expires time.T
 	expires = now.Add(s.pairingTTL)
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if !s.usableLocked(issuer) {
+		return "", time.Time{}, fmt.Errorf("%w: the issuing device is unknown or revoked", ErrPermissionDenied)
+	}
 	s.sweepLocked(now)
 	// 同时有效的配对码有上限：超出时作废最早的。
 	for len(s.pairing) >= maxPairingCodes {
@@ -303,7 +347,7 @@ func (s *Service) CreatePairingCode(roles []string) (code string, expires time.T
 		}
 		delete(s.pairing, oldest)
 	}
-	s.pairing[pairingKey(code)] = pairingCode{roles: roles, expires: expires, created: now}
+	s.pairing[pairingKey(code)] = pairingCode{issuer: issuer, roles: roles, expires: expires, created: now}
 	return code, expires, nil
 }
 
@@ -334,6 +378,11 @@ func (s *Service) Pair(ctx context.Context, code string, publicKey []byte, name,
 	if !ok || !now.Before(entry.expires) {
 		return Device{}, fmt.Errorf("%w: pairing code is not valid", ErrPermissionDenied)
 	}
+	return s.register(ctx, entry.issuer, entry.roles, publicKey, name, platform)
+}
+
+// register 登记一台配对成功的新设备。issuer 是批准这次配对的设备：它在此刻必须仍然可用。
+func (s *Service) register(ctx context.Context, issuer string, roles []string, publicKey []byte, name, platform string) (Device, error) {
 	parsed, err := parsePublicKey(publicKey)
 	if err != nil {
 		return Device{}, err
@@ -347,7 +396,7 @@ func (s *Service) Pair(ctx context.Context, code string, publicKey []byte, name,
 		ID:       "dev-" + id,
 		Name:     clip(strings.TrimSpace(name), maxDeviceNameBytes),
 		Platform: clip(strings.TrimSpace(platform), maxPlatformBytes),
-		Roles:    entry.roles,
+		Roles:    slices.Clone(roles),
 	}
 	if device.Name == "" {
 		device.Name = device.ID
@@ -355,14 +404,23 @@ func (s *Service) Pair(ctx context.Context, code string, publicKey []byte, name,
 	if device.Platform == "" {
 		device.Platform = "unknown"
 	}
+	s.deviceMu.Lock()
+	defer s.deviceMu.Unlock()
+	// 批准之后签发它的设备可能刚被吊销：登记之前再看一次。
+	s.mu.Lock()
+	usable := s.usableLocked(issuer)
+	s.mu.Unlock()
+	if !usable {
+		return Device{}, fmt.Errorf("%w: pairing code is not valid", ErrPermissionDenied)
+	}
 	if err := s.store.RegisterDevice(ctx, store.Device{
 		ID: device.ID, Name: device.Name, Platform: device.Platform, Roles: device.Roles,
 		KeyFingerprint: hex.EncodeToString(fingerprint[:]), PublicKey: slices.Clone(publicKey),
-	}, now); err != nil {
+	}, s.now()); err != nil {
 		return Device{}, fmt.Errorf("auth: register device: %w", err)
 	}
 	s.mu.Lock()
-	s.devices[device.ID] = &deviceRecord{device: device, key: parsed}
+	s.devices[device.ID] = newRecord(device, parsed, false)
 	s.mu.Unlock()
 	return device, nil
 }
@@ -376,8 +434,8 @@ func (s *Service) GrantRoles(ctx context.Context, deviceID string, roles []strin
 	if err != nil {
 		return nil, err
 	}
-	s.grantMu.Lock()
-	defer s.grantMu.Unlock()
+	s.deviceMu.Lock()
+	defer s.deviceMu.Unlock()
 	s.mu.Lock()
 	record := s.devices[deviceID]
 	if record == nil || record.revoked {
@@ -585,15 +643,49 @@ func callerOf(d Device) Caller {
 	return c
 }
 
-// Revoke 吊销一台设备：它的令牌与挑战立即失效，之后不能再登录。吊销不删除它已上报的数据。
+// usableLocked 报告设备已登记且没有被吊销。调用时持有 mu。
+func (s *Service) usableLocked(deviceID string) bool {
+	record := s.devices[deviceID]
+	return record != nil && !record.revoked
+}
+
+// Alive 返回一个在设备被吊销时结束的 context。传输层把每个请求绑在它上面：认证只在请求开始时做一次，
+// 而流式的方法可以开着很久。设备未知或已经吊销时返回的已经结束，所以在 Authenticate 之后取它没有空档。
+func (s *Service) Alive(deviceID string) context.Context {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if record := s.devices[deviceID]; record != nil {
+		return record.alive
+	}
+	ended, end := context.WithCancel(context.Background())
+	end()
+	return ended
+}
+
+// Revoke 吊销一台设备，立即生效：它的令牌、挑战与它签发的配对码作废，正在处理的请求中止，之后不能再登录。
+// 可以重复执行。吊销不删除它已上报的数据，也不影响其他设备（包括用它签发的配对码早先配对的）。
+// 写不进数据库时返回错误，设备仍然有效：只在内存里吊销会在重启后失效，而调用方以为已经吊销了。
 func (s *Service) Revoke(ctx context.Context, deviceID string) error {
-	if err := s.store.RevokeDevice(ctx, deviceID, s.now()); err != nil {
+	s.deviceMu.Lock()
+	defer s.deviceMu.Unlock()
+	// 不随调用方断开而取消：否则可能已经写进数据库，内存里却还认这台设备。
+	if err := s.store.RevokeDevice(context.WithoutCancel(ctx), deviceID, s.now()); err != nil {
 		return err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if record := s.devices[deviceID]; record != nil {
-		record.revoked = true
+		record.revoke()
+	}
+	for k, v := range s.pairing {
+		if v.issuer == deviceID {
+			delete(s.pairing, k)
+		}
+	}
+	for _, r := range s.requests {
+		if r.state == PairingApproved && r.approver == deviceID {
+			r.close(PairingExpired, s.now())
+		}
 	}
 	for k, v := range s.tokens {
 		if v.deviceID == deviceID {
@@ -608,8 +700,9 @@ func (s *Service) Revoke(ctx context.Context, deviceID string) error {
 	return nil
 }
 
-// sweepLocked 清掉过期的配对码、挑战与令牌。调用时持有 mu。
+// sweepLocked 清掉过期的配对码、配对请求、挑战与令牌。调用时持有 mu。
 func (s *Service) sweepLocked(now time.Time) {
+	s.sweepPairingRequestsLocked(now)
 	for k, v := range s.pairing {
 		if !now.Before(v.expires) {
 			delete(s.pairing, k)

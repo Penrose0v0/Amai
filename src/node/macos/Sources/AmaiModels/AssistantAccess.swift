@@ -3,7 +3,7 @@ import Foundation
 
 /// 内置助手的访问授权（设置 → 助手）：每个范围一个等级上限，没有上限就是禁止访问（2026-12-07 用户决定，取代按分区勾选）。
 ///
-/// 与外部 Agent 是同一套机制：设置保存在 `config.json`，启动与保存时写进授权表（`syncAssistantGrants`），
+/// 与外部 Agent 是同一套机制：设置就是 Hub 授权表里主体 `assistant` 的授权，几台设备上的 App 读写的是同一份（ADR-0026）；
 /// 读取时由存储层按主体 `assistant` 执行——未分类、L3、L4 的内容读不到，上限最高 L2。
 /// 这里只规定助手可以授权的范围与上限，不改变记忆生成引擎的权限。
 public struct AssistantAccess: Sendable, Equatable {

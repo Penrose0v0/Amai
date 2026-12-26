@@ -524,6 +524,9 @@ func callerPrincipal(ctx context.Context) (domain.Principal, bool) {
 }
 
 func (h *Hub) register(mux *http.ServeMux, s *transport.Server, options connect.HandlerOption) error {
+	// 对外 MCP 也挂在 TLS 监听上：配对过的设备上的 Agent 从那里访问，凭据仍然是各自的 MCP 令牌（ADR-0027）。
+	mux.Handle(mcpserver.EndpointPath, h.MCP.NetworkHandler())
+
 	// 查询服务：挂在子 mux 上，Connect 的路径直接转过去（拦截器在 options 里），图像端点先过同样的认证。
 	sub := http.NewServeMux()
 	deps := query.Deps{

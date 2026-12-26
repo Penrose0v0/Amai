@@ -96,7 +96,7 @@ extension MemoryManagementEnvironment {
             query.limit = 100
             return try await hub.searchActivities(query)
         }
-        env.frames = { from, to, limit in try await hub.frames(from: from, to: to, limit: limit) }
+        env.frames = { activity, from, to, limit in try await hub.frames(activity: activity, from: from, to: to, limit: limit) }
         env.image = { id, maxHeight in try await hub.image(observationId: id, maxHeight: maxHeight) }
         env.latestObservation = { from, to in try await hub.latestObservation(from: from, to: to) }
         env.people = .hub(hub)
@@ -117,10 +117,11 @@ extension PrivacySettingsEnvironment {
         var env = PrivacySettingsEnvironment(
             grants: { try await hub.grants() },
             setGrant: { principal, scope, level, sensitiveConfirmed, allowsImages in
-                try await hub.setGrant(principal: principal, scope: scope, level: level, sensitiveConfirmed: sensitiveConfirmed, allowsImages: allowsImages)
+                // 先有令牌再写授权：令牌本身不带任何权限；反过来的话，中途失败会留下没有令牌的授权，别的设备会以为它属于自己。
                 if let mcpTokens, let name = HubMCPTokens.clientName(of: principal) {
                     try await mcpTokens.ensureToken(for: name)
                 }
+                try await hub.setGrant(principal: principal, scope: scope, level: level, sensitiveConfirmed: sensitiveConfirmed, allowsImages: allowsImages)
             },
             removeGrant: { principal, scope in
                 try await hub.removeGrant(principal: principal, scope: scope)
@@ -144,6 +145,12 @@ extension PrivacySettingsEnvironment {
             let retention = try await hub.retention()
             guard retention.storesImages else { return .notStored }
             return retention.hasImageRetentionDays ? .days(Int(retention.imageRetentionDays)) : .forever
+        }
+        if let mcpTokens {
+            env.isOnAnotherDevice = { principal in
+                guard let name = HubMCPTokens.clientName(of: principal) else { return false }
+                return await (try? mcpTokens.isOnAnotherDevice(name)) ?? false
+            }
         }
         // 定时备份是 Hub 才有的功能（v0.3.x 没有）：只在经 Hub 时提供。
         env.scheduledBackup = .init(

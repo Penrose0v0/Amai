@@ -77,7 +77,11 @@ public final class ActivityPageModel {
     public private(set) var day: Date
     public private(set) var phase = Phase.idle
     /// 当天的活动，按开始时间从早到晚。
-    public private(set) var activities: [ActivityRecord] = []
+    public private(set) var activities: [ActivityRecord] = [] {
+        didSet { statistics = DayActivityStatistics(activities) }
+    }
+    /// 当天活动的合计时长，以及哪些活动在同时进行。随 `activities` 更新。
+    private(set) var statistics = DayActivityStatistics()
     /// 当天的日终摘要（`NoteRecord.isDayDigest`）：系统生成，只读。
     public private(set) var digests: [NoteRecord] = []
     /// 当天用户写下的笔记（含从旧 daily 文件导入的手写内容）。
@@ -124,7 +128,7 @@ public final class ActivityPageModel {
     public var isToday: Bool { calendar.isDate(day, inSameDayAs: env.now()) }
     public var canSearch: Bool { env.searchActivities != nil }
     /// 活动的截图：这段时间里有截图的屏幕记录，以及读图。没有提供时界面不显示截图。
-    var frameLoader: (@Sendable (_ from: Date, _ to: Date, _ limit: Int) async throws -> [ObservationFrame])? { env.frames }
+    var frameLoader: (@Sendable (_ activity: String, _ from: Date, _ to: Date, _ limit: Int) async throws -> [ObservationFrame])? { env.frames }
     var imageLoader: ScreenshotLoader? { env.image }
     var displayCalendar: Calendar { calendar }
     var currentTime: Date { env.now() }
@@ -136,6 +140,12 @@ public final class ActivityPageModel {
     public var selectedActivity: ActivityRecord? {
         guard case .activity(let id) = selection else { return nil }
         return activities.first { $0.id == id }
+    }
+
+    /// 与这条活动同时进行的其他活动。
+    func concurrentActivities(with record: ActivityRecord) -> [ActivityRecord] {
+        let ids = statistics.concurrent[record.id] ?? []
+        return ids.compactMap { id in activities.first { $0.id == id } }
     }
 
     public var selectedNote: NoteRecord? {

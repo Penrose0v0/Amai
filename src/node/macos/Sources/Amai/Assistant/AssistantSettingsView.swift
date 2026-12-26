@@ -193,6 +193,15 @@ struct AssistantModelSections: View {
             // 截图检查（隔离预览，`-tour-expand-examples YES`）：示例一开始就展开。
             if model.isMemoryPreview, UserDefaults.standard.bool(forKey: "tour-expand-examples") { showsExamples = true }
         }
+        // 设置在 Hub 上，别的设备也可以改：没有在这里动过的项跟着更新，保存时不会用旧值盖掉它。
+        .onChange(of: model.assistantConfiguration) { old, new in
+            guard loaded else { return }
+            if draft.agent == old.agent { draft.agent = new.agent }
+            if draft.memoryAccess == old.memoryAccess { draft.memoryAccess = new.memoryAccess }
+            if draft.cloudAcknowledged == old.cloudAcknowledged { draft.cloudAcknowledged = new.cloudAcknowledged }
+            if draft.chatHotKey == old.chatHotKey { draft.chatHotKey = new.chatHotKey }
+            if draft.screenUserInput == old.screenUserInput { draft.screenUserInput = new.screenUserInput }
+        }
         .alert("使用云端模型？", isPresented: $confirmCloud) {
             Button("取消", role: .cancel) {}
             Button("确认并应用") { apply(acknowledged: true) }

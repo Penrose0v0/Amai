@@ -104,7 +104,7 @@ v0.2.1 的 Markdown 整理（`MemoryStore`、`MemorySync`、`Consolidator`，ADR
 ### 2.4 App Shell
 
 - **菜单栏**（面向普通用户）：一行运行状态与"记忆整理到 …"（记忆生成没有开启时显示"记忆生成未开启"）；暂停 / 继续记录；打开 Amai（主窗口）；问 Amai；设置；退出。正常运行时只显示状态，出现异常（缺权限、截图连续失败、还没选记忆模型、记忆模型没确认发送范围或不可用、生成记忆连续失败、配置无效、设置没能写到 Hub、连不上 Hub 或接管没有完成）时才列出问题与建议操作，图标同时变为警示。有新版本时图标变蓝，菜单最上方出现「更新到 vX」（见 [release.md](release.md)「应用内更新」）。引导没有完成时，菜单只有"继续设置…"与退出；有未迁移的 v0.2 数据时问题只列这一条说明与"打开下载页面…"（§2.8）。
-- **设置窗口**（原生 ⌘,）：顶部七个标签，均为 grouped Form。
+- **设置窗口**（原生 ⌘,）：顶部八个标签，均为 grouped Form。「设备」页：允许其他设备连接、连接到另一台 Mac 上的 Hub、已配对的设备、换下来的发件箱（[remote-app-plan.md](remote-app-plan.md)）。
   - 通用：记录状态与暂停 / 继续、界面语言与记忆语言（见 memory.md §3.7）、Markdown 导出的位置与上次导出时间。
   - 感知：采集间隔、显示器、原始缓冲的上限，屏幕录制与辅助功能权限，不记录的内容（密码输入、排除的应用）。采集参数与排除名单在配置文件中修改，这里只读展示。
   - 模型：记忆生成的开关与状态；记忆模型（三种来源并列：API Key 或模型服务（Anthropic、OpenAI 兼容接口，包括本机的 Ollama、llama.cpp 等）、ChatGPT 订阅、Claude 订阅，只显示当前来源的配置，不标注倾向性标签）。设置与账户都在 Hub 上。保存会把内容发出这台 Mac 的来源时，如果还没有对这个模型确认过发送范围，确认与保存是同一步；接口地址在本机时不需要确认（ADR-0023）。
@@ -237,8 +237,8 @@ Hub（Go）                                                                     
 
 - **封装（Node）**：采集器把窗口批次（`CaptureBatch`，未脱敏，只在内存里）推给 `AmaiHubIngest.OutboxBatchIngest`，先交给 `AmaiSealing.Sealer` 封装（标题、识别文字、AX 文字逐段凭据脱敏，AX 逐节点与整段两遍；逐块与标题做 L4 规则判定；存储上限与截断），得到不含任何未脱敏内容的 `SealedBatch`（AmaiCore；字段与 `src/proto/amai/v1/ingest.proto` 一一对应，编解码在 `AmaiSealing`）。画面在有界队列里由 `ImageSealing` 封装（放上与窗口对齐的画布 → 按未脱敏的识别原文与密码框永久脱敏 → HEIC 编码，做不成就是 withheld）。未脱敏的内容到此为止。
 - **发件箱与上传（Node）**：已封装的批次与图像写进设备上的发件箱（`outbox/`：`outbox.sqlite` + `blobs/`，只存已封装的内容；有容量上限，超出时裁剪并声明缺口），`OutboxUploader` 先补做待执行的删除，再上传图像（`HEAD` / `PUT /v1/blobs/{sha256}`）与批次（`IngestService.Submit`），按逐条结论与连续确认水位清理。当场没识别的窗口由 `DeferredRecognizer`（`AmaiSealing`，设备侧）在允许做重活时从原始缓冲补做识别，同样先封装（`Sealer.sealRecognition`、`ImageSealing`），再经 `RecognitionCompletionSink`（发件箱的实现是 `OutboxRecognitionSink`）作为记录上传；等待事后识别的任务也在发件箱里。只在采集设备上有意义的两项（原始缓冲的位置、事后识别的裁剪范围）留在设备上，不进入契约。
-- **摄入（Hub，`internal/ingest`）**：复检（L4 规则版本、脱敏版本）、墓碑、幂等、按内容去重、一个事务；批次没有声明 L4 规则版本时全部按 L4 保存；离线期间的数据补传后照常参与记忆生成，已删除的数据不因重传而重新出现（ADR-0021）。
-- **主数据库（Hub，`internal/store`）**：`store/amai.sqlite`，不可重建，版本化迁移：基线是 v0.3 的 Swift schema（`v7-p6-recheck-l0`，分类标准 p6 的数据迁移，见 ADR-0018；`0001_baseline_v7_grdb.sql`），Hub 追加 `0002`–`0006`（设备与同步、设备密钥与内容引用、MCP 令牌、变更与设置、同一信息的等级），记在 `host_migration` 表。
+- **摄入（Hub，`internal/ingest`）**：复检（L4 规则版本、脱敏版本）、墓碑、幂等、按内容去重、一个事务；批次没有声明 L4 规则版本时全部按 L4 保存；离线期间的数据补传后照常参与记忆生成，已删除的数据不因重传而重新出现（ADR-0021）。删除有两个入口：用户删除一个时间段是 `ObservationService.EraseRange`（全部设备，只给 owner）；设备删除自己上报的是 `IngestService.EraseDeviceRange`（sensor 即可，墓碑只对它生效，ADR-0025）。
+- **主数据库（Hub，`internal/store`）**：`store/amai.sqlite`，不可重建，版本化迁移：基线是 v0.3 的 Swift schema（`v7-p6-recheck-l0`，分类标准 p6 的数据迁移，见 ADR-0018；`0001_baseline_v7_grdb.sql`），Hub 追加 `0002`–`0007`（设备与同步、设备密钥与内容引用、MCP 令牌、变更与设置、同一信息的等级、墓碑的设备范围），记在 `host_migration` 表。
   - 感知数据：`capture`、`observation`（显示器、窗口或应用级的面）、`context`、内容块 `block`（文字识别的行与 AX 节点，按"上下文 + 文字 + 位置"去重）。文本默认永久保留，可在「隐私」里改成只保留一段时间。
   - 派生数据：活动 `activity`、长期记忆 `memory`（含历史版本）、笔记 `note`、人物（`person` 等）、来源关联 `link`、Agent 运行与写入审计；记忆迁移的台账（文件版式、对应关系、导出哈希）。
   - 图像：单张 HEIC（`blob` + `store/blobs/`，`internal/blob`），只接受 Node 封装好的、经过永久脱敏的图像；读取时按访问主体动态遮挡（`GET /v1/observations/{id}/image`）；默认保留 30 天（Hub 设置 `imageRetentionDays`），到期清理、用户删除、孤儿清扫都是 Hub 的后台任务。
@@ -250,7 +250,7 @@ Hub（Go）                                                                     
 - **按需隐私分类（Hub，`internal/privacy`）**：摄入不做 LLM 分类。记忆生成每次运行对实际读到的感知数据分类；对外 MCP 命中未分类内容时先分类再交付（[mcp.md](mcp.md)）。超过 300 个字符的条目分段定级、取最高，缺一段就保持未分类（`segments.go`，ADR-0024）。分类用记忆模型，会发出本机的模型只在它有引擎授权时调用；记忆模型是本机地址上的外部模型服务时同样可用（主体 `onDevice`，不需要授权）；未配置时没有分类器，读到的内容保持未分类。
 - **外发闸门**：凭据替换 + 数据段逐行 L4 检测，失败即不发。Hub 的 `llm.NewGatedModel` 接在助手与记忆生成的原生循环（API Key、外部模型服务、ChatGPT 订阅）上，模型不发出本机时请求原样通过；Node 的 `AmaiCore.EgressGate` 与 `EgressImageScreening` 在屏幕上下文与截图离开设备之前执行（§2.6）。Claude 订阅经内部 MCP 入口读取，由存储层按访问主体过滤 L4。
 - **`internal/toolloop`**：Agent 运行时（预算、参数校验、工具串行、访问主体、写入审计、原生循环、脚本化执行器）。**`internal/claudecode`**：Claude Code 作为执行器时的内部 MCP 入口（回环 HTTP + 一次性令牌，没有转接进程），以及把 `claude -p` 当作单次对话模型（助手、隐私分类）。
-- **`internal/memorygen`**：见 §2.3。工具目录包括感知数据的概览与检索（`internal/overview`）、活动与记忆的读写、`classify_content` 与人物工具。
+- **`internal/memorygen`**：见 §2.3。工具目录包括感知数据的概览与检索（`internal/overview`；有几台设备的数据时每台各有自己的时间线与统计，合计按时间的并集，ADR-0028）、活动与记忆的读写、`classify_content` 与人物工具。
 - **人物（ADR-0016，2026-12-06）**：`internal/store` 里人物是一级对象（`person` 等七张表，Swift 时代的迁移 `v6-people` 只新增表）：稳定标识、别名、属性，与任何分区的记忆多对多关联；不按名字去重，合并只有用户能做并且可以撤销，档案归在社交分区的授权下并有自己的等级。记忆生成有人物工具（`search_person`、`get_person`、`create_person`、`update_person`、`link_person_memory`、`unlink_person_memory`、`merge_person`）与由用户发起的"识别人物"运行（`memorygen.ModePeople`，工具只有读记忆、读证据与读写人物）。对外 MCP 与内置助手不暴露人物。
 - **对外 MCP**（Hub，`internal/mcpserver`）：六个只读工具，权限按客户端的授权记录判断（每个客户端一个令牌，主体 `external:mcp:<名称>`）；返回只说明客户端自己的授权，不说明有没有内容被略去，内容块的标识不透明（ADR-0024）；`search_memory` 与助手共用混合检索，每个访问主体一个索引文件 `index/recall/<主体标识的散列>.sqlite`。外部 Agent 启动的 `amai-mcp`（Node 的包里）只把 stdio 转发给 Hub（§11.1，[mcp.md](mcp.md)）。
 - **界面**：主窗口的活动、记忆、屏幕记录三个页面（§2.4「主窗口」）与隐私设置页，经 `AmaiHubReadPath` 读写 Hub。
@@ -428,6 +428,7 @@ macOS Node 是一个 Swift Package，依赖方向在包层面强制（`src/node/
 | `AmaiUpgrade` | 列出与删除升级留下的旧数据与备份（`UpgradeRemnants`） | Core、Models | 是 |
 | `Amai` | 菜单栏应用（装配根 `AppModel`、设置、引导、助手面板） | 以上全部 | — |
 | `AmaiMCP` / `AmaiMCPServer` | `amai-mcp`：把 stdio 转发给 Hub 的对外 MCP（§11.1） | Core、HubClient | 否（独立可执行文件，随 App 打包） |
+| `AmaiNodeProbe` | `amai-node-probe`：没有界面、只产生合成数据的 Node 测试实例，验证远程 Hub（E23） | Core、Sealing、HubClient、HubIngest、Protocol | 否，仅开发工具 |
 | `AmaiBenchmark` / `AmaiBenchmarkCLI` | 统一 Benchmark 与 `amai-bench`（§2.6） | Core、Perception、Sealing、Models、Protocol、HubClient | 否，仅开发工具 |
 | `AmaiImageTesting` | 测试之间共用的图像比较 | Core | 否，只给测试 target |
 
@@ -477,16 +478,19 @@ Amai.app（Swift Node）── 子进程监管（AmaiHubSupervisor）──▶ a
 - **位置**（`ManagedHubLayout`）：Hub 的数据目录就是 `~/Library/Application Support/Amai/store`；socket 在数据目录里，路径超过 `sun_path` 时改放 `/tmp/amai-<uid>-<哈希>/`；
   Hub 的日志 `logs/host.log`；启动配置与运行信息在 `host-run/`。数据目录的其余内容见 §4。发件箱在 `~/Library/Application Support/Amai/outbox/`。
 - **环境变量**：App 经 `AMAI_HUB_*` 告诉 Hub 凭据的存放方式与钥匙串前缀；App 与 `amai-mcp` 读 Hub 位置的变量是 `AMAI_HUB_DATA_DIR`、`AMAI_HUB_SOCKET`、`AMAI_HUB_AUTH`、`AMAI_HUB_LAUNCH`（改名之前的 `AMAI_HOST_*` 照样接受，新名优先）。
-- 独立形态（家用主机上单独运行 Hub、其他设备经 TLS 连接）的代码路径存在（`listen`、配对、设备密钥），**没有作为产品形态验证**（host-client-architecture 的阶段 6）。
+- 独立形态（家用主机上单独运行 Hub、其他设备经 TLS 连接）的代码路径存在（`listen`、配对、设备密钥；Node 一侧是 `HubEndpoint.remote`，TLS 1.3 并固定 Hub 的证书指纹），
+  用合成数据在一台与两台机器上验证过两个 Node 进程的上传、断线、补传、各自的删除与吊销（[E23](../eval/experiments/E23-remote-node/README.md)）。正式的 App 可以连接另一台 Mac 上由 App 监管的 Hub（设置的「设备」页；做法与限制见 [remote-app-plan.md](remote-app-plan.md)，双机验收见 [E24](../eval/experiments/E24-remote-app/README.md)）；
+  没有界面、单独常驻的 Hub 还不是产品形态。记忆生成不区分设备。
+- **授权**（ADR-0026）：Hub 是账户与授权中心，Node 只代表用户发起管理请求；设备与 Agent 各自授权、各自吊销，没有连带与继承。App 默认同时有 `sensor` 与 `owner`，不区分本机与远程。
 
 ### 11.2 Hub 的包划分（`src/hub`，Go 模块）
 
 | 包 | 职责 |
 |---|---|
-| `cmd/amai-hub` | 命令：`serve`、`pair`、`doctor`、`settings`、`mcp-token`、`mcp`、`backup`、`restore`、`adoption`、`version`；启动配置 |
+| `cmd/amai-hub` | 命令：`serve`、`pair`、`devices`（列出与吊销设备）、`doctor`、`settings`、`mcp-token`、`mcp`、`backup`、`restore`、`adoption`、`version`；启动配置 |
 | `internal/app` | 装配、启动顺序、后台任务清单、管理端点、记忆生成的接线、检索索引与向量服务的接线、按需模式 |
-| `internal/transport`、`internal/auth` | Unix socket 与 TLS 1.3 监听、拦截器、图像上传端点；Hub 身份、设备配对、P-256 挑战登录、短期令牌、同机对端校验 |
-| `internal/ingest` | `IngestService`：复检（L4 规则版本、脱敏版本）、幂等、墓碑、连续确认水位、缺口（ADR-0021） |
+| `internal/transport`、`internal/auth` | Unix socket 与 TLS 1.3 监听、拦截器、图像上传端点；Hub 身份、设备配对、P-256 挑战登录、短期令牌、吊销（令牌、登录、未用的配对码与正在处理的请求一起失效）、同机对端校验 |
+| `internal/ingest` | `IngestService`：复检（L4 规则版本、脱敏版本）、幂等、墓碑、连续确认水位、缺口（ADR-0021）、设备删除自己的一段时间（ADR-0025） |
 | `internal/store`、`internal/blob` | 唯一可以导入 SQLite 驱动的包；全部表、访问过滤、等级继承、生命周期、人物、全文检索、墓碑日志、设备与流、设置；图像目录、解码与按主体遮挡 |
 | `internal/domain`、`internal/textrules` | 隐私等级、访问主体与范围、错误类别、服务地址的本机判定（`IsOnDeviceURL`）；与 Node 必须一致的确定性规则（凭据、L4、分词），由 `src/proto/conformance` 的向量保证 |
 | `internal/overview`、`internal/memorygen`、`internal/toolloop`、`internal/claudecode` | 感知概览；记忆生成的工具、提示词、写入校验、计划与调度；Agent 运行时；Claude Code 的执行器、单次对话模型与内部 MCP 入口（回环 HTTP + 一次性令牌） |

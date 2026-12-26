@@ -33,7 +33,8 @@ type Policy struct {
 	MaxActivitySummaryLength int
 	// 活动的时间范围可以早于本次运行的开始多久。
 	ActivityLookback time.Duration
-	// 新活动与某条已有活动的重叠时长，占两者中较短一方的比例达到这个值时拒绝。
+	// 新活动与某条已有活动的重叠时长，占两者中较短一方的比例达到这个值时，要对照两者是不是同一件事
+	//（见 Writer.checkActivityDuplicate）。重叠本身不是拒绝的理由。
 	ActivityOverlapFraction float64
 	// 照抄判定：文字里"与证据原文逐字相同、连续不少于 VerbatimRunLength 个字符"的部分占全文的比例达到 VerbatimFraction 时拒绝。
 	// 文字短于 VerbatimMinimumLength 时不检查。

@@ -11,7 +11,7 @@ import (
 // 对外 MCP 的客户端令牌：签发、查找、列出、吊销；数据库里只有哈希。
 func TestMCPTokens_IssueLookupRevoke(t *testing.T) {
 	s := openStore(t)
-	token, record, err := s.IssueMCPToken(ctxBg, "claude-desktop", at(0))
+	token, record, err := s.IssueMCPToken(ctxBg, "claude-desktop", "", at(0))
 	noError(t, err)
 	if !strings.HasPrefix(token, mcpTokenPrefix) || len(token) < 40 {
 		t.Fatalf("unexpected token shape (length %d)", len(token))
@@ -39,9 +39,9 @@ func TestMCPTokens_IssueLookupRevoke(t *testing.T) {
 	}
 
 	// 同一个客户端的第二个令牌；另一个客户端。
-	second, _, err := s.IssueMCPToken(ctxBg, "claude-desktop", at(10))
+	second, _, err := s.IssueMCPToken(ctxBg, "claude-desktop", "", at(10))
 	noError(t, err)
-	other, _, err := s.IssueMCPToken(ctxBg, "atd", at(20))
+	other, _, err := s.IssueMCPToken(ctxBg, "atd", "", at(20))
 	noError(t, err)
 	if second == token || bytes.Equal(mcpTokenHash(second), mcpTokenHash(token)) {
 		t.Fatal("two issues returned the same token")
@@ -95,7 +95,7 @@ func TestMCPTokens_ClientNames(t *testing.T) {
 		if ValidMCPClientName(bad) {
 			t.Fatalf("%q accepted", bad)
 		}
-		_, _, err := s.IssueMCPToken(ctxBg, bad, at(0))
+		_, _, err := s.IssueMCPToken(ctxBg, bad, "", at(0))
 		expectError(t, err, domain.ErrInvalidWrite)
 	}
 	equal(t, "nothing issued", count(t, s, "SELECT COUNT(*) FROM mcp_token"), 0)
@@ -105,11 +105,34 @@ func TestMCPTokens_ClientNames(t *testing.T) {
 func TestMCPTokens_SurviveReopen(t *testing.T) {
 	dir := t.TempDir()
 	s := openStoreAt(t, dir)
-	token, _, err := s.IssueMCPToken(ctxBg, "atd", at(0))
+	token, _, err := s.IssueMCPToken(ctxBg, "atd", "", at(0))
 	noError(t, err)
 	noError(t, s.Close())
 	reopened := openStoreAt(t, dir)
 	client, ok, err := reopened.MCPTokenClient(ctxBg, token)
 	noError(t, err)
 	equal(t, "after reopen", ok && client == "atd", true)
+}
+
+// 令牌记在签发给的设备名下；同一个客户端在两台设备上各有一份，吊销一份不影响另一份。
+func TestMCPTokens_RecordTheDeviceTheyWereIssuedTo(t *testing.T) {
+	s := openStore(t)
+	here, local, err := s.IssueMCPToken(ctxBg, "claude-code", "", at(0))
+	noError(t, err)
+	_, remote, err := s.IssueMCPToken(ctxBg, "claude-code", "laptop", at(1))
+	noError(t, err)
+	tokens, err := s.MCPTokens(ctxBg)
+	noError(t, err)
+	equal(t, "tokens", len(tokens), 2)
+	equal(t, "local device", tokens[0].DeviceID, "")
+	equal(t, "remote device", tokens[1].DeviceID, "laptop")
+	equal(t, "fingerprint", tokens[0].Fingerprint, local.Fingerprint)
+	equal(t, "fingerprint from the token", tokens[0].Fingerprint, mcpTokenFingerprint(mcpTokenHash(here)))
+	equal(t, "fingerprint length", len(tokens[0].Fingerprint), 16)
+
+	_, err = s.RevokeMCPToken(ctxBg, remote.ID, at(2))
+	noError(t, err)
+	_, ok, err := s.MCPTokenClient(ctxBg, here)
+	noError(t, err)
+	equal(t, "the other device's token", ok, true)
 }

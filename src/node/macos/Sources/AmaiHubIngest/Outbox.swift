@@ -271,6 +271,10 @@ public final class Outbox: Sendable {
                 );
                 """)
         }
+        // 从换下来的发件箱并进来的记录（`adopt`）：原来的流与序号。中途被杀后重来时据此不重复写入。
+        migrator.registerMigration("v2-adopted") { db in
+            try db.execute(sql: "CREATE TABLE adopted (stream_id TEXT NOT NULL, seq INTEGER NOT NULL, PRIMARY KEY (stream_id, seq)) WITHOUT ROWID")
+        }
         return migrator
     }
 
@@ -499,6 +503,85 @@ public final class Outbox: Sendable {
         try Bool.fetchOne(
             db, sql: "SELECT EXISTS(SELECT 1 FROM erased_range WHERE start_time <= ? AND end_time >= ?)", arguments: [time, time]
         ) ?? false
+    }
+
+    // MARK: - 换下来的发件箱（重新配对之后，见 `SetAsideOutboxes`）
+
+    /// 把 `source` 里的一条记录并进来：换成这个流的新序号，图像与还在等的事后识别一起带过来。一个事务；重复调用不重复写入。
+    /// 落在这里删除过的时间段里的不写。调用方随后在 `source` 里结束这一条。
+    func adopt(_ record: Record, from source: Outbox) throws {
+        guard record.kind != .gap else { return }
+        blobFiles.lock()
+        defer { blobFiles.unlock() }
+        var blobs: [(String, String, Int64)] = []
+        for blob in record.blobs {
+            guard let data = source.blobData(blob.sha256) else { throw CocoaError(.fileReadNoSuchFile) }
+            try writeBlobFile(blob.sha256, data)
+            blobs.append((blob.sha256, blob.contentType, blob.bytes))
+        }
+        let waiting = record.kind == .batch ? try source.deferredRows(batchId: record.itemId ?? "") : []
+        let written = try queue.write { db -> Bool in
+            let known = try Bool.fetchOne(
+                db, sql: "SELECT EXISTS(SELECT 1 FROM adopted WHERE stream_id = ? AND seq = ?)", arguments: [source.streamId, record.seq]
+            ) ?? false
+            if known { return true }
+            let time = record.wallTime?.timeIntervalSince1970
+            if let time, try Self.isErased(time, db) { return false }
+            try Self.insertRecord(db, kind: record.kind, itemId: record.itemId, wallTime: time, body: record.body, blobs: blobs)
+            for row in waiting {
+                let columns = Array(row.columnNames)
+                try db.execute(
+                    sql: "INSERT OR IGNORE INTO deferred (\(columns.joined(separator: ", "))) VALUES (\(columns.map { _ in "?" }.joined(separator: ", ")))",
+                    arguments: StatementArguments(Array(row.databaseValues))
+                )
+            }
+            try db.execute(sql: "INSERT INTO adopted (stream_id, seq) VALUES (?, ?)", arguments: [source.streamId, record.seq])
+            try beforeCommit?()
+            return true
+        }
+        if !written { try? sweepOrphanFiles() }
+    }
+
+    /// `source` 已经并完、不会再来：不必再记它的序号。
+    func forgetAdopted(from streamId: String) throws {
+        try queue.write { db in try db.execute(sql: "DELETE FROM adopted WHERE stream_id = ?", arguments: [streamId]) }
+    }
+
+    func deferredRows(batchId: String) throws -> [Row] {
+        try queue.read { db in try Row.fetchAll(db, sql: "SELECT * FROM deferred WHERE batch_id = ? ORDER BY wall_time, observation_id", arguments: [batchId]) }
+    }
+
+    /// 还没送到的批次与补写：条数、字节与时间范围。
+    func pending() throws -> (records: Int, bytes: Int64, start: Date?, end: Date?) {
+        try queue.read { db in
+            let row = try Row.fetchOne(db, sql: "SELECT COUNT(*) AS n, MIN(wall_time) AS a, MAX(wall_time) AS b FROM record WHERE kind != 'gap'")!
+            return (
+                row["n"], try Self.size(db).bytes, (row["a"] as Double?).map(Date.init(timeIntervalSince1970:)),
+                (row["b"] as Double?).map(Date.init(timeIntervalSince1970:))
+            )
+        }
+    }
+
+    /// 只清这个发件箱里的一个时间段，不安排在 Hub 上的删除：这个发件箱现在不上传，Hub 上的删除由正在用的那个发件箱执行。
+    func purgeWithoutHub(from start: Date, to end: Date) throws {
+        blobFiles.lock()
+        defer { blobFiles.unlock() }
+        let released = try queue.write { db -> [String] in
+            try db.execute(
+                sql: "INSERT INTO erased_range (start_time, end_time, host_erased, created_at) VALUES (?, ?, 1, ?)",
+                arguments: [start.timeIntervalSince1970, end.timeIntervalSince1970, now().timeIntervalSince1970]
+            )
+            return try purge(start: start, end: end, db)
+        }
+        removeBlobFiles(released)
+        Self.removeSetAside(next: directory, olderThan: nil, now: now())
+    }
+
+    /// 按上限（主要是保留期限）裁剪一次：没有新的追加时也会过期。
+    func trim() throws {
+        blobFiles.lock()
+        defer { blobFiles.unlock() }
+        removeBlobFiles(try queue.write { db in try enforceLimits(db) })
     }
 
     // MARK: - 上限

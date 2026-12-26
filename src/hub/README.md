@@ -23,6 +23,8 @@ amai-hub serve --memory-generation=off   # 本次进程不运行记忆生成（�
 amai-hub serve --exit-when-idle 10m      # 按需启动：没有连接、持续 10 分钟后自行退出（host.json 里 on_demand）
 amai-hub mcp --token-file t --start-hub --hub-socket … [--app-lock …] [--swift-root …]   # App 不在时按需起只读的 Hub
 amai-hub pair         # 让运行中的 Hub 生成配对码，打印地址、Hub 证书指纹与配对码
+amai-hub mcp --url https://<地址>:<端口>/mcp --fingerprint <指纹> --token-file token.txt   # 另一台机器上的 Hub 的 MCP（ADR-0027）
+amai-hub devices list | revoke <标识>   # 登记过的设备；吊销立即生效（令牌、登录、开着的流），已上报的数据保留
 amai-hub doctor       # 不含内容的诊断状态：完整性、水位与积压、缺口、墓碑确认、后台任务、备份、MCP、助手
 amai-hub settings --mcp on --export-dir /abs/path --backup on   # 契约里还没有的 Hub 设置与定时备份的开关（经运行中的 Hub）
 amai-hub mcp-token issue --client claude-desktop --out token.txt   # 对外 MCP 的令牌（list / revoke <标识>）
@@ -38,7 +40,8 @@ amai-hub version
   凭据 `secrets`（keyring | file）与 `keyring_prefix`、对外 MCP `mcp_listen`、备份 `backup_dir` / `backup_keep` / `backup_interval_hours` / `backup_after_erase` 也在这里。
   已移除的内置推理服务的 `inference` / `inference_token_file`（与环境变量 `AMAI_HUB_INFERENCE`、`AMAI_HUB_INFERENCE_TOKEN_FILE`）仍然认得：读到时忽略，
   启动时记一条警告（旧的配置不报错）。模型都是外部服务，由 Hub 按设置直接调用（见下面的"模型"）。
-- 其他设备要连接时设置 `listen`（TLS 1.3，自签证书，Node 按指纹固定）。同机的 Node 经 Unix socket 与数据目录里的本地令牌连接，不需要配对。
+- 其他设备要连接时设置 `listen`（TLS 1.3，自签证书，Node 按指纹固定），或在运行中用 `PUT /v1/admin/network {"listen": "<地址>:<端口>"}` 打开、改换与关闭（空字符串；
+  只接受本机 socket 上的 owner；地址打不开是 409，不影响正在用的本机 socket；不保存，重启后回到启动配置）。App 用的是后一种。同机的 Node 经 Unix socket 与数据目录里的本地令牌连接，不需要配对。
 - 数据目录里是 v0.3.x（Swift 应用）的数据库时拒绝启动，除非带 `--adopt-swift-database`：它走与 `adoption run` 相同的完整流程（`internal/adopt`，
   docs/host-client-architecture.md §8.8）。有一次没有完成的接管时 serve 以退出码 2 拒绝启动。只有 v0.2.x 的旧数据（Markdown 记忆、旧的抽取结果）而没有数据库，
   或 Swift 的库还没有"数据库是记忆的真相"的标记而有旧数据时，`adoption run` 以**退出码 4** 拒绝（`adopt.ErrLegacyData`），不建库、不动旧数据：要先用 v0.3.x 完成迁移。
@@ -102,7 +105,7 @@ amai-hub version
   `serve` 与 `adoption` 以**退出码 3** 拒绝，什么都不打开。按需启动的 Hub（`mcp --start-hub` 起的 `serve --memory-generation=off
   --exit-when-idle`）不运行记忆生成；App 的监管者启动时让它退出、等锁放开后才起自己的（docs/host-client-architecture.md §8.8）。
 - 摄入的 Node 一侧在 Swift 的 `AmaiHubIngest`：持久化的发件箱、`HEAD` / `PUT /v1/blobs` 之后 `Submit`、逐条结论、连续确认、
-  缺口声明（原因除 `capacity` / `retention` / `failure` 之外还有 `erased`：用户删除或墓碑命中的发件箱记录）、墓碑的清除与确认。
+  待执行的删除（`EraseRange` 或只删这台设备的 `EraseDeviceRange`，ADR-0025）、缺口声明（原因除 `capacity` / `retention` / `failure` 之外还有 `erased`：用户删除或墓碑命中的发件箱记录）、墓碑的清除与确认。
   `HEAD /v1/blobs` 只看暂存：图像被批次引用之后就不在暂存里了。同一批里几个面引用同一个文件时，暂存留到最后一个引用才用掉
   （`store.AttachImageKeepingUpload`），一次上传一轮附完。
   起真实 Hub 的故障与对照测试在 `src/node/macos/Tests/AmaiHubIngestTests`。

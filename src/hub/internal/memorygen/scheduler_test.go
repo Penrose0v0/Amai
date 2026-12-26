@@ -79,7 +79,7 @@ func TestScheduler_aRunThatEndsWithoutDoingTheTaskDoesNotAdvanceTheCursor(t *tes
 	var runs atomic.Int64
 	sgExpectTick(t, runOnce(database, sgFinishing(t, &runs)), sgAgentRun("completed", true))
 
-	// 6. 写入因为"这条不该写"被拒绝（与已有的活动重叠），然后结束：也算完成。
+	// 6. 写入因为"这条不该写"被拒绝（与已有的活动是同一件事），然后结束：也算完成。
 	database = sgSeeded(t, clock)
 	tick = runOnce(database, sgActions(toolloop.Calls(overview), toolloop.Calls(write("o:obs-5")), toolloop.Calls(write("o:obs-5")), toolloop.FinishWith("已有记录覆盖了这段时间。")))
 	sgExpectTick(t, tick, sgAgentRun("completed", true))
@@ -87,7 +87,7 @@ func TestScheduler_aRunThatEndsWithoutDoingTheTaskDoesNotAdvanceTheCursor(t *tes
 	if err != nil || len(audit) == 0 {
 		t.Fatalf("audit: %v", err)
 	}
-	if last := audit[len(audit)-1]; last.Accepted || wtDeref(last.RejectReason) != "overlaps_existing" {
+	if last := audit[len(audit)-1]; last.Accepted || wtDeref(last.RejectReason) != "duplicate_activity" {
 		t.Fatalf("last write = %+v", last)
 	}
 }

@@ -123,5 +123,5 @@ func (o Outcome) StatusLabel() string {
 // AdvancesCursor：只有做完了才可以把对应的游标推进到 Run.End。
 //
 // 其他情况（超限、超时、取消、失败、没做完）下游标不动，下次会得到同一段时间。这次已经写入的活动与记忆**保留**——
-// 重跑时与已有活动大段重叠的新活动被拒绝，文字相同的记忆并入已有的那条，近似相同的被拒绝。
+// 重跑时与已有活动是同一件事的新活动被拒绝，文字相同的记忆并入已有的那条，近似相同的被拒绝。
 func (o Outcome) AdvancesCursor() bool { return o.IsComplete() }

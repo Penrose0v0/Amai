@@ -12,6 +12,8 @@ Hub 用 connect-go 提供服务：同一个 handler 同时支持 Connect、gRPC�
   向量由 Swift 的 `AmaiCore` 生成（生成器在 `eval/experiments/E18-host-client-phase0/`），Go 的 `internal/textrules` 逐条校验，Swift 的 `AmaiSealingTests`
   也读 `redaction.jsonl`；来源与已知差异见 `src/hub/testdata/spec/README.md`。
 
+- `conformance/pairing/proofs.json`：配对证明的向量（ADR-0027），由 Python 标准库独立算出，Go 的 `internal/auth` 与 Swift 的 `AmaiHubClientTests` 逐项核对。
+
 - 测试控制服务（`testcontrol.proto`）：`buf generate --template src/proto/buf.gen.testcontrol.yaml`（同样在仓库根目录），Go 代码生成到 `src/hub/internal/testcontrol/gen`
   （go_package 在模板里改写），只被带构建标签 `amai_testcontrol` 的代码导入；`src/proto/buf.gen.yaml` 不生成它。
 - Swift：`./scripts/generate-swift-protos.sh`。正式契约生成到 target `AmaiProtocol`（`src/node/macos/Sources/AmaiProtocol/Generated`），测试控制服务生成到
@@ -30,7 +32,8 @@ Hub 用 connect-go 提供服务：同一个 handler 同时支持 Connect、gRPC�
 | 文件 | 服务 | 调用方 | 方法 |
 |---|---|---|---|
 | `session.proto` | `SessionService` | 所有 Node | `Hello`、`Pair`、`CreateChallenge`、`Login`、`ReportRuntimeHints`（同机的 Node 上报电源档位与助手的使用，Hub 据此推迟记忆生成） |
-| `ingest.proto` | `IngestService` | 采集端 | `Submit`、`GetStreamState`（图像另走 `PUT /v1/blobs/{sha256}`） |
+| `pairing.proto` | `PairingService` | 新设备（前三个，不需要令牌）；界面 | `RequestPairing`、`GetPairingRequest`、`CompletePairing`；`ListPairingRequests`、`ApprovePairingRequest`、`DenyPairingRequest`、`ListDevices`、`RevokeDevice`（ADR-0027） |
+| `ingest.proto` | `IngestService` | 采集端 | `Submit`、`GetStreamState`、`EraseDeviceRange`（只删调用方自己上报的；图像另走 `PUT /v1/blobs/{sha256}`） |
 | `observation.proto` | `ObservationService` | 界面 | `SearchObservations`、`GetObservation`、`ListFrames`、`GetLatestObservationTime`、`SetBlockPrivacy`、`SetContextPrivacy`、`SetObservationPrivacy`、`PreviewErase`、`EraseRange` |
 | `activity.proto` | `ActivityService` | 界面 | `ListDayActivities`、`GetActivity`、`SearchActivities`、`SaveActivity`、`DeleteActivity`、`SetActivityPrivacy` |
 | `memory.proto` | `MemoryService` | 界面 | `SearchMemories`、`GetMemory`、`CreateMemory`、`UpdateMemory`、`ConfirmMemory`、`RetireMemory`、`DeleteMemory`、`SetMemoryPrivacy`、`ListMemoryRevisions`、`ListMergedMemories` |

@@ -20,8 +20,10 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/transport"
 )
 
-// 管理端点（契约里还没有对应的 RPC；给本机命令行与已认证的 owner 用）。全部要求 owner 角色。
+// 管理端点（契约里还没有对应的 RPC；给本机命令行与已认证的 owner 用）。全部要求 owner 角色；两个设备端点只接受本机设备（本地令牌）。
 //
+//	GET    /v1/admin/devices              列出登记过的设备（含已吊销的）
+//	POST   /v1/admin/devices/{id}/revoke  吊销一台设备（立即生效，可以重复执行）；本机设备不能吊销
 //	GET    /v1/admin/backups              列出备份（只有清单里的路径、哈希、序号与时间）
 //	POST   /v1/admin/backups              开始一份手动备份（写到启动配置里的备份目录；不受定时备份的开关影响）：202 与任务（BackupTask）；
 //	                                      已有一份在进行时返回那一个
@@ -57,6 +59,24 @@ type MCPTokenView struct {
 	Client    string     `json:"client"`
 	CreatedAt time.Time  `json:"created_at"`
 	RevokedAt *time.Time `json:"revoked_at,omitempty"`
+	// DeviceID 是签发给哪台设备；没有表示 Hub 所在的机器。App 只补签、替换自己设备的令牌。
+	DeviceID string `json:"device_id,omitempty"`
+	// Fingerprint 让持有令牌的 App 认出哪一条记录是自己手里的（store.MCPToken）。
+	Fingerprint string `json:"fingerprint"`
+}
+
+func tokenView(t store.MCPToken) MCPTokenView {
+	return MCPTokenView{ID: t.ID, Client: t.Client, CreatedAt: t.CreatedAt, RevokedAt: t.RevokedAt,
+		DeviceID: t.DeviceID, Fingerprint: t.Fingerprint}
+}
+
+// issuedTo 是令牌记在哪台设备名下。经本机 socket 来的请求在 Hub 所在的机器上，不记设备 ID：同机的 App 用自己的设备密钥
+// 登录，`amai-hub mcp-token` 用本机令牌，说的都是这台机器；App 重新配对之后设备 ID 会变，机器没有变。
+func issuedTo(r *http.Request, caller auth.Caller) string {
+	if auth.PeerFrom(r.Context()).Unix {
+		return ""
+	}
+	return caller.Device.ID
 }
 
 // IssuedMCPToken 是签发的结果：令牌原文只在这里出现一次。
@@ -88,6 +108,8 @@ func readJSON(r *http.Request, out any) bool {
 
 func (h *Hub) registerAdmin(mux *http.ServeMux, s *transport.Server) {
 	h.registerSecretImport(mux, s)
+	h.registerDevices(mux, s)
+	h.registerNetwork(mux, s)
 	owner := auth.RoleOwner
 	mux.Handle("GET /v1/admin/backups", s.Admin("GET /v1/admin/backups", owner, func(*http.Request, auth.Caller) transport.AdminReply {
 		if h.cfg.Backup.Dir == "" {
@@ -127,18 +149,18 @@ func (h *Hub) registerAdmin(mux *http.ServeMux, s *transport.Server) {
 		}
 		out := []MCPTokenView{}
 		for _, t := range tokens {
-			out = append(out, MCPTokenView{ID: t.ID, Client: t.Client, CreatedAt: t.CreatedAt, RevokedAt: t.RevokedAt})
+			out = append(out, tokenView(t))
 		}
 		return ok(out)
 	}))
-	mux.Handle("POST /v1/admin/mcp-tokens", s.Admin("POST /v1/admin/mcp-tokens", owner, func(r *http.Request, _ auth.Caller) transport.AdminReply {
+	mux.Handle("POST /v1/admin/mcp-tokens", s.Admin("POST /v1/admin/mcp-tokens", owner, func(r *http.Request, caller auth.Caller) transport.AdminReply {
 		var request struct {
 			Client string `json:"client"`
 		}
 		if !readJSON(r, &request) {
 			return failed(http.StatusBadRequest, connect.CodeInvalidArgument.String())
 		}
-		token, record, err := h.Store.IssueMCPToken(r.Context(), request.Client, h.now())
+		token, record, err := h.Store.IssueMCPToken(r.Context(), request.Client, issuedTo(r, caller), h.now())
 		if errors.Is(err, domain.ErrInvalidWrite) {
 			return failed(http.StatusBadRequest, "invalid_client_name")
 		}
@@ -147,7 +169,7 @@ func (h *Hub) registerAdmin(mux *http.ServeMux, s *transport.Server) {
 		}
 		h.log.Info("mcp token issued", "id", record.ID)
 		return ok(IssuedMCPToken{
-			MCPTokenView: MCPTokenView{ID: record.ID, Client: record.Client, CreatedAt: record.CreatedAt},
+			MCPTokenView: tokenView(record),
 			Token:        token, URL: h.mcpAddress,
 		})
 	}))

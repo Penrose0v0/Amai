@@ -951,7 +951,10 @@ func (x *AssistantGrantCeiling) GetMaxLevel() PrivacyLevel {
 type SyncAssistantGrantsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 空表示撤销助手的全部授权。同一范围出现两次时 INVALID_ARGUMENT。
-	Ceilings      []*AssistantGrantCeiling `protobuf:"bytes,1,rep,name=ceilings,proto3" json:"ceilings,omitempty"`
+	Ceilings []*AssistantGrantCeiling `protobuf:"bytes,1,rep,name=ceilings,proto3" json:"ceilings,omitempty"`
+	// 只在 Hub 上从来没有设定过助手授权时写入（初始值）。授权以 Hub 为准（ADR-0026）：Hub 本机的 App 启动时带这一项给出
+	// 初始值，不覆盖别的设备改过的、或用户已经全部撤销的授权；用户修改授权时不带。
+	OnlyIfUnset   bool `protobuf:"varint,2,opt,name=only_if_unset,json=onlyIfUnset,proto3" json:"only_if_unset,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -993,8 +996,17 @@ func (x *SyncAssistantGrantsRequest) GetCeilings() []*AssistantGrantCeiling {
 	return nil
 }
 
+func (x *SyncAssistantGrantsRequest) GetOnlyIfUnset() bool {
+	if x != nil {
+		return x.OnlyIfUnset
+	}
+	return false
+}
+
 type SyncAssistantGrantsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 是否写入了。只有 only_if_unset 的请求会得到 false：已经设定过，授权保持 Hub 上的样子。
+	Applied       bool `protobuf:"varint,1,opt,name=applied,proto3" json:"applied,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1027,6 +1039,13 @@ func (x *SyncAssistantGrantsResponse) ProtoReflect() protoreflect.Message {
 // Deprecated: Use SyncAssistantGrantsResponse.ProtoReflect.Descriptor instead.
 func (*SyncAssistantGrantsResponse) Descriptor() ([]byte, []int) {
 	return file_amai_v1_privacy_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *SyncAssistantGrantsResponse) GetApplied() bool {
+	if x != nil {
+		return x.Applied
+	}
+	return false
 }
 
 var File_amai_v1_privacy_proto protoreflect.FileDescriptor
@@ -1110,10 +1129,12 @@ const file_amai_v1_privacy_proto_rawDesc = "" +
 	"\x10settings_version\x18\x01 \x01(\x03R\x0fsettingsVersion\"a\n" +
 	"\x15AssistantGrantCeiling\x12\x14\n" +
 	"\x05scope\x18\x01 \x01(\tR\x05scope\x122\n" +
-	"\tmax_level\x18\x02 \x01(\x0e2\x15.amai.v1.PrivacyLevelR\bmaxLevel\"X\n" +
+	"\tmax_level\x18\x02 \x01(\x0e2\x15.amai.v1.PrivacyLevelR\bmaxLevel\"|\n" +
 	"\x1aSyncAssistantGrantsRequest\x12:\n" +
-	"\bceilings\x18\x01 \x03(\v2\x1e.amai.v1.AssistantGrantCeilingR\bceilings\"\x1d\n" +
-	"\x1bSyncAssistantGrantsResponse2\xae\x04\n" +
+	"\bceilings\x18\x01 \x03(\v2\x1e.amai.v1.AssistantGrantCeilingR\bceilings\x12\"\n" +
+	"\ronly_if_unset\x18\x02 \x01(\bR\vonlyIfUnset\"7\n" +
+	"\x1bSyncAssistantGrantsResponse\x12\x18\n" +
+	"\aapplied\x18\x01 \x01(\bR\aapplied2\xae\x04\n" +
 	"\x0ePrivacyService\x12E\n" +
 	"\n" +
 	"ListGrants\x12\x1a.amai.v1.ListGrantsRequest\x1a\x1b.amai.v1.ListGrantsResponse\x12?\n" +

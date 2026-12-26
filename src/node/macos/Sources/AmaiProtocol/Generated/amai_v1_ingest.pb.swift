@@ -196,7 +196,7 @@ public nonisolated struct Amai_V1_RecordResult: Sendable {
   public init() {}
 }
 
-/// 用户删除的时间段。seq 单调递增。
+/// 已删除的时间段：用户删除的（全部设备），或这台设备自己删除的。seq 单调递增，不保证连续。
 public nonisolated struct Amai_V1_Tombstone: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -230,6 +230,56 @@ public nonisolated struct Amai_V1_Tombstone: Sendable {
   fileprivate var _endTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
 }
 
+/// 时间是设备时间（批次里记录的 wall_time），两端都包含。设备身份由连接的认证得出。
+public nonisolated struct Amai_V1_EraseDeviceRangeRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var fromTime: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_fromTime ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_fromTime = newValue}
+  }
+  /// Returns true if `fromTime` has been explicitly set.
+  public var hasFromTime: Bool {self._fromTime != nil}
+  /// Clears the value of `fromTime`. Subsequent reads from it will return its default value.
+  public mutating func clearFromTime() {self._fromTime = nil}
+
+  public var toTime: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_toTime ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_toTime = newValue}
+  }
+  /// Returns true if `toTime` has been explicitly set.
+  public var hasToTime: Bool {self._toTime != nil}
+  /// Clears the value of `toTime`. Subsequent reads from it will return its default value.
+  public mutating func clearToTime() {self._toTime = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _fromTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+  fileprivate var _toTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+}
+
+public nonisolated struct Amai_V1_EraseDeviceRangeResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// 删除的批次与感知数据的个数（都是这台设备的）。
+  public var captures: Int32 = 0
+
+  public var observations: Int32 = 0
+
+  /// 写下的墓碑编号；这段时间没有可删的（全在未来）时为 0。
+  public var tombstoneSeq: Int64 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
 public nonisolated struct Amai_V1_GetStreamStateRequest: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -252,6 +302,7 @@ public nonisolated struct Amai_V1_GetStreamStateResponse: Sendable {
   /// 水位之上已经到达的序号。
   public var receivedAboveAck: [Int64] = []
 
+  /// 对这台设备生效的最新墓碑编号。
   public var latestTombstoneSeq: Int64 = 0
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -1253,6 +1304,85 @@ nonisolated extension Amai_V1_Tombstone: SwiftProtobuf.Message, SwiftProtobuf._M
     if lhs.seq != rhs.seq {return false}
     if lhs._startTime != rhs._startTime {return false}
     if lhs._endTime != rhs._endTime {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Amai_V1_EraseDeviceRangeRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".EraseDeviceRangeRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}from_time\0\u{3}to_time\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularMessageField(value: &self._fromTime) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._toTime) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._fromTime {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+    } }()
+    try { if let v = self._toTime {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Amai_V1_EraseDeviceRangeRequest, rhs: Amai_V1_EraseDeviceRangeRequest) -> Bool {
+    if lhs._fromTime != rhs._fromTime {return false}
+    if lhs._toTime != rhs._toTime {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Amai_V1_EraseDeviceRangeResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".EraseDeviceRangeResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}captures\0\u{1}observations\0\u{3}tombstone_seq\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularInt32Field(value: &self.captures) }()
+      case 2: try { try decoder.decodeSingularInt32Field(value: &self.observations) }()
+      case 3: try { try decoder.decodeSingularInt64Field(value: &self.tombstoneSeq) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.captures != 0 {
+      try visitor.visitSingularInt32Field(value: self.captures, fieldNumber: 1)
+    }
+    if self.observations != 0 {
+      try visitor.visitSingularInt32Field(value: self.observations, fieldNumber: 2)
+    }
+    if self.tombstoneSeq != 0 {
+      try visitor.visitSingularInt64Field(value: self.tombstoneSeq, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Amai_V1_EraseDeviceRangeResponse, rhs: Amai_V1_EraseDeviceRangeResponse) -> Bool {
+    if lhs.captures != rhs.captures {return false}
+    if lhs.observations != rhs.observations {return false}
+    if lhs.tombstoneSeq != rhs.tombstoneSeq {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

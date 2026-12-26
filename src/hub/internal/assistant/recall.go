@@ -2,6 +2,7 @@ package assistant
 
 import (
 	"context"
+	"fmt"
 	"sort"
 	"strconv"
 	"strings"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/retrieval"
+	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // RecallSource 是助手检索记忆的来源。对应 Sources/AmaiAssistant/AssistantMemorySource.swift 的 AssistantMemorySource。
@@ -93,6 +95,8 @@ type DayTimeline struct {
 	Summary string
 	// UserNotes 是用户手写的内容。
 	UserNotes string
+	// Time 是这一天的活动一共占了多少时间（同时进行的只算一次）。
+	Time store.ActivityTime
 }
 
 // RecalledMemory 是为一个问题准备好的记忆：放进提示词的文字，以及它来自哪里。对应 RecalledMemory。
@@ -307,6 +311,11 @@ func (r *MemoryRecall) Recall(
 				if timeline.Exists {
 					s := daySource(name)
 					source = &s
+				}
+				if timeline.Time.Parallel >= time.Minute {
+					notes = append(notes, fmt.Sprintf(
+						"On %s some activities ran at the same time: together they cover %d minutes (%d of them with more than one activity). Do not add up the durations of single entries.",
+						name, int(timeline.Time.Total.Round(time.Minute)/time.Minute), int(timeline.Time.Parallel.Round(time.Minute)/time.Minute)))
 				}
 				group := candidateGroup{kind: groupDay, day: name}
 				if timeline.Summary != "" {

@@ -280,10 +280,20 @@ func decideMask(
 func (s *Store) ObservationFrames(
 	ctx context.Context, principal domain.Principal, from, to time.Time, limit int,
 ) ([]ObservationFrame, error) {
+	return s.ActivityFrames(ctx, principal, "", from, to, limit)
+}
+
+// ActivityFrames 与 ObservationFrames 相同，但只取一条活动的证据所在的那台设备上的那些窗口（证据是后台窗口时也取得到）。
+// 同一时间可以有几件事在进行，只按时间取会把另一件事、另一台设备的画面配给它。
+// 那些窗口都没有图像时，取那台设备上的其他窗口。
+// 活动不存在、主体读不到它、或它没有指向窗口的证据（用户自己写的、证据已删除）时，不加这个限制。
+func (s *Store) ActivityFrames(
+	ctx context.Context, principal domain.Principal, activity string, from, to time.Time, limit int,
+) ([]ObservationFrame, error) {
 	if limit <= 0 || to.Before(from) {
 		return nil, nil
 	}
-	var frames []ObservationFrame
+	var frames, onEvidence []ObservationFrame
 	err := s.read(ctx, func(tx *sql.Tx) error {
 		vis, err := visibilityFor(tx, principal, domain.ScopeObservation)
 		if err != nil {
@@ -302,8 +312,16 @@ func (s *Store) ObservationFrames(
 		args = append(args, toUnix(from), toUnix(to))
 		args = append(args, appArgs...)
 		args = append(args, titleArgs...)
+		surfaces, err := activitySurfaces(tx, principal, activity, toUnix(from), toUnix(to))
+		if err != nil {
+			return err
+		}
+		devices := map[string]bool{}
+		for on := range surfaces {
+			devices[on.device] = true
+		}
 		rows, err := tx.Query(
-			`SELECT o.id, o.wall_time, o.is_focused,
+			`SELECT o.id, o.wall_time, o.is_focused, o.device_id, o.context_id,
 			        CASE WHEN `+app+` THEN x.app_name END AS app_name,
 			        CASE WHEN `+title+` THEN x.window_title END AS window_title
 			 FROM observation o
@@ -319,19 +337,30 @@ func (s *Store) ObservationFrames(
 			var (
 				f              ObservationFrame
 				wallTime       float64
+				on             activitySurface
 				appName, title sql.NullString
 			)
-			if err := rows.Scan(&f.ID, &wallTime, &f.IsFocused, &appName, &title); err != nil {
+			if err := rows.Scan(&f.ID, &wallTime, &f.IsFocused, &on.device, &on.context, &appName, &title); err != nil {
 				return err
 			}
 			f.Time = fromUnix(wallTime)
 			f.AppName, f.WindowTitle = stringPointer(appName), stringPointer(title)
-			frames = append(frames, f)
+			switch {
+			case len(surfaces) == 0:
+				frames = append(frames, f)
+			case surfaces[on]:
+				onEvidence = append(onEvidence, f)
+			case devices[on.device]:
+				frames = append(frames, f)
+			}
 		}
 		return rows.Err()
 	})
 	if err != nil {
 		return nil, err
+	}
+	if len(onEvidence) > 0 {
+		frames = onEvidence
 	}
 	var focused []ObservationFrame
 	for _, f := range frames {
@@ -343,6 +372,42 @@ func (s *Store) ObservationFrames(
 		frames = focused
 	}
 	return evenlySampled(frames, limit), nil
+}
+
+// activitySurface 是一台设备上的一个窗口（应用与标题）。
+type activitySurface struct {
+	device  string
+	context int64
+}
+
+// activitySurfaces 是一条活动的证据所在的（设备，窗口）：引用的感知数据，以及引用的内容块在 [from, to] 里出现过的感知数据。
+func activitySurfaces(tx *sql.Tx, principal domain.Principal, activity string, from, to float64) (map[activitySurface]bool, error) {
+	if activity == "" {
+		return nil, nil
+	}
+	source, ok, err := visibleSource(tx, ActivityRef(activity), principal)
+	if err != nil || !ok {
+		return nil, err
+	}
+	surfaces := map[activitySurface]bool{}
+	err = eachRow(tx, `
+		SELECT o.device_id, o.context_id FROM link l JOIN observation o ON o.id = l.to_id AND o.context_id IS NOT NULL
+		WHERE l.from_kind = 'activity' AND l.from_id = ?1 AND l.to_kind = 'observation'
+		UNION
+		SELECT o.device_id, o.context_id FROM link l
+		JOIN content_block cb ON cb.block_id = CAST(l.to_id AS INTEGER)
+		JOIN observation o ON o.text_content_id = cb.content_id OR o.ax_content_id = cb.content_id
+		WHERE l.from_kind = 'activity' AND l.from_id = ?1 AND l.to_kind = 'block' AND o.context_id IS NOT NULL AND o.wall_time >= ?2 AND o.wall_time <= ?3`,
+		[]any{source.id, from, to},
+		func(rows *sql.Rows) error {
+			var on activitySurface
+			if err := rows.Scan(&on.device, &on.context); err != nil {
+				return err
+			}
+			surfaces[on] = true
+			return nil
+		})
+	return surfaces, err
 }
 
 // evenlySampled 从 items 里均匀抽取至多 limit 个，保留首尾；limit 为 1 时取中间的一个。

@@ -87,7 +87,7 @@ func (s observationService) ListFrames(
 	if err != nil {
 		return nil, err
 	}
-	frames, err := s.store.ObservationFrames(ctx, p, from, to, limit)
+	frames, err := s.store.ActivityFrames(ctx, p, req.Msg.GetActivityId(), from, to, limit)
 	if err != nil {
 		return nil, s.fail("ListFrames", err)
 	}

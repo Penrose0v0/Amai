@@ -3,13 +3,20 @@ package mcpserver
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
+	"io"
+	"log"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -195,7 +202,7 @@ func TestForward_OverUnixSocket(t *testing.T) {
 	go func() { done <- server.Serve(ctx, listener) }()
 	t.Cleanup(func() { cancel(); <-done })
 
-	token, _, err := s.IssueMCPToken(ctxBg, desktop, base)
+	token, _, err := s.IssueMCPToken(ctxBg, desktop, "", base)
 	noError(t, err)
 	judge(t, s, domain.TopicsOf("goals"))
 	for _, scope := range []domain.AccessScope{domain.ScopeObservation, domain.ScopeMemory("goals")} {
@@ -212,3 +219,43 @@ func TestForward_OverUnixSocket(t *testing.T) {
 type alwaysOn struct{}
 
 func (alwaysOn) MCPEnabled(context.Context) (bool, error) { return true, nil }
+
+// Hub 在另一台机器上：经 TLS 按指纹固定证书转发；指纹不对时拒绝并说明，不把令牌发出去；没有指纹时不启动。
+func TestForward_RemoteHubIsPinnedByFingerprint(t *testing.T) {
+	s := openTestStore(t)
+	seedObservation(t, s)
+	server, err := New(Options{Store: s, Settings: alwaysOn{}, Logger: discardLogger()})
+	noError(t, err)
+	var reached atomic.Int32
+	mux := http.NewServeMux()
+	mux.Handle(EndpointPath, server.NetworkHandler())
+	remote := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { reached.Add(1); mux.ServeHTTP(w, r) }))
+	remote.Config.ErrorLog = log.New(io.Discard, "", 0)
+	remote.EnableHTTP2 = true
+	remote.StartTLS()
+	t.Cleanup(remote.Close)
+	sum := sha256.Sum256(remote.Certificate().Raw)
+	fingerprint := hex.EncodeToString(sum[:])
+
+	token, _, err := s.IssueMCPToken(ctxBg, desktop, "laptop", base)
+	noError(t, err)
+	judge(t, s, domain.TopicsOf("goals"))
+	for _, scope := range []domain.AccessScope{domain.ScopeObservation, domain.ScopeMemory("goals")} {
+		noError(t, s.SetGrant(ctxBg, domain.External("mcp:"+desktop), scope, domain.Personal, store.GrantOptions{}, base))
+	}
+	tokenFile := writeTokenFile(t, token)
+	session, stderr, err := connectStdio(t, "", "--url", remote.URL+EndpointPath, "--fingerprint", fingerprint, "--token-file", tokenFile)
+	if err != nil {
+		t.Fatalf("connect: %v; %s", err, stderr)
+	}
+	result := call(t, session, "get_observation", map[string]any{"id": "obs-1"})
+	expect(t, !result.isError && strings.Contains(result.text, "project"), "over TLS: %s", result.text)
+
+	before := reached.Load()
+	_, stderr, err = connectStdio(t, "", "--url", remote.URL+EndpointPath, "--fingerprint", strings.Repeat("0", 64), "--token-file", tokenFile)
+	expect(t, err != nil && strings.Contains(stderr.String(), "identity has changed") && reached.Load() == before,
+		"another certificate: %v; %s; %d requests", err, stderr, reached.Load()-before)
+
+	_, err = ForwardOptionsFromArgs([]string{"--url", remote.URL, "--token", "x"}, func(string) string { return "" })
+	expect(t, err != nil && strings.Contains(err.Error(), "fingerprint"), "an https endpoint without a fingerprint: %v", err)
+}

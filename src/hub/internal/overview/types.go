@@ -25,6 +25,11 @@ type Overview struct {
 	Statistics Statistics
 	// ObservationLabels 是渲染时感知数据标识的写法：完整标识 → 短标识。没有的写完整标识。
 	ObservationLabels map[string]string
+	// Devices 是各设备自己的概览，只在有两台以上设备的数据时才有（见 BuildDevices）。这时 Segments 是各设备的段依次相接
+	//（段号在各设备内从 1 起），Statistics 是合计：时长按时间的并集算，同一时刻只算一次。
+	Devices []DeviceOverview
+	// ParallelSeconds 是两台以上设备同时处于活动（有键鼠输入）的时长。只有一台设备时为 0。
+	ParallelSeconds float64
 }
 
 // ObservationLabel 对应 `PerceptionOverview.observationLabel(_:)`。

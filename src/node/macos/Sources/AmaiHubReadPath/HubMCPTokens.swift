@@ -1,6 +1,7 @@
 import enum AmaiCore.AccessPrincipal
 import AmaiHubClient
 import struct AmaiModels.AccessGrant
+import CryptoKit
 import Foundation
 
 /// 对外 MCP 客户端的令牌（docs/host-client-architecture.md §8.7）。
@@ -8,13 +9,19 @@ import Foundation
 /// `amai-mcp` 是 Hub 的薄转发，要一个令牌，令牌决定主体 `external:mcp:<名称>`（权限隔离仍由授权表执行）。
 /// 用户在隐私设置页上的操作不变：给一个 MCP 客户端加授权时，这里经 Hub 的管理端点为它签发令牌，写到 `amai-mcp` 约定的位置
 /// `<Hub 数据目录>/mcp-tokens/<名称>.token`（目录 0700，文件 0600）；撤销它的最后一条授权时吊销 Hub 上它的令牌并删掉文件。
+///
+/// 授权与令牌以 Hub 为准，几台设备上的 App 都能管理（ADR-0026）。Hub 记下每个令牌签发给哪台设备，这里只补签、替换
+/// 这台设备自己的；别的设备上的 Agent 的令牌，这台设备没有文件是正常的，不能因此吊销重签。
 public struct HubMCPTokens: Sendable {
     public let client: HubClient
     /// `<Hub 数据目录>/mcp-tokens`。
     public let directory: URL
+    /// 这台设备在 Hub 上的设备 ID；nil 表示 App 与 Hub 在同一台机器上（那里签发的令牌不记设备）。
+    public let deviceId: String?
 
-    public init(client: HubClient, hubDataDirectory: URL) {
+    public init(client: HubClient, hubDataDirectory: URL, deviceId: String? = nil) {
         self.client = client
+        self.deviceId = deviceId
         directory = hubDataDirectory.appendingPathComponent("mcp-tokens", isDirectory: true)
     }
 
@@ -23,14 +30,26 @@ public struct HubMCPTokens: Sendable {
         public var id: String
         public var client: String
         public var revoked: Bool
+        /// 签发给哪台设备；nil 是 Hub 所在的机器。
+        public var deviceId: String?
+        /// 令牌 SHA-256 的前 8 个字节（十六进制），用来认出手里的令牌文件是哪一条。
+        public var fingerprint: String
 
-        private enum CodingKeys: String, CodingKey { case id, client, revokedAt = "revoked_at" }
+        private enum CodingKeys: String, CodingKey {
+            case id, client, fingerprint, revokedAt = "revoked_at", deviceId = "device_id"
+        }
+
+        init(id: String, client: String, revoked: Bool = false, deviceId: String? = nil, fingerprint: String) {
+            (self.id, self.client, self.revoked, self.deviceId, self.fingerprint) = (id, client, revoked, deviceId, fingerprint)
+        }
 
         public init(from decoder: any Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             id = try c.decode(String.self, forKey: .id)
             client = try c.decode(String.self, forKey: .client)
             revoked = try c.decodeIfPresent(String.self, forKey: .revokedAt) != nil
+            deviceId = try c.decodeIfPresent(String.self, forKey: .deviceId)
+            fingerprint = try c.decode(String.self, forKey: .fingerprint)
         }
     }
 
@@ -77,18 +96,55 @@ public struct HubMCPTokens: Sendable {
 
     // MARK: 签发与吊销
 
-    /// 确保这个客户端有可用的令牌文件：文件在、Hub 上也有它没吊销的令牌时什么都不做；否则吊销它在 Hub 上剩下的令牌，
-    /// 签发一个新的并写进文件（之前的令牌原文 Hub 不保存，丢了只能重签）。
-    public func ensureToken(for name: String) async throws {
+    /// 对一个客户端要做的事（见 `plan`）。
+    enum Plan: Equatable {
+        /// 手里的令牌还有效。
+        case keep
+        /// 这个客户端不在这台设备上：不签发，也不动它的令牌。
+        case leaveToOtherDevice
+        /// 签发一个新的，再吊销这台设备名下原来的（原文 Hub 不保存，丢了只能重签）。
+        case issue(replacing: [String])
+    }
+
+    /// 由 Hub 上的记录与手里的令牌文件决定做什么。`requested`：用户正在这台设备上给它授权（而不是就绪之后的例行补签）。
+    static func plan(for name: String, records: [Record], fileFingerprint: String?, deviceId: String?, requested: Bool) -> Plan {
+        let active = records.filter { $0.client == name && !$0.revoked }
+        if let fileFingerprint, active.contains(where: { $0.fingerprint == fileFingerprint }) { return .keep }
+        let mine = active.filter { $0.deviceId == deviceId }
+        if !mine.isEmpty { return .issue(replacing: mine.map(\.id)) }
+        if !active.isEmpty { return .leaveToOtherDevice }
+        // 哪里都没有令牌：从 v0.3.x 接管过来的授权只可能属于 Hub 所在的机器；别的设备等用户在它上面授权时才签发。
+        return requested || deviceId == nil ? .issue(replacing: []) : .leaveToOtherDevice
+    }
+
+    /// 确保这个客户端在这台设备上有可用的令牌文件（`plan`）。用户在这台设备上给它授权时调用。
+    public func ensureToken(for name: String) async throws { try await ensureToken(for: name, requested: true) }
+
+    private func ensureToken(for name: String, requested: Bool) async throws {
+        let plan = Self.plan(
+            for: name, records: try await records(), fileFingerprint: fileFingerprint(for: name), deviceId: deviceId, requested: requested
+        )
+        guard case .issue(let replaced) = plan else { return }
+        try write(try await issue(name), for: name)
+        for id in replaced { try await revoke(id: id) }
+    }
+
+    /// 这个客户端有可用的令牌，但都签发给了别的设备。
+    public func isOnAnotherDevice(_ name: String) async throws -> Bool {
         let active = try await records().filter { $0.client == name && !$0.revoked }
-        if FileManager.default.fileExists(atPath: file(for: name).path), !active.isEmpty { return }
-        for record in active { try await revoke(id: record.id) }
-        let token = try await issue(name)
-        try write(token, for: name)
+        return !active.isEmpty && !active.contains { $0.deviceId == deviceId }
+    }
+
+    /// 令牌文件里那个令牌的指纹；没有文件、读不出来时为 nil。
+    func fileFingerprint(for name: String) -> String? {
+        guard let text = try? String(contentsOf: file(for: name), encoding: .utf8) else { return nil }
+        let token = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !token.isEmpty else { return nil }
+        return SHA256.hash(data: Data(token.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
     }
 
     /// 授权表里有授权的 MCP 客户端都要有可用的令牌（App 每次在 Hub 就绪之后做一遍）。从 v0.3.x 升级上来时，授权随主数据库一起接管，
-    /// 那时还没有令牌：不补上的话外部客户端升级之后连不上，要用户在隐私设置里重新保存一次授权。已有可用令牌的客户端不动。
+    /// 那时还没有令牌：不补上的话外部客户端升级之后连不上，要用户在隐私设置里重新保存一次授权。已有可用令牌的、在别的设备上的客户端不动。
     /// 名称不合 Hub 规则的客户端（400）签发不了，跳过它，不让整步一直重试。
     public func ensureTokens(forGrants grants: [AccessGrant]) async throws {
         let prefix = "external:mcp:"
@@ -99,14 +155,15 @@ public struct HubMCPTokens: Sendable {
         })
         for name in names.sorted() {
             do {
-                try await ensureToken(for: name)
+                try await ensureToken(for: name, requested: false)
             } catch let failure as Failure where failure.status == 400 {
                 continue
             }
         }
     }
 
-    /// 吊销这个客户端在 Hub 上的全部令牌（立即生效），并删掉令牌文件。
+    /// 吊销这个客户端在 Hub 上的全部令牌（立即生效），并删掉令牌文件。只在用户撤销它的最后一条授权时调用：那是撤销这个 Agent
+    /// 本身，它在哪台设备上都一样。
     public func revokeTokens(for name: String) async throws {
         for record in try await records() where record.client == name && !record.revoked {
             try await revoke(id: record.id)
