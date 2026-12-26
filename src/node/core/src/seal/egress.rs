@@ -90,17 +90,17 @@ fn lines(text: &str) -> impl Iterator<Item = &str> {
 
 /// 截图的外发检查：识别上面的文字，凭据与 L4 的行涂黑。返回可以发的 JPEG（没有要遮的就是原来的那份）；不能发时为 `None`。
 ///
-/// 前台是密码管理器时整张不发。截图解不开、识别失败或超过 10 秒、要遮的行不知道位置，都不发。
+/// `apps`：截图前后在前台的应用，其中有密码管理器时整张不发。截图解不开、识别失败或超过 10 秒、要遮的行不知道位置，都不发。
 /// 与文字一样，这是合理的本地保护，不是零漏检的保证：识别读错的凭据遮不住（E5）。
 pub async fn screen_image(
     gate: &EgressGate,
     jpeg: Bytes,
     recognizer: &dyn TextRecognizer,
-    context: &EgressContext<'_>,
+    apps: &[Option<&str>],
 ) -> Option<Bytes> {
     let screened = async {
         // 没有文字时，只剩应用这一项依据。
-        if gate.rules.is_prohibited("", context.app_id) {
+        if apps.iter().any(|app_id| gate.rules.is_prohibited("", *app_id)) {
             return Err("the app is never shown to a model".to_owned());
         }
         let text = tokio::time::timeout(RECOGNITION_TIMEOUT, recognizer.recognize(jpeg.clone()))
