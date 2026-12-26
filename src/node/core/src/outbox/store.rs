@@ -69,28 +69,43 @@ pub(super) struct PendingErase {
     pub range: TimeRange,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct Counts {
+/// 发件箱里还有什么。只有数量、时刻与流的标识。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct OutboxStatus {
+    pub stream_id: String,
+    /// 用到的最后一个序号。
+    pub last_seq: i64,
     pub batches: u64,
     pub recognitions: u64,
+    /// 还没有告诉 Hub 的缺口声明。
     pub gaps: u64,
     pub images: u64,
     /// 记录与图像文件的字节数。
     pub bytes: u64,
-    pub dead_letters: u64,
-    /// 因为容量或期限而放弃的批次与补写，跨重启累计。
-    pub overflowed: u64,
     /// 还没交出的批次与补写里最早、最晚的。
     pub oldest: Option<Timestamp>,
     pub newest: Option<Timestamp>,
     /// Hub 上一次收下记录的时刻。
     pub last_accepted: Option<Timestamp>,
+    /// 因为容量或期限而放弃的批次与补写，跨重启累计。
+    pub overflowed: u64,
+    /// 声明过的缺口，跨重启累计。
+    pub gaps_declared: u64,
+    /// Hub 永久拒绝的。只留着元数据。
+    pub dead_letters: u64,
+    /// 等着在 Hub 上执行的删除，做完之前不上传。
+    pub pending_erases: u64,
 }
 
-impl Counts {
+impl OutboxStatus {
     /// 还没有交给 Hub 的批次与补写。缺口声明不算：它不是用户的内容。
     pub fn pending(&self) -> u64 {
         self.batches + self.recognitions
+    }
+
+    /// 占着容量的全部记录。
+    pub fn records(&self) -> u64 {
+        self.pending() + self.gaps
     }
 }
 
@@ -130,7 +145,9 @@ impl Outbox {
             }
             opened => opened?,
         };
-        schema::remove_unreadable(directory, Some(schema::UNREADABLE_LIFETIME), now)?;
+        if let Some(parent) = directory.parent() {
+            schema::remove_unreadable(parent, Some(schema::name(directory)?), Some(schema::UNREADABLE_LIFETIME), now)?;
+        }
         let files = BlobFiles::new(directory.join(schema::BLOBS));
         let known = connection
             .prepare("SELECT sha256 FROM blob")?
@@ -145,6 +162,11 @@ impl Outbox {
             before_commit: None,
         };
         Ok(Self { directory: directory.to_owned(), platform, limits, clock, store: Mutex::new(store) })
+    }
+
+    /// 以同样的设置打开另一个发件箱。
+    pub fn open_another(&self, directory: &Path) -> Result<Self> {
+        Self::open(directory, self.platform, self.limits, self.clock.clone())
     }
 
     fn open_stream(directory: &Path, platform: &str) -> Result<(Connection, String)> {
@@ -285,33 +307,6 @@ impl Outbox {
             }
             self.enforce_limits(tx, released)?;
             Ok(written)
-        })
-    }
-
-    /// 写入一条补写的画面。文字已经由 [`Outbox::complete`] 写过；这一条带着同样的文字与画面，Hub 只附上图像。
-    /// `wall_time` 是那个面所在批次的时间。返回 `false`：落在删除过的时间段里，或图像留不下来，没有写入。
-    pub fn attach_image(&self, completion: &RecognitionCompletion, wall_time: Timestamp) -> Result<bool> {
-        let message = wire::encode_completion(completion);
-        let wall_time = unix_seconds(wall_time);
-        let mut store = self.lock();
-        let mut images = KeptImages::default();
-        let is_kept = store.keep_image(wire::encoded(completion.image.as_ref()), &mut images);
-        let record = NewRecord {
-            kind: RecordKind::Recognition,
-            item_id: Some(&message.surface_id),
-            wall_time: Some(wall_time),
-            body: message.encode_to_vec(),
-        };
-        store.keeping(&images, |tx, released| {
-            if is_erased(tx, wall_time)? {
-                return Ok(false);
-            }
-            if is_kept {
-                record.append(tx, &images.kept)?;
-            }
-            images.declare_lost(tx, wall_time)?;
-            self.enforce_limits(tx, released)?;
-            Ok(is_kept)
         })
     }
 
@@ -468,7 +463,9 @@ impl Outbox {
         })?;
         // 删掉的内容不能还留在预写日志里；读不出来而改名留下的发件箱无法按时间段处理，整个删掉。
         self.lock().connection.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
-        schema::remove_unreadable(&self.directory, None, self.now())?;
+        if let Some(parent) = self.directory.parent() {
+            schema::remove_unreadable(parent, Some(schema::name(&self.directory)?), None, self.now())?;
+        }
         Ok(id)
     }
 
@@ -513,9 +510,9 @@ impl Outbox {
         })
     }
 
-    /// 把 `source` 的一条记录并进来：换成这个流的新序号，图像与还在等的事后识别一起带过来。重复调用不重复写入，
-    /// 落在这里删除过的时间段里的不写。之后由调用方在 `source` 里结束它。
-    pub fn adopt(&self, record: &Record, images: &[Bytes], source: &Outbox) -> Result<()> {
+    /// 把 `source` 的一条记录并进来：换成这个流的新序号，图像与还在等的事后识别一起带过来。重复调用不重复写入。
+    /// 返回 `false`：落在这里删除过的时间段里，没有写。之后由调用方在 `source` 里结束它。
+    pub fn adopt(&self, record: &Record, images: &[Bytes], source: &Outbox) -> Result<bool> {
         let (stream_id, waiting) = {
             let source = source.lock();
             let waiting = match (record.kind, &record.item_id) {
@@ -546,12 +543,13 @@ impl Outbox {
                 None => false,
             };
             if is_known || is_erased {
-                return Ok(());
+                return Ok(is_known);
             }
             new.append(tx, &kept.kept)?;
             deferred::restore(tx, &waiting)?;
             tx.prepare_cached("INSERT INTO adopted (stream_id, seq) VALUES (?1, ?2)")?.execute(origin)?;
-            self.enforce_limits(tx, released)
+            self.enforce_limits(tx, released)?;
+            Ok(true)
         })
     }
 
@@ -565,36 +563,40 @@ impl Outbox {
 
     // MARK: 状态
 
-    pub fn counts(&self) -> Result<Counts> {
+    pub fn status(&self) -> Result<OutboxStatus> {
         let store = self.lock();
         let connection = &store.connection;
-        let mut counts = Counts::default();
+        let mut status = OutboxStatus { stream_id: store.stream_id.clone(), ..Default::default() };
         let mut statement = connection.prepare_cached("SELECT kind, items, bytes FROM temp.usage")?;
         let mut rows = statement.query([])?;
         while let Some(row) = rows.next()? {
             let items = row.get(1)?;
-            counts.bytes += row.get::<_, u64>(2)?;
+            status.bytes += row.get::<_, u64>(2)?;
             match row.get_ref(0)?.as_str()? {
-                "batch" => counts.batches = items,
-                "recognition" => counts.recognitions = items,
-                "gap" => counts.gaps = items,
-                _ => counts.images = items,
+                "batch" => status.batches = items,
+                "recognition" => status.recognitions = items,
+                "gap" => status.gaps = items,
+                _ => status.images = items,
             }
         }
-        counts.dead_letters =
-            connection.prepare_cached("SELECT COUNT(*) FROM dead_letter")?.query_row([], |row| row.get(0))?;
-        counts.overflowed =
-            records::counter(connection, "overflowed_records")?.map_or(0, |total| total.try_into().unwrap_or(0));
+        let count = |sql: &str| -> Result<u64> { Ok(connection.prepare_cached(sql)?.query_row([], |row| row.get(0))?) };
+        status.dead_letters = count("SELECT COUNT(*) FROM dead_letter")?;
+        status.pending_erases = count("SELECT COUNT(*) FROM erased_range WHERE host_erased = 0")?;
+        let total =
+            |key| -> Result<u64> { Ok(records::counter(connection, key)?.map_or(0, |n| n.try_into().unwrap_or(0))) };
+        status.overflowed = total("overflowed_records")?;
+        status.gaps_declared = total("gaps_declared")?;
+        status.last_seq = records::counter(connection, "next_seq")?.map_or(0, |next| next - 1);
         let time = |sql: &str| -> Result<Option<Timestamp>> {
             let seconds: Option<f64> = connection.prepare_cached(sql)?.query_row([], |row| row.get(0))?;
             seconds.map(from_unix_seconds).transpose()
         };
         // 分开查，各用一次索引。
-        counts.oldest = time("SELECT MIN(wall_time) FROM record WHERE wall_time IS NOT NULL")?;
-        counts.newest = time("SELECT MAX(wall_time) FROM record WHERE wall_time IS NOT NULL")?;
+        status.oldest = time("SELECT MIN(wall_time) FROM record WHERE wall_time IS NOT NULL")?;
+        status.newest = time("SELECT MAX(wall_time) FROM record WHERE wall_time IS NOT NULL")?;
         let accepted = records::meta(connection, "last_accepted")?.and_then(|text| text.parse().ok());
-        counts.last_accepted = accepted.map(from_unix_seconds).transpose()?;
-        Ok(counts)
+        status.last_accepted = accepted.map(from_unix_seconds).transpose()?;
+        Ok(status)
     }
 }
 
