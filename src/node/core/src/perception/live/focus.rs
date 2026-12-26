@@ -13,7 +13,7 @@ use crate::perception::windows::WindowDecision;
 use crate::platform::{FocusReading, FrontmostApp, Permission, SecureInput, SelectionSource};
 
 /// 读一次焦点（判定窗口、读标题与选区）的时限，到时只给出是哪个应用。
-const FOCUS_LIMIT: Duration = Duration::from_millis(1200);
+pub(super) const FOCUS_LIMIT: Duration = Duration::from_millis(1200);
 /// 控件树给不出选区时，再经目标应用的"复制"读一次的时限。
 const COPY_LIMIT: Duration = Duration::from_millis(1500);
 const PREPARE_LIMIT: Duration = Duration::from_secs(1);

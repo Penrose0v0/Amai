@@ -2,24 +2,26 @@
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use bytes::Bytes;
 use futures::FutureExt;
-use futures::future::BoxFuture;
+use futures::future::{BoxFuture, ready};
+use jiff::Timestamp;
 use zune_jpeg::JpegDecoder;
 use zune_jpeg::zune_core::bytestream::ZCursor;
 use zune_jpeg::zune_core::colorspace::ColorSpace;
 use zune_jpeg::zune_core::options::DecoderOptions;
 
-use super::{BackgroundFrame, LiveContext, LiveSources, TargetApp};
+use super::{BackgroundFrame, LiveContext, LiveContextError, LiveSources, ScreenImage, ScreenScope, TargetApp};
 use crate::blocking::BlockingLane;
-use crate::capture::{AxCapture, AxUnavailable, OcrLine, OcrResult};
+use crate::capture::{AxCapture, AxNode, AxSnapshot, AxUnavailable, OcrLine, OcrResult};
 use crate::clock::{Clock, ManualClock};
 use crate::geometry::Rect;
 use crate::image::PixelImage;
 use crate::perception::fingerprint::ScreenFingerprint;
 use crate::perception::privacy::{ExcludedApps, ExclusionRules};
-use crate::perception::windows::fixtures::{Color, MAIN, RED, SECRET, canvas, window};
+use crate::perception::windows::fixtures::{Color, MAIN, RED, SECRET, canvas, fill, window};
 use crate::perception::windows::{PixelRect, PixelView, PrivateWindows, WindowPrivacyRule};
 use crate::platform::{
     AccessibilityReader, AxReadLimits, AxTarget, CapturedFrame, FocusReading, FrontmostApp, FrontmostAppSource,
@@ -35,6 +37,8 @@ pub(super) const FRONT_FRAME: Rect = Rect::new(0.0, 0.0, 600.0, 800.0);
 pub(super) const OTHER_FRAME: Rect = Rect::new(650.0, 100.0, 300.0, 300.0);
 /// 画面里还看得到"秘密"色块时，假的识别器报出这一行。
 pub(super) const SECRET_TEXT: &str = "SECRET-CONTENT";
+/// 助手读屏幕时接受多久之前的画面。
+pub(super) const MAX_AGE: Duration = Duration::from_secs(2);
 
 pub(super) fn app(name: &str, pid: u32) -> FrontmostApp {
     FrontmostApp { name: Some(name.into()), app_id: Some(format!("com.example.{}", name.to_lowercase())), pid }
@@ -62,6 +66,40 @@ pub(super) fn desktop(front: Color, other: Color) -> PixelImage {
 /// 单独截下来的前台窗口。
 pub(super) fn window_image(color: Color) -> PixelImage {
     PixelImage::filled(600, 800, color)
+}
+
+/// 前台窗口里显示着若干行文字。每个字符宽 8、高 14，笔画由字符决定：换了字，画面就不同。
+pub(super) fn page(lines: &[&str], cursor: bool) -> PixelImage {
+    let mut image = window_image([245; 3]);
+    for (row, line) in (0u32..).zip(lines) {
+        for (column, letter) in (0u32..).zip(line.chars()).filter(|(_, letter)| *letter != ' ') {
+            let (x, y) = (20 + column * 8, 40 + row * 20);
+            fill(&mut image, PixelRect::new(x, y, 2, 14), [30; 3]);
+            for part in (0..5).filter(|part| u32::from(letter) >> part & 1 == 1) {
+                fill(&mut image, PixelRect::new(x + 3, y + part * 3, 4, 2), [30; 3]);
+            }
+        }
+    }
+    if cursor {
+        fill(&mut image, PixelRect::new(18, 40, 1, 14), [30; 3]);
+    }
+    image
+}
+
+/// 与 [`page`] 对应的控件树：一行一个节点。
+pub(super) fn page_tree(lines: &[&str]) -> AxSnapshot {
+    let node = |(row, line): (u32, &&str)| AxNode {
+        platform_role: "AXStaticText".into(),
+        editable: None,
+        title: None,
+        value: Some((*line).into()),
+        description: None,
+        frame: Some(Rect::new(20.0, 40.0 + f64::from(row) * 20.0, line.chars().count() as f64 * 8.0, 14.0)),
+        depth: 1,
+        child_count: 0,
+        is_focused: false,
+    };
+    AxSnapshot { nodes: (0..).zip(lines).map(node).collect(), ..Default::default() }
 }
 
 pub(super) fn decode(jpeg: &Bytes) -> PixelImage {
@@ -140,7 +178,9 @@ pub(super) struct FakeScreen {
     pub focus: Mutex<Option<u32>>,
     /// 单独截前台窗口时的画面；`None` 表示屏幕上找不到它。
     pub window: Mutex<Option<PixelImage>>,
+    /// 截整屏、截窗口各自的错误。
     pub error: Mutex<Option<ScreenCaptureError>>,
+    pub window_error: Mutex<Option<ScreenCaptureError>>,
     pub display_requests: Mutex<Vec<ScreenCaptureRequest>>,
     pub window_requests: Mutex<Vec<(u32, u32)>>,
     pub during_capture: Meanwhile,
@@ -150,6 +190,11 @@ impl FakeScreen {
     /// 截整屏、截窗口的次数。
     pub fn calls(&self) -> (usize, usize) {
         (self.display_requests.lock().unwrap().len(), self.window_requests.lock().unwrap().len())
+    }
+
+    /// 主屏上现在是这样一幅画面。
+    pub fn show(&self, image: PixelImage) {
+        *self.displays.lock().unwrap() = vec![(1, image)];
     }
 
     pub fn show_window(&self, image: PixelImage) {
@@ -183,7 +228,7 @@ impl ScreenSource for FakeScreen {
         async move {
             self.window_requests.lock().unwrap().push((window_id, max_height));
             self.during_capture.happens();
-            match self.error.lock().unwrap().clone() {
+            match self.window_error.lock().unwrap().clone() {
                 Some(error) => Err(error),
                 None => Ok(self.window.lock().unwrap().clone()),
             }
@@ -223,18 +268,28 @@ impl WindowListSource for FakeWindowList {
     }
 }
 
-/// 有脚本时按顺序给出脚本里的文字；没有时报出画面上看得到什么（[`SECRET_TEXT`]）。
+type Recognition = BoxFuture<'static, Result<OcrResult, RecognizeError>>;
+
+/// 先按顺序给出事先定好的结果，之后报出画面上看得到什么（[`SECRET_TEXT`]）。
 #[derive(Default)]
 pub(super) struct FakeRecognizer {
-    pub script: Mutex<VecDeque<Result<OcrResult, RecognizeError>>>,
+    script: Mutex<VecDeque<Recognition>>,
     calls: Mutex<usize>,
     pub during_recognition: Meanwhile,
 }
 
 impl FakeRecognizer {
+    pub fn next(&self, result: Recognition) {
+        self.script.lock().unwrap().push_back(result);
+    }
+
     pub fn say(&self, text: &str) {
         let line = |text: &str| OcrLine { text: text.into(), confidence: Some(0.9), bounds: None };
-        self.script.lock().unwrap().push_back(Ok(OcrResult { lines: text.lines().map(line).collect() }));
+        self.next(ready(Ok(OcrResult { lines: text.lines().map(line).collect() })).boxed());
+    }
+
+    pub fn fail_next(&self) {
+        self.next(ready(Err(RecognizeError("failed".into()))).boxed());
     }
 
     pub fn calls(&self) -> usize {
@@ -247,8 +302,9 @@ impl TextRecognizer for FakeRecognizer {
         async move {
             *self.calls.lock().unwrap() += 1;
             self.during_recognition.happens();
-            if let Some(result) = self.script.lock().unwrap().pop_front() {
-                return result;
+            let scripted = self.script.lock().unwrap().pop_front();
+            if let Some(result) = scripted {
+                return result.await;
             }
             let shows_secret = count_near(&decode(&jpeg), SECRET) > 0;
             let lines = ["public text"].into_iter().chain(shows_secret.then_some(SECRET_TEXT));
@@ -267,10 +323,16 @@ pub(super) struct FakeSelection {
     pub copyable: Mutex<Option<String>>,
     /// 每次读取的进程与是否允许复制。
     pub calls: Mutex<Vec<(u32, bool)>>,
+    /// 为读取选区做过准备的进程。
+    pub prepared: Mutex<Vec<u32>>,
     pub during_read: Meanwhile,
 }
 
 impl SelectionSource for FakeSelection {
+    fn prepare(&self, app: &FrontmostApp) {
+        self.prepared.lock().unwrap().push(app.pid);
+    }
+
     fn read(&self, app: &FrontmostApp, may_copy: bool) -> FocusReading {
         self.calls.lock().unwrap().push((app.pid, may_copy));
         self.during_read.happens();
@@ -286,12 +348,19 @@ impl SelectionSource for FakeSelection {
 
 pub(super) struct FakeAccessibility {
     pub tree: Mutex<AxCapture>,
+    /// 只读窗口自己（不要它的内容）时给出的标题：无痕窗口在这里注明。
+    pub window_title: Mutex<Option<String>>,
+    /// 每次读取内容的目标。
     pub targets: Mutex<Vec<AxTarget>>,
     pub during_read: Meanwhile,
 }
 
 impl AccessibilityReader for FakeAccessibility {
-    fn read(&self, target: &AxTarget, _: &AxReadLimits) -> AxCapture {
+    fn read(&self, target: &AxTarget, limits: &AxReadLimits) -> AxCapture {
+        if limits.max_depth <= 1 {
+            let title = self.window_title.lock().unwrap().clone().ok_or(AxUnavailable::WindowNotFound)?;
+            return Ok(page_tree(&[&title]));
+        }
         self.targets.lock().unwrap().push(target.clone());
         self.during_read.happens();
         self.tree.lock().unwrap().clone()
@@ -341,7 +410,7 @@ pub(super) fn title_rule(app_id: Option<&str>, title_contains: &str) -> WindowPr
     WindowPrivacyRule { app_id: app_id.map(Into::into), title_contains: title_contains.into() }
 }
 
-/// 名为 Vault 的应用按名字排除：系统只能按标识去掉应用，它只能靠窗口清单涂黑。
+/// 排除标识为 `com.example.passwords` 的应用与名为 Vault 的应用。
 pub(super) fn rules(window_rules: Vec<WindowPrivacyRule>) -> ExclusionRules {
     let apps = ExcludedApps::new(["com.example.passwords"], ["Vault"]);
     ExclusionRules::new(apps, window_rules, true, ["com.example.amai"])
@@ -350,12 +419,14 @@ pub(super) fn rules(window_rules: Vec<WindowPrivacyRule>) -> ExclusionRules {
 impl Harness {
     /// `windows` 从前到后，第一个属于前台应用（Editor）。画面里 Editor 是红的，另一个窗口是"秘密"色。
     pub fn new(windows: &[RawWindow], rules: ExclusionRules) -> Self {
-        let front = &windows[0];
-        let frontmost = FakeFrontmost::new(Some(FrontmostApp {
-            name: front.app_name.clone(),
-            app_id: front.app_id.clone(),
-            pid: front.pid,
-        }));
+        let RawWindow { app_name, app_id, pid, .. } = windows[0].clone();
+        Self::with_app(FrontmostApp { name: app_name, app_id, pid }, windows, rules)
+    }
+
+    /// 启动时在前台的是 `app`。
+    pub fn with_app(app: FrontmostApp, windows: &[RawWindow], rules: ExclusionRules) -> Self {
+        let title = windows[0].title.clone();
+        let frontmost = FakeFrontmost::new(Some(app));
         let screen = Arc::new(FakeScreen {
             displays: Mutex::new(vec![(1, desktop(RED, SECRET))]),
             focus: Mutex::new(Some(1)),
@@ -369,14 +440,16 @@ impl Harness {
         });
         let recognizer = Arc::new(FakeRecognizer::default());
         let selection = Arc::new(FakeSelection {
-            title: Mutex::new(front.title.clone()),
+            title: Mutex::new(title),
             selected: Mutex::new(Some("selected in the front window".into())),
             copyable: Mutex::default(),
             calls: Mutex::default(),
+            prepared: Mutex::default(),
             during_read: Meanwhile::default(),
         });
         let accessibility = Arc::new(FakeAccessibility {
             tree: Mutex::new(Err(AxUnavailable::WindowNotFound)),
+            window_title: Mutex::default(),
             targets: Mutex::default(),
             during_read: Meanwhile::default(),
         });
@@ -403,6 +476,25 @@ impl Harness {
     /// 只有前台应用的一个窗口，没有规则命中。
     pub fn plain() -> Self {
         Self::new(&[front("Draft.md")], rules(Vec::new()))
+    }
+
+    pub fn now(&self) -> Timestamp {
+        self.clock.now()
+    }
+
+    pub async fn read_screen(&self, scope: ScreenScope) -> Result<ScreenImage, LiveContextError> {
+        self.live.screen(scope, MAX_AGE, 1080).await
+    }
+
+    pub async fn read_text(&self, scope: ScreenScope) -> Result<String, LiveContextError> {
+        self.live.screen_text(scope, MAX_AGE).await
+    }
+
+    /// 过了一段时间：写进数据的时刻与等待用的时钟一起走，期间到时的任务都执行了。
+    pub async fn pass(&self, seconds: u64) {
+        let time = Duration::from_secs(seconds);
+        self.clock.advance(time);
+        tokio::time::sleep(time).await;
     }
 
     /// 后台采集截到了一屏：`image` 是涂黑之后的。

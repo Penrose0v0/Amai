@@ -359,8 +359,9 @@ impl LiveContext {
         let number = state.frames_kept;
         state.latest = Some(LatestFrame { number, image, pid, captured_at });
         let state = Arc::downgrade(&self.state);
+        let expiry = tokio::time::sleep(LATEST_FRAME_LIFETIME);
         tokio::spawn(async move {
-            tokio::time::sleep(LATEST_FRAME_LIFETIME).await;
+            expiry.await;
             let Some(state) = state.upgrade() else { return };
             state.lock().unwrap().latest.take_if(|latest| latest.number == number);
         });

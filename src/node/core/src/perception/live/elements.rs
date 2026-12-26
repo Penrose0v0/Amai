@@ -28,8 +28,8 @@ const PICTURE_SIDE: f64 = 64.0;
 /// 字形常常比控件报告的范围高出或宽出一点。
 const OVERHANG: f64 = 3.0;
 
-/// 允许没有对应文字的内容（图标、头像）：总共不超过这个比例，横向也不连成这么多格——缺了的文字总是横着排的，
-/// 列表左边的一列图标是竖着的。
+/// 允许没有对应文字的内容（图标、头像）：总共不超过这个比例，横向最多连着这么多格——缺了的文字总是横着排的，
+/// 列表左边的一列图标是竖着的。按合成的页面定的，还没有用真实的应用核对过。
 const UNEXPLAINED_SHARE: f64 = 0.2;
 const LONGEST_GAP: usize = 4;
 
@@ -164,13 +164,15 @@ impl Content {
         for node in nodes {
             let Some(frame) = node.frame else { continue };
             let room = room(node);
-            let drawn = self.cells_in(&frame.outset(OVERHANG, OVERHANG), false);
-            let indices: Vec<usize> = drawn.filter(|index| self.cells[*index].is_busy).collect();
             // 容器的文字是给读屏用的说明，不画在它的整个范围里：装得下自己的范围才算（图标按钮、列表行）。
-            let is_container = !is_leaf(node) && node.editable.is_none();
-            let needed = if is_container { frame.area() } else { indices.len() as f64 * CELL * CELL };
-            if needed <= room {
-                for index in indices {
+            let is_container = node.child_count > 0 && node.editable.is_none();
+            if room == 0.0 || is_container && frame.area() > room {
+                continue;
+            }
+            let drawn = self.cells_in(&frame.outset(OVERHANG, OVERHANG), false);
+            let busy: Vec<usize> = drawn.filter(|index| self.cells[*index].is_busy).collect();
+            if is_container || busy.len() as f64 * CELL * CELL <= room {
+                for index in busy {
                     self.cells[index].is_explained = true;
                 }
             }
