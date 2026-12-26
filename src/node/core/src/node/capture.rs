@@ -59,6 +59,7 @@ impl Parts {
             screen: self.configuration.screen.clone(),
             rules: self.exclusions.clone(),
             always_recognizes: false,
+            warms_up_recognizer: true,
         });
         let coordinator = Arc::new(coordinator.await);
 
