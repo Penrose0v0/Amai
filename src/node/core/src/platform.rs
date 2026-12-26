@@ -472,6 +472,6 @@ pub struct AppInfo {
 }
 
 pub trait AppCatalog: Send + Sync {
-    /// 这台设备上装着这个应用时，它的显示名与图标。`icon_size` 是边长（像素）。
+    /// 这台设备上装着这个应用时，它的显示名与图标。`icon_size` 是边长（像素），为 0 时只查名字。
     fn info(&self, app_id: &str, icon_size: u32) -> Option<AppInfo>;
 }
