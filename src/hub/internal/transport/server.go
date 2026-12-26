@@ -45,6 +45,8 @@ const (
 	DefaultPerDeviceConcurrency = 4
 	// DefaultAnonymousConcurrency：没有认证的请求（握手、配对、挑战、登录）同时在处理的总数上限。
 	DefaultAnonymousConcurrency = 32
+	// standingConcurrency：每台设备一直开着的流的上限。平常是两条；断线后重连时，旧的还没有被发现断开。
+	standingConcurrency = 8
 )
 
 // BlobStore 是图像上传端点用到的存储接口（*store.Store 满足它）。
@@ -104,6 +106,8 @@ type Server struct {
 	now     func() time.Time
 	handler http.Handler
 	limits  *limiter
+	// standing 是一直开着的流（standingProcedures）的并发上限。
+	standing *limiter
 
 	mu        sync.Mutex
 	unixLn    net.Listener
@@ -146,7 +150,10 @@ func New(cfg Config) (*Server, error) {
 	if cfg.AnonymousConcurrency <= 0 {
 		cfg.AnonymousConcurrency = DefaultAnonymousConcurrency
 	}
-	s := &Server{cfg: cfg, log: cfg.Logger, now: cfg.Now, limits: newLimiter(cfg.PerDeviceConcurrency, cfg.AnonymousConcurrency)}
+	s := &Server{
+		cfg: cfg, log: cfg.Logger, now: cfg.Now,
+		limits: newLimiter(cfg.PerDeviceConcurrency, cfg.AnonymousConcurrency), standing: newLimiter(standingConcurrency, 0),
+	}
 	handler, err := s.routes()
 	if err != nil {
 		return nil, err

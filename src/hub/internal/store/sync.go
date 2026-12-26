@@ -65,7 +65,7 @@ func (s *Store) TouchDevice(ctx context.Context, id string, now time.Time) error
 	})
 }
 
-// RevokeDevice 吊销一台设备：之后它的写入被拒绝。吊销不删除该设备已上报的数据。
+// RevokeDevice 吊销一台设备：之后它的写入被拒绝，操控它的授权一并删除。吊销不删除该设备已上报的数据。
 func (s *Store) RevokeDevice(ctx context.Context, id string, now time.Time) error {
 	return s.write(ctx, func(tx *sql.Tx) error {
 		res, err := tx.Exec("UPDATE device SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL", toUnix(now), id)
@@ -81,7 +81,8 @@ func (s *Store) RevokeDevice(ctx context.Context, id string, now time.Time) erro
 				return domain.NotFound("device", id)
 			}
 		}
-		return nil
+		_, err = tx.Exec("DELETE FROM device_grant WHERE device_id = ?", id)
+		return err
 	})
 }
 

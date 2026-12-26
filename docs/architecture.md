@@ -482,6 +482,7 @@ Amai.app（Swift Node）── 子进程监管（AmaiHubSupervisor）──▶ a
   用合成数据在一台与两台机器上验证过两个 Node 进程的上传、断线、补传、各自的删除与吊销（[E23](../eval/experiments/E23-remote-node/README.md)）。正式的 App 可以连接另一台 Mac 上由 App 监管的 Hub（设置的「设备」页；做法与限制见 [remote-app-plan.md](remote-app-plan.md)，双机验收见 [E24](../eval/experiments/E24-remote-app/README.md)）；
   没有界面、单独常驻的 Hub 还不是产品形态。记忆生成不区分设备。
 - **授权**（ADR-0026）：Hub 是账户与授权中心，Node 只代表用户发起管理请求；设备与 Agent 各自授权、各自吊销，没有连带与继承。App 默认同时有 `sensor` 与 `owner`，不区分本机与远程。
+- **设备操控**（ADR-0031）：外部 Agent 经对外 MCP 调用设备工具 → Hub 核对「Agent × 设备 × 能力」的授权，需要时经 `WatchApprovals` 的流请用户批准 → 经设备自己建立的 `Attach` 流交给它执行 → 设备用 `Complete` 交回结果。Hub 不去连设备；设备上的开关关着时没有这条流。操作至多执行一次，等待批准的操作与「10 分钟内允许」只在内存里。
 
 ### 11.2 Hub 的包划分（`src/hub`，Go 模块）
 
@@ -497,7 +498,8 @@ Amai.app（Swift Node）── 子进程监管（AmaiHubSupervisor）──▶ a
 | `internal/privacy` | p6 标准、分类器、唯一的按需分类服务 |
 | `internal/llm`、`internal/secrets` | 模型调用的唯一出口（`anthropic`、`openaicompat`（对话与向量）、`chatgptplan`、`modelconfig`）与外发闸门；凭据存储（钥匙串或文件） |
 | `internal/query`、`internal/assistantrpc`、`internal/assistant`、`internal/retrieval` | 面向界面的查询与管理服务；`AssistantService`；助手的记忆检索与上下文组装；混合检索、外部向量服务（`ServiceEmbedder`）与删除后的索引清理 |
-| `internal/mcpserver`、`internal/export` | 对外只读 MCP（无状态 Streamable HTTP，每客户端一个令牌）与 stdio 转发；Markdown 与 JSON 导出（与 v0.3 的 Swift 实现逐字节相同） |
+| `internal/control` | 设备操控：连着的设备、等待批准的操作、限时允许、转交与等待结果（ADR-0031） |
+| `internal/mcpserver`、`internal/export` | 对外 MCP（无状态 Streamable HTTP，每客户端一个令牌；六个只读的记忆工具，以及只给得到设备授权的客户端的设备工具）与 stdio 转发；Markdown 与 JSON 导出（与 v0.3 的 Swift 实现逐字节相同） |
 | `internal/jobs`、`internal/backup`、`internal/adopt`、`internal/dirlock` | 后台任务调度；备份与恢复（恢复时重放当前的墓碑日志）；接管 v0.3.x 的主数据库与两种回滚；数据目录锁（Windows 上是占位） |
 | `internal/testcontrol` | 只在 `amai_testcontrol` 构建标签下编译的测试控制服务（Benchmark 用），正式二进制里没有它的符号 |
 
@@ -507,7 +509,7 @@ target 与依赖见 §8。与 Hub 有关的是 `AmaiSealing`（封装，设备�
 
 ### 11.4 契约
 
-`src/proto/amai/v1`（[src/proto/README.md](../src/proto/README.md)）：会话与配对、摄入、感知数据、活动、记忆、笔记、证据、人物、隐私、设置、模型账户、状态与变更、导出、助手，共 14 个服务；
+`src/proto/amai/v1`（[src/proto/README.md](../src/proto/README.md)）：会话与配对、摄入、感知数据、活动、记忆、笔记、证据、人物、隐私、设置、模型账户、状态与变更、导出、助手、设备操控，共 16 个服务；
 图像走 `PUT /v1/blobs/{sha256}` 与 `GET /v1/observations/{id}/image`。Connect RPC（一元调用 `application/proto`，服务端流 `application/connect+proto`）。
 只追加、不改编号与含义，`buf lint` 与 `buf breaking`（WIRE_JSON）检查；访问主体由连接的认证得出，请求里没有主体字段。`testcontrol.proto` 只在测试构建里。
 已移除的本机模型来源在契约里标为 reserved（`MODEL_SOURCE_LOCAL`、`local_model_tag` 等），编号不复用。
