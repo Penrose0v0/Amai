@@ -2,6 +2,7 @@
 import { AlertDialog as AlertPrimitive, Dialog as DialogPrimitive } from 'radix-ui'
 import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from 'react'
 import { t } from '@/lib/i18n'
+import { isComposing } from '@/lib/platform'
 import { cn } from '@/lib/utils'
 import { Button } from './button'
 import { Spinner } from './feedback'
@@ -67,7 +68,11 @@ export function DialogContent({ title, description, footer, locked = false, clas
       <DialogPrimitive.Overlay className={overlay} />
       <DialogPrimitive.Content
         className={cn(panel, 'w-[460px]', className)}
-        onEscapeKeyDown={keep}
+        onEscapeKeyDown={(event) => {
+          // 组字时的 Esc 取消的是输入法里的几个字：对话框要是跟着关上，已经写好的内容就没有了。
+          if (isComposing(event)) event.preventDefault()
+          else keep(event)
+        }}
         onInteractOutside={keep}
         onCloseAutoFocus={restore}
         {...(description ? {} : { 'aria-describedby': undefined })}
