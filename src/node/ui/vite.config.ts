@@ -31,10 +31,22 @@ function forbidDevelopmentCode(): Plugin {
   }
 }
 
+/** KaTeX 的样式给每个字体列了三种格式。WKWebView 与 WebView2 都认 woff2，另外两种（约 780 KB）不放进安装包。 */
+function onlyWoff2(): Plugin {
+  return {
+    name: 'amai:only-woff2',
+    enforce: 'pre',
+    transform: {
+      filter: { id: /\/katex\/dist\/[^/]+\.css$/ },
+      handler: (css) => css.replaceAll(/,\s*url\([^)]+\.(?:woff|ttf)\)\s*format\([^)]+\)/g, ''),
+    },
+  }
+}
+
 export default defineConfig(({ mode }) => {
   const development = loadEnv(mode, process.cwd()).VITE_DEV_BACKENDS === '1'
   return {
-    plugins: [react(), tailwindcss(), development ? null : forbidDevelopmentCode()],
+    plugins: [react(), tailwindcss(), onlyWoff2(), development ? null : forbidDevelopmentCode()],
     resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
     // 应用里从自定义协议加载，路径以根开始。
     base: '/',

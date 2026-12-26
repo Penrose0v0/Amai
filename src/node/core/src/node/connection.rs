@@ -31,8 +31,11 @@ pub enum HubChange {
     Ready,
     /// 暂时不能调用。
     Gone,
-    /// 不能调用，采集也要停：采到的内容没有去处。
-    Blocked,
+}
+
+/// 采到的内容没有去处，采集也要停：用户先用 v0.3 完成迁移，Hub 才会启动。其余的失败不影响采集，恢复之后补传。
+pub fn stops_capture(hub: &pb::HubConnection) -> bool {
+    hub.phase.as_known() == Some(pb::HubPhase::Failed) && hub.failure.as_known() == Some(pb::HubFailure::LegacyData)
 }
 
 pub struct HubConnection {
@@ -48,7 +51,6 @@ struct Reading {
     state: pb::HubConnection,
     /// 可以调用时，是哪一个进程；看不到进程时恒为 0。换了进程也算重新就绪。
     process: Option<u32>,
-    is_blocked: bool,
 }
 
 impl From<HubProcessPhase> for Reading {
@@ -57,7 +59,7 @@ impl From<HubProcessPhase> for Reading {
             HubProcessPhase::Running { process, .. } => Some(*process),
             _ => None,
         };
-        Self { state: phase.contract(), process, is_blocked: phase.stops_capture() }
+        Self { state: phase.contract(), process }
     }
 }
 
@@ -66,7 +68,7 @@ impl From<HubConnectionPhase> for Reading {
         let hub_version = phase.handshake().map(|handshake| handshake.hub_version.clone()).unwrap_or_default();
         let state = pb::HubConnection { phase: phase.contract().into(), hub_version, ..Default::default() };
         let process = matches!(phase, HubConnectionPhase::Connected(_)).then_some(0);
-        Self { state, process, is_blocked: false }
+        Self { state, process }
     }
 }
 
@@ -105,16 +107,14 @@ impl HubConnection {
         async move {
             let mut current = None;
             while let Some(reading) = readings.next().await {
-                let Reading { state, process, is_blocked } = reading;
+                let Reading { state, process } = reading;
                 let pb::HubConnection { remote, name, address, .. } = self.place.clone();
                 self.state.send_replace(pb::HubConnection { remote, name, address, ..state });
                 // 先发布再通知：被通知的一方看到的已经是新的状态。
                 self.connected.send_if_modified(|connected| {
                     std::mem::replace(connected, process.is_some()) != process.is_some()
                 });
-                if is_blocked {
-                    react(HubChange::Blocked);
-                } else if process != current {
+                if process != current {
                     react(if process.is_some() { HubChange::Ready } else { HubChange::Gone });
                 }
                 current = process;
@@ -227,14 +227,14 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn only_a_hub_with_nowhere_to_put_the_records_blocks_the_capture() {
-        let harness = Harness::new(&external());
-        let failed = |failure| HubProcessPhase::Failed(failure);
-        assert_eq!(harness.see(failed(HubProcessFailure::LegacyData)).await, [HubChange::Blocked]);
-
-        let harness = Harness::new(&external());
-        harness.see(running(1)).await;
-        assert_eq!(harness.see(failed(HubProcessFailure::DiskSpace)).await, [HubChange::Gone]);
+    async fn only_a_hub_with_nowhere_to_put_the_records_stops_the_capture() {
+        for (failure, stops) in [(HubProcessFailure::LegacyData, true), (HubProcessFailure::DiskSpace, false)] {
+            let harness = Harness::new(&external());
+            harness.see(running(1)).await;
+            assert!(!stops_capture(&harness.connection.state().borrow()));
+            assert_eq!(harness.see(HubProcessPhase::Failed(failure)).await, [HubChange::Gone]);
+            assert_eq!(stops_capture(&harness.connection.state().borrow()), stops);
+        }
     }
 
     #[tokio::test]

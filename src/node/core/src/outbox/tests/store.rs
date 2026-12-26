@@ -193,10 +193,14 @@ fn records_past_the_retention_period_become_a_gap_even_without_new_ones() {
     let directory = tempfile::tempdir().unwrap();
     let clock = clock();
     let outbox = open_with(directory.path(), Limits::default(), &clock);
-    outbox.append(&batch_with_image(1, 0, 1)).unwrap();
+    let mut expiring = batch_with_image(1, 0, 1);
+    expiring.surfaces.push(deferred_surface(surface_id(1, 2), None));
+    outbox.append(&expiring).unwrap();
     outbox.append(&batch(2, 7200)).unwrap();
     clock.set_now(at(30 * 86400 + 60));
     outbox.trim().unwrap();
+    // Hub 上不会有这一批了，它的面不必再识别。
+    assert_eq!(outbox.status().unwrap().awaiting_recognition, 0);
     let records = due(&outbox);
     assert_eq!(gap(&records[0]).reason, "retention");
     assert_eq!((gap(&records[0]).dropped_batches, gap(&records[0]).dropped_images), (1, 1));

@@ -17,6 +17,7 @@ import type { MemoryRecord } from '@/gen/amai/v1/records_pb'
 import { t } from '@/lib/i18n'
 import { hasOpenLayer, moveSelection, useArrowKeys } from '@/lib/list-navigation'
 import { categoryName } from '@/lib/memory-categories'
+import { isComposing } from '@/lib/platform'
 import { scopeKey } from '@/lib/rpc'
 import { InspectorLayout, PageActions, useDestination, useMainWindow, usePage } from '../frame'
 import { MemoryBoardContext, type MemoryBoard } from './board'
@@ -111,7 +112,7 @@ export default function MemoriesPage() {
 
   // 详情开着时 Esc 先关详情（components/inspector.tsx），再按一次才离开人物页。
   const leavePerson = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || event.defaultPrevented || !personId || selectedId || hasOpenLayer()) return
+    if (event.key !== 'Escape' || event.defaultPrevented || isComposing(event) || !personId || selectedId || hasOpenLayer()) return
     event.preventDefault()
     closePerson()
   })
