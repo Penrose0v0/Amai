@@ -16,6 +16,7 @@ mod pipe;
 mod power;
 mod process;
 pub mod screen;
+mod secrets;
 mod secure_input;
 mod system_events;
 mod uia;
@@ -36,6 +37,7 @@ pub use input::{SystemEventCounterSource, SystemIdleTimeSource};
 pub use permissions::SystemPermissionSource;
 pub use pipe::SystemPipeConnector;
 pub use power::SystemPowerSource;
+pub use secrets::CredentialSecretStore;
 pub use secure_input::SystemSecureInputDetector;
 pub use system_events::SystemNotificationSource;
 
