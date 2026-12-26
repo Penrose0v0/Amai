@@ -19,7 +19,7 @@ export function OtherHubSection() {
     <>
       <FormSection footer={t('连接之后，这台 Mac 的屏幕记录存到那台 Mac，看到的也是那台 Mac 上的记忆。这台 Mac 上现有的记忆留在原处，不会合并过去。')}>
         {join?.knownHubName ? (
-          <FormRow label={<span className="break-words">{join.knownHubName}</span>} description={isIdle ? <span className="break-all">{join.address}</span> : undefined}>
+          <FormRow label={join.knownHubName} description={isIdle ? join.address : undefined}>
             <Button onClick={() => setDialog('reconnect')}>{t('重新连接…')}</Button>
           </FormRow>
         ) : null}

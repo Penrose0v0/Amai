@@ -65,7 +65,7 @@ export function ClaudeCodeSections({ config, onChange }: ClaudeCodeSectionsProps
         </FormRow>
         {guidance ? <FormContent className="text-callout text-muted-foreground select-text">{guidance}</FormContent> : null}
         {result?.case === 'status' ? (
-          <FormRow label={t('程序')} description={<span className="[overflow-wrap:anywhere] select-text">{result.value.executable}</span>}>
+          <FormRow label={t('程序')} description={<span className="select-text">{result.value.executable}</span>}>
             {`${fileName(result.value.executable)} ${result.value.version}`}
           </FormRow>
         ) : null}

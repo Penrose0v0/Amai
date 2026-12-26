@@ -175,9 +175,7 @@ function ProviderForm({ hub, requiresChoice = false, enablesGeneration = false, 
             }
           >
             {requiresChoice ? null : (
-              <FormRow label={t('当前生效')}>
-                <span className="max-w-[400px] [overflow-wrap:anywhere]">{modelLabel(saved)}</span>
-              </FormRow>
+              <FormRow label={t('当前生效')}>{modelLabel(saved)}</FormRow>
             )}
             <ActionRow outcome={outcome()}>
               {/* Claude Code 没有单独的测试：上面的检测已经说明能不能用。 */}

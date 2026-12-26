@@ -19,7 +19,7 @@ export function PairedDevicesSection() {
   return (
     <FormSection title={t('已配对的设备')}>
       {devices.map((device) => (
-        <FormRow key={device.id} label={<span className="break-words">{device.name}</span>} description={device.isCaller ? undefined : lastSeen(device, dataUpdatedAt)}>
+        <FormRow key={device.id} label={device.name} description={device.isCaller ? undefined : lastSeen(device, dataUpdatedAt)}>
           {device.isCaller ? (
             t('这台 Mac')
           ) : (
