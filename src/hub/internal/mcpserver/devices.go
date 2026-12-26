@@ -196,16 +196,22 @@ func (a arguments) integer(key string) (int32, bool) {
 	return int32(value), true
 }
 
-// plain 报告文字里没有会让用户在批准时看错的字符：控制字符（换行与制表除外）、改变书写方向的与不可见的格式字符。
+// plain 报告文字里没有会让用户在批准时看错、看漏的字符：控制字符（换行与制表除外）、改变书写方向的与不可见的字符。
 // 用户批准的是他看到的内容，看到的必须就是会执行的。
 func plain(text string) bool {
 	if !utf8.ValidString(text) {
 		return false
 	}
 	return !strings.ContainsFunc(text, func(r rune) bool {
-		return r != '\n' && r != '\t' && (unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp))
+		return r != '\n' && r != '\t' && r != emojiStyle && (unicode.IsControl(r) || unicode.In(r, invisible...))
 	})
 }
+
+// invisible 是不占位置、或者改变别的字符怎么显示的字符。标签字符与变体选择符能把任意内容藏进一条命令。
+var invisible = []*unicode.RangeTable{unicode.Cf, unicode.Zl, unicode.Zp, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector}
+
+// emojiStyle 只是让表情符号显示成彩色，很常见。
+const emojiStyle = '\ufe0f'
 
 // zeroWidthJoiner 连接表情符号里的几个部分（如一家人），在要输入的文字里是正常的。
 const zeroWidthJoiner = "\u200d"

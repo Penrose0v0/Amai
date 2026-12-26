@@ -637,6 +637,7 @@ struct VisibleTextTests {
         ("a\r\u{1b}[2Kb\u{0}", "a\\u{d}\\u{1b}[2Kb\\u{0}"),
         ("safe\u{202e}gpj.exe\u{200b}\u{feff}", "safe\\u{202e}gpj.exe\\u{200b}\\u{feff}"),
         ("x\u{2028}y\u{e000}", "x\\u{2028}y\\u{e000}"),
+        ("❤\u{fe0f} q=\u{e0041}\u{e0100}\u{3164}", "❤\u{fe0f} q=\\u{e0041}\\u{e0100}\\u{3164}"),
     ])
     func hiddenCharacters(text: String, shown: String) { #expect(text.showingHiddenCharacters == shown) }
 }

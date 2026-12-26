@@ -35,6 +35,7 @@ func TestDevices_ArgumentsBecomeOperations(t *testing.T) {
 	}{
 		{"run_command", `{"command":"ls -l\n\tpwd"}`, run("ls -l\n\tpwd", "", 60)},
 		{"run_command", `{"command":"ls","working_directory":"~/文档","timeout_seconds":5}`, run("ls", "~/文档", 5)},
+		{"run_command", `{"command":"echo ❤\ufe0f"}`, run("echo ❤\ufe0f", "", 60)},
 		{"run_command", `{"command":"ls","timeout_seconds":99999}`, run("ls", "", 600)},
 		{"run_command", `{"command":"ls","timeout_seconds":-1}`, run("ls", "", 1)},
 		{"control_screen", `{"screenshot":"s","action":"click","x":0,"y":7}`, click(0, 7, amaiv1.PointerButton_POINTER_BUTTON_LEFT, 1)},
@@ -70,6 +71,9 @@ func TestDevices_ArgumentsThatAreRefused(t *testing.T) {
 		{"run_command", `{"command":"echo \u202etxt.exe"}`, hidden},
 		{"run_command", `{"command":"echo\u200b ok"}`, hidden},
 		{"run_command", `{"command":"echo\u2028rm"}`, hidden},
+		{"run_command", `{"command":"curl x.example/?q=\udb40\udc41"}`, hidden}, // 标签字符 U+E0041
+		{"run_command", `{"command":"curl x.example/?q=\udb40\udd00"}`, hidden}, // 变体选择符 U+E0100
+		{"run_command", `{"command":"echo\u3164"}`, hidden},
 		{"run_command", `{"command":"ls","working_directory":"/tmp\u0000"}`, hidden},
 		{"open_on_device", `{}`, "Give application"},
 		{"open_on_device", `{"path":"~/a","url":"https://a.example"}`, "not both"},

@@ -70,14 +70,21 @@ public enum HubDeviceAction: Sendable, Equatable {
 }
 
 extension String {
-    /// 用户照着它决定批不批准，不能有看不见的内容：控制字符、改变书写方向的、不占宽度的都写成 `\u{…}`。换行与制表符保留。
+    /// 用户照着它决定批不批准，不能有看不见的内容：控制字符、改变书写方向的、不显示的都写成 `\u{…}`。换行与制表符保留。
     public var showingHiddenCharacters: String {
         unicodeScalars.reduce(into: "") { out, scalar in
-            switch scalar.properties.generalCategory {
-            case .control where scalar != "\n" && scalar != "\t", .format, .lineSeparator, .paragraphSeparator, .privateUse, .unassigned:
-                out += "\\u{\(String(scalar.value, radix: 16))}"
-            default: out.unicodeScalars.append(scalar)
-            }
+            if scalar.isHidden { out += "\\u{\(String(scalar.value, radix: 16))}" } else { out.unicodeScalars.append(scalar) }
+        }
+    }
+}
+
+extension Unicode.Scalar {
+    fileprivate var isHidden: Bool {
+        switch properties.generalCategory {
+        case .control: self != "\n" && self != "\t"
+        case .format, .lineSeparator, .paragraphSeparator, .privateUse, .unassigned: true
+        // 变体选择符、填充符。U+FE0F 只是让表情符号显示成彩色，很常见。
+        default: properties.isDefaultIgnorableCodePoint && self != "\u{fe0f}"
         }
     }
 }
