@@ -1,5 +1,6 @@
 //! 核心请外壳做的事（[`Shell`]、[`Updater`]），以及升级途中外壳要做的（[`update::Host`]）。
 
+use std::future::ready;
 use std::path::PathBuf;
 
 use amai_contract::node as pb;
@@ -20,11 +21,13 @@ use crate::{external, update};
 pub(crate) struct Actions {
     app: AppHandle,
     login: LoginItem,
+    /// 不问用户，直接用这个文件夹（[`Verification`](crate::verify::Verification)）。
+    chosen_folder: Option<PathBuf>,
 }
 
 impl Actions {
-    pub fn new(app: AppHandle, instance: &Instance) -> Self {
-        Self { app, login: LoginItem::new(instance) }
+    pub fn new(app: AppHandle, instance: &Instance, chosen_folder: Option<PathBuf>) -> Self {
+        Self { app, login: LoginItem::new(instance), chosen_folder }
     }
 
     /// 外壳还没有准备好（核心在创建自己的时候就来调用）时不做。
@@ -55,7 +58,10 @@ impl Shell for Actions {
     }
 
     fn choose_folder(&self) -> BoxFuture<'static, Option<PathBuf>> {
-        Box::pin(dialogs::choose_folder())
+        match self.chosen_folder.clone() {
+            Some(folder) => Box::pin(ready(folder.is_dir().then_some(folder))),
+            None => Box::pin(dialogs::choose_folder()),
+        }
     }
 
     fn reveal(&self, what: Reveal) -> Result<(), ShellError> {

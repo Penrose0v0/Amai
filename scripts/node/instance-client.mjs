@@ -56,6 +56,11 @@ export class InstanceClient {
     return createClient(service, this.#transport)
   }
 
+  /** 应用请用户选文件夹时，选中的是这一个（由脚本建立；没有时算取消）。 */
+  get folder() {
+    return join(this.#directory, 'folder')
+  }
+
   /** 等它启动，与 Hub 连上，返回那时的状态。 */
   async connected(limit = 120_000) {
     const { HubPhase, NodeService } = await contract('amai/node/v1/node_pb')
