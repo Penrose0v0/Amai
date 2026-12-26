@@ -2,13 +2,6 @@
 //!
 //! 契约里的每个方法都要在这里归类，漏了的在运行时一律拒绝，测试也会失败。
 
-/// 转发到 Hub 时的先后。Hub 对每台设备同时进行的请求数有上限，图像不能挤掉界面的读写。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Priority {
-    Background,
-    Interactive,
-}
-
 /// 属于 Hub、但要由本机先做一部分（或代为处理）的方法。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Intercept {

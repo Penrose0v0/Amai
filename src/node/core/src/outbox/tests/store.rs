@@ -57,7 +57,7 @@ fn sequence_numbers_and_the_stream_survive_reopening() {
     let first = open(directory.path());
     assert!(first.append(&batch(1, 0)).unwrap());
     assert!(first.append(&batch(2, 10)).unwrap());
-    let stream = first.stream_id().to_owned();
+    let stream = first.stream_id();
     assert!(stream.starts_with("macos-"));
     drop(first);
 
@@ -72,6 +72,39 @@ fn sequence_numbers_and_the_stream_survive_reopening() {
     settle(&outbox, &records[2], Verdict::Concluded);
     outbox.append(&batch(4, 30)).unwrap();
     assert_eq!(seqs(&outbox), [1, 4]);
+}
+
+#[test]
+fn a_restarted_stream_keeps_its_records_and_accounts_for_every_earlier_number() {
+    let directory = tempfile::tempdir().unwrap();
+    let outbox = open(directory.path());
+    for n in 1..=8 {
+        outbox.append(&batch(n, i64::from(n))).unwrap();
+    }
+    outbox.erase(range(4, 5)).unwrap();
+    // 剩下 1、缺口 4–5、7：头尾与中间都有已经交出的。
+    for record in due(&outbox).iter().filter(|record| [2, 3, 6, 8].contains(&record.seq)) {
+        settle(&outbox, record, Verdict::Concluded);
+    }
+    let old = outbox.stream_id();
+    outbox.restart_stream().unwrap();
+    let new = outbox.stream_id();
+    assert_ne!(new, old);
+    drop(outbox);
+
+    let outbox = open(directory.path());
+    assert_eq!(outbox.stream_id(), new);
+    let records = due(&outbox);
+    let ranges: Vec<_> = records.iter().map(|record| (record.seq, record.last_seq, record.kind)).collect();
+    let (batch_, gap_) = (RecordKind::Batch, RecordKind::Gap);
+    assert_eq!(ranges, [(1, 1, batch_), (2, 3, gap_), (4, 5, gap_), (6, 6, gap_), (7, 7, batch_), (8, 8, gap_)]);
+    assert_eq!(
+        [1, 2, 3, 5].map(|index| gap(&records[index]).reason.as_str()),
+        ["reinstall", "erased", "reinstall", "reinstall"]
+    );
+    assert_eq!(gap(&records[1]).dropped_batches, 0);
+    outbox.append(&batch(9, 9)).unwrap();
+    assert_eq!(seqs(&outbox).last(), Some(&9));
 }
 
 #[test]

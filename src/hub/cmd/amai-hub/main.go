@@ -34,6 +34,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	// 时区数据随程序发布：Windows 与精简的 Linux 镜像上系统没有它，设置主时区、按天划分都要用。系统有的时候用系统的。
+	_ "time/tzdata"
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/app"
 	"github.com/Penrose0v0/Amai/src/hub/internal/auth"

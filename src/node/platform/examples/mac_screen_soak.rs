@@ -4,8 +4,9 @@
 //! mac_screen_soak [--minutes 10] [--interval-ms 1000] [--without ocr,heic,…] [--screen]
 //! ```
 //!
-//! 画面都是合成的。`--screen` 另外截整屏与合成窗口：整屏画面截到就丢掉，不编码、不识别、不保存；
-//! 锁屏或熄屏时跳过这一步，不为测试点亮屏幕。每 10 秒打印一行，最后给出每小时的增长与每一步的平均耗时。
+//! 画面都是合成的。`--screen` 另外截整屏与合成窗口：整屏画面截到就丢掉，不编码、不识别、不保存。
+//! 不为测试点亮屏幕：熄屏时改走失败的路径（同样不能泄漏），锁屏时跳过。
+//! 每 10 秒打印一行，最后给出每小时的增长与每一步的平均耗时。
 
 #[cfg(not(target_os = "macos"))]
 fn main() {}
@@ -37,7 +38,7 @@ mod soak {
     use bytes::Bytes;
 
     use super::mac_screen_support::metrics::{Usage, cpu, usage};
-    use super::mac_screen_support::stage::{Stage, unavailable};
+    use super::mac_screen_support::stage::{ASLEEP, Stage, unavailable};
     use super::mac_screen_support::{images, page};
 
     /// 与核心使用的参数一致。
@@ -108,15 +109,20 @@ mod soak {
                 steps.measure("windows", async { drop(SystemWindowListSource.snapshot()) }).await;
             }
             if let Some(stage) = &mut stage {
-                if unavailable().is_none() {
-                    stage.show_page(index);
-                    let request = ScreenCaptureRequest { target_height: 1440, ..Default::default() };
-                    let displays = ScreenCaptureKitSource.capture_displays(request);
-                    steps.measure("displays", async { drop(displays.await.expect("capture displays")) }).await;
-                    let window = ScreenCaptureKitSource.capture_window(stage.windows[0], 1440);
-                    steps.measure("window", async { drop(window.await.expect("capture window")) }).await;
-                } else {
-                    steps.skipped += 1;
+                let request = ScreenCaptureRequest { target_height: 1440, ..Default::default() };
+                let displays = ScreenCaptureKitSource.capture_displays(request);
+                let window = ScreenCaptureKitSource.capture_window(stage.windows[0], 1440);
+                match unavailable() {
+                    None => {
+                        stage.show_page(index);
+                        steps.measure("displays", async { drop(displays.await.expect("capture displays")) }).await;
+                        steps.measure("window", async { drop(window.await.expect("capture window")) }).await;
+                    }
+                    Some(ASLEEP) => {
+                        // 屏幕可能刚好在这时亮起，不要求一定失败。
+                        steps.measure("asleep", async { drop((displays.await, window.await)) }).await;
+                    }
+                    Some(_) => steps.skipped += 1,
                 }
             }
             if options.does("frames") {
@@ -194,7 +200,7 @@ mod soak {
     }
 
     fn report(ticks: usize, samples: &[(Duration, Usage)], steps: &Steps) {
-        println!("\n{ticks} ticks, {} without the screen", steps.skipped);
+        println!("\n{ticks} ticks, {} with the screen locked", steps.skipped);
         for (name, (count, time, cpu)) in &steps.times {
             let average = |total: &Duration| total.as_secs_f64() * 1000.0 / f64::from(*count);
             println!("{name:>9}: {count:5} times, {:7.2} ms, cpu {:6.2} ms", average(time), average(cpu));

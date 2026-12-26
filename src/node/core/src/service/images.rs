@@ -7,8 +7,8 @@ use bytes::Bytes;
 use connectrpc::ConnectError;
 use http::{HeaderValue, Method, Request, Response, StatusCode, header};
 
-use super::routes::Priority;
 use super::{Api, Body, full_body};
+use crate::hub::Priority;
 
 /// 界面用到的最大高度（检查器里看原图）之上留了余量。
 const MAX_HEIGHT: u32 = 4320;
@@ -60,7 +60,7 @@ impl Api {
         if formats == ImageFormats::JpegOnly {
             request.headers_mut().insert(header::ACCEPT, HeaderValue::from_static("image/jpeg"));
         }
-        match self.hub.forward(request, Priority::Background).await {
+        match self.hub.forward(request, Priority::Image).await {
             Ok(response) => image_response(response),
             Err(error) => empty(status_for(&error)),
         }

@@ -98,7 +98,6 @@ pub(super) struct Outbox {
     directory: PathBuf,
     platform: &'static str,
     limits: Limits,
-    stream_id: String,
     clock: Arc<dyn Clock>,
     /// 数据库与图像文件用同一把锁。"写文件，再插入引用它的记录"与"删除记录，再删没人引用的文件"都不在一个事务里：
     /// 不互斥的话，一条记录的结论刚释放一张图、另一条又引用同一张时，后删的文件正是新记录要用的那份。
@@ -108,6 +107,7 @@ pub(super) struct Outbox {
 pub(super) struct Store {
     pub connection: Connection,
     files: BlobFiles,
+    stream_id: String,
     /// 图像文件已经落盘、事务还没有提交时调用。
     #[cfg(test)]
     pub before_commit: Option<Box<dyn Fn() -> Result<()> + Send>>,
@@ -140,10 +140,11 @@ impl Outbox {
         let store = Store {
             connection,
             files,
+            stream_id,
             #[cfg(test)]
             before_commit: None,
         };
-        Ok(Self { directory: directory.to_owned(), platform, limits, stream_id, clock, store: Mutex::new(store) })
+        Ok(Self { directory: directory.to_owned(), platform, limits, clock, store: Mutex::new(store) })
     }
 
     fn open_stream(directory: &Path, platform: &str) -> Result<(Connection, String)> {
@@ -152,7 +153,7 @@ impl Outbox {
         let stream_id = match records::meta(&tx, "stream_id")? {
             Some(existing) => existing,
             None => {
-                let created = format!("{platform}-{}", Uuid::new_v4());
+                let created = new_stream_id(platform);
                 records::set_meta(&tx, "stream_id", &created)?;
                 created
             }
@@ -170,8 +171,20 @@ impl Outbox {
     }
 
     /// 发件流标识。
-    pub fn stream_id(&self) -> &str {
-        &self.stream_id
+    pub fn stream_id(&self) -> String {
+        self.lock().stream_id.clone()
+    }
+
+    /// 换一个新的流接着发。积压的记录与它们的序号不变，空出来的序号用缺口占住。
+    pub fn restart_stream(&self) -> Result<()> {
+        let stream_id = new_stream_id(self.platform);
+        let mut store = self.lock();
+        store.write(|tx, _| {
+            records::set_meta(tx, "stream_id", &stream_id)?;
+            records::fill_holes(tx)
+        })?;
+        store.stream_id = stream_id;
+        Ok(())
     }
 
     pub fn now(&self) -> Timestamp {
@@ -400,13 +413,13 @@ impl Outbox {
         })
     }
 
-    /// 一条记录的图像发不出去（Hub 拒收、本机文件丢失）：去掉图像、留下文字，另记一条缺口。
-    pub fn drop_images(&self, record: &Record) -> Result<()> {
+    /// 一条记录的一张图像发不出去（Hub 不收、本机的文件丢失）：去掉它，另记一条缺口。
+    pub fn drop_image(&self, record: &Record, sha256: &str) -> Result<()> {
         self.write(|tx, released| {
             if !records::is_current(tx, record.seq, record.token)? {
                 return Ok(());
             }
-            let images = records::strip_images(tx, record.seq, released)?;
+            let images = records::strip_images(tx, record.seq, Some(sha256), released)?;
             if images > 0 {
                 records::declare_lost_images(tx, images, record.wall_time)?;
             }
@@ -503,9 +516,13 @@ impl Outbox {
     /// 把 `source` 的一条记录并进来：换成这个流的新序号，图像与还在等的事后识别一起带过来。重复调用不重复写入，
     /// 落在这里删除过的时间段里的不写。之后由调用方在 `source` 里结束它。
     pub fn adopt(&self, record: &Record, images: &[Bytes], source: &Outbox) -> Result<()> {
-        let waiting = match (record.kind, &record.item_id) {
-            (RecordKind::Batch, Some(batch_id)) => deferred::of_batch(&source.lock().connection, batch_id)?,
-            _ => Vec::new(),
+        let (stream_id, waiting) = {
+            let source = source.lock();
+            let waiting = match (record.kind, &record.item_id) {
+                (RecordKind::Batch, Some(batch_id)) => deferred::of_batch(&source.connection, batch_id)?,
+                _ => Vec::new(),
+            };
+            (source.stream_id.clone(), waiting)
         };
         let mut store = self.lock();
         let kept = record.images.iter().map(|image| ImageInfo { is_uploaded: false, ..image.clone() }).collect();
@@ -520,7 +537,7 @@ impl Outbox {
         };
         store.keeping(&kept, |tx, released| {
             copied?;
-            let origin = params![source.stream_id, record.seq];
+            let origin = params![stream_id, record.seq];
             let is_known: bool = tx
                 .prepare_cached("SELECT EXISTS(SELECT 1 FROM adopted WHERE stream_id = ?1 AND seq = ?2)")?
                 .query_row(origin, |row| row.get(0))?;
@@ -663,6 +680,11 @@ impl KeptImages {
     fn declare_lost(&self, tx: &Transaction<'_>, wall_time: f64) -> Result<()> {
         if self.lost == 0 { Ok(()) } else { records::declare_lost_images(tx, self.lost, Some(wall_time)) }
     }
+}
+
+/// Hub 只收 `[A-Za-z0-9._:-]`。
+fn new_stream_id(platform: &str) -> String {
+    format!("{platform}-{}", Uuid::new_v4())
 }
 
 fn is_erased(tx: &Transaction<'_>, wall_time: f64) -> Result<bool> {
