@@ -6,13 +6,13 @@ use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 use std::time::Duration;
 
+use amai_node_core::hub::HubClient;
 use amai_node_core::hub::auth::LocalTokenAuthenticator;
 use amai_node_core::hub::client::ClientInfo;
 use amai_node_core::hub::supervisor::{
     HubProcessFailure, HubProcessPhase, HubSupervisor, StopMethod, SupervisorConfig,
 };
-use amai_node_core::hub::testing::{HUB_BINARY, IsolatedHub};
-use amai_node_core::hub::{HubClient, HubEndpoint};
+use amai_node_core::hub::testing::{HUB_BINARY, IsolatedHub, local_endpoint};
 use amai_node_core::instance::{HubLayout, Instance, NodePaths, Os};
 use tokio::time::{sleep, timeout};
 
@@ -45,8 +45,6 @@ impl Installation {
         // 测试进程被杀时 Hub 也不留下。
         config.extra_arguments =
             ["--memory-generation=off", "--mcp-listen", "off", "--exit-with-parent"].map(Into::into).into();
-        #[cfg(windows)]
-        config.extra_arguments.extend(["--listen".into(), free_loopback_address()]);
         config.environment = ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"]
             .map(|variable| (variable.into(), home.to_str().unwrap().into()))
             .into();
@@ -60,23 +58,9 @@ impl Installation {
         HubSupervisor::start(self.config.clone(), &self.client(), info)
     }
 
-    #[cfg(unix)]
     fn client(&self) -> HubClient {
         let token = LocalTokenAuthenticator::new(&self.config.layout.data_directory);
-        HubClient::new(HubEndpoint::UnixSocket(self.config.layout.endpoint.as_os_str().into()), Arc::new(token))
-    }
-
-    /// 命名管道要由平台的部分连接，这里走 Hub 同时监听的回环地址。证书指纹在运行信息里：要先有 Hub 在这里运行过。
-    #[cfg(windows)]
-    fn client(&self) -> HubClient {
-        use amai_node_core::hub::endpoint::RemoteHubAddress;
-
-        let token = LocalTokenAuthenticator::new(&self.config.layout.data_directory);
-        let running: serde_json::Value =
-            fs::read(self.data("host.json")).map_or_else(|_| unknown(), |info| serde_json::from_slice(&info).unwrap());
-        let address =
-            RemoteHubAddress::parse(running["tcp"].as_str().unwrap(), running["fingerprint"].as_str().unwrap());
-        HubClient::new(HubEndpoint::Remote(address.unwrap()), Arc::new(token))
+        HubClient::new(local_endpoint(&self.config.layout.endpoint), Arc::new(token))
     }
 
     fn data(&self, name: &str) -> PathBuf {
@@ -120,18 +104,6 @@ impl Drop for OtherHub {
         let _ = self.0.kill();
         let _ = self.0.wait();
     }
-}
-
-/// 系统分配的空闲端口，取得之后就放开。固定下来，重新启动之后还是同一个地址。
-#[cfg(windows)]
-fn free_loopback_address() -> String {
-    std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap().local_addr().unwrap().to_string()
-}
-
-/// 还没有 Hub 运行过时，一个连不上的地址。
-#[cfg(windows)]
-fn unknown() -> serde_json::Value {
-    serde_json::json!({ "tcp": "127.0.0.1:1", "fingerprint": "00".repeat(32) })
 }
 
 /// 强行结束一个进程，像崩溃那样。
@@ -217,8 +189,6 @@ async fn a_hub_comes_back_after_a_crash_and_quits_gracefully() {
     ] {
         let Some(mut installation) = Installation::new() else { return };
         installation.config.stop_method = stop_method;
-        #[cfg(windows)]
-        drop(installation.serve(&[]).await);
 
         let supervisor = installation.start();
         let first = running(&supervisor, None).await;

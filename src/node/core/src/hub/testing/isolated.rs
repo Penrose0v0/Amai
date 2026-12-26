@@ -10,8 +10,11 @@ use std::time::Duration;
 
 use tokio::time::Instant;
 
-use crate::hub::auth::PairingCode;
+use super::local_endpoint;
+use crate::hub::HubClient;
+use crate::hub::auth::{LocalTokenAuthenticator, PairingCode};
 use crate::hub::endpoint::{HostPort, RemoteHubAddress, seen_address};
+use crate::instance::LocalEndpoint;
 
 /// `amai-hub` 程序的路径。没有设置时，需要真实 Hub 的测试跳过。
 pub const HUB_BINARY: &str = "AMAI_HUB_BIN";
@@ -52,7 +55,7 @@ impl IsolatedHub {
         std::env::var_os(HUB_BINARY).filter(|path| !path.is_empty()).map(PathBuf::from)
     }
 
-    /// 启动并等到可以调用。监听一个回环端口（TLS）与一个本机 socket。
+    /// 启动并等到可以调用。监听一个回环端口（TLS）与同机的端点。
     pub async fn launch(binary: impl Into<PathBuf>) -> io::Result<Self> {
         let directory = tempfile::Builder::new().prefix("amai-hub-").tempdir()?;
         fs::create_dir(directory.path().join("home"))?;
@@ -103,19 +106,30 @@ impl IsolatedHub {
         &self.address
     }
 
+    #[cfg(unix)]
     pub fn socket(&self) -> PathBuf {
         self.directory.path().join("h.sock")
+    }
+
+    /// 同机的端点。临时目录的名字不重复，管道的名字也就不会与别的 Hub 相同。
+    pub fn endpoint(&self) -> LocalEndpoint {
+        #[cfg(unix)]
+        return LocalEndpoint::Socket(self.socket());
+        #[cfg(windows)]
+        return LocalEndpoint::Pipe(format!(
+            r"\\.\pipe\{}",
+            self.directory.path().file_name().unwrap_or_default().display()
+        ));
     }
 
     pub fn data_directory(&self) -> PathBuf {
         self.directory.path().join("hub")
     }
 
-    /// 经本机 socket、用引导令牌的客户端：Hub 自己的管理身份，`sensor` 与 `owner` 两种角色都有。
-    #[cfg(unix)]
-    pub fn local(&self) -> crate::hub::HubClient {
-        let token = crate::hub::auth::LocalTokenAuthenticator::new(&self.data_directory());
-        crate::hub::HubClient::new(crate::hub::HubEndpoint::UnixSocket(self.socket()), std::sync::Arc::new(token))
+    /// 经同机的端点、用引导令牌的客户端：Hub 自己的管理身份，`sensor` 与 `owner` 两种角色都有。
+    pub fn local(&self) -> HubClient {
+        let token = LocalTokenAuthenticator::new(&self.data_directory());
+        HubClient::new(local_endpoint(&self.endpoint()), std::sync::Arc::new(token))
     }
 
     /// 一次性配对码，以及经网络连接它要用的地址与指纹。
@@ -146,11 +160,8 @@ impl IsolatedHub {
             command.env(home, path("home"));
         }
         command.env("AMAI_HUB_SECRETS", "file").env("AMAI_HUB_BACKUP_DIR", "off").arg(name);
-        for (flag, value) in
-            [("--config", path("hub.toml")), ("--data-dir", self.data_directory()), ("--socket", self.socket())]
-        {
-            command.arg(flag).arg(value);
-        }
+        command.arg("--config").arg(path("hub.toml")).arg("--data-dir").arg(self.data_directory());
+        command.arg("--socket").arg(self.endpoint().as_os_str());
         command
     }
 }
