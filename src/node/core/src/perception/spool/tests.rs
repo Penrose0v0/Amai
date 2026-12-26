@@ -93,6 +93,19 @@ fn set_modified(path: &Path, at: Timestamp) {
     File::options().write(true).open(path).unwrap().set_modified(at.into()).unwrap();
 }
 
+// MARK: 磁盘上的样子
+
+#[cfg(unix)]
+#[test]
+fn only_the_user_can_enter_the_directory_even_if_it_was_left_open() {
+    use std::os::unix::fs::PermissionsExt;
+    let fixture = Fixture::new();
+    let root = fixture.root.path();
+    fs::set_permissions(root, PermissionsExt::from_mode(0o755)).unwrap();
+    fixture.open(SpoolSettings::default());
+    assert_eq!(fs::metadata(root).unwrap().permissions().mode() & 0o777, 0o700);
+}
+
 // MARK: 分段
 
 #[test]
