@@ -283,7 +283,8 @@ public nonisolated struct Amai_V1_ObservationBlock: Sendable {
 
   public var privacyBasis: String = String()
 
-  /// 辅助功能角色（AXTextField 等）。
+  /// 辅助功能角色：平台的角色名（AXTextField、UIA.Button 等），或平台无关的可编辑角色（text_field 等，见 AccessibilityBlock.role）。
+  /// 是否可编辑只看 editable，不要从这个名字推断。
   public var role: String {
     get {_role ?? String()}
     set {_role = newValue}
