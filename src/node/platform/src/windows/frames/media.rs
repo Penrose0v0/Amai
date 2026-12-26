@@ -1,4 +1,4 @@
-//! Media Foundation 的软件编码器与解码器。
+//! Media Foundation 的 H.264 软件编码器与解码器。
 //!
 //! 只用编码器与解码器这两种组件，文件由 [`super`] 自己读写。
 //! `mfplat.dll` 在没有媒体功能的系统（Windows N）上不存在，所以运行时才加载：写进导入表的话，整个程序都启动不了。
@@ -9,6 +9,7 @@ use std::sync::OnceLock;
 
 use amai_node_core::image::PixelImage;
 use amai_node_core::platform::{FrameCodecError, SegmentSettings};
+use bytes::Bytes;
 use windows::Win32::Media::MediaFoundation::*;
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
@@ -16,7 +17,7 @@ use windows::Win32::System::Variant::VARIANT;
 use windows::core::{GUID, HRESULT, Interface, PCSTR, s, w};
 
 use super::super::apartment;
-use super::{Format, Packet, failure};
+use super::{Kind, Packet, failure};
 
 /// 一帧的长度，单位 100 纳秒：时间轴只当帧号用，第 N 帧放在第 N 秒。
 const SECOND: i64 = 10_000_000;
@@ -103,8 +104,8 @@ impl Platform {
     }
 
     /// 第一个能用的软件编码器或解码器。
-    fn component(&self, category: GUID, format: Format) -> windows::core::Result<Option<IMFTransform>> {
-        let info = MFT_REGISTER_TYPE_INFO { guidMajorType: MFMediaType_Video, guidSubtype: subtype(format) };
+    fn component(&self, category: GUID) -> windows::core::Result<Option<IMFTransform>> {
+        let info = MFT_REGISTER_TYPE_INFO { guidMajorType: MFMediaType_Video, guidSubtype: MFVideoFormat_H264 };
         let (input, output) = match category == MFT_CATEGORY_VIDEO_ENCODER {
             true => (std::ptr::null(), &raw const info),
             false => (&raw const info, std::ptr::null()),
@@ -146,13 +147,10 @@ struct Component {
     platform: Platform,
 }
 
-// SAFETY: 这些组件可以在多线程套间的任意线程上使用，只是不能并发；只经 `&mut self` 或独占的所有者访问。
-unsafe impl Send for Component {}
-
 impl Component {
-    fn open(category: GUID, format: Format) -> Result<Self, FrameCodecError> {
+    fn open(category: GUID) -> Result<Self, FrameCodecError> {
         let platform = Platform::start()?;
-        let transform = platform.component(category, format).map_err(system("enumerate"))?;
+        let transform = platform.component(category).map_err(system("enumerate"))?;
         Ok(Self { transform: transform.ok_or_else(|| failure("no such component"))?, platform })
     }
 
@@ -164,17 +162,16 @@ impl Component {
         }
     }
 
-    /// 送进第 `index` 帧，`size` 字节的内容由 `fill` 写入。
-    fn put(&mut self, index: u32, size: usize, fill: impl FnOnce(&mut [u8])) -> windows::core::Result<()> {
-        let (sample, buffer) = self.platform.sample(size)?;
-        // SAFETY: 缓冲是新建的，锁住期间指针指向至少 `size` 字节，先清零再交给 `fill`；样本交出去之后不再使用。
+    /// 送进第 `index` 帧。
+    fn put(&mut self, index: u32, data: &[u8]) -> windows::core::Result<()> {
+        let (sample, buffer) = self.platform.sample(data.len())?;
+        // SAFETY: 缓冲是新建的，锁住期间指针指向至少 `data.len()` 字节；样本交出去之后不再使用。
         unsafe {
             let mut bytes = std::ptr::null_mut();
             buffer.Lock(&mut bytes, None, None)?;
-            bytes.write_bytes(0, size);
-            fill(std::slice::from_raw_parts_mut(bytes, size));
+            bytes.copy_from_nonoverlapping(data.as_ptr(), data.len());
             buffer.Unlock()?;
-            buffer.SetCurrentLength(size as u32)?;
+            buffer.SetCurrentLength(data.len() as u32)?;
             sample.SetSampleTime(i64::from(index) * SECOND)?;
             sample.SetSampleDuration(SECOND)?;
             self.transform.ProcessInput(0, &sample, 0)
@@ -226,13 +223,6 @@ fn with_bytes<T>(sample: &IMFSample, read: impl FnOnce(&[u8]) -> T) -> windows::
     }
 }
 
-fn subtype(format: Format) -> GUID {
-    match format {
-        Format::Hevc => MFVideoFormat_HEVC,
-        _ => MFVideoFormat_H264,
-    }
-}
-
 /// 两个数合成一个属性：宽与高、分子与分母。
 fn pair(first: u32, second: u32) -> u64 {
     u64::from(first) << 32 | u64::from(second)
@@ -255,20 +245,15 @@ impl Encoder {
     const EFFORT: u32 = 50;
     const THREADS: u32 = 2;
 
-    pub fn open(format: Format, width: u32, height: u32, settings: &SegmentSettings) -> Result<Self, FrameCodecError> {
-        // 色度每 2×2 一个，奇数的宽高会丢掉最后一行或一列。
-        if !(width | height).is_multiple_of(2) {
-            return Err(failure("odd size"));
-        }
-        let component = Component::open(MFT_CATEGORY_VIDEO_ENCODER, format)?;
-        Self::configure(&component, format, width, height, settings).map_err(system("configure"))?;
+    pub fn open(width: u32, height: u32, settings: &SegmentSettings) -> Result<Self, FrameCodecError> {
+        let component = Component::open(MFT_CATEGORY_VIDEO_ENCODER)?;
+        Self::configure(&component, width, height, settings).map_err(system("configure"))?;
         component.begin().map_err(system("begin"))?;
         Ok(Self { component, frames: 0 })
     }
 
     fn configure(
         component: &Component,
-        format: Format,
         width: u32,
         height: u32,
         settings: &SegmentSettings,
@@ -282,10 +267,10 @@ impl Encoder {
             set(CODECAPI_AVEncCommonRateControlMode, (eAVEncCommonRateControlMode_Quality.0 as u32).into())?;
             set(CODECAPI_AVEncCommonQuality, quality.into())?;
             set(CODECAPI_AVEncMPVGOPSize, settings.key_frame_interval.into())?;
-            // 不支持的只影响体积、速度与延迟。
+            // 有 B 帧时编码的次序与画面的次序不同，取一帧就要多解后面的。
+            set(CODECAPI_AVEncMPVDefaultBPictureCount, 0u32.into())?;
+            // 不支持的只影响体积与速度。
             let _ = set(CODECAPI_AVEncCommonQualityVsSpeed, Self::EFFORT.into());
-            let _ = set(CODECAPI_AVEncMPVDefaultBPictureCount, 0u32.into());
-            let _ = set(CODECAPI_AVLowLatencyMode, true.into());
             let _ = set(CODECAPI_AVEncNumWorkerThreads, Self::THREADS.into());
 
             let common = |media_type: &IMFMediaType, subtype: GUID| {
@@ -297,22 +282,18 @@ impl Encoder {
                 media_type.SetUINT32(&MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive.0 as u32)
             };
             let output = platform.media_type(|output| {
-                common(output, subtype(format))?;
+                common(output, MFVideoFormat_H264)?;
                 output.SetUINT32(&MF_MT_AVG_BITRATE, settings.fallback_bit_rate)?;
-                let profile = match format {
-                    Format::Hevc => eAVEncH265VProfile_Main_420_8.0,
-                    _ => eAVEncH264VProfile_High.0,
-                };
-                output.SetUINT32(&MF_MT_MPEG2_PROFILE, profile as u32)
+                output.SetUINT32(&MF_MT_MPEG2_PROFILE, eAVEncH264VProfile_High.0 as u32)
             })?;
             transform.SetOutputType(0, &output, 0)?;
             transform.SetInputType(0, &platform.media_type(|input| common(input, MFVideoFormat_NV12))?, 0)
         }
     }
 
-    pub fn encode(&mut self, image: &PixelImage) -> Result<Vec<Packet>, FrameCodecError> {
-        let size = image.width() as usize * image.height() as usize * 3 / 2;
-        self.component.put(self.frames, size, |target| to_nv12(image, target)).map_err(system("encode"))?;
+    /// `frame` 是 NV12，没有行填充。
+    pub fn encode(&mut self, frame: &[u8]) -> Result<Vec<Packet>, FrameCodecError> {
+        self.component.put(self.frames, frame).map_err(system("encode"))?;
         self.frames += 1;
         self.packets()
     }
@@ -327,8 +308,8 @@ impl Encoder {
         while let Some(sample) = self.component.take().map_err(system("encode"))? {
             // SAFETY: 只读属性。
             let is_key = unsafe { sample.GetUINT32(&MFSampleExtension_CleanPoint) }.is_ok_and(|value| value != 0);
-            let data = with_bytes(&sample, <[u8]>::to_vec).map_err(system("encode"))?;
-            packets.push(Packet { data, is_key });
+            let data = with_bytes(&sample, Bytes::copy_from_slice).map_err(system("encode"))?;
+            packets.push(Packet { kind: if is_key { Kind::Key } else { Kind::Delta }, data });
         }
         Ok(packets)
     }
@@ -340,23 +321,29 @@ pub(super) struct Decoder {
     height: u32,
 }
 
-/// 解码器给出的画面在内存里怎么放：每行多少字节、亮度有多少行（按编码块对齐，可能比画面高）。
+/// NV12 的画面在内存里怎么放：每行多少字节、亮度有多少行。解码器给出的按编码块对齐，可能比画面高。
 #[derive(Clone, Copy)]
-struct Layout {
+pub(super) struct Layout {
     stride: usize,
     rows: usize,
 }
 
+impl Layout {
+    pub fn tight(width: u32, height: u32) -> Self {
+        Self { stride: width as usize, rows: height as usize }
+    }
+}
+
 impl Decoder {
-    pub fn open(format: Format, width: u32, height: u32) -> Result<Self, FrameCodecError> {
-        let component = Component::open(MFT_CATEGORY_VIDEO_DECODER, format)?;
+    pub fn open(width: u32, height: u32) -> Result<Self, FrameCodecError> {
+        let component = Component::open(MFT_CATEGORY_VIDEO_DECODER)?;
         let configure = || {
             let Component { transform, platform } = &component;
             let input = platform.media_type(|input| {
                 // SAFETY: 属性的值都是系统规定的类型。
                 unsafe {
                     input.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)?;
-                    input.SetGUID(&MF_MT_SUBTYPE, &subtype(format))?;
+                    input.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_H264)?;
                     input.SetUINT64(&MF_MT_FRAME_SIZE, pair(width, height))
                 }
             })?;
@@ -390,8 +377,7 @@ impl Decoder {
     pub fn last(mut self, frames: &[Vec<u8>]) -> Result<PixelImage, FrameCodecError> {
         let mut latest = None;
         for (index, frame) in frames.iter().enumerate() {
-            let put = self.component.put(index as u32, frame.len(), |target| target.copy_from_slice(frame));
-            put.map_err(system("decoder input"))?;
+            self.component.put(index as u32, frame).map_err(system("decoder input"))?;
             self.pull(&mut latest).map_err(system("decoder output"))?;
         }
         self.component.drain().map_err(system("decoder drain"))?;
@@ -434,19 +420,22 @@ impl Decoder {
     }
 }
 
+/// 换算成 NV12，逐行交给 `emit`，连同这一行在整幅里的位置。宽高都是偶数。
+///
 /// BT.709，亮度与色度都用满 0–255：编码器不关心，两头都由这里换算。色度取 2×2 的平均。
-fn to_nv12(image: &PixelImage, target: &mut [u8]) {
+pub(super) fn to_nv12(image: &PixelImage, mut emit: impl FnMut(usize, &[u8])) {
     let (width, height) = (image.width() as usize, image.height() as usize);
-    let (luma, chroma) = target.split_at_mut(width * height);
     let pixels = |y: usize| image.row(y as u32).as_chunks::<4>().0;
-    for (y, target) in luma.chunks_exact_mut(width).enumerate() {
-        for (target, &[b, g, r, _]) in target.iter_mut().zip(pixels(y)) {
+    let mut row = vec![0; width];
+    for y in 0..height {
+        for (target, &[b, g, r, _]) in row.iter_mut().zip(pixels(y)) {
             *target = ((4732 * u32::from(b) + 46871 * u32::from(g) + 13933 * u32::from(r) + 0x8000) >> 16) as u8;
         }
+        emit(y * width, &row);
     }
-    for (y, target) in chroma.chunks_exact_mut(width).enumerate() {
+    for y in 0..height / 2 {
         let (upper, lower) = (pixels(2 * y).as_chunks::<2>().0, pixels(2 * y + 1).as_chunks::<2>().0);
-        for ((target, upper), lower) in target.as_chunks_mut::<2>().0.iter_mut().zip(upper).zip(lower) {
+        for ((target, upper), lower) in row.as_chunks_mut::<2>().0.iter_mut().zip(upper).zip(lower) {
             let sum = |channel: usize| {
                 let [a, b, c, d] = [upper[0], upper[1], lower[0], lower[1]].map(|pixel| i32::from(pixel[channel]));
                 a + b + c + d
@@ -455,10 +444,11 @@ fn to_nv12(image: &PixelImage, target: &mut [u8]) {
             let value = |weighted: i32| ((weighted + (128 << 18) + (1 << 17)) >> 18).clamp(0, 255) as u8;
             *target = [value(32768 * b - 25259 * g - 7509 * r), value(-3005 * b - 29763 * g + 32768 * r)];
         }
+        emit((height + y) * width, &row);
     }
 }
 
-fn from_nv12(bytes: &[u8], layout: Layout, width: u32, height: u32) -> Option<PixelImage> {
+pub(super) fn from_nv12(bytes: &[u8], layout: Layout, width: u32, height: u32) -> Option<PixelImage> {
     let (columns, rows) = (width as usize, height as usize);
     let (luma, chroma) = bytes.split_at_checked(layout.stride * layout.rows)?;
     if layout.stride < columns || layout.rows < rows || chroma.len() < layout.stride * rows.div_ceil(2) {
@@ -491,7 +481,7 @@ mod tests {
         for color in 0..18 * 18 * 18 {
             let [b, g, r] = [color % 18, color / 18 % 18, color / 324].map(|step| (step * 15) as u8);
             let mut tight = [0; 6];
-            to_nv12(&PixelImage::filled(2, 2, [b, g, r]), &mut tight);
+            to_nv12(&PixelImage::filled(2, 2, [b, g, r]), |at, row| tight[at..][..2].copy_from_slice(row));
             let mut bytes = vec![0xee; 6 * 4 + 6 * 2];
             for (row, values) in [(0, &tight[..2]), (1, &tight[2..4]), (4, &tight[4..])] {
                 bytes[row * layout.stride..][..2].copy_from_slice(values);
