@@ -9,10 +9,10 @@
 //! | 角色、名字、值、是不是密码框 | 网页内容 |
 //! | 文字模式（TextPattern），哪怕只问有没有 | 完整模式。Electron 应用会认为有屏幕阅读器在用（`accessibilitySupportEnabled` 变为真），VS Code 据此切换到读屏模式并弹出提示 |
 //!
-//! 所以这里的规则是：只读到过前台的应用；读控件树时不向 Chromium 要文字模式；对 Electron 任何时候都不要。
+//! 所以这里的规则是：只读到过前台的应用；不向 Chromium 要文字模式，选中的文字走另一套接口（[`super::web_selection`]），
+//! 它只要求第二档。
 
 use std::collections::VecDeque;
-use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 use std::time::Instant;
 
@@ -115,12 +115,6 @@ impl OpenedProcesses {
     }
 }
 
-/// 可执行文件属于 Electron 应用：旁边带着打包的网页代码。
-pub(super) fn is_electron(executable: &Path) -> bool {
-    let Some(resources) = executable.parent().map(|directory| directory.join("resources")) else { return false };
-    ["app.asar", "app", "default_app.asar"].iter().any(|name| resources.join(name).exists())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -133,16 +127,5 @@ mod tests {
         assert_eq!(Engine::of_class("CabinetWClass"), None);
         assert_eq!(Engine::of_framework("Chrome"), Some(Engine::Chromium));
         assert_eq!(Engine::of_framework("XAML"), None);
-    }
-
-    #[test]
-    fn electron_apps_carry_their_web_code_next_to_the_executable() {
-        let directory = tempfile::tempdir().unwrap();
-        let executable = directory.path().join("Example.exe");
-        assert!(!is_electron(&executable));
-        std::fs::create_dir(directory.path().join("resources")).unwrap();
-        assert!(!is_electron(&executable));
-        std::fs::write(directory.path().join("resources").join("app.asar"), b"").unwrap();
-        assert!(is_electron(&executable));
     }
 }

@@ -17,6 +17,7 @@ import type { MemoryRecord } from '@/gen/amai/v1/records_pb'
 import { t } from '@/lib/i18n'
 import { hasOpenLayer, moveSelection, useArrowKeys } from '@/lib/list-navigation'
 import { categoryName } from '@/lib/memory-categories'
+import { isComposing } from '@/lib/platform'
 import { scopeKey } from '@/lib/rpc'
 import { InspectorLayout, PageActions, useDestination, useMainWindow, usePage } from '../frame'
 import { MemoryBoardContext, type MemoryBoard } from './board'
@@ -45,7 +46,7 @@ function browse(view: View, category: MemoryCategory): View {
 type Editing = { kind: 'new-memory' } | { kind: 'memory'; memory: MemoryRecord } | { kind: 'new-person' }
 
 export default function MemoriesPage() {
-  const { keywords } = usePage()
+  const { keywords, submission } = usePage()
   const { open } = useMainWindow()
   const [view, setView] = useState<View>({ category: 'general', expanded: new Set() })
   const [editing, setEditing] = useState<Editing>()
@@ -54,10 +55,10 @@ export default function MemoriesPage() {
   const memoryExport = useMemoryExport()
   const { category, personId, selectedId, expanded } = view
 
-  // 提交了新的关键词：结果在列表里，人物页让开。清空关键词时人物页留着。
-  const [searched, setSearched] = useState(keywords)
-  if (keywords !== searched) {
-    setSearched(keywords)
+  // 提交了关键词（没有改、只是又按了一次回车也算）：结果在列表里，人物页让开。清空关键词时人物页留着。
+  const [handled, setHandled] = useState(submission)
+  if (submission !== handled) {
+    setHandled(submission)
     if (keywords) setView(browse(view, category))
   }
 
@@ -111,7 +112,7 @@ export default function MemoriesPage() {
 
   // 详情开着时 Esc 先关详情（components/inspector.tsx），再按一次才离开人物页。
   const leavePerson = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || event.defaultPrevented || !personId || selectedId || hasOpenLayer()) return
+    if (event.key !== 'Escape' || event.defaultPrevented || isComposing(event) || !personId || selectedId || hasOpenLayer()) return
     event.preventDefault()
     closePerson()
   })

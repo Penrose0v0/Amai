@@ -3,6 +3,7 @@ import { X } from 'lucide-react'
 import { useEffect, useEffectEvent, type ReactNode } from 'react'
 import { t } from '@/lib/i18n'
 import { hasOpenLayer } from '@/lib/list-navigation'
+import { isComposing } from '@/lib/platform'
 import { cn } from '@/lib/utils'
 import { Button } from './ui/button'
 import { Tooltip } from './ui/feedback'
@@ -16,7 +17,7 @@ export function Inspector({ title, onClose, children }: { title: ReactNode; onCl
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       // 对话框、菜单打开时 Esc 归它们；搜索框里有字时先清空搜索框（它会标记已处理）。
-      if (event.key !== 'Escape' || event.defaultPrevented || hasOpenLayer()) return
+      if (event.key !== 'Escape' || event.defaultPrevented || isComposing(event) || hasOpenLayer()) return
       // 同样标记：一次按键只退一步，检查器下面的页面（例如人物页）不再跟着返回。
       event.preventDefault()
       close()

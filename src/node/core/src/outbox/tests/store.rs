@@ -193,10 +193,14 @@ fn records_past_the_retention_period_become_a_gap_even_without_new_ones() {
     let directory = tempfile::tempdir().unwrap();
     let clock = clock();
     let outbox = open_with(directory.path(), Limits::default(), &clock);
-    outbox.append(&batch_with_image(1, 0, 1)).unwrap();
+    let mut expiring = batch_with_image(1, 0, 1);
+    expiring.surfaces.push(deferred_surface(surface_id(1, 2), None));
+    outbox.append(&expiring).unwrap();
     outbox.append(&batch(2, 7200)).unwrap();
     clock.set_now(at(30 * 86400 + 60));
     outbox.trim().unwrap();
+    // Hub 上不会有这一批了，它的面不必再识别。
+    assert_eq!(outbox.status().unwrap().awaiting_recognition, 0);
     let records = due(&outbox);
     assert_eq!(gap(&records[0]).reason, "retention");
     assert_eq!((gap(&records[0]).dropped_batches, gap(&records[0]).dropped_images), (1, 1));
@@ -272,6 +276,33 @@ fn what_is_dated_after_now_is_erased_too() {
     assert!(outbox.pending_recognitions(10).unwrap().is_empty());
     let kinds: Vec<_> = due(&outbox).iter().map(|record| (record.seq, record.kind)).collect();
     assert_eq!(kinds, [(2, RecordKind::Gap), (3, RecordKind::Batch)]);
+}
+
+/// 白天省下的文字识别晚上才补：要删的那一天散落在后来的批次之间，每一段换成一条缺口。
+/// 删完之前新的内容写不进来，积压再多也要很快。为每一段都把积压扫描一遍的话，这里要十几秒。
+#[test]
+fn a_range_scattered_over_a_large_backlog_is_erased_quickly() {
+    const RECORDS: u64 = 20_000;
+    let directory = tempfile::tempdir().unwrap();
+    let outbox = open(directory.path());
+    let backlog = "WITH RECURSIVE n(seq) AS (SELECT 1 UNION ALL SELECT seq + 1 FROM n WHERE seq < ?1)
+                   INSERT INTO record (seq, last_seq, token, kind, wall_time, body, digest, bytes)
+                   SELECT seq, seq, seq, IIF(seq % 4 = 0, 'recognition', 'batch'), IIF(seq % 4 = 0, ?2, ?3),
+                          zeroblob(1000), x'', 1000 FROM n";
+    let filled = outbox.write(|tx, _| {
+        let next = (RECORDS + 1).to_string();
+        tx.execute(backlog, rusqlite::params![RECORDS, unix_seconds(at(0)), unix_seconds(at(3000))])?;
+        tx.execute("INSERT OR REPLACE INTO meta VALUES ('next_seq', ?1), ('next_token', ?1)", [next])?;
+        Ok(())
+    });
+    filled.unwrap();
+
+    let started = Instant::now();
+    outbox.erase(range(0, 60)).unwrap();
+    let elapsed = started.elapsed();
+    let status = outbox.status().unwrap();
+    assert_eq!((status.batches, status.recognitions, status.gaps), (RECORDS * 3 / 4, 0, RECORDS / 4));
+    assert!(elapsed < Duration::from_secs(3), "{elapsed:?}");
 }
 
 #[test]
@@ -627,6 +658,16 @@ fn a_surface_whose_leader_is_gone_waits_on_its_own() {
     // 删除时正在识别的那个面，结果不写回来。
     assert_eq!(outbox.complete(&[completion(a, "late"), completion(b, "kept")]).unwrap(), [b]);
     assert_eq!(due(&outbox).iter().filter(|record| record.kind == RecordKind::Recognition).count(), 1);
+
+    // 领头的那一批并进了别的发件箱，之后停在半路。
+    let (c, d) = (surface_id(3, 1), surface_id(4, 1));
+    let outbox = open(&directory.path().join("moved"));
+    outbox.append(&batch_of(3, 30, vec![deferred_surface(c, None)])).unwrap();
+    outbox.append(&batch_of(4, 40, vec![deferred_surface(d, Some(c))])).unwrap();
+    outbox.hand_over(&outbox.next_to_move().unwrap().unwrap()).unwrap();
+    drop(outbox);
+    let tasks = open(&directory.path().join("moved")).pending_recognitions(10).unwrap();
+    assert_eq!(tasks.iter().map(|task| task.surface_id).collect::<Vec<_>>(), [d]);
 }
 
 #[test]
@@ -682,6 +723,15 @@ fn everything_on_disk_is_private_to_the_user() {
     for file in [path.join("outbox.sqlite"), path.join("outbox.sqlite-wal"), path.join("outbox.sqlite-shm"), blob] {
         assert_eq!(mode(&file), 0o600, "{}", file.file_name().unwrap().to_string_lossy());
     }
+}
+
+/// 系统自带的 SQLite 缺省让检查点等驱动器写完，随应用编译的不等：少了它，断电可能毁掉整个数据库，连同全部积压。
+#[test]
+fn checkpoints_wait_for_the_drive() {
+    let directory = tempfile::tempdir().unwrap();
+    let outbox = open(directory.path());
+    let setting = |name| outbox.lock().connection.pragma_query_value(None, name, |row| row.get::<_, i64>(0)).unwrap();
+    assert_eq!((setting("checkpoint_fullfsync"), setting("synchronous")), (1, 2));
 }
 
 #[test]

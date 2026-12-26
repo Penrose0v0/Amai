@@ -20,6 +20,12 @@ impl LoginItem {
     }
 }
 
+/// 系统设置的"登录项"。
+pub(crate) fn open_settings() -> Result<(), ShellError> {
+    login_item::open_settings();
+    Ok(())
+}
+
 fn to_message(status: LoginItemStatus) -> OpenAtLogin {
     match status {
         LoginItemStatus::Off => OpenAtLogin::Off,

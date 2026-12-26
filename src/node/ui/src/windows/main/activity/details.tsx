@@ -97,7 +97,7 @@ export function ActivityDetails({ activity, concurrent, onSelect, onClose, onEdi
       </InspectorSection>
       <Evidence activityId={id} />
       <InspectorSection title={t('详细信息')}>
-        <FactList className="gap-2">
+        <FactList>
           <PrivacyRow
             level={activity.privacyLevel}
             basis={activity.privacyBasis}
@@ -155,7 +155,7 @@ export function NoteDetails({ note, onClose, onEdit }: DetailsProps & { note: No
       </div>
       <hr className="border-border" />
       <InspectorSection title={t('详细信息')}>
-        <FactList className="gap-2">
+        <FactList>
           <PrivacyRow
             level={note.privacyLevel}
             basis={note.privacyBasis}

@@ -109,7 +109,8 @@ function MemoryDetail({ memory, notice, onEdit, onClose }: Omit<MemoryInspectorP
           <Menu>
             <Tooltip content={t('撤下或删除这条记忆')}>
               <MenuTrigger asChild>
-                <Button disabled={busy}>
+                {/* 删除之前数旧条目的时候仍然可用：对话框关闭之后，焦点要回到这里。 */}
+                <Button disabled={write.isPending}>
                   {t('更多')}
                   <ChevronDown className="icon-12" aria-hidden />
                 </Button>
@@ -163,8 +164,9 @@ function useDeletion(memoryId: string, onDeleted: () => void): { begin: () => vo
       const histories = await Promise.all([memoryId, ...memories.map(({ id }) => id)].map((id) => call(MemoryService.method.listMemoryRevisions, { id })))
       return { merged: memories.length, revisions: histories.reduce((total, { revisions }) => total + revisions.length, 0) }
     },
-    // 读不出来时不给数字，删除仍然可以确认。
-    onSettled: () => setConfirming(true),
+    // 读不出来时不给数字，删除仍然可以确认。选中的菜单项随菜单消失，稍后焦点才回到打开菜单的按钮上：在那之后再问，
+    // 对话框关闭时焦点才有地方可回。
+    onSettled: () => void setTimeout(() => setConfirming(true)),
   })
   const remove = useMutation({
     mutationFn: () => call(MemoryService.method.deleteMemory, { id: memoryId }),
@@ -175,6 +177,7 @@ function useDeletion(memoryId: string, onDeleted: () => void): { begin: () => vo
   })
   return {
     begin: () => {
+      if (extent.isPending) return
       remove.reset()
       extent.mutate()
     },
@@ -224,7 +227,7 @@ function Evidence({ memoryId }: { memoryId: string }) {
 function Details({ memory, disabled, onLevel }: { memory: MemoryRecord; disabled: boolean; onLevel: (level: MemoryRecord['privacyLevel']) => void }) {
   const updated = toDate(memory.updateTime)
   return (
-    <FactList className="gap-2">
+    <FactList>
       <FactRow label={t('隐私等级')}>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <PrivacyLevelMenu

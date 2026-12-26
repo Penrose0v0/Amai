@@ -40,7 +40,7 @@ export class MockWorld {
   readonly exports = new ExportScenario()
   readonly node = new Cell<NodeState>({ recording: RecordingState.RUNNING, hub: HubPhase.CONNECTED, remote: false, onboardingRequired: false })
   readonly navigation = new Cell<{ window: Window; destination: Destination } | undefined>(undefined)
-  /** 交给系统打开的地址、页面、文件夹与设置页，以及重新启动：只记下来，不真的做。 */
+  /** 交给系统打开的地址、页面、文件夹与设置页，重新启动，以及不用再问的配对请求：只记下来，不真的做。 */
   readonly opened: string[] = []
   /** 系统里登记的「登录时打开」。用户在系统设置里也能改它；`needsApproval` 是登记之后还要用户允许。 */
   readonly loginItem: { state: OpenAtLogin; needsApproval: boolean } = { state: OpenAtLogin.OFF, needsApproval: false }
@@ -67,10 +67,9 @@ export class MockWorld {
     return this.node.value.hub === HubPhase.CONNECTED
   }
 
-  /** 断开或恢复与 Hub 的连接。恢复之后界面要整体重读：断开期间的变更补不回来。 */
+  /** 断开或恢复与 Hub 的连接。与真的 Node 一样，恢复本身不是一次变更：变更流上什么也不来，界面只能从状态里知道。 */
   setReachable(reachable: boolean): void {
     this.node.set({ ...this.node.value, hub: reachable ? HubPhase.CONNECTED : HubPhase.UNREACHABLE })
-    if (reachable) this.store.changes.set({ changes: [], resetRequired: true })
   }
 
   /** Node 报告给出的这几项，其余照旧：各种问题、升级数据库的进度、积压。 */

@@ -6,6 +6,7 @@
 mod actions;
 mod app;
 pub mod bridge;
+mod core_node;
 #[cfg(any(test, feature = "demo"))]
 pub mod demo;
 mod dialogs;
@@ -15,6 +16,7 @@ mod floating;
 mod follow;
 pub mod hot_key;
 mod lifecycle;
+pub mod logging;
 mod login;
 #[cfg(target_os = "macos")]
 mod macos;
@@ -26,6 +28,7 @@ mod panics;
 #[cfg(windows)]
 mod placement;
 mod single_instance;
+mod startup;
 pub mod strings;
 #[cfg(windows)]
 mod system_window;
@@ -39,7 +42,9 @@ mod win32;
 mod window_requests;
 
 pub use app::{Options, RunError, run};
+pub use core_node::CoreNode;
 pub use panics::record_only_where;
+pub use startup::explain;
 
 /// 配置、权限与随应用打包的页面。
 pub(crate) fn context<R: tauri::Runtime>() -> tauri::Context<R> {

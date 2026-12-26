@@ -152,7 +152,8 @@ function AssistantForm({ hub, grants, onApplied }: AssistantModelFormProps & { h
         title={asking?.about === 'cloud' ? t('使用云端模型？') : t('允许助手读取 L2 高敏感内容？')}
         description={asking && explanation(asking.about, asking.submission, saved)}
         confirmLabel={asking?.about === 'cloud' ? t('确认并应用') : t('允许读取 L2')}
-        pending={save.isPending}
+        // 只算确认之后的那一次：框打开时，问要不要确认的那一次可能还没有收尾，锁住的话焦点进不来，Esc 也不管用。
+        pending={save.isPending && save.variables.confirmed !== undefined}
         error={save.isError ? t('保存配置失败：{0}', errorText(save.error)) : undefined}
         onConfirm={() => asking && save.mutate({ submission: asking.submission, confirmed: asking.about })}
       />

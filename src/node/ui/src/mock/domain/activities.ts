@@ -20,8 +20,8 @@ export interface ActivityInput {
 export function saveActivity(store: Store, input: ActivityInput, author: string, now: number): ActivityRow {
   if (input.end < input.start) throw new ConnectError('activity ends before it starts', Code.InvalidArgument)
   const { id, privacy, ...content } = input
+  // 不认识的标识就按它新建一条，与 Hub 相同：刚被删掉的那一条会因此重新出现，要由调用方先确认它还在。
   const existing = id === undefined ? undefined : store.activities.get(id)
-  if (id !== undefined && !existing) throw new ConnectError('activity not found', Code.NotFound)
   if (existing) {
     const { day, start, end, title, summary, category, apps, confidence } = content
     Object.assign(existing, { day, start, end, title, summary, category, apps, confidence, updatedAt: now })
@@ -30,7 +30,7 @@ export function saveActivity(store: Store, input: ActivityInput, author: string,
   }
   const row: ActivityRow = {
     ...content,
-    id: store.nextId('activity'),
+    id: id ?? store.nextId('activity'),
     serial: store.nextSerial(),
     origin: author,
     userEditedAt: undefined,

@@ -1,5 +1,5 @@
-/** 对话框关闭之后焦点回到哪里。用键盘的人靠它知道自己在页面的什么地方。 */
-import { screen, waitFor } from '@testing-library/react'
+/** 对话框什么时候关闭、关闭之后焦点回到哪里。用键盘的人靠它知道自己在页面的什么地方。 */
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { useEffect, useRef, useState } from 'react'
 import { expect, test } from 'vitest'
 import { renderWithMock } from '@/test/render'
@@ -72,6 +72,32 @@ test('a dialog opened from a menu gives the focus back to the button of the menu
   await user.keyboard('{Escape}')
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   await waitFor(() => expect(menu).toHaveFocus())
+})
+
+test('what is typed right after a menu opened the dialog is not selected, so the next key does not replace it', async () => {
+  const { user } = await renderWithMock(<Page />)
+  await user.click(screen.getByRole('button', { name: '更多' }))
+  // 不经过 user-event：它在每一步之后都让出一次，菜单归还焦点会发生在打字之前。
+  fireEvent.keyDown(await screen.findByRole('menuitem', { name: '编辑' }), { key: 'Enter' })
+  const field = screen.getByRole<HTMLInputElement>('textbox', { name: '名称' })
+  expect(field).toHaveFocus()
+  fireEvent.change(field, { target: { value: '周' } })
+  await waitFor(() => expect(screen.queryByRole('menu', { hidden: true })).toBeNull())
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  expect(field).toHaveFocus()
+  expect([field.selectionStart, field.selectionEnd]).toEqual([1, 1])
+})
+
+test('escape that belongs to the input method leaves the dialog open', async () => {
+  const { user } = await renderWithMock(<Page />)
+  await user.click(screen.getByRole('button', { name: '更多' }))
+  await user.click(await screen.findByRole('menuitem', { name: '编辑' }))
+  const field = await screen.findByRole('textbox', { name: '名称' })
+  await user.type(field, '写了一半')
+  fireEvent.keyDown(field, { key: 'Escape', keyCode: 229 })
+  expect(field).toHaveValue('写了一半')
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(field).not.toBeInTheDocument())
 })
 
 test('content that takes the focus while the dialog closes keeps it', async () => {

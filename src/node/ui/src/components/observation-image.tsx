@@ -5,7 +5,7 @@
  */
 import { useQuery } from '@tanstack/react-query'
 import { AlignLeft, Clock, EyeOff, TriangleAlert, type LucideIcon } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from '@/lib/i18n'
 import { imageIssue, observationImageUrl, useImageEpoch, type ImageIssue } from '@/lib/images'
 import { cn } from '@/lib/utils'
@@ -19,6 +19,12 @@ const ISSUES: Record<ImageIssue, { icon: LucideIcon; label: () => string; messag
   unreadable: { icon: TriangleAlert, label: () => t('截图已损坏'), message: () => t('截图文件损坏，无法显示。') },
   unavailable: { icon: TriangleAlert, label: () => t('无法显示截图'), message: () => t('无法显示截图。') },
 }
+
+/**
+ * 为真时，里面还没有开始取的图像先等着。列表滚得很快时用：那些图像停下来之前就滚过去了，而 WebKit 里已经发出的请求收不回来，
+ * 全部取完才轮到正在看的那几张。
+ */
+export const HoldImages = createContext(false)
 
 interface ObservationImageProps {
   id: string
@@ -42,21 +48,24 @@ export function ObservationImage({ id, maxHeight, fallback, ...props }: Observat
 }
 
 function LoadingImage({ id, url, maxHeight, alt, className, frame, fallback }: ObservationImageProps & { url: string }) {
+  const hold = use(HoldImages)
+  const [started, setStarted] = useState(!hold)
+  if (!hold && !started) setStarted(true)
   const [state, setState] = useState<'loading' | 'loaded' | 'failed'>('loading')
   const image = useRef<HTMLImageElement>(null)
   useEffect(() => {
     const element = image.current
     return () => {
-      // 很快滚过去的图像不必再取：排着队的话，要等它们都取完才轮到正在看的那几张。所在的页面只是暂时隐藏时（元素还在）保留。
+      // 滚过去了就不必再取：Chromium 会撤回请求（WebKit 不会）。所在的页面只是暂时隐藏时元素还在，保留。
       if (element && !element.isConnected) element.removeAttribute('src')
     }
   }, [])
-  if (state === 'failed') return <MissingImage id={id} url={url} maxHeight={maxHeight} fallback={fallback} />
+  if (state === 'failed') return <MissingImage id={id} url={url} maxHeight={maxHeight} fallback={fallback} onAvailable={() => setState('loading')} />
   const loaded = state === 'loaded'
   const picture = (
     <img
       ref={image}
-      src={url}
+      src={started ? url : undefined}
       alt={alt}
       draggable={false}
       decoding="async"
@@ -68,12 +77,26 @@ function LoadingImage({ id, url, maxHeight, alt, className, frame, fallback }: O
   return frame ? frame(picture, loaded) : picture
 }
 
-function MissingImage({ id, url, maxHeight, fallback }: Pick<ObservationImageProps, 'id' | 'maxHeight' | 'fallback'> & { url: string }) {
-  const issue = useQuery({
+type MissingImageProps = Pick<ObservationImageProps, 'id' | 'maxHeight' | 'fallback'> & { url: string; onAvailable: () => void }
+
+function MissingImage({ id, url, maxHeight, fallback, onAvailable }: MissingImageProps) {
+  const { data, isError } = useQuery({
     queryKey: ['observation-image-issue', id, url],
-    queryFn: ({ signal }) => imageIssue(id, maxHeight, signal),
+    queryFn: async ({ signal }) => {
+      const issue = await imageIssue(id, maxHeight, signal)
+      // 当作没有读到：重新连上 Hub 之后，失败的查询会再读一次（changes.ts）。
+      if (issue === 'unavailable') throw new Error('the image is not available at the moment')
+      return issue
+    },
   })
-  return issue.data ? fallback(issue.data) : null
+  // 之前取不到、现在取得到了才重新显示。一开始就取得到却画不出来的（浏览器不认识的格式）不反复试。
+  const wasUnavailable = useRef(false)
+  useEffect(() => {
+    if (isError) wasUnavailable.current = true
+    else if (data === 'stored' && wasUnavailable.current) onAvailable()
+  }, [data, isError, onAvailable])
+  if (isError || data === 'stored') return fallback('unavailable')
+  return data ? fallback(data) : null
 }
 
 /** 缩略图的位置上：图标加一句短的。 */

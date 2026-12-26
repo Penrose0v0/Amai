@@ -83,8 +83,11 @@ pub(super) fn open(directory: &Path) -> Result<Connection, OutboxError> {
     let mut connection = Connection::open(&path)?;
     connection.set_prepared_statement_cache_capacity(64);
     connection.pragma_update(None, "journal_mode", "WAL")?;
-    // 每次提交都同步：已经交给发件箱的记录在断电之后也还在。
+    // 每次提交都同步：已经交给发件箱的记录在系统崩溃之后也还在。断电时最多丢掉还在驱动器缓存里的最后几条。
     connection.pragma_update(None, "synchronous", "FULL")?;
+    // 检查点要等驱动器的缓存也写下去：macOS 的 fsync 不管它，断电会留下写了一半的数据库，积压的就全没了。
+    // 系统自带的 SQLite 缺省就是开着的，随应用编译的不是。
+    connection.pragma_update(None, "checkpoint_fullfsync", true)?;
     connection.pragma_update(None, "foreign_keys", true)?;
     // 删掉的内容在页面里清零，与 Hub 的数据库同一标准：用户删除之后不能还从文件里恢复出来。
     connection.pragma_update(None, "secure_delete", true)?;

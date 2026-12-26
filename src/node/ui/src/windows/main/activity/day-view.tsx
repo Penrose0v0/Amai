@@ -1,6 +1,6 @@
 /** 浏览一天：日期在顶部不随内容滚走，下面是这一天的总结、活动与笔记。 */
 import { Info } from 'lucide-react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { PageScroll } from '@/components/layout'
 import { ErrorState, InlineError, LoadingState, QuietNotice } from '@/components/states'
 import { t } from '@/lib/i18n'
@@ -44,12 +44,19 @@ export function DayView({ day, today, reading, selected, notice, onGo, onSelect,
     else if (scroller.current) scroller.current.scrollTop = 0
   }, [content, selected, today])
 
+  // 焦点跟着选择走：停在上一条的话，按空格打开的就不是正看着的这一条。关掉详情之后回到它原来的那一条上。
+  const focused = useRef(selected)
+  useEffect(() => {
+    const target = selected ?? focused.current
+    focused.current = selected
+    if (!target || (document.activeElement !== document.body && !scroller.current?.contains(document.activeElement))) return
+    rowOf(target)?.focus({ preventScroll: true })
+  }, [selected])
+
   useArrowKeys((direction) => {
     if (!content || isLoading) return false
     const next = moveSelection(itemsOf(content), selected, direction === 'previous' || direction === 'up' ? -1 : 1)
     if (!next) return false
-    // 焦点在某一行上时跟着走：否则回车打开的仍是原来那一行。
-    if (document.activeElement?.matches('[data-item]')) rowOf(next)?.focus({ preventScroll: true })
     onSelect(next)
     return true
   })
@@ -81,6 +88,6 @@ export function DayView({ day, today, reading, selected, notice, onGo, onSelect,
 }
 
 /** 一条在列表里的那一行。 */
-export function rowOf(item: DayItem): HTMLElement | undefined {
+function rowOf(item: DayItem): HTMLElement | undefined {
   return Array.from(document.querySelectorAll<HTMLElement>('[data-item]')).find((row) => row.dataset.item === item)
 }

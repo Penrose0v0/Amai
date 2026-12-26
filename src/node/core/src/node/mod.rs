@@ -1,6 +1,6 @@
 //! 组合根：一台设备上的 Node 由哪些部分组成、按什么顺序启停，以及它对界面与外壳给出的状态。
 
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, OnceLock};
 
 use amai_contract::node as pb;
 use connectrpc::ConnectError;
@@ -24,11 +24,12 @@ use crate::hub::ready_sync::secrets_import::SecretsImport;
 use crate::hub::ready_sync::{ReadySync, Step, assistant_grants};
 use crate::hub::remote::RemoteHubSettings;
 use crate::hub::settings_mirror::SettingsMirror;
-use crate::hub::supervisor::{HubSupervisor, SupervisorConfig};
+use crate::hub::supervisor::{HubProgram, HubSupervisor, SupervisorConfig};
 use crate::hub::{HubClient, HubEndpoint};
 use crate::instance::{BaseDirectories, Environment, Instance, NodePaths};
 use crate::leftovers::Leftovers;
 use crate::outbox::IngestPipeline;
+use crate::perception::coordinator::Coordinator;
 use crate::perception::live::{LiveContext, LiveSources, TargetApp};
 use crate::perception::privacy::ExclusionRules;
 use crate::platform::Platform;
@@ -44,12 +45,14 @@ use crate::service::{Api, Services};
 use assistant::{Assistant, PanelOptions, ScreenReader};
 use changes::ChangeFeed;
 use connection::{HubChange, HubConnection, HubSource};
-use recording::{Recorder, Recording, RecordingOptions};
+use hub_link::RecheckedForward;
+use recording::{Recording, RecordingOptions};
 use settings::{DeviceSettings, DeviceSettingsOptions, Folders};
 use shell::{Navigator, Shell, Updater};
 use status::{Status, StatusBoard, StatusInputs};
 
 pub mod assistant;
+mod capture;
 pub mod changes;
 pub mod connection;
 mod hub_link;
@@ -58,14 +61,16 @@ pub mod sealing;
 pub mod settings;
 pub mod shell;
 pub mod status;
+#[cfg(test)]
+mod tests;
 mod upkeep;
 
 /// 启动之后才有的部分（采集、发件箱）。
 ///
 /// 界面的服务在启动之前就建立好；这些部分没能启动时，记忆、设置与设备照常可用，只有用到它们的操作报错。
-pub struct Started<T: ?Sized>(Arc<OnceLock<Arc<T>>>);
+pub struct Started<T>(Arc<OnceLock<Arc<T>>>);
 
-impl<T: ?Sized> Started<T> {
+impl<T> Started<T> {
     /// 启动好了。只有第一次有效：一次运行里不会启动两次。
     pub fn set(&self, part: Arc<T>) {
         let _ = self.0.set(part);
@@ -76,13 +81,13 @@ impl<T: ?Sized> Started<T> {
     }
 }
 
-impl<T: ?Sized> Clone for Started<T> {
+impl<T> Clone for Started<T> {
     fn clone(&self) -> Self {
         Self(self.0.clone())
     }
 }
 
-impl<T: ?Sized> Default for Started<T> {
+impl<T> Default for Started<T> {
     fn default() -> Self {
         Self(Arc::default())
     }
@@ -117,16 +122,15 @@ pub struct NodeOptions<'a> {
     pub app_version: String,
     /// 这个应用自己的标识（macOS 是 bundle id，Windows 是可执行文件名）：它的窗口从不采集。
     pub own_app_ids: Vec<String>,
-    /// 随应用安装的 `amai-hub`。
-    pub hub_executable: std::path::PathBuf,
+    pub hub_program: HubProgram,
 }
 
 /// 一台设备上的 Node。释放即停止，但不等收尾：正常退出要先 [`stop`](Self::stop)。
 pub struct Node {
     parts: Parts,
     api: Api,
-    is_stopped: tokio::sync::Mutex<bool>,
-    tasks: Mutex<JoinSet<()>>,
+    /// 一直在后台运行的。停止之后是 `None`。
+    tasks: tokio::sync::Mutex<Option<JoinSet<()>>>,
 }
 
 /// 互相配合的各部分。建立之后不再换。
@@ -138,7 +142,7 @@ struct Parts {
     configuration: Configuration,
     device: Device,
     app_version: String,
-    hub_executable: std::path::PathBuf,
+    hub_program: HubProgram,
     /// 数据目录没有建成时的原因。
     directories: std::io::Result<()>,
 
@@ -156,7 +160,7 @@ struct Parts {
     privacy: PrivacyRules,
     target: Arc<TargetApp>,
     live: Arc<LiveContext>,
-    recorder: Started<dyn Recorder>,
+    capture: Started<Coordinator>,
     ingest: Started<IngestPipeline>,
 
     board: Arc<StatusBoard>,
@@ -184,7 +188,7 @@ impl Node {
             clock,
             app_version,
             own_app_ids,
-            hub_executable,
+            hub_program,
         } = options;
 
         let directories = paths.create();
@@ -283,12 +287,12 @@ impl Node {
         let assistant = Assistant::new(reader, admin.clone(), panel_options(&*preferences));
 
         // 界面用的服务。
-        let (recorder, ingest) = (Started::default(), Started::default());
+        let (capture, ingest) = (Started::default(), Started::default());
         let recording = Arc::new(Recording::new(RecordingOptions {
             preferences: preferences.clone(),
             permissions: platform.permissions.clone(),
             shell: shell.clone(),
-            recorder: Started::clone(&recorder),
+            capture: Started::clone(&capture),
             ingest: Started::clone(&ingest),
             exclusions_intact,
         }));
@@ -309,6 +313,7 @@ impl Node {
         let board = Arc::new(StatusBoard::new(StatusInputs {
             config_warning: (!problems.is_empty()).then(|| problems.join(", ")),
             hub: connection.state().borrow().clone(),
+            recording: pb::Recording { state: pb::RecordingState::Paused.into(), ..Default::default() },
             onboarding_required: *recording.needs_onboarding().borrow(),
             platform: contract_platform(paths.os()),
             app_version: app_version.clone(),
@@ -354,7 +359,15 @@ impl Node {
             export: ExportApi::new(admin.clone(), shell, clock.clone(), memory),
             intercepted: Intercepted { hub: hub.clone(), ingest: ingest.clone(), tokens, changes: changes.clone() },
         };
-        let api = Api::new(services.router(), admin);
+        let recheck = Arc::new({
+            let connection = connection.clone();
+            move || {
+                if *connection.connected().borrow() {
+                    connection.retry();
+                }
+            }
+        });
+        let api = Api::new(services.router(), Arc::new(RecheckedForward { hub: admin, recheck }));
 
         let parts = Parts {
             platform,
@@ -364,7 +377,7 @@ impl Node {
             configuration,
             device,
             app_version,
-            hub_executable,
+            hub_program,
             directories,
             location,
             hub,
@@ -378,7 +391,7 @@ impl Node {
             privacy,
             target,
             live,
-            recorder,
+            capture,
             ingest,
             board,
             settings,
@@ -386,7 +399,7 @@ impl Node {
             navigator,
             assistant,
         };
-        Self { parts, api, is_stopped: tokio::sync::Mutex::default(), tasks: Mutex::default() }
+        Self { parts, api, tasks: tokio::sync::Mutex::new(Some(JoinSet::new())) }
     }
 
     // MARK: 给界面与外壳的
@@ -430,10 +443,8 @@ impl Node {
 
     /// 启动各部分，恢复用户上次的记录状态。没能启动的部分写进状态，其余的照常。
     pub async fn start(&self) {
-        let is_stopped = self.is_stopped.lock().await;
-        if *is_stopped {
-            return;
-        }
+        let mut tasks = self.tasks.lock().await;
+        let Some(tasks) = &mut *tasks else { return };
         let parts = &self.parts;
         if let Err(error) = &parts.directories {
             tracing::error!(kind = %error.kind(), "the data directory could not be created");
@@ -442,23 +453,28 @@ impl Node {
         }
         // Hub 与采集互不依赖：一边没有起来，另一边照常。采到的先留在发件箱里，等 Hub 就绪再交出。
         parts.watch_hub();
-        upkeep::spawn(parts, &mut self.tasks.lock().unwrap_or_else(PoisonError::into_inner));
+        upkeep::spawn(parts, tasks);
+        if let Err(error) = parts.start_capture(tasks).await {
+            tracing::error!(%error, "the capture could not be started");
+            parts.board.update(|inputs| inputs.startup_error = Some(error.category().into()));
+        }
     }
 
     /// 收尾：停止采集，已经采到的写进发件箱，再关掉自己监管的 Hub。退出应用、重新启动、升级之前调用。
     ///
     /// 中途被放弃也不丢已经写进发件箱的内容。
     pub async fn stop(&self) {
-        let mut is_stopped = self.is_stopped.lock().await;
-        if std::mem::replace(&mut *is_stopped, true) {
-            return;
-        }
+        // 拿着锁做完：同时来的另一次要等到真的停下才返回。
+        let mut running = self.tasks.lock().await;
+        let Some(mut tasks) = running.take() else { return };
+        tasks.shutdown().await;
         let parts = &self.parts;
+        if let Ok(capture) = parts.capture.get() {
+            capture.stop().await;
+        }
         if let Ok(ingest) = parts.ingest.get() {
             ingest.stop().await;
         }
-        let mut tasks = std::mem::take(&mut *self.tasks.lock().unwrap_or_else(PoisonError::into_inner));
-        tasks.shutdown().await;
         parts.ready.hub_gone();
         parts.connection.stop().await;
     }
@@ -475,29 +491,23 @@ impl Parts {
         let source = match &self.location {
             HubLocation::Managed(layout) => {
                 let memory = self.settings.folders().memory.clone();
-                let executable = self.hub_executable.clone();
-                let config = SupervisorConfig::new(executable, layout.clone(), &self.instance, &self.paths, memory);
+                let program = self.hub_program.clone();
+                let config = SupervisorConfig::new(program, layout.clone(), &self.instance, &self.paths, memory);
                 HubSource::Process(HubSupervisor::start(config, &self.hub, info))
             }
             _ => HubSource::Connection(ConnectionMonitor::start(self.hub.clone(), info, &*self.platform.system)),
         };
-        let (ready, mirror) = (self.ready.clone(), self.mirror.clone());
-        let (ingest, recorder) = (self.ingest.clone(), self.recorder.clone());
-        self.connection.start(source, move |change| {
-            if change == HubChange::Ready {
+        let (ready, mirror, ingest) = (self.ready.clone(), self.mirror.clone(), self.ingest.clone());
+        self.connection.start(source, move |change| match change {
+            HubChange::Ready => {
                 ready.hub_ready();
                 if let Ok(ingest) = ingest.get() {
                     ingest.retry_now();
                 }
-                return;
             }
-            ready.hub_gone();
-            mirror.hub_gone();
-            if change == HubChange::Blocked
-                && let Ok(recorder) = recorder.get()
-            {
-                // 不改用户的选择：问题解决之后照样恢复。
-                tokio::spawn(async move { recorder.pause().await });
+            HubChange::Gone => {
+                ready.hub_gone();
+                mirror.hub_gone();
             }
         });
     }

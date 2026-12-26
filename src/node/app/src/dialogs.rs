@@ -1,4 +1,4 @@
-//! 系统的对话框：请用户确认、选文件夹。
+//! 系统的对话框：请用户确认、选文件夹、说明为什么没有起来。
 
 #[cfg(target_os = "macos")]
 #[path = "dialogs/macos.rs"]
@@ -25,6 +25,11 @@ pub(crate) async fn confirm(question: Question) -> bool {
     let (reply, answer) = oneshot::channel();
     system::confirm(question, reply);
     answer.await.unwrap_or(false)
+}
+
+/// 说一件事，用户关掉之后才返回。在主线程上调用，应用起来之前也可以用。
+pub(crate) fn tell(title: &str, detail: &str) {
+    system::tell(title, detail);
 }
 
 /// 用户取消时为 `None`。

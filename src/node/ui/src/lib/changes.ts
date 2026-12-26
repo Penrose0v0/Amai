@@ -5,6 +5,7 @@
  * 也不用在自己写完之后逐个想起要刷新谁——写入同样会作为变更回来。
  */
 import type { QueryClient } from '@tanstack/react-query'
+import { HubPhase } from '@/gen/amai/node/v1/node_pb'
 import { ActivityService } from '@/gen/amai/v1/activity_pb'
 import { EvidenceService } from '@/gen/amai/v1/evidence_pb'
 import { MemoryService } from '@/gen/amai/v1/memory_pb'
@@ -17,6 +18,7 @@ import { PrivacyService } from '@/gen/amai/v1/privacy_pb'
 import { SettingsService } from '@/gen/amai/v1/settings_pb'
 import { ChangeKind, StatusService, type Change } from '@/gen/amai/v1/status_pb'
 import { forgetImages } from './images'
+import { followNodeStatus } from './node-status'
 import { invalidate, type QueryScope } from './rpc'
 import { watch } from './streams'
 
@@ -26,7 +28,8 @@ const AFFECTED: Partial<Record<ChangeKind, readonly QueryScope[]>> = {
   [ChangeKind.OBSERVATION]: [ObservationService.method.getLatestObservationTime],
   [ChangeKind.OBSERVATION_PRIVACY]: [ObservationService.method.getObservation, EvidenceService],
   [ChangeKind.ACTIVITY]: [ActivityService, EvidenceService.method.describeEvidence, ObservationService.method.getLatestObservationTime],
-  [ChangeKind.MEMORY]: [MemoryService, PeopleService.method.listPersonMemories, PeopleService.method.listPeopleOverview],
+  // 人物页里到处引用着记忆：关联的条数、各条的文字与等级。
+  [ChangeKind.MEMORY]: [MemoryService, PeopleService],
   [ChangeKind.NOTE]: [NoteService],
   [ChangeKind.PERSON]: [PeopleService],
   [ChangeKind.PERSON_LINK]: [PeopleService],
@@ -64,7 +67,17 @@ export function followChanges(client: QueryClient, signal: AbortSignal): void {
     pending = new Set()
     void invalidate(client, ...scopes)
   }
-  signal.addEventListener('abort', () => clearTimeout(timer))
+  // 断开期间内容没有变过的话，恢复之后变更流上什么也不会来：那时没读到的，由"又连上了"这件事来补读。
+  let connected = false
+  const unfollow = followNodeStatus(({ hub }) => {
+    const before = connected
+    connected = hub?.phase === HubPhase.CONNECTED
+    if (connected && !before) void client.invalidateQueries({ predicate: ({ state }) => state.status === 'error' })
+  })
+  signal.addEventListener('abort', () => {
+    clearTimeout(timer)
+    unfollow()
+  })
 
   void watch(StatusService.method.watchChanges, {
     input: () => ({ cursor }),

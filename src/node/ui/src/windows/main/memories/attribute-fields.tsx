@@ -20,22 +20,31 @@ export function attributeFields(attributes: Readonly<Record<string, string>>): A
     .map((name, id) => ({ id, name, value: attributes[name] ?? '' }))
 }
 
-/** 要写入的字段：两端的空白去掉，没有名称的行不算。两行用了同一个名称时为空。 */
-export function fieldValues(fields: readonly AttributeField[]): Record<string, string> | undefined {
-  const values = new Map<string, string>()
-  for (const field of fields) {
-    const name = field.name.trim()
-    if (!name) continue
-    if (values.has(name)) return undefined
-    values.set(name, field.value.trim())
-  }
-  return Object.fromEntries(values)
+/** 要写入的字段：两端的空白去掉，没有名称的行不算。 */
+export function fieldValues(fields: readonly AttributeField[]): Record<string, string> {
+  return Object.fromEntries(fields.map(({ name, value }) => [name.trim(), value.trim()] as const).filter(([name]) => name !== ''))
+}
+
+/** 与前面某一行重名的那一行：写入时后一个会盖掉前一个，要先改掉。 */
+export function duplicateField(fields: readonly AttributeField[]): number | undefined {
+  const names = fields.map(({ name }) => name.trim())
+  return fields.find((_, index) => names[index] !== '' && names.indexOf(names[index]!) < index)?.id
 }
 
 /** 新加的一行直接可以打字。 */
 const focusOnMount = (input: HTMLInputElement | null) => input?.focus()
 
-export function AttributeFields({ fields, onChange }: { fields: readonly AttributeField[]; onChange: (fields: AttributeField[]) => void }) {
+interface AttributeFieldsProps {
+  fields: readonly AttributeField[]
+  onChange: (fields: AttributeField[]) => void
+  /** 名称有问题的那一行。 */
+  invalid?: number | undefined
+  /** 人物档案里换一种说法。 */
+  labels?: { title: string; add: string; remove: string }
+}
+
+export function AttributeFields({ fields, onChange, invalid, labels }: AttributeFieldsProps) {
+  const { title, add: addLabel, remove: removeLabel } = labels ?? { title: t('结构化字段'), add: t('添加字段'), remove: t('删除这个字段') }
   const [added, setAdded] = useState<number>()
   const addButton = useRef<HTMLButtonElement>(null)
   const update = (id: number, change: Partial<AttributeField>) => onChange(fields.map((field) => (field.id === id ? { ...field, ...change } : field)))
@@ -49,7 +58,7 @@ export function AttributeFields({ fields, onChange }: { fields: readonly Attribu
     addButton.current?.focus()
   }
   return (
-    <FormSection title={t('结构化字段')}>
+    <FormSection title={title}>
       {fields.map(({ id, name, value }) => (
         <FormContent key={id} className="flex items-center gap-2 py-2">
           <Input
@@ -57,12 +66,13 @@ export function AttributeFields({ fields, onChange }: { fields: readonly Attribu
             className="w-2/5"
             aria-label={t('名称')}
             placeholder={t('名称')}
+            aria-invalid={id === invalid}
             value={name}
             onChange={(event) => update(id, { name: event.target.value })}
           />
           <Input className="flex-1" aria-label={t('值')} placeholder={t('值')} value={value} onChange={(event) => update(id, { value: event.target.value })} />
-          <Tooltip content={t('删除这个字段')}>
-            <Button variant="ghost" size="icon-small" aria-label={t('删除这个字段')} onClick={() => remove(id)}>
+          <Tooltip content={removeLabel}>
+            <Button variant="ghost" size="icon-small" aria-label={removeLabel} onClick={() => remove(id)}>
               <CircleMinus className="icon-14 text-muted-foreground" aria-hidden />
             </Button>
           </Tooltip>
@@ -70,7 +80,7 @@ export function AttributeFields({ fields, onChange }: { fields: readonly Attribu
       ))}
       <FormContent className="py-2">
         <Button ref={addButton} variant="link" size="inline" onClick={add}>
-          {t('添加字段')}
+          {addLabel}
         </Button>
       </FormContent>
     </FormSection>

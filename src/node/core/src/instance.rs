@@ -70,14 +70,13 @@ impl Instance {
         }
     }
 
-    /// 应用包里写明的优先，其次是环境变量，都没有或认不出来时是正式安装。
+    /// `package` 是所在的包写明的取值（正式安装也要写明是 `official`），不在包里时为 `None`，由环境变量决定。
     ///
-    /// 包里的取值不能被环境变量改掉：开发构建无论怎样启动都不会碰到正式的数据。
-    pub fn resolve(bundle: Option<&str>, environment: Environment) -> Self {
-        bundle
-            .and_then(Self::parse)
-            .or_else(|| environment(Self::ENVIRONMENT_KEY).and_then(|id| Self::parse(&id.to_ascii_lowercase())))
-            .unwrap_or_else(Self::official)
+    /// 包里的取值不能被环境变量改掉：开发构建无论怎样启动都不会碰到正式的数据。都没有或认不出来时是开发构建，
+    /// 直接运行编译出来的程序时也一样：正式的数据只由正式的包使用。
+    pub fn resolve(package: Option<&str>, environment: Environment) -> Self {
+        let id = package.map(str::to_owned).or_else(|| Some(environment(Self::ENVIRONMENT_KEY)?.to_ascii_lowercase()));
+        id.and_then(|id| Self::parse(&id)).unwrap_or_else(Self::dev)
     }
 
     pub fn is_official(&self) -> bool {
@@ -126,7 +125,7 @@ impl Instance {
     }
 
     /// Hub 在系统凭据存储里的服务名前缀。正式安装与 Hub 的缺省相同。
-    pub fn hub_keyring_prefix(&self) -> String {
+    fn hub_keyring_prefix(&self) -> String {
         self.name("com.amai.host", "com.amai.host.dev", |name| format!("com.amai.host.test-{name}"))
     }
 
@@ -135,9 +134,15 @@ impl Instance {
         self.name("Amai Host Client", "Amai Dev Host Client", |name| format!("Amai Test {name} Host Client"))
     }
 
-    /// Hub 的凭据存在它自己的数据目录里，不进系统的凭据存储：测试不能在用户的钥匙串里留下条目。
-    pub fn keeps_hub_secrets_in_file(&self) -> bool {
-        matches!(self.0, Variant::Test(_))
+    /// 启动这个实例的 Hub 时给它的环境变量：凭据存在哪里。正式安装用 Hub 自己的缺省，或者它的启动配置里写的。
+    pub fn hub_environment(&self) -> Vec<(&'static str, String)> {
+        let prefix = ("AMAI_HUB_KEYRING_PREFIX", self.hub_keyring_prefix());
+        match self.0 {
+            Variant::Official => Vec::new(),
+            Variant::Dev => vec![prefix],
+            // 存在它自己的数据目录里：测试不能在用户的凭据存储里留下条目。
+            Variant::Test(_) => vec![prefix, ("AMAI_HUB_SECRETS", "file".into())],
+        }
     }
 
     // MARK: 进程间
@@ -476,7 +481,6 @@ mod tests {
         );
         for instance in [Instance::official(), Instance::dev()] {
             assert_eq!(instance.secret_service_prefix(), instance.bundle_identifier());
-            assert!(!instance.keeps_hub_secrets_in_file());
         }
     }
 
@@ -498,7 +502,15 @@ mod tests {
                 assert!(!left.starts_with(&right) && !right.starts_with(&left));
             }
         }
-        assert!(instances[2].keeps_hub_secrets_in_file());
+    }
+
+    #[test]
+    fn only_the_official_hub_uses_the_official_credentials() {
+        let prefix = |value: &str| ("AMAI_HUB_KEYRING_PREFIX", value.to_owned());
+        assert_eq!(Instance::official().hub_environment(), []);
+        assert_eq!(Instance::dev().hub_environment(), [prefix("com.amai.host.dev")]);
+        let test = Instance::test("one").unwrap().hub_environment();
+        assert_eq!(test, [prefix("com.amai.host.test-one"), ("AMAI_HUB_SECRETS", "file".to_owned())]);
     }
 
     #[test]
@@ -511,15 +523,15 @@ mod tests {
     }
 
     #[test]
-    fn the_bundle_decides_before_the_environment() {
+    fn the_package_decides_before_the_environment() {
         let environment = |value: &'static str| move |_: &str| Some(value.to_owned());
-        assert_eq!(Instance::resolve(Some("dev"), &no_environment), Instance::dev());
+        assert_eq!(Instance::resolve(Some("official"), &environment("dev")), Instance::official());
         assert_eq!(Instance::resolve(Some("dev"), &environment("official")), Instance::dev());
-        assert_eq!(Instance::resolve(None, &no_environment), Instance::official());
-        assert_eq!(Instance::resolve(None, &environment("DEV")), Instance::dev());
+        assert_eq!(Instance::resolve(None, &environment("Official")), Instance::official());
         assert_eq!(Instance::resolve(None, &environment("test-ci")), Instance::test("ci").unwrap());
-        // 认不出来的取值不会变成别的实例。
-        assert_eq!(Instance::resolve(Some("staging"), &environment("x")), Instance::official());
+        // 没有写明、写错了，都不会碰到正式的数据。
+        assert_eq!(Instance::resolve(None, &no_environment), Instance::dev());
+        assert_eq!(Instance::resolve(Some("staging"), &environment("official")), Instance::dev());
     }
 
     #[test]

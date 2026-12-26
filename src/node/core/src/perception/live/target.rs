@@ -42,7 +42,7 @@ impl TargetApp {
     }
 
     /// 是不是 Amai 自己。
-    pub(super) fn is_own(&self, pid: u32) -> bool {
+    pub(in crate::perception) fn is_own(&self, pid: u32) -> bool {
         pid == self.own_pid
     }
 

@@ -3,7 +3,7 @@
 //! - `node_call`：请求体是 Connect 的请求体；头里有路径、请求头的 JSON 与页面自己编的编号。单次调用返回一帧
 //!   `[u32 小端头长][JSON {status, headers}][响应体]`。流式调用经页面给出的 Channel 交付：第一条是同样格式的头（没有响应体），
 //!   之后每条是一块响应体，空的一条表示结束。
-//! - `node_cancel`：按编号取消。窗口关闭、页面重新加载时，它的调用全部取消。
+//! - `node_cancel`：按编号取消。窗口销毁、页面重新加载时，它的流式调用取消；单次调用自己做完，只是结果没有人收。
 //! - `amai-image`：画面，按地址懒加载。
 //!
 //! 能到达核心的只有外壳自己的几个窗口（Tauri 的 capability 与这里各核对一遍）。
@@ -19,9 +19,11 @@ use http::{HeaderMap, HeaderName, HeaderValue, Method, Request, Response, Status
 use http_body_util::BodyExt;
 use tauri::ipc::{Channel, InvokeBody, InvokeResponseBody, JavaScriptChannelId};
 use tauri::{Manager, Runtime, UriSchemeContext, UriSchemeResponder, Webview};
+use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 
 use crate::node::Node;
+use crate::panics::finished;
 
 pub const IMAGE_SCHEME: &str = "amai-image";
 
@@ -41,14 +43,12 @@ pub enum Page {
     Main,
     Settings,
     Onboarding,
-    Join,
     Pairing,
     Assistant,
 }
 
 impl Page {
-    pub const ALL: [Self; 6] =
-        [Self::Main, Self::Settings, Self::Onboarding, Self::Join, Self::Pairing, Self::Assistant];
+    pub const ALL: [Self; 5] = [Self::Main, Self::Settings, Self::Onboarding, Self::Pairing, Self::Assistant];
 
     /// 窗口的标识，也是 `capabilities/pages.json` 里的名字。
     pub const fn label(self) -> &'static str {
@@ -56,7 +56,6 @@ impl Page {
             Self::Main => "main",
             Self::Settings => "settings",
             Self::Onboarding => "onboarding",
-            Self::Join => "join",
             Self::Pairing => "pairing",
             Self::Assistant => "assistant",
         }
@@ -74,7 +73,7 @@ impl Page {
         };
         let reads = ["Get", "List", "Search", "Watch", "Describe"].iter().any(|prefix| method.starts_with(prefix));
         match self {
-            Self::Main | Self::Settings | Self::Onboarding | Self::Join => true,
+            Self::Main | Self::Settings | Self::Onboarding => true,
             Self::Assistant => {
                 reads
                     || matches!(service, "amai.node.v1.AssistantService" | "amai.v1.AssistantService")
@@ -97,67 +96,113 @@ impl Page {
 
 // MARK: 正在进行的调用
 
-/// 每个窗口正在进行的调用，按页面给的编号取消。
+/// 各个页面正在进行的调用，按页面给的编号取消。
 #[derive(Clone, Default)]
-pub struct Calls(Arc<Mutex<HashMap<Page, HashMap<String, CancellationToken>>>>);
+pub struct Calls(Arc<Active>);
+
+#[derive(Default)]
+struct Active {
+    pages: Mutex<HashMap<Page, Loaded>>,
+    /// 有一次调用结束了。
+    ended: Notify,
+}
+
+/// 一个窗口里现在的页面。
+#[derive(Default)]
+struct Loaded {
+    calls: HashMap<String, Registered>,
+    gone: CancellationToken,
+}
+
+struct Registered {
+    is_stream: bool,
+    cancelled: CancellationToken,
+}
 
 /// 一次调用的登记，结束（丢弃）时注销。
 struct Call {
     calls: Calls,
     page: Page,
     id: String,
+    /// 不用再做下去。
     cancelled: CancellationToken,
+    /// 页面不在了，结果没有人收。
+    page_gone: CancellationToken,
 }
 
 impl Calls {
-    fn begin(&self, page: Page, id: String) -> Result<Call, Rejection> {
-        let mut windows = self.0.lock().unwrap();
-        let calls = windows.entry(page).or_default();
+    fn begin(&self, page: Page, id: String, is_stream: bool) -> Result<Call, Rejection> {
+        let mut pages = self.0.pages.lock().unwrap();
+        let Loaded { calls, gone } = pages.entry(page).or_default();
         if calls.len() >= MAX_CALLS_PER_WINDOW {
             return Err(Rejection::TooManyCalls);
         }
         let std::collections::hash_map::Entry::Vacant(entry) = calls.entry(id.clone()) else {
             return Err(Rejection::Malformed("call id in use"));
         };
-        let cancelled = entry.insert(CancellationToken::new()).clone();
-        Ok(Call { calls: self.clone(), page, id, cancelled })
+        // 流只对看着它的页面有意义。单次调用可能正在识别人物、等用户在浏览器里登录，关掉窗口也要做完。
+        let cancelled = if is_stream { gone.child_token() } else { CancellationToken::new() };
+        entry.insert(Registered { is_stream, cancelled: cancelled.clone() });
+        Ok(Call { calls: self.clone(), page, id, cancelled, page_gone: gone.clone() })
     }
 
+    // 移除与取消都在同一把锁里：`Call` 注销时靠"取消了没有"判断登记还是不是自己的。
+
     fn cancel(&self, page: Page, id: &str) {
-        let call = self.0.lock().unwrap().get_mut(&page).and_then(|calls| calls.remove(id));
-        if let Some(cancelled) = call {
-            cancelled.cancel();
+        let mut pages = self.0.pages.lock().unwrap();
+        if let Some(call) = pages.get_mut(&page).and_then(|page| page.calls.remove(id)) {
+            call.cancelled.cancel();
         }
     }
 
-    /// 窗口关闭、页面重新加载：页面不在了，它的调用没有人要。
-    pub fn cancel_all(&self, page: Page) {
-        let calls = self.0.lock().unwrap().remove(&page).unwrap_or_default();
-        for cancelled in calls.into_values() {
-            cancelled.cancel();
+    /// 窗口销毁了，页面重新加载或者崩溃了。流取消，单次调用自己做完；新的页面从头编号。
+    pub fn page_gone(&self, page: Page) {
+        let mut pages = self.0.pages.lock().unwrap();
+        if let Some(page) = pages.remove(&page) {
+            page.gone.cancel();
         }
     }
 
     pub fn active(&self, page: Page) -> usize {
-        self.0.lock().unwrap().get(&page).map_or(0, HashMap::len)
+        self.0.pages.lock().unwrap().get(&page).map_or(0, |page| page.calls.len())
+    }
+
+    /// 页面在等单次调用的结果。
+    pub fn is_waiting(&self, page: Page) -> bool {
+        let pages = self.0.pages.lock().unwrap();
+        pages.get(&page).is_some_and(|page| page.calls.values().any(|call| !call.is_stream))
+    }
+
+    /// 等到页面没有在等的单次调用。
+    pub async fn answered(&self, page: Page) {
+        loop {
+            let ended = self.0.ended.notified();
+            if !self.is_waiting(page) {
+                return;
+            }
+            ended.await;
+        }
     }
 }
 
 impl Drop for Call {
     fn drop(&mut self) {
-        // 已经取消的由取消的一方移除；此时同一个编号可能属于重新加载之后的另一次调用，不能碰。
-        if self.cancelled.is_cancelled() {
-            return;
+        let mut pages = self.calls.0.pages.lock().unwrap();
+        // 取消的一方已经移除了登记；同一个编号可能属于重新加载之后的另一次调用，不能碰。
+        if !self.cancelled.is_cancelled()
+            && !self.page_gone.is_cancelled()
+            && let Some(page) = pages.get_mut(&self.page)
+        {
+            page.calls.remove(&self.id);
         }
-        if let Some(calls) = self.calls.0.lock().unwrap().get_mut(&self.page) {
-            calls.remove(&self.id);
-        }
+        drop(pages);
+        self.calls.0.ended.notify_waiters();
     }
 }
 
 // MARK: 请求与响应的格式
 
-/// 没有到达核心的调用。页面收到的是一条字符串，按网络错误处理。
+/// 没有得到核心的答复。页面收到的是一条字符串，按网络错误处理。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum Rejection {
     #[error("this window may not call the node")]
@@ -168,6 +213,8 @@ pub enum Rejection {
     TooManyCalls,
     #[error("cancelled")]
     Cancelled,
+    #[error("the call ended abnormally")]
+    Failed,
 }
 
 impl serde::Serialize for Rejection {
@@ -277,7 +324,7 @@ async fn call_streaming(
 /// 桥要用到的两样东西，放在 Tauri 的状态里。
 pub struct Bridge {
     node: Arc<dyn Node>,
-    calls: Calls,
+    pub(crate) calls: Calls,
 }
 
 impl Bridge {
@@ -292,7 +339,7 @@ impl Bridge {
             tracing::warn!(page = page.label(), "a page called a method it may not call");
             return Err(Rejection::NotAllowed);
         }
-        let registered = self.calls.begin(page, call.id.clone())?;
+        let registered = self.calls.begin(page, call.id.clone(), call.channel.is_some())?;
         Ok((call, registered))
     }
 }
@@ -319,12 +366,18 @@ pub async fn node_call<R: Runtime>(
         });
         return Ok(tauri::ipc::Response::new(Vec::new()));
     }
-    registered
-        .cancelled
-        .run_until_cancelled(call_unary(&api, call.request))
-        .await
-        .map(tauri::ipc::Response::new)
-        .ok_or(Rejection::Cancelled)
+    // 单独的任务，页面不在了也做完。命令本身随页面结束：没有答复的命令会让系统留着已经关掉的网页视图。
+    let mut work = tauri::async_runtime::spawn(async move { call_unary(&api, call.request).await });
+    tokio::select! {
+        answer = finished("a call from a page", &mut work) => {
+            answer.map(tauri::ipc::Response::new).ok_or(Rejection::Failed)
+        }
+        () = registered.page_gone.cancelled() => Err(Rejection::Cancelled),
+        () = registered.cancelled.cancelled() => {
+            work.abort();
+            Err(Rejection::Cancelled)
+        }
+    }
 }
 
 /// 取消一次调用；已经结束的忽略。

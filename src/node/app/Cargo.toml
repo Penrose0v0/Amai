@@ -10,6 +10,10 @@ license-file.workspace = true
 [lib]
 name = "amai_node_app"
 
+[[bin]]
+name = "amai"
+path = "src/main.rs"
+
 # 假的 Node 与静态页面：在没有核心与界面时验证外壳本身。不进入正式构建。
 [[bin]]
 name = "amai-shell-demo"
@@ -17,7 +21,11 @@ path = "src/bin/amai-shell-demo.rs"
 required-features = ["demo"]
 
 [features]
-demo = ["dep:jpeg-encoder", "dep:tokio-stream"]
+demo = [
+  "dep:jpeg-encoder", "dep:tokio-stream",
+  "windows/Win32_System_Diagnostics_ToolHelp", "windows/Win32_System_ProcessStatus",
+  "windows/Win32_System_StationsAndDesktops", "windows/Win32_UI_Input_Ime", "windows/Win32_UI_TextServices",
+]
 
 [build-dependencies]
 serde_json.workspace = true
@@ -26,6 +34,7 @@ tauri-build = { version = "2.8", default-features = false }
 [dependencies]
 amai-contract.workspace = true
 amai-node-core.workspace = true
+amai-node-platform.workspace = true
 buffa.workspace = true
 bytes.workspace = true
 connectrpc.workspace = true
@@ -44,9 +53,9 @@ tokio.workspace = true
 tokio-stream = { workspace = true, optional = true }
 tokio-util.workspace = true
 tracing.workspace = true
+tracing-subscriber.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
-amai-node-platform.workspace = true
 block2 = "0.6"
 dispatch2 = "0.3"
 objc2 = "0.6"
@@ -55,6 +64,7 @@ objc2-core-foundation = "0.3"
 objc2-foundation = "0.3"
 objc2-quartz-core = "0.3"
 objc2-web-kit = "0.3"
+rustix.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 # 与升级插件用的是同一份；只在没有配置升级的构建里直接用，查最新的版本号。
@@ -79,4 +89,3 @@ tauri = { version = "2.13", default-features = false, features = ["test"] }
 tempfile.workspace = true
 tokio-stream.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
-tracing-subscriber.workspace = true

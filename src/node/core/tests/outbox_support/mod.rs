@@ -14,7 +14,7 @@ use amai_contract::hub::{
 };
 use amai_node_core::capture::{CaptureBatch, CapturedSurface, TextExtraction, TriggerKind};
 use amai_node_core::clock::{Clock, SystemClock};
-use amai_node_core::hub::auth::{DeviceDescription, DeviceKeyAuthenticator, Enrollment, LocalTokenAuthenticator};
+use amai_node_core::hub::auth::{DeviceDescription, DeviceKeyAuthenticator, Enrollment};
 use amai_node_core::hub::endpoint::RemoteHubAddress;
 use amai_node_core::hub::errors::HubTransportError;
 use amai_node_core::hub::keys::DeviceKeyStore;
@@ -176,7 +176,7 @@ impl Device {
     /// Hub 在同一台机器上：自动登记，既上报也是界面。
     #[cfg(unix)]
     pub fn local(hub: &IsolatedHub) -> Self {
-        let token = LocalTokenAuthenticator::new(&hub.data_directory());
+        let token = amai_node_core::hub::auth::LocalTokenAuthenticator::new(&hub.data_directory());
         Self::new(HubEndpoint::UnixSocket(hub.socket()), Enrollment::Local(token), "local", EraseScope::AllDevices)
     }
 

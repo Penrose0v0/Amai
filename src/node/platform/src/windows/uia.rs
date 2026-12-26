@@ -64,6 +64,9 @@ pub(super) struct Client {
 
 impl Client {
     fn new() -> windows::core::Result<Self> {
+        /// 几条线程同时第一次创建时，系统的初始化会互相打断，多数以 `E_FAIL` 告终。
+        static CREATING: Mutex<()> = Mutex::new(());
+        let _creating = CREATING.lock().unwrap_or_else(PoisonError::into_inner);
         let timeout = MESSAGE_TIMEOUT.as_millis() as u32;
         // SAFETY: 调用线程在多线程套间里（见 `ClientThread::spawn`）；之后的调用都在同一线程。
         unsafe {
@@ -158,12 +161,16 @@ pub(super) fn refreshed(element: &Element, request: &Request) -> Fetched<Element
     Ok(unsafe { element.BuildUpdatedCache(request) }?)
 }
 
-/// 随元素一起取回的文字属性。没有请求过、为空的没有。
+/// 随元素一起取回的文字属性，换行统一成 `\n`。没有请求过、为空的没有。
 pub(super) fn cached_text(element: &Element, property: UIA_PROPERTY_ID) -> Option<String> {
+    cached_units(element, property).map(|value| text(&value))
+}
+
+/// 随元素一起取回的文字属性，原样的 UTF-16。位置按应用自己的数法算时才用它。
+pub(super) fn cached_units(element: &Element, property: UIA_PROPERTY_ID) -> Option<BSTR> {
     // SAFETY: 读取本地的缓存。
     let value = unsafe { element.GetCachedPropertyValue(property) }.ok()?;
-    let value = BSTR::try_from(&value).ok()?;
-    (!value.is_empty()).then(|| String::from_utf16_lossy(&value))
+    BSTR::try_from(&value).ok().filter(|value| !value.is_empty())
 }
 
 /// 随元素一起取回的是非属性。没有请求过、不支持的为假。
@@ -187,7 +194,7 @@ impl TextView {
 
     /// 看得见的那一段，最多 `max` 个 UTF-16 码元，换行统一成 `\n`。为空或者说不出可见范围的没有。
     pub fn visible(&self, max: i32) -> Fetched<Option<String>> {
-        let text = || {
+        let units = || {
             // SAFETY: 各对象都在当前线程上；下标在长度以内。
             unsafe {
                 let ranges = self.0.GetVisibleRanges()?;
@@ -201,8 +208,8 @@ impl TextView {
                 visible.GetText(max)
             }
         };
-        let text = optional(text())?.map(|text| normalized(&String::from_utf16_lossy(&text)));
-        Ok(text.filter(|text| !text.trim().is_empty()))
+        let visible = optional(units())?.map(|units| text(&units));
+        Ok(visible.filter(|text| !text.trim().is_empty()))
     }
 
     /// 整篇文字是不是只读。说不出来，或者各处不一样的没有。
@@ -224,9 +231,11 @@ fn optional<T>(result: windows::core::Result<T>) -> Fetched<Option<T>> {
     }
 }
 
-/// 换行统一成 `\n`。
-pub(super) fn normalized(text: &str) -> String {
-    text.replace("\r\n", "\n").replace('\r', "\n")
+/// 应用给出的文字。换行有 `\r\n`、单独的 `\r`（RichEdit、Word）与 `\n` 几种，统一成 `\n`：
+/// 之后按行判断凭据的规则都以它为准。
+pub(super) fn text(units: &[u16]) -> String {
+    let text = String::from_utf16_lossy(units);
+    if text.contains('\r') { text.replace("\r\n", "\n").replace('\r', "\n") } else { text }
 }
 
 type Job = Box<dyn FnOnce(&Client) + Send>;
@@ -351,5 +360,80 @@ impl Drop for Running {
         if self.0.state.swap(Ticket::FINISHED, Ordering::AcqRel) == Ticket::ABANDONED {
             self.0.abandoned.fetch_sub(1, Ordering::AcqRel);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_kind_of_line_break_becomes_a_line_feed() {
+        let read = |original: &str| text(&original.encode_utf16().collect::<Vec<_>>());
+        assert_eq!(read("一\r\n二\r三\n四\r\r\n五"), "一\n二\n三\n四\n\n五");
+        // 跨行的密钥块：规则按 `\n` 找它的开头与结尾。
+        assert_eq!(
+            read("-----BEGIN PRIVATE KEY-----\r\nAAAA\r-----END PRIVATE KEY-----\r"),
+            "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n"
+        );
+        assert_eq!(read("没有换行"), "没有换行");
+    }
+
+    #[test]
+    fn several_threads_can_start_at_the_same_time() {
+        let started: Vec<_> = (0..4)
+            .map(|_| {
+                std::thread::spawn(|| {
+                    let thread = ClientThread::new("test", Arc::new(AtomicUsize::new(0)));
+                    thread.call(Duration::from_secs(10), |_| 7)
+                })
+            })
+            .collect();
+        for thread in started {
+            assert_eq!(thread.join().unwrap(), Ok(7));
+        }
+    }
+
+    #[test]
+    fn a_stuck_call_is_abandoned_and_the_next_one_gets_a_new_thread() {
+        let abandoned = Arc::new(AtomicUsize::new(0));
+        let thread = ClientThread::new("test", abandoned.clone());
+        let (release, blocked) = channel::<()>();
+        let soon = Duration::from_millis(50);
+        assert_eq!(thread.call(soon, move |_| blocked.recv().is_ok()), Err(CallError::TimedOut));
+        assert_eq!(abandoned.load(Ordering::Acquire), 1);
+        let patient = Duration::from_secs(10);
+        assert_eq!(thread.call(patient, |_| 7), Ok(7));
+        // 卡住的那条回来之后，名额也还回来。
+        release.send(()).unwrap();
+        while abandoned.load(Ordering::Acquire) != 0 {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        // 出错退出的线程也会换掉。
+        assert_eq!(thread.call(patient, |_| -> u32 { panic!("expected") }), Err(CallError::Unavailable));
+        assert_eq!(thread.call(patient, |_| 8), Ok(8));
+        assert_eq!(abandoned.load(Ordering::Acquire), 0);
+    }
+
+    #[test]
+    fn too_many_stuck_calls_stop_further_attempts() {
+        let abandoned = Arc::new(AtomicUsize::new(0));
+        let thread = ClientThread::new("test", abandoned.clone());
+        let gates: Vec<_> = (0..ClientThread::MAX_ABANDONED)
+            .map(|_| {
+                let (release, blocked) = channel::<()>();
+                let call = thread.call(Duration::from_millis(50), move |_| blocked.recv().is_ok());
+                assert_eq!(call, Err(CallError::TimedOut));
+                release
+            })
+            .collect();
+        let started = std::time::Instant::now();
+        assert_eq!(thread.call(Duration::from_secs(10), |_| 7), Err(CallError::TimedOut));
+        assert!(started.elapsed() < Duration::from_secs(1));
+        drop(gates);
+        while abandoned.load(Ordering::Acquire) != 0 {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(thread.call(Duration::from_secs(10), |_| 7), Ok(7));
     }
 }

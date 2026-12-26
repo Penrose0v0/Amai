@@ -46,19 +46,19 @@ export function TagChip({ className, ...props }: ComponentProps<'span'>) {
   return <span className={cn('inline-block shrink-0 rounded-full bg-secondary px-1.5 py-px text-caption font-medium whitespace-nowrap text-muted-foreground', className)} {...props} />
 }
 
-/** 一行"标签：内容"。内容自己决定要不要让用户选中（`select-text`）。 */
+/** 一行"标签：内容"，放在 `FactList` 里。内容自己决定要不要让用户选中（`select-text`）。 */
 export function FactRow({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex items-baseline gap-3 text-callout">
-      <dt className="w-[88px] shrink-0 text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 flex-1">{children}</dd>
+    <div className="contents text-callout">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd>{children}</dd>
     </div>
   )
 }
 
-/** 若干个 `FactRow`。 */
+/** 若干个 `FactRow`。标签一栏按最长的那个定宽：日文的「プライバシーレベル」比别的语言宽，固定的宽度会把它从中间折断。 */
 export function FactList({ className, ...props }: ComponentProps<'dl'>) {
-  return <dl className={cn('flex flex-col gap-1.5', className)} {...props} />
+  return <dl className={cn('grid grid-cols-[minmax(92px,max-content)_minmax(0,1fr)] items-baseline gap-2', className)} {...props} />
 }
 
 /** 关键词的命中处。不区分大小写，`words` 里的每个词都标出来。 */

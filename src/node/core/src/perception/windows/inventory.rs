@@ -240,6 +240,7 @@ fn display_with_largest_overlap(frame: &Rect, displays: &[DisplayGeometry]) -> O
 mod tests {
     use super::*;
     use crate::perception::privacy::ExcludedApps;
+    use crate::perception::windows::WindowPrivacyRule;
     use crate::perception::windows::fixtures::{MAIN, SIDE, VAULT, excluding, inventory, window};
 
     fn ids(inventory: &WindowInventory) -> Vec<u32> {
@@ -352,7 +353,7 @@ mod tests {
     #[test]
     fn the_frontmost_apps_topmost_kept_window_is_focused() {
         let of = |pid, window: RawWindow| RawWindow { pid, ..window };
-        let list = [
+        let mut list = [
             of(200, window(1, Rect::new(0.0, 0.0, 300.0, 300.0))),
             // 前台应用的小浮层不算焦点窗口。
             of(100, window(2, Rect::new(400.0, 0.0, 60.0, 30.0))),
@@ -363,6 +364,14 @@ mod tests {
         assert_eq!(focused(Some(100)), Some(3));
         assert_eq!(focused(None), None);
         assert_eq!(focused(Some(999)), None);
+
+        // 用户正在看的那个窗口被排除了：同一个应用后面的窗口不能顶替它。
+        let rule = WindowPrivacyRule { app_id: None, title_contains: "secret".into() };
+        let policy = WindowPrivacyPolicy { rules: vec![rule], ..excluding([]) };
+        list[2].title = Some("Secret plan".into());
+        let inventory = inventory(&list, Some(100), &policy);
+        assert_eq!((ids(&inventory), inventory.focused_window()), (vec![1, 4], None));
+        assert!(inventory.frontmost_window_excluded);
     }
 
     #[test]

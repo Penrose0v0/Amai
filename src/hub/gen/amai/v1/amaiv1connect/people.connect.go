@@ -129,7 +129,7 @@ type PeopleServiceClient interface {
 	// owner：取消关联。对应 unlink。
 	UnlinkPersonMemory(context.Context, *connect.Request[v1.UnlinkPersonMemoryRequest]) (*connect.Response[v1.UnlinkPersonMemoryResponse], error)
 	// owner：把 merging_id 并入 keeping_id；proposal_id 是被确认的那条建议（没有时为 0）。
-	// 两份档案被用户标为不同的人、或其一不是有效档案时 FAILED_PRECONDITION。对应 merge。
+	// 其一不是有效档案时 FAILED_PRECONDITION。被否决过的只是不再提出建议，用户仍然可以自己合并。对应 merge。
 	MergePeople(context.Context, *connect.Request[v1.MergePeopleRequest]) (*connect.Response[v1.MergePeopleResponse], error)
 	// owner：撤销一次合并。记录不存在、或不是已合并状态（已撤销、已否决）时 NOT_FOUND（与存储层相同）；
 	// 被并入的档案已经不再处于合并状态时 FAILED_PRECONDITION。对应 undoMerge。
@@ -434,7 +434,7 @@ type PeopleServiceHandler interface {
 	// owner：取消关联。对应 unlink。
 	UnlinkPersonMemory(context.Context, *connect.Request[v1.UnlinkPersonMemoryRequest]) (*connect.Response[v1.UnlinkPersonMemoryResponse], error)
 	// owner：把 merging_id 并入 keeping_id；proposal_id 是被确认的那条建议（没有时为 0）。
-	// 两份档案被用户标为不同的人、或其一不是有效档案时 FAILED_PRECONDITION。对应 merge。
+	// 其一不是有效档案时 FAILED_PRECONDITION。被否决过的只是不再提出建议，用户仍然可以自己合并。对应 merge。
 	MergePeople(context.Context, *connect.Request[v1.MergePeopleRequest]) (*connect.Response[v1.MergePeopleResponse], error)
 	// owner：撤销一次合并。记录不存在、或不是已合并状态（已撤销、已否决）时 NOT_FOUND（与存储层相同）；
 	// 被并入的档案已经不再处于合并状态时 FAILED_PRECONDITION。对应 undoMerge。
