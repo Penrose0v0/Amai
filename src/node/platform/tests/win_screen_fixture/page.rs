@@ -21,11 +21,16 @@ const LINES: [(&str, &str); 8] = [
     ("Segoe UI", "Meeting notes: retention, backlog, release dates"),
 ];
 
-/// 第 `index` 张：行的次序、字号与深浅随它变化。
+/// 第 `index` 张：行的次序、字号与深浅随它变化，24 张各不相同。
 pub fn render(index: usize, width: u32, height: u32) -> PixelImage {
+    render_rows(index, width, height, usize::MAX)
+}
+
+/// 第 `index` 张，只写了最前面 `rows` 行。
+pub fn render_rows(index: usize, width: u32, height: u32, rows: usize) -> PixelImage {
     let is_dark = index % 2 == 1;
     let (paper, ink) = if is_dark { (0x1e_1e1e, 0xd4_d4d4) } else { (0xff_ffff, 0x20_2020) };
-    let (columns, rows) = (width as i32, height as i32);
+    let (columns, lines) = (width as i32, height as i32);
     // SAFETY: 设备上下文、位图、画刷与字体都在这里创建，用完各释放一次；位图是自上而下、每像素 4 字节，
     // 画完（`GdiFlush`）之后读取的字节数等于它的大小。
     unsafe {
@@ -33,7 +38,7 @@ pub fn render(index: usize, width: u32, height: u32) -> PixelImage {
         let header = BITMAPINFOHEADER {
             biSize: size_of::<BITMAPINFOHEADER>() as u32,
             biWidth: columns,
-            biHeight: -rows,
+            biHeight: -lines,
             biPlanes: 1,
             biBitCount: 32,
             ..Default::default()
@@ -43,14 +48,14 @@ pub fn render(index: usize, width: u32, height: u32) -> PixelImage {
         let bitmap = CreateDIBSection(Some(context), &info, DIB_RGB_COLORS, &mut bits, None, 0).unwrap();
         let previous = SelectObject(context, bitmap.into());
         let brush = CreateSolidBrush(COLORREF(paper));
-        FillRect(context, &RECT { left: 0, top: 0, right: columns, bottom: rows }, brush);
+        FillRect(context, &RECT { left: 0, top: 0, right: columns, bottom: lines }, brush);
         let _ = DeleteObject(brush.into());
         SetBkMode(context, TRANSPARENT);
         SetTextColor(context, COLORREF(ink));
         let mut top = 12;
-        for row in 0.. {
+        for row in 0..rows {
             let size = [14, 16, 20][(index + row) % 3];
-            if top + size * 2 > rows {
+            if top + size * 2 > lines {
                 break;
             }
             let (face, text) = LINES[(index + row) % LINES.len()];
@@ -72,7 +77,7 @@ pub fn render(index: usize, width: u32, height: u32) -> PixelImage {
             );
             let other = SelectObject(context, font.into());
             let mut text: Vec<u16> = text.encode_utf16().collect();
-            let mut area = RECT { left: 16, top, right: columns, bottom: rows };
+            let mut area = RECT { left: 16, top, right: columns, bottom: lines };
             DrawTextW(context, &mut text, &mut area, DT_SINGLELINE | DT_NOPREFIX);
             SelectObject(context, other);
             let _ = DeleteObject(font.into());
