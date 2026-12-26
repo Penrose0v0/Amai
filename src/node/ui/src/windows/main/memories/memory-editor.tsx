@@ -171,7 +171,7 @@ export function MemoryEditor({ memory, onClose, onCreated, ...initial }: MemoryE
           )}
           {original ? <FormContent className="px-2.5 py-0 text-callout text-muted-foreground">{t('保存之后，这条记忆受你的保护；修改前的版本留在历史版本里。')}</FormContent> : null}
           {error ? (
-            <div key={error} ref={reveal}>
+            <div key={error} ref={reveal} className="scroll-my-4">
               <InlineError error={error} className="px-2.5" />
             </div>
           ) : null}
