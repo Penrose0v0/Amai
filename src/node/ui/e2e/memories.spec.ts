@@ -98,6 +98,38 @@ test('another page and back finds the memories as they were; another category st
   expect(await scrollTop(page)).toBe(0)
 })
 
+test('two thousand memories are read, unfolded and scrolled without a hitch', async ({ open }) => {
+  const page = await open('index.html')
+  await page.waitForFunction(() => 'amaiMock' in window)
+  await page.evaluate(() => {
+    interface Row {
+      category: string
+    }
+    const { memories } = (window as unknown as { amaiMock: { store: { memories: Map<string, Row> } } }).amaiMock.store
+    const template = [...memories.values()].find(({ category }) => category === 'social')!
+    for (let index = 0; index < 2000; index += 1) {
+      const text = `占位的第 ${index} 条记忆${index % 5 === 0 ? '，这一条长一些，各行的高度才不一样：内容与平常的记忆差不多，会在卡片里折成两行甚至三行' : ''}`
+      memories.set(`bulk-${index}`, Object.assign({}, template, { id: `bulk-${index}`, serial: 1e6 + index, position: 1e6 + index, text }))
+    }
+  })
+  await showCategory(page, '社交')
+  await list(page).getByRole('button', { name: /^显示全部 \d,\d{3} 条$/ }).click()
+  await expect.poll(() => rows(page).count()).toBeGreaterThan(1900)
+  const frames = 120
+  const started = Date.now()
+  await board(page).evaluate(async (element, count) => {
+    const step = element.scrollHeight / count
+    for (let frame = 0; frame < count; frame += 1) {
+      element.scrollBy(0, step)
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+    }
+  }, frames)
+  // 平时每一帧十几毫秒；机器忙的时候会慢一些，这里只拦下看得出来的卡顿。
+  expect((Date.now() - started) / frames).toBeLessThan(50)
+  await rows(page).nth(1900).click()
+  await expect(inspector(page)).toBeVisible()
+})
+
 test('a memory is written, changed and deleted with the keyboard alone', async ({ open }) => {
   const page = await open('index.html')
   await showCategory(page, '目标')
