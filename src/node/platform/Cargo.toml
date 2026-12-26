@@ -37,11 +37,13 @@ objc2-system-configuration = "0.3"
 objc2-vision = "0.3"
 
 [target.'cfg(windows)'.dependencies]
+fast_image_resize.workspace = true
 jpeg-encoder.workspace = true
 windows = { version = "0.101", features = [
   "Foundation", "Foundation_Collections", "Foundation_Metadata", "Globalization",
   "Graphics", "Graphics_Capture", "Graphics_DirectX", "Graphics_DirectX_Direct3D11", "Graphics_Imaging",
   "Media_Ocr", "Networking_Connectivity", "Storage_Streams", "System_Power",
+  "Win32_Devices_Display",
   "Win32_Foundation", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common",
   "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Media_MediaFoundation", "Win32_Security", "Win32_Security_Credentials",
   "Win32_Storage_FileSystem", "Win32_Storage_Packaging_Appx",
