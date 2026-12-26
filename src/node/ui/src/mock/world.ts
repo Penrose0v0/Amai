@@ -3,7 +3,9 @@
  * 用来制造界面自己造不出来的情况：断开 Hub、别处的修改、菜单栏发来的跳转。
  */
 import type { MessageInitShape } from '@bufbuild/protobuf'
+import type { HandlerContext } from '@connectrpc/connect'
 import { HubPhase, Platform, RecordingState, type WatchNavigationResponseSchema, type Window } from '@/gen/amai/node/v1/node_pb'
+import type { IdentifyPeopleResult } from '@/gen/amai/v1/people_pb'
 import type { Locale } from '@/lib/i18n'
 import { platform } from '@/lib/platform'
 import { MockAssistant } from './assistant'
@@ -38,6 +40,8 @@ export class MockWorld {
   readonly opened: string[] = []
   readonly options: MockOptions
   readonly assistant: MockAssistant
+  /** 换掉"识别人物"的缺省做法（没有模型，稍等一会儿、什么也没找到）：制造有发现、没做完与出错的情况。 */
+  identifyPeople: ((context: HandlerContext) => Promise<IdentifyPeopleResult>) | undefined
 
   constructor(options: MockOptions) {
     this.options = options

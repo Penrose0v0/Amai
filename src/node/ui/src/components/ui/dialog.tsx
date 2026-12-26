@@ -1,6 +1,6 @@
 /** 对话框（一个小任务）与确认框（一个问题）。 */
 import { AlertDialog as AlertPrimitive, Dialog as DialogPrimitive } from 'radix-ui'
-import { useRef, type ComponentProps, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from 'react'
 import { t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { Button } from './button'
@@ -13,21 +13,35 @@ const panel =
   'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100vh-48px)] max-w-[calc(100vw-48px)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-card bg-popover text-body shadow-dialog animate-appear'
 
 /**
- * 关闭之后焦点回到打开之前的地方。由使用处的状态打开的对话框没有触发按钮，Radix 不知道该还给谁，焦点会落到页面的最外层。
+ * 关闭之后把焦点还给打开对话框的地方。Radix 只还给 `DialogTrigger`，而这里的对话框多半由状态打开、没有触发按钮：
+ * 不处理的话焦点会落到页面上，用键盘的人得从头找起。
  */
-function useReturnFocus() {
-  const opener = useRef<Element | null>(null)
-  return {
-    remember: () => {
-      opener.current = document.activeElement
-    },
-    restore: (event: Event) => {
-      const target = opener.current
-      if (!(target instanceof HTMLElement) || target === document.body || !target.isConnected) return
-      event.preventDefault()
-      target.focus({ preventScroll: true })
-    },
+function useFocusReturn() {
+  const originRef = useRef<HTMLElement | null>(null)
+  const restore = (event: Event) => {
+    event.preventDefault()
+    // 关闭的同时去了别处（打开新建的那一份）：焦点已经在那里，不抢回来。
+    if (document.activeElement === document.body) originRef.current?.focus({ preventScroll: true })
   }
+  return { originRef, restore }
+}
+
+/** 放在内容里：第一次渲染时记下焦点在哪。提交之后就晚了，焦点可能已经进到对话框里（`autoFocus`）。 */
+function FocusOrigin({ originRef }: { originRef: RefObject<HTMLElement | null> }) {
+  const [origin] = useState(focusedControl)
+  useLayoutEffect(() => {
+    originRef.current = origin
+  }, [originRef, origin])
+  return null
+}
+
+/** 有焦点的控件。在菜单里时是打开菜单的那个按钮：选中一项之后菜单就没有了。 */
+function focusedControl(): HTMLElement | null {
+  let element: Element | null = document.activeElement
+  for (let menu = element?.closest('[role="menu"]'); menu; menu = element?.closest('[role="menu"]')) {
+    element = document.getElementById(menu.getAttribute('aria-labelledby') ?? '')
+  }
+  return element instanceof HTMLElement ? element : null
 }
 
 export const Dialog = DialogPrimitive.Root
@@ -43,8 +57,8 @@ interface DialogContentProps extends Omit<ComponentProps<typeof DialogPrimitive.
   locked?: boolean
 }
 
-export function DialogContent({ title, description, footer, locked = false, className, children, onOpenAutoFocus, onCloseAutoFocus, ...props }: DialogContentProps) {
-  const { remember, restore } = useReturnFocus()
+export function DialogContent({ title, description, footer, locked = false, className, children, ...props }: DialogContentProps) {
+  const { originRef, restore } = useFocusReturn()
   const keep = (event: Event) => {
     if (locked) event.preventDefault()
   }
@@ -55,14 +69,11 @@ export function DialogContent({ title, description, footer, locked = false, clas
         className={cn(panel, 'w-[460px]', className)}
         onEscapeKeyDown={keep}
         onInteractOutside={keep}
-        onOpenAutoFocus={(event) => {
-          remember()
-          onOpenAutoFocus?.(event)
-        }}
-        onCloseAutoFocus={onCloseAutoFocus ?? restore}
+        onCloseAutoFocus={restore}
         {...(description ? {} : { 'aria-describedby': undefined })}
         {...props}
       >
+        <FocusOrigin originRef={originRef} />
         <header className="px-5 pt-5">
           <DialogPrimitive.Title className="text-title3 font-semibold">{title}</DialogPrimitive.Title>
           {description ? <DialogPrimitive.Description className="mt-1.5 text-body text-muted-foreground">{description}</DialogPrimitive.Description> : null}
@@ -110,17 +121,13 @@ export function ConfirmDialog({
   error,
   onConfirm,
 }: ConfirmDialogProps) {
-  const { remember, restore } = useReturnFocus()
+  const { originRef, restore } = useFocusReturn()
   return (
     <AlertPrimitive.Root open={open} onOpenChange={(next) => (pending ? undefined : onOpenChange(next))}>
       <AlertPrimitive.Portal>
         <AlertPrimitive.Overlay className={overlay} />
-        <AlertPrimitive.Content
-          className={cn(panel, 'w-[400px] p-5')}
-          onOpenAutoFocus={remember}
-          onCloseAutoFocus={restore}
-          {...(description ? {} : { 'aria-describedby': undefined })}
-        >
+        <AlertPrimitive.Content className={cn(panel, 'w-[400px] p-5')} onCloseAutoFocus={restore} {...(description ? {} : { 'aria-describedby': undefined })}>
+          <FocusOrigin originRef={originRef} />
           <AlertPrimitive.Title className="text-headline">{title}</AlertPrimitive.Title>
           {description ? <AlertPrimitive.Description className="mt-1.5 text-callout whitespace-pre-line text-muted-foreground">{description}</AlertPrimitive.Description> : null}
           {children ? <div className="mt-3 min-h-0 overflow-y-auto">{children}</div> : null}
