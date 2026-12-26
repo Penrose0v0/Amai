@@ -193,7 +193,10 @@ fn issue_message(issue: &pb::Issue, status: &pb::NodeStatus, strings: &Strings) 
     match issue.kind.as_known().unwrap_or_default() {
         Kind::Unspecified => strings.issue_unknown.clone(),
         Kind::Startup => fill(&strings.issue_startup, &[detail]),
-        Kind::Config => fill(&strings.issue_config, &[detail]),
+        Kind::Config => {
+            let items: Vec<_> = issue.config_problems.iter().map(|problem| problem.item.as_str()).collect();
+            fill(&strings.issue_config, &[&items.join(", ")])
+        }
         Kind::ScreenRecordingPermission => strings.issue_screen_recording.clone(),
         Kind::CaptureFailing => {
             let detail = if detail.is_empty() { String::new() } else { fill(&strings.issue_detail, &[detail]) };
@@ -397,6 +400,19 @@ mod tests {
             assert_eq!(command_titled(&rows, title), Some((command, true)), "{title}");
         }
         assert_eq!(icon(&status.node), Icon::Warning);
+    }
+
+    #[test]
+    fn unusable_settings_are_named() {
+        let mut status =
+            with_issue(status(RecordingState::Running), IssueKind::Config, &[IssueAction::RevealConfig], "");
+        let problem = |item: &str| pb::ConfigProblem { item: item.into(), ..Default::default() };
+        status.node.issues[0].config_problems = vec![problem("screen.interval"), problem("spool.maxAge")];
+        let rows = menu(&status, &UpdateState::default());
+        let message =
+            "⚠︎ The configuration file has a value that can't be used; using the default: screen.interval, spool.maxAge";
+        assert!(texts(&rows).contains(&message));
+        assert_eq!(command_titled(&rows, "Show Configuration File"), Some((Command::RevealConfig, true)));
     }
 
     #[test]

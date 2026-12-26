@@ -1,4 +1,4 @@
-/** 设置写到真的 Hub 里：模型与向量服务、外部 Agent 的授权、保留期限。模型服务是这里假扮的，没有内容离开这台机器。 */
+/** 设置写到真的 Hub 里：模型与向量服务、外部 Agent 的授权、保留期限；配置文件由用户手改。模型服务是这里假扮的，没有内容离开这台机器。 */
 import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -78,6 +78,18 @@ test('a model service is tried and used, its key is never shown, and one elsewhe
   } finally {
     service.close()
   }
+})
+
+test('a value in the configuration file that cannot be used is named, with what may be written there', async ({ node }) => {
+  await node.quit()
+  node.configure({ screen: { interval: 7 }, spool: { maxAge: 60 } })
+  await node.start()
+  const page = await node.open('settings.html')
+  await showTab(page, '运行状态')
+  const problems = section(page, '需要注意')
+  await expect(problems).toContainText('配置文件里有不能用的值，已使用默认值：screen.interval, spool.maxAge')
+  await expect(problems).toContainText('screen.interval 只能是 1、5、10、20、30、60 秒。')
+  await expect(problems).toContainText('spool.maxAge 不能小于 600 秒。')
 })
 
 test.describe('an agent on this device', () => {

@@ -154,7 +154,7 @@ t('已显示全部 {0} 条结果', count)
 
   - 从 `e2e/app.ts` 引入 `test`，用 `open('index.html', { lang: 'ja' })` 打开窗口：时间已经固定，页面在过程中报的任何错误都算失败。
   - `appearance.spec.ts` 走三种语言、深浅色、两个平台与最小的窗口，检查有没有内容被挤出去（`expectNoHorizontalOverflow`），每一步在 `test-results/` 留一张截图。改了界面之后自己看一遍。
-  - `accessibility.spec.ts` 用 axe 检查每个窗口、每一页与主要的对话框：新的一页或对话框加进去。
+  - `accessibility.spec.ts` 用 axe 检查每个窗口、每一页与主要的对话框，对比度在浅色与深色里各查一遍：新的一页或对话框加进去。
   - 几个工作目录同时跑时各用各的端口：`AMAI_UI_PORT=5181 npm run e2e`。同一个工作目录里已经开着 `npm run preview` 时先停掉它，Vite 不允许同一个项目开两个。
 - **连着真的 Node 与 Hub 的测试**在 `e2e-node/`：每个测试启动 `amai-node-probe serve`（合成的屏幕，其余都是正式代码），它再启动并监管一个真的 `amai-hub`。
   界面与后端各自的测试都通过、合起来却不对的问题在这里发现：
