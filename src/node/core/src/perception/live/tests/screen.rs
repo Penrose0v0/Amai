@@ -7,6 +7,7 @@ use super::super::ScreenScope::{Desktop, FocusedWindow};
 use super::super::fixtures::*;
 use super::unavailable;
 use crate::image::PixelImage;
+use crate::perception::capturer::CaptureObserver;
 use crate::perception::windows::fixtures::{DESKTOP, GREEN, MAIN, RED, SECRET, SIDE};
 use crate::platform::{ScreenCaptureError, WindowListSnapshot};
 

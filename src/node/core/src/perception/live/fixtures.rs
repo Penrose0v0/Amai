@@ -14,11 +14,12 @@ use zune_jpeg::zune_core::bytestream::ZCursor;
 use zune_jpeg::zune_core::colorspace::ColorSpace;
 use zune_jpeg::zune_core::options::DecoderOptions;
 
-use super::{BackgroundFrame, LiveContext, LiveContextError, LiveSources, ScreenImage, ScreenScope, TargetApp};
+use super::{LiveContext, LiveContextError, LiveSources, ScreenImage, ScreenScope, TargetApp};
 use crate::capture::{AxCapture, AxNode, AxSnapshot, AxUnavailable, OcrLine, OcrResult};
 use crate::clock::{Clock, ManualClock};
 use crate::geometry::Rect;
 use crate::image::PixelImage;
+use crate::perception::capturer::{CaptureObserver, CapturedScreen};
 use crate::perception::fingerprint::ScreenFingerprint;
 use crate::perception::privacy::{ExcludedApps, ExclusionRules};
 use crate::perception::windows::fixtures::{Color, MAIN, RED, SECRET, canvas, fill, window};
@@ -337,6 +338,7 @@ impl TextRecognizer for FakeRecognizer {
     }
 }
 
+#[derive(Default)]
 pub(super) struct FakeSelection {
     pub title: Mutex<Option<String>>,
     /// 控件树读得到的选区。
@@ -389,10 +391,16 @@ impl AccessibilityReader for FakeAccessibility {
     }
 }
 
-/// 状态类的来源：测试直接改这里的值。
+/// 状态类的来源：测试直接改这里的值。缺省没有在输入密码，权限都有。
 pub(super) struct FakeStatus {
     pub secure_input: Mutex<SecureInput>,
     pub denied: Mutex<Vec<Permission>>,
+}
+
+impl Default for FakeStatus {
+    fn default() -> Self {
+        Self { secure_input: Mutex::new(SecureInput::Inactive), denied: Mutex::default() }
+    }
 }
 
 impl SecureInputDetector for FakeStatus {
@@ -464,10 +472,7 @@ impl Harness {
         let selection = Arc::new(FakeSelection {
             title: Mutex::new(title),
             selected: Mutex::new(Some("selected in the front window".into())),
-            copyable: Mutex::default(),
-            calls: Mutex::default(),
-            prepared: Mutex::default(),
-            during_read: Meanwhile::default(),
+            ..Default::default()
         });
         let accessibility = Arc::new(FakeAccessibility {
             tree: Mutex::new(Err(AxUnavailable::WindowNotFound)),
@@ -475,7 +480,7 @@ impl Harness {
             targets: Mutex::default(),
             during_read: Meanwhile::default(),
         });
-        let status = Arc::new(FakeStatus { secure_input: Mutex::new(SecureInput::Inactive), denied: Mutex::default() });
+        let status = Arc::new(FakeStatus::default());
         let clock = Arc::new(ManualClock::new("2026-12-26T08:00:00Z".parse().unwrap()));
         let sources = LiveSources {
             screen: screen.clone(),
@@ -519,13 +524,13 @@ impl Harness {
 
     /// 后台采集截到了一屏：`image` 是涂黑之后的。
     pub async fn background_capture(&self, image: PixelImage, window_title: Option<&str>) {
-        let frame = BackgroundFrame {
+        let screen = CapturedScreen {
             fingerprint: ScreenFingerprint::of(&PixelView::whole(image.clone())),
             image,
             app: self.frontmost.frontmost_app(),
             window_title: window_title.map(Into::into),
             captured_at: self.clock.now(),
         };
-        self.live.did_capture(frame).await;
+        self.live.did_capture(screen).await;
     }
 }
