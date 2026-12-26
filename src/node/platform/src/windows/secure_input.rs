@@ -9,9 +9,10 @@
 //!    不会漏。焦点变化的事件没有用：订阅它会让桌面上每个应用都开始产生事件，漏掉一次答案就错了。
 //! 4. 其余的向目标应用问一次焦点元素（UI Automation，通常 1–3 毫秒）。
 //!
-//! 问不到就是 `Unknown`：没有回应、窗口的权限更高、网页的控件树还没有送到。应用根本不说焦点在哪个控件上的
-//! （自己画界面又不支持辅助功能）没有办法知道，按没有处理：否则它在前台时就什么都不能采集。
+//! 问不到就是 `Unknown`：没有回应、窗口的权限更高、网页的控件树还没有送到、Firefox 还不知道焦点在页面的哪里。应用根本
+//! 不说焦点在哪个控件上的（自己画界面又不支持辅助功能）没有办法知道，按没有处理：否则它在前台时就什么都不能采集。
 
+use std::cell::RefCell;
 use std::sync::atomic::AtomicUsize;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -24,17 +25,17 @@ use windows::Win32::System::StationsAndDesktops::{
 };
 use windows::Win32::UI::Accessibility::{
     UIA_BoundingRectanglePropertyId, UIA_ClassNamePropertyId, UIA_ControlTypePropertyId, UIA_DocumentControlTypeId,
-    UIA_IsPasswordPropertyId, UIA_PaneControlTypeId,
+    UIA_IsPasswordPropertyId, UIA_PaneControlTypeId, UIA_WindowControlTypeId,
 };
 use windows::Win32::UI::WindowsAndMessaging::IsHungAppWindow;
 
 use super::controls::{is_password_edit, is_standard};
-use super::engine::{OPENED, chromium_process};
+use super::engine::{Engine, OPENED, web_content};
 use super::focus::Focus;
 use super::input::{elapsed_seconds, last_input_tick, tick_now};
 use super::process::is_more_privileged;
 use super::uia::{Client, ClientThread, Element, View, cached_text};
-use super::windows::{rect, window_process};
+use super::windows::{creator_of, rect, window_process};
 
 /// 由有键盘焦点的控件判断。
 pub struct SystemSecureInputDetector {
@@ -167,7 +168,8 @@ fn ask(client: &Client, focus: Focus) -> Option<bool> {
     /// 第一次去问浏览器时，网页的控件树要过几十毫秒才送到。
     const PAGE_WAIT: Duration = Duration::from_millis(200);
     const POLL: Duration = Duration::from_millis(10);
-    let is_web = chromium_process(focus.front).is_some_and(|pid| OPENED.enter(focus.front, pid).is_some());
+    // 有键盘焦点的窗口就在前台，随时可以问。
+    let web = web_content(focus.front).and_then(|(engine, pid)| Some((engine, OPENED.enter(focus.front, pid)?)));
     let properties =
         [UIA_IsPasswordPropertyId, UIA_ControlTypePropertyId, UIA_ClassNamePropertyId, UIA_BoundingRectanglePropertyId];
     let request = client.element_request(View::Raw, &properties).ok()?;
@@ -179,9 +181,13 @@ fn ask(client: &Client, focus: Focus) -> Option<bool> {
             return None;
         }
         // SAFETY: 读取随元素一起取回的缓存。
-        let is_password = unsafe { element.CachedIsPassword() }.ok()?.as_bool();
-        if is_password || !(is_web && is_page_pending(&element)) {
-            return Some(is_password);
+        if unsafe { element.CachedIsPassword() }.ok()?.as_bool() {
+            return Some(true);
+        }
+        match web {
+            Some((_, since)) if is_page_pending(&element, since) => {}
+            Some((Engine::Gecko, _)) => return is_focus_known(client, focus.front, &element).then_some(false),
+            _ => return Some(false),
         }
         if started.elapsed() >= PAGE_WAIT {
             return None;
@@ -190,12 +196,49 @@ fn ask(client: &Client, focus: Focus) -> Option<bool> {
     }
 }
 
-/// 焦点在网页里，而网页的控件树还没有送到：答的是浏览器放页面的那块区域（有类名，网页里的元素没有），
-/// 或者还没有位置的空文档。
-fn is_page_pending(element: &Element) -> bool {
+/// 焦点在网页里，而网页的控件树还没有送到。`since` 是第一次去问的时刻。
+fn is_page_pending(element: &Element, since: Instant) -> bool {
+    /// 辅助功能服务启动要这么久，这期间说不出焦点。
+    const WARM_UP: Duration = Duration::from_secs(2);
     // SAFETY: 读取随元素一起取回的缓存。
     let (kind, frame) = unsafe { (element.CachedControlType(), element.CachedBoundingRectangle()) };
     let kind = kind.unwrap_or_default();
-    kind == UIA_PaneControlTypeId && cached_text(element, UIA_ClassNamePropertyId).is_some()
-        || kind == UIA_DocumentControlTypeId && frame.map_or(true, |frame| rect(frame).is_empty())
+    let has_class = || cached_text(element, UIA_ClassNamePropertyId).is_some();
+    // 还没有位置的空文档。
+    kind == UIA_DocumentControlTypeId && frame.map_or(true, |frame| rect(frame).is_empty())
+        // Chromium 放页面的那块区域。它有类名，网页里的元素没有。
+        || kind == UIA_PaneControlTypeId && has_class()
+        // 整个窗口。
+        || kind == UIA_WindowControlTypeId && has_class() && since.elapsed() < WARM_UP
+}
+
+/// 最近问过的 Firefox，见 [`is_focus_known`]。
+struct Gecko {
+    pid: u32,
+    /// 辅助功能刚启动时就有焦点的页面，里面有密码框。
+    doubtful: Option<Element>,
+}
+
+thread_local! {
+    /// 只留一个：换到另一个再换回来，不过是重新确认一次。
+    static GECKO: RefCell<Option<Gecko>> = const { RefCell::new(None) };
+}
+
+/// Firefox 的辅助功能由第一次提问启动，那之前就有的焦点它不知道：答的是整个页面，哪怕用户正在里面的密码框里输入。
+/// 焦点再动一次之后就准了。所以第一次问时答的是页面、而页面里有密码框的，在焦点离开这个元素之前都算不知道。
+fn is_focus_known(client: &Client, window: HWND, element: &Element) -> bool {
+    let pid = creator_of(window);
+    GECKO.with_borrow_mut(|known| {
+        let doubtful = match known.take() {
+            Some(gecko) if gecko.pid == pid => gecko.doubtful.filter(|page| client.is_same(page, element)),
+            _ => {
+                // SAFETY: 读取随元素一起取回的缓存。
+                let is_page = unsafe { element.CachedControlType() } == Ok(UIA_DocumentControlTypeId);
+                (is_page && client.has_password_field(element) != Ok(false)).then(|| element.clone())
+            }
+        };
+        let is_known = doubtful.is_none();
+        *known = Some(Gecko { pid, doubtful });
+        is_known
+    })
 }
