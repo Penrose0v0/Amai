@@ -40,6 +40,8 @@ const ALL: &[&str] = &[
     "hot-key",
     "panel",
     #[cfg(windows)]
+    "start-menu",
+    #[cfg(windows)]
     "material",
     "pairing",
     "single",
@@ -74,7 +76,11 @@ pub(super) async fn run(app: AppHandle, node: FakeNode, state_directory: PathBuf
             "confinement" => pages::confinement(&mut check).await,
             "windows" => pages::windows(&mut check).await,
             "crash" => pages::crash(&mut check).await,
-            "tray" => app::tray(&mut check).await,
+            "tray" => {
+                app::tray(&mut check).await;
+                #[cfg(windows)]
+                app::quit_with_an_open_menu(&mut check).await;
+            }
             "single" => app::single_instance(&mut check).await,
             "memory" => app::memory(&mut check).await,
             #[cfg(target_os = "macos")]
@@ -85,6 +91,8 @@ pub(super) async fn run(app: AppHandle, node: FakeNode, state_directory: PathBuf
             "session" => app::session(&mut check).await,
             "hot-key" => panel::hot_key(&mut check).await,
             "panel" => panel::panel(&mut check).await,
+            #[cfg(windows)]
+            "start-menu" => panel::start_menu(&mut check).await,
             #[cfg(windows)]
             "material" => panel::material(&mut check).await,
             "pairing" => panel::pairing(&mut check).await,

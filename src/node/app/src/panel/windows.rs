@@ -8,11 +8,11 @@ use std::path::{Path, PathBuf};
 use std::ptr;
 
 use tauri::utils::config::Color;
-use tauri::{AppHandle, Manager, WebviewWindow, WebviewWindowBuilder, Wry};
+use tauri::{AppHandle, Manager, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry};
 use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::Win32::Graphics::Dwm::{
-    DWM_SYSTEMBACKDROP_TYPE, DWMSBT_TRANSIENTWINDOW, DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_USE_IMMERSIVE_DARK_MODE,
-    DWMWINDOWATTRIBUTE, DwmSetWindowAttribute,
+    DWM_SYSTEMBACKDROP_TYPE, DWMSBT_TRANSIENTWINDOW, DWMWA_CLOAKED, DWMWA_SYSTEMBACKDROP_TYPE,
+    DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWINDOWATTRIBUTE, DwmGetWindowAttribute, DwmSetWindowAttribute,
 };
 use windows::Win32::Graphics::Gdi::{
     GetMonitorInfoW, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint, MonitorFromWindow,
@@ -42,6 +42,8 @@ struct Surface {
     file: PathBuf,
     /// 显示着时才有：前台换成别的应用时得到通知。
     foreground: Option<Owned<HWINEVENTHOOK>>,
+    /// 这次显示之后到过前台。没有到过时，前台是别的窗口不等于用户离开了它。
+    was_in_front: bool,
 }
 
 thread_local! {
@@ -72,7 +74,12 @@ pub(crate) fn prepare(window: &WebviewWindow, state_directory: &Path) -> tauri::
         Ok(hwnd) => {
             style(&window, hwnd);
             let app = window.app_handle().clone();
-            SURFACE.set(Some(Surface { app, window, hwnd, file, foreground: None }));
+            window.on_window_event(|event| {
+                if matches!(event, WindowEvent::Focused(true)) {
+                    note_front();
+                }
+            });
+            SURFACE.set(Some(Surface { app, window, hwnd, file, foreground: None, was_in_front: false }));
         }
         Err(error) => tracing::error!(%error, "the assistant's window is gone"),
     })
@@ -143,14 +150,16 @@ pub(super) fn show(_: &AppHandle) -> bool {
     if shown.is_err() {
         return false;
     }
-    bring_to_foreground(hwnd);
-    focus_page();
     let foreground = watch_foreground();
     SURFACE.with_borrow_mut(|surface| {
         if let Some(surface) = surface {
             surface.foreground = foreground;
+            surface.was_in_front = false;
         }
     });
+    bring_to_foreground(hwnd);
+    note_front();
+    focus_page();
     true
 }
 
@@ -165,12 +174,22 @@ pub(super) fn hide(give_back: bool) {
         // 固定着、用户在别处时面板不是前台，没有要还的。
         if give_back && GetForegroundWindow() == hwnd {
             let previous = PREVIOUS.get();
-            if IsWindowVisible(previous).as_bool() && !IsIconic(previous).as_bool() {
+            // 开始菜单这类窗口离开前台就被系统藏起来：不还给它，系统会换到它下面的应用。
+            if IsWindowVisible(previous).as_bool() && !IsIconic(previous).as_bool() && !is_cloaked(previous) {
                 let _ = SetForegroundWindow(previous);
             }
         }
         let _ = ShowWindow(hwnd, SW_HIDE);
     }
+}
+
+fn is_cloaked(hwnd: HWND) -> bool {
+    let mut cloaked = 0u32;
+    // SAFETY: 指针与大小属于同一个值，类型与属性的要求一致。
+    let read = unsafe {
+        DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, ptr::from_mut(&mut cloaked).cast(), size_of::<u32>() as u32)
+    };
+    read.is_ok() && cloaked != 0
 }
 
 /// 固定着的面板在一块显示器上，鼠标在另一块上：搬过去。
@@ -191,18 +210,31 @@ pub(super) fn come_here() -> bool {
     true
 }
 
-/// 前台是面板，或者应用的另一个窗口。
-pub(super) fn has_focus() -> bool {
+/// 用户用过面板，现在到了别的应用里。到应用的另一个窗口里不算。
+pub(super) fn user_has_left() -> bool {
+    let was_in_front = SURFACE.with_borrow(|surface| surface.as_ref().is_some_and(|surface| surface.was_in_front));
+    was_in_front && process_in_front().is_some_and(|process| process != std::process::id())
+}
+
+/// 应用到了前台就记下来。
+fn note_front() {
+    if process_in_front() == Some(std::process::id()) {
+        SURFACE.with_borrow_mut(|surface| {
+            if let Some(surface) = surface {
+                surface.was_in_front = true;
+            }
+        });
+    }
+}
+
+/// 前台的窗口属于哪个进程。正在切换时没有，之后还有通知。
+fn process_in_front() -> Option<u32> {
     // SAFETY: 没有调用条件；`process` 可写。
     unsafe {
         let foreground = GetForegroundWindow();
-        // 正在切换，之后还有通知。
-        if foreground.is_invalid() {
-            return true;
-        }
         let mut process = 0;
         GetWindowThreadProcessId(foreground, Some(&mut process));
-        process == std::process::id()
+        (!foreground.is_invalid()).then_some(process)
     }
 }
 
@@ -228,6 +260,7 @@ fn bring_to_foreground(hwnd: HWND) {
         let nothing = INPUT { r#type: INPUT_MOUSE, ..Default::default() };
         SendInput(&[nothing], size_of::<INPUT>() as i32);
         if !SetForegroundWindow(hwnd).as_bool() {
+            // 开始菜单这些系统的界面在前台时，系统不让任何窗口过来。面板留着，用户点一下就能用。
             tracing::warn!("the assistant panel appeared without the keyboard");
         }
     }

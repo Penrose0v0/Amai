@@ -76,7 +76,7 @@ impl Panel {
                 let parts = app.state::<Parts>();
                 let is_open = parts.panel.state().is_shown(turn);
                 // 焦点到了应用的另一个窗口（设置、来源）时，用户还在用它。
-                if is_open && !parts.node.panel_pinned() && !system::has_focus() {
+                if is_open && !parts.node.panel_pinned() && system::user_has_left() {
                     parts.panel.hide(app, Focus::Leave);
                 }
             })

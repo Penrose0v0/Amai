@@ -35,6 +35,25 @@ pub(super) async fn tray(check: &mut Check) {
     pause(800).await;
 }
 
+/// 升级与卸载时安装程序请应用退出，那时菜单可能还开着。
+#[cfg(windows)]
+pub(super) async fn quit_with_an_open_menu(check: &mut Check) {
+    let program = std::env::current_exe().expect("this program has a path");
+    // 另一份应用，用自己的数据目录：这一份还要接着检查。
+    let state_directory = check.state_directory.join("another");
+    let copy = Command::new(&program).args([IN_BACKGROUND, "--state"]).arg(&state_directory).spawn();
+    let mut copy = copy.expect("this program can run again");
+    let process = copy.id();
+    let opened = check.within(super::LIMIT, async || system::open_menu_of(process).then_some(())).await.is_some();
+    let started = Instant::now();
+    let has_quit = tokio::task::spawn_blocking(move || crate::quit_running(&state_directory));
+    let has_quit = tokio::time::timeout(super::LIMIT, has_quit).await.is_ok_and(|quit| quit.is_ok_and(|quit| quit));
+    let took = started.elapsed().as_millis();
+    let _ = copy.kill();
+    let _ = copy.wait();
+    check.expect("the app quits while its menu is open", opened && has_quit, (opened, took));
+}
+
 pub(super) async fn single_instance(check: &mut Check) {
     let state_directory = check.state_directory.clone();
     let start = |arguments: &[&str]| {

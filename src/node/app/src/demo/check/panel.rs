@@ -181,6 +181,30 @@ pub(super) async fn panel(check: &mut Check) {
     check.expect("a second press while it opens cancels", never_shown, "");
 }
 
+/// 开始菜单在前台时，系统不让面板拿走键盘。
+#[cfg(windows)]
+pub(super) async fn start_menu(check: &mut Check) {
+    let Some(_other) = another_app(check).await else { return };
+    // 回到右下角：别的位置可能被开始菜单盖住，点不到。
+    let _ = std::fs::remove_file(check.state_directory.join("assistant-window.json"));
+    let is_open = system::toggle_start_menu(check, true).await;
+    pause(500).await;
+    toggle(check).await;
+    check.shown(Page::Assistant).await;
+    pause(1000).await;
+    let seen = check.seen(Page::Assistant).await;
+    let stays = seen.as_ref().is_some_and(|seen| seen.is_visible);
+    check.expect("the panel stays although the Start menu has the keyboard", is_open && stays, seen);
+    let clicked = check.on_main(system::click_panel).await;
+    let focused = check.until_focused(Page::Assistant).await;
+    check.expect("a click gives it the keyboard", clicked && focused, (clicked, focused));
+    toggle(check).await;
+    // 到哪个应用由系统决定，通常是开始菜单打开之前的那个。
+    let returned = hidden(check).await && check.until(|_| system::is_another_app_in_front()).await;
+    check.expect("closing it leaves the keyboard to another app", returned, "");
+    system::toggle_start_menu(check, false).await;
+}
+
 /// 材质是深色的，盖住后面的窗口。后面垫着写满黑字的白窗口：材质没有起作用时面板是白的，在白色前面它自己是中灰，
 /// 页面再在上面压暗。
 #[cfg(windows)]

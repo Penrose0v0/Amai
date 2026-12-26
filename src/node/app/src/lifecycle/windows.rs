@@ -9,6 +9,7 @@ use windows::Win32::Foundation::{CloseHandle, HWND};
 use windows::Win32::System::Diagnostics::Debug::{SEM_FAILCRITICALERRORS, SEM_NOGPFAULTERRORBOX, SetErrorMode};
 use windows::Win32::System::Shutdown::{ShutdownBlockReasonCreate, ShutdownBlockReasonDestroy};
 use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};
+use windows::Win32::UI::WindowsAndMessaging::EndMenu;
 use windows::core::HSTRING;
 
 use super::Lifecycle;
@@ -33,6 +34,12 @@ pub(super) fn quit(app: &AppHandle) {
 
 /// 收尾之后退出。
 pub(crate) fn exit(app: &AppHandle) {
+    // 托盘的菜单可能还开着（升级时安装程序会请应用退出）。事件循环停在它里面，不关掉就要等用户来关。
+    // SAFETY: 没有调用条件；没有菜单开着时什么也不做。
+    let closed = app.run_on_main_thread(|| _ = unsafe { EndMenu() });
+    if let Err(error) = closed {
+        tracing::warn!(%error, "an open menu could not be closed");
+    }
     app.exit(0);
 }
 

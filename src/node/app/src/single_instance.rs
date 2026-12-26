@@ -46,6 +46,8 @@ fn lock_file(state_directory: &Path) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use super::*;
 
     #[test]
@@ -56,6 +58,11 @@ mod tests {
         assert!(matches!(claim(first.path()).unwrap(), Claim::Taken));
         assert!(matches!(claim(other.path()).unwrap(), Claim::First(_)));
         drop(held);
-        assert!(matches!(claim(first.path()).unwrap(), Claim::First(_)));
+        // 同时在跑的别的测试启动进程时，那个进程在换成自己的程序之前有一瞬间也拿着这把锁。
+        let is_free = (0..100).any(|_| {
+            std::thread::sleep(Duration::from_millis(10));
+            matches!(claim(first.path()).unwrap(), Claim::First(_))
+        });
+        assert!(is_free);
     }
 }

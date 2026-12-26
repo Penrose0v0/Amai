@@ -23,7 +23,7 @@ const ID: &str = "amai";
 
 pub(crate) struct Tray {
     icon: TrayIcon,
-    /// 应用的名字：悬停的提示与读屏软件用它，和正式安装同时运行时分得出是哪一个。
+    /// 应用的名字，见 [`model::description`]。
     name: String,
     /// 正显示着的。没有变化时不碰系统的菜单与图标。
     shown: Mutex<Option<Content>>,
@@ -114,7 +114,7 @@ impl Tray {
             self.icon.set_menu(Some(menu(app, commands, &next.rows)?))?;
         }
         if shown_differs(|shown, next| shown.look != next.look || shown.status != next.status) {
-            system::set_icon(&self.icon, next.look, format!("{} — {}", self.name, next.status))?;
+            system::set_icon(&self.icon, next.look, model::description(&self.name, &next.status))?;
         }
         *shown = Some(next);
         Ok(Shown::Done)
