@@ -1,3 +1,4 @@
+import AmaiCore
 import AmaiProtocol
 import Foundation
 
@@ -66,6 +67,19 @@ public enum HubDeviceAction: Sendable, Equatable {
     case press(String)
     /// 更新的 Hub 发来的、这个版本不认识的操作：没法如实显示，只能拒绝。
     case unknown
+}
+
+extension String {
+    /// 用户照着它决定批不批准，不能有看不见的内容：控制字符、改变书写方向的、不占宽度的都写成 `\u{…}`。换行与制表符保留。
+    public var showingHiddenCharacters: String {
+        unicodeScalars.reduce(into: "") { out, scalar in
+            switch scalar.properties.generalCategory {
+            case .control where scalar != "\n" && scalar != "\t", .format, .lineSeparator, .paragraphSeparator, .privateUse, .unassigned:
+                out += "\\u{\(String(scalar.value, radix: 16))}"
+            default: out.unicodeScalars.append(scalar)
+            }
+        }
+    }
 }
 
 public struct HubDeviceApproval: Sendable, Equatable, Identifiable {
@@ -158,16 +172,25 @@ extension HubClient {
         let _: Amai_V1_SetDeviceGrantResponse = try await unary(Self.deviceControl + "SetDeviceGrant", request)
     }
 
-    /// 等待批准的操作。流一直开着：连上时先来一份，之后每有变化来一份；没有变化时至少每 20 秒重来一份。
+    /// 等待批准的操作。流一直开着：连上时先来一份，之后每有变化来一份；没有变化时至少每 20 秒重来一份，
+    /// 超过 `silence` 秒没有消息就是连接已经不在了，抛出超时。
     /// 它开着，Hub 才会去问用户；断开了，等待中的一律按拒绝处理。
-    public func watchDeviceApprovals() -> AsyncThrowingStream<HubDeviceApprovals, any Error> {
-        let replies: AsyncThrowingStream<Amai_V1_WatchApprovalsResponse, any Error> = serverStream(
-            Self.deviceControl + "WatchApprovals", Amai_V1_WatchApprovalsRequest()
-        )
+    public func watchDeviceApprovals(silence: TimeInterval = 60) -> AsyncThrowingStream<HubDeviceApprovals, any Error> {
+        let procedure = Self.deviceControl + "WatchApprovals"
+        let replies: AsyncThrowingStream<Amai_V1_WatchApprovalsResponse, any Error> = serverStream(procedure, Amai_V1_WatchApprovalsRequest())
         return AsyncThrowingStream { continuation in
             let task = Task {
+                func watchdog() -> OneShotTimer {
+                    OneShotTimer(after: silence) { continuation.finish(throwing: HubTransportError.timedOut(procedure: procedure, seconds: silence)) }
+                }
+                var timer = watchdog()
+                defer { timer.cancel() }
                 do {
-                    for try await reply in replies { continuation.yield(HubDeviceApprovals(reply)) }
+                    for try await reply in replies {
+                        timer.cancel()
+                        timer = watchdog()
+                        continuation.yield(HubDeviceApprovals(reply))
+                    }
                     continuation.finish()
                 } catch {
                     continuation.finish(throwing: error)

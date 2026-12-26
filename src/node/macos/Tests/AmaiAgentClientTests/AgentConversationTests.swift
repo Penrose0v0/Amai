@@ -117,17 +117,19 @@ struct AgentConversationTests {
         let conversation = panel.conversation
         try await panel.ask("first")
         // 正在读取屏幕时按了停止。
-        await #expect(throws: CancellationError.self) {
-            try await conversation.send("second", retry: true) {
-                #expect(panel.texts == [["second", ""]])
-                #expect(try! await conversation.cancel() == "second")
-                return .init()
+        for retry in [false, true] {
+            await #expect(throws: CancellationError.self) {
+                try await conversation.send("second", retry: retry) {
+                    #expect(panel.texts.last == ["second", ""] && panel.texts.count == (retry ? 1 : 2))
+                    try! await conversation.cancel()
+                    return .init()
+                }
             }
+            #expect(panel.texts == [["first", "echo: first"]] && !conversation.isBusy)
         }
-        #expect(panel.texts == [["first", "echo: first"]] && !conversation.isBusy)
 
         try await conversation.send("SLEEP")
-        #expect(try await conversation.cancel() == nil)
+        try await conversation.cancel()
         try await panel.idle()
         #expect(panel.statuses == [.complete, .interrupted])
         // 已经发出、还没有开始时按停止：开始之后马上中断。
@@ -135,7 +137,7 @@ struct AgentConversationTests {
         let sending = Task { try await conversation.send("SLEEP", retry: true) }
         try await panel.until("sent") { conversation.isBusy }
         try await Task.sleep(for: .milliseconds(200))
-        #expect(try await conversation.cancel() == nil)
+        try await conversation.cancel()
         server.unfreeze()
         try await sending.value
         try await panel.idle()
@@ -197,6 +199,29 @@ struct AgentConversationTests {
         #expect(panel.statuses.last == .interrupted && panel.texts.last?[0] == "RUN make")
         try await panel.ask("SEEN zebra", retry: true)
         #expect(panel.texts.suffix(2) == [["arrived", "echo: arrived"], ["SEEN zebra", "no"]])
+    }
+
+    @Test("改设置：Agent 重新开始之后已经是新的；执行中时拒绝")
+    func changingSettings() async throws {
+        let server = try AgentServer()
+        let panel = Panel(server)
+        try await panel.ask("first")
+        #expect(panel.state.settings?.permissions == "approve-reads")
+        try await panel.state.change(.init(defaultBackend: "two", permissions: "deny-all"))
+        #expect(panel.state.isConnected && panel.state.settings?.permissions == "deny-all" && panel.state.settings?.defaultBackend == "two")
+        // 对话接得下去。
+        try await panel.ask("second")
+        #expect(panel.texts == [["first", "echo: first"], ["second", "echo: second"]])
+
+        try await panel.conversation.send("SLEEP")
+        do {
+            try await panel.state.change(.init(permissions: "approve-reads"))
+            Issue.record("the settings changed under a running task")
+        } catch AgentError.refused(let problem) {
+            #expect(problem.code == "busy")
+        }
+        try await panel.state.refreshSettings()
+        #expect(panel.state.settings?.permissions == "deny-all")
     }
 
     @Test("连不上：等一会儿，说清原因")

@@ -175,19 +175,18 @@ public final class AgentConversation {
         }
     }
 
-    /// 中断正在执行的一轮。还没有交给 Agent 的问题直接撤回，返回它的文字。
-    public func cancel() async throws -> String? {
-        guard let current else { return nil }
+    /// 中断正在执行的一轮。还没有交给 Agent 的问题直接撤回：`send` 抛出 `CancellationError`。
+    public func cancel() async throws {
+        guard isBusy else { return }
         guard let sending else {
             if let session { try await state.send(.cancel(session: session.id)) }
-            return nil
+            return
         }
         sending.isCancelled = true
         // 已经发出的，等它开始再中断。连接断了就不等：它要是到了，重新连上时会显示出来。
-        guard sending.sent == nil || !state.isConnected else { return nil }
+        guard sending.sent == nil || !state.isConnected else { return }
         withdraw()
         sending.settle(.failure(CancellationError()))
-        return current.question
     }
 
     /// 没有执行的问题从对话里拿掉。别的客户端正在这段对话里执行时，显示那一轮。

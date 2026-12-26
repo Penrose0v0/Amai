@@ -422,9 +422,12 @@ extension HubReadPath {
     // MARK: 助手的授权
 
     /// 助手（`assistant`）现在的授权。以 Hub 的授权表为准（ADR-0026），设备上不另存一份。
-    public func assistantAccess() async throws -> AssistantAccess {
+    public func assistantAccess() async throws -> AssistantAccess { try await access(of: .assistant) }
+
+    /// 一个下游主体（内置助手、外部 Agent）现在的授权。
+    public func access(of principal: AccessPrincipal) async throws -> AssistantAccess {
         AssistantAccess(try await grants().reduce(into: [:]) { ceilings, grant in
-            guard grant.principal == AccessPrincipal.assistant.identifier, let scope = AccessScope(storageValue: grant.scope) else { return }
+            guard grant.principal == principal.identifier, let scope = AccessScope(storageValue: grant.scope) else { return }
             ceilings[scope] = grant.maxLevel
         })
     }

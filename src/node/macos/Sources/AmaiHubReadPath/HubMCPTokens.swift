@@ -94,6 +94,14 @@ public struct HubMCPTokens: Sendable {
         guard response.status == 200 || response.status == 404 else { throw Failure(status: response.status) }
     }
 
+    /// 打开对外 MCP 的总开关：关着时没有哪个客户端读得到东西、做得了事。每个客户端能做什么仍由授权决定。
+    public func enableMCP() async throws {
+        let response = try await client.http(
+            method: "PATCH", path: "/v1/admin/host-settings", contentType: "application/json", body: Data(#"{"mcp_enabled": true}"#.utf8)
+        )
+        guard response.status == 200 else { throw Failure(status: response.status) }
+    }
+
     // MARK: 签发与吊销
 
     /// 对一个客户端要做的事（见 `plan`）。

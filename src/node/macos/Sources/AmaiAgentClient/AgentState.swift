@@ -73,6 +73,25 @@ public final class AgentState {
         turns[question.session]?.approvals.removeAll { $0.id == question.id }
     }
 
+    /// 改 Agent 的设置，等它以新设置重新开始、重新连上。有任务在执行时它拒绝（`busy`）。
+    public func change(_ change: AgentSettingsChange) async throws {
+        guard let client else { throw AgentError.notConnected }
+        let before = connections
+        try await client.change(change)
+        let deadline = ContinuousClock.now + .seconds(20)
+        while connections == before || !isConnected {
+            guard ContinuousClock.now < deadline else { throw AgentError.unreachable("it did not come back") }
+            try await Deadline.sleep(for: .milliseconds(50))
+        }
+    }
+
+    /// 重新读取设置：在 Agent 那台机器上装好了执行层、登录了之后。
+    public func refreshSettings() async throws {
+        guard let client else { throw AgentError.notConnected }
+        let fresh = try await client.settings()
+        if self.client?.endpoint == client.endpoint { settings = fresh }
+    }
+
     func send(_ request: AgentRequest) async throws {
         guard let link else { throw AgentError.notConnected }
         try await link.send(request)

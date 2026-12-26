@@ -289,9 +289,9 @@ struct HubMCPForwardingTests {
     func tokensFromTheSettingsPage() async throws {
         let hub = try await AdoptedHub(copying: nil)
         defer { hub.stop() }
-        try hub.command(["settings"], ["--mcp", "on"])
         let readPath = hub.readPath()
         let tokens = HubMCPTokens(client: readPath.client, hubDataDirectory: hub.dataDirectory)
+        try await tokens.enableMCP()
         let env = PrivacySettingsEnvironment.hub(readPath, mcpTokens: tokens)
         let client = "ui-client"
         let principal = AccessPrincipal.external("mcp:\(client)")
@@ -331,7 +331,14 @@ struct HubMCPForwardingTests {
         // 撤销一条授权：还有别的授权，令牌保留。
         try await env.removeGrant(principal, .activity)
         #expect(fm.fileExists(atPath: file.path))
+        #expect(try await readPath.access(of: principal).ceilings == [.memory("work"): .personal])
+        // 不再能读记忆，但还可以操控设备：令牌保留。
+        let device = try #require(try await readPath.client.devices().first).id
+        try await readPath.client.setDeviceGrant(principal: principal.identifier, device: device, .open, .ask)
+        try await env.removeGrant(principal, .memory("work"))
+        #expect(fm.fileExists(atPath: file.path))
         // 撤销最后一条：Hub 上的令牌吊销，文件删除。
+        try await readPath.client.setDeviceGrant(principal: principal.identifier, device: device, .open, nil)
         try await env.removeGrant(principal, .memory("work"))
         #expect(!fm.fileExists(atPath: file.path))
         #expect(try await tokens.records().filter { $0.client == client && !$0.revoked }.isEmpty)

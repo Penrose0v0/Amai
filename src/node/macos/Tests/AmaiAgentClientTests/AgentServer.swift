@@ -76,8 +76,13 @@ final class AgentServer: @unchecked Sendable {
     private func end(_ signal: Int32) {
         guard let process else { return }
         kill(process.processIdentifier, signal)
-        process.waitUntilExit()
+        Self.wait(for: process)
         self.process = nil
+    }
+
+    /// 不用 `waitUntilExit`：它在并发测试的线程上转 RunLoop，进程已经退出时偶尔也不返回。
+    private static func wait(for process: Process) {
+        while process.isRunning { usleep(10_000) }
     }
 
     /// 停住：发给它的东西收下但不处理。
@@ -97,7 +102,7 @@ final class AgentServer: @unchecked Sendable {
             process.arguments = ["go", "build", "-o", out.path + "/", "./cmd/..."]
             process.currentDirectoryURL = source
             try process.run()
-            process.waitUntilExit()
+            wait(for: process)
             try #require(process.terminationStatus == 0, "go build failed")
             built = out
             return out
