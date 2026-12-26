@@ -1,0 +1,196 @@
+//! 控件树、焦点与输入在真实桌面上的行为。需要已登录的桌面，所以缺省跳过；SSH 会话里没有桌面，结果无效。
+//!
+//! 在测试机上：`cargo test -p amai-node-platform --test win_system_desktop -- --ignored --test-threads 1`
+#![cfg(windows)]
+
+mod win_system_fixture;
+
+use std::time::{Duration, Instant};
+
+use amai_node_core::capture::{AxSnapshot, AxUnavailable, EditableRole};
+use amai_node_core::platform::{
+    AccessibilityReader, AxReadLimits, EventCounterSource, IdleTimeSource, SecureInput, SecureInputDetector,
+};
+use amai_node_platform::windows::{
+    SystemAccessibilityReader, SystemEventCounterSource, SystemIdleTimeSource, SystemSecureInputDetector,
+};
+use win_system_fixture::{Fixture, SECRET, Turn, bring_to_front, click, point_in, press, pump, serve, wheel};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_WHEEL, VK_TAB,
+};
+use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, SetCursorPos, WindowFromPoint};
+
+/// 合成应用自己：由 [`Fixture::open`] 启动。
+#[test]
+#[ignore = "started by the other tests"]
+fn fixture_process() {
+    serve();
+}
+
+fn read(reader: &SystemAccessibilityReader, fixture: &Fixture) -> Result<AxSnapshot, AxUnavailable> {
+    reader.read(&fixture.target(), &AxReadLimits::default())
+}
+
+fn all_text(tree: &AxSnapshot) -> Vec<&str> {
+    let fields = tree.nodes.iter().flat_map(|node| [&node.title, &node.value, &node.description]);
+    fields.filter_map(|field| field.as_deref()).collect()
+}
+
+// MARK: 控件树
+
+#[test]
+#[ignore = "needs a signed-in desktop"]
+fn a_tree_has_what_is_visible_and_no_passwords() {
+    let _turn = Turn::take();
+    let fixture = Fixture::open("Amai Test Controls");
+    assert!(bring_to_front(fixture.window()));
+    let tree = read(&SystemAccessibilityReader::default(), &fixture).expect("a control tree");
+    let text = all_text(&tree);
+
+    for expected in ["Synthetic label", "Synthetic value", "Synthetic button", "list row 0"] {
+        assert!(text.contains(&expected), "missing {expected:?} in {text:?}");
+    }
+    assert!(text.iter().all(|text| !text.contains(SECRET)), "a password was read");
+    assert_eq!(tree.secure_field_frames.len(), 2, "both password fields are located");
+    assert!(!tree.has_unlocated_secure_field);
+    // 换行一律是 LF。
+    assert!(text.iter().all(|text| !text.contains('\r')));
+
+    // 只有看得见的行：输入框、富文本框与列表都有几百行。
+    for (first, hidden) in
+        [("area line 0\narea line 1\n", "area line 400"), ("rich line 0\nrich line 1\n", "rich line 400")]
+    {
+        let area = text.iter().find(|text| text.starts_with(first)).unwrap_or_else(|| panic!("missing {first:?}"));
+        assert!(!area.contains(hidden) && area.lines().count() < 40);
+    }
+    let rows = text.iter().filter(|text| text.starts_with("list row ")).count();
+    assert!((10..40).contains(&rows), "{rows} rows");
+
+    let editable = |role: EditableRole| tree.nodes.iter().filter(|node| node.editable == Some(role)).count();
+    assert_eq!((editable(EditableRole::TextField), editable(EditableRole::TextArea)), (1, 2));
+}
+
+#[test]
+#[ignore = "needs a signed-in desktop"]
+fn a_hung_window_fails_fast_and_others_still_read() {
+    let _turn = Turn::take();
+    let mut hung = Fixture::open("Amai Test Hung");
+    let healthy = Fixture::open("Amai Test Healthy");
+    let reader = SystemAccessibilityReader::default();
+    let (hung_target, limits) = (hung.target(), AxReadLimits::default());
+    hung.command("hang 4000");
+    std::thread::sleep(Duration::from_millis(100));
+
+    let started = Instant::now();
+    assert_eq!(reader.read(&hung_target, &limits), Err(AxUnavailable::Unresponsive));
+    assert!(started.elapsed() < Duration::from_millis(600), "took {:?}", started.elapsed());
+    assert!(read(&reader, &healthy).is_ok());
+    std::thread::sleep(Duration::from_millis(4200));
+    // 恢复之后又读得到。
+    assert!(read(&reader, &hung).is_ok());
+}
+
+// MARK: 安全输入
+
+#[test]
+#[ignore = "needs a signed-in desktop"]
+fn secure_input_follows_the_focus() {
+    let _turn = Turn::take();
+    let mut fixture = Fixture::open("Amai Test Focus");
+    assert!(bring_to_front(fixture.window()));
+    let detector = SystemSecureInputDetector::default();
+    let expected = [
+        ("name", SecureInput::Inactive),
+        ("secret", SecureInput::Active),
+        ("rich", SecureInput::Inactive),
+        ("rich secret", SecureInput::Active),
+        ("button", SecureInput::Inactive),
+        ("area", SecureInput::Inactive),
+        ("secret", SecureInput::Active),
+    ];
+    for (control, expected) in expected {
+        fixture.command(&format!("focus {control}"));
+        assert_eq!(detector.secure_input(), expected, "{control}");
+    }
+    // 用键盘移到密码框：刚按过键的答案不能沿用。
+    fixture.command("focus name");
+    assert_eq!(detector.secure_input(), SecureInput::Inactive);
+    // SAFETY: 只读查询。
+    assert_eq!(unsafe { GetForegroundWindow() }, fixture.window());
+    press(VK_TAB);
+    std::thread::sleep(Duration::from_millis(50));
+    let _ = detector.secure_input();
+}
+
+#[test]
+#[ignore = "needs a signed-in desktop"]
+fn secure_input_is_cheap_while_nothing_happens_and_unknown_when_the_app_hangs() {
+    let _turn = Turn::take();
+    let mut fixture = Fixture::open("Amai Test Focus Cost");
+    assert!(bring_to_front(fixture.window()));
+    let detector = SystemSecureInputDetector::default();
+    // 富文本框不是标准输入框，要问应用。
+    fixture.command("focus rich");
+    std::thread::sleep(Duration::from_millis(400));
+    assert_eq!(detector.secure_input(), SecureInput::Inactive);
+    let started = Instant::now();
+    for _ in 0..200 {
+        assert_eq!(detector.secure_input(), SecureInput::Inactive);
+    }
+    let each = started.elapsed() / 200;
+    println!("secure input, nothing changed: {each:?}");
+    assert!(each < Duration::from_millis(1), "took {each:?}");
+
+    // 换一个新的检查者：没有之前的答案可用。
+    fixture.command("hang 2500");
+    std::thread::sleep(Duration::from_millis(100));
+    let started = Instant::now();
+    assert_eq!(SystemSecureInputDetector::default().secure_input(), SecureInput::Unknown);
+    assert!(started.elapsed() < Duration::from_millis(600), "took {:?}", started.elapsed());
+    std::thread::sleep(Duration::from_millis(2600));
+}
+
+// MARK: 输入
+
+#[test]
+#[ignore = "needs a signed-in desktop"]
+fn presses_clicks_and_scrolling_are_counted() {
+    let _turn = Turn::take();
+    let fixture = Fixture::open("Amai Test Input");
+    assert!(bring_to_front(fixture.window()));
+    let source = SystemEventCounterSource;
+    source.sample();
+    std::thread::sleep(Duration::from_millis(300));
+
+    let spot = point_in(fixture.listed().frame, 700.0, 500.0);
+    // SAFETY: 只在自己的窗口上点击与按键。
+    unsafe {
+        SetCursorPos(spot.x, spot.y).unwrap();
+        assert_eq!(WindowFromPoint(spot), fixture.window());
+        assert_eq!(GetForegroundWindow(), fixture.window());
+    }
+    std::thread::sleep(Duration::from_millis(300));
+    let before = source.sample();
+    assert_eq!(before.mouse_location.map(|at| (at.x as i32, at.y as i32)), Some((spot.x, spot.y)));
+    press(VK_TAB);
+    for flags in [MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP] {
+        click(flags);
+    }
+    wheel(MOUSEEVENTF_WHEEL, -120);
+    let input = Instant::now();
+    pump(Duration::from_secs_f64(source.update_interval()));
+    let after = source.sample();
+    assert_eq!(after.key_down - before.key_down, 2, "down and up");
+    assert_eq!(after.left_mouse_down - before.left_mouse_down, 1);
+    assert_eq!(after.right_mouse_down - before.right_mouse_down, 1);
+    assert_eq!(after.scroll_wheel - before.scroll_wheel, 1);
+
+    let idle = SystemIdleTimeSource;
+    let since = idle.seconds_since_last_input();
+    assert!((since - input.elapsed().as_secs_f64()).abs() < 0.1, "{since}");
+    let key = idle.seconds_since_last_key_down().expect("a key was pressed");
+    assert!(key >= since && key < since + 0.5, "{key} {since}");
+    std::thread::sleep(Duration::from_millis(300));
+    let later = source.sample();
+    assert_eq!((later.key_down, later.scroll_wheel), (after.key_down, after.scroll_wheel), "nothing is counted twice");
+}
