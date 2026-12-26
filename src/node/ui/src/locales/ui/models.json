@@ -1,0 +1,16 @@
+{
+  "无法读取设置": { "en": "Couldn't Load Settings", "ja": "設定を読み込めません" },
+  "详细说明": { "en": "Details", "ja": "詳しい説明" },
+  "{0}：{1}": { "en": "{0}: {1}", "ja": "{0}：{1}" },
+  "已用 Claude 订阅登录（{0}）": { "en": "Signed in with a Claude subscription ({0})", "ja": "Claude サブスクリプションでログイン済み（{0}）" },
+  "读不出状态": { "en": "Status not available", "ja": "状態を確認できません" },
+  "找到了 Claude Code，但读不出它的登录状态。请在终端运行 claude，确认它能正常启动，然后点「重新检测」。": {
+    "en": "Claude Code was found, but its sign-in status could not be read. Run claude in a terminal to make sure it starts, then click “Check Again”.",
+    "ja": "Claude Code は見つかりましたが、ログイン状態を確認できませんでした。ターミナルで claude を実行し、正常に起動することを確かめてから「再確認」をクリックしてください。"
+  },
+  "所选模型在云端运行，还没有确认发送范围。点「保存并应用」来确认。": {
+    "en": "The chosen model runs in the cloud, and you haven't confirmed what is sent to it yet. Click Save and Apply to confirm.",
+    "ja": "選んだモデルはクラウドで動作しますが、送信範囲がまだ確認されていません。「保存して適用」をクリックして確認してください。"
+  },
+  "接口地址要以 http:// 或 https:// 开头。": { "en": "The base URL must start with http:// or https://.", "ja": "ベース URL は http:// または https:// で始めてください。" }
+}
