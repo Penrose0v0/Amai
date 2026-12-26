@@ -61,10 +61,7 @@ struct Hub {
     images: AtomicU32,
 }
 
-fn ready<T: Send>(value: T) -> BoxFuture<'static, T>
-where
-    T: 'static,
-{
+fn ready<T: Send + 'static>(value: T) -> BoxFuture<'static, T> {
     std::future::ready(value).boxed()
 }
 
