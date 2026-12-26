@@ -55,6 +55,7 @@ zune-jpeg.workspace = true
 [dev-dependencies]
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
+tracing-subscriber.workspace = true
 
 [lints.rust]
 unsafe_code = "deny"
