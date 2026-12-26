@@ -32,5 +32,6 @@
   "按窗口标题识别浏览器的无痕窗口，可能认不出来：不想被记录时，请先暂停记录。可以在配置文件里关闭这一项。": {
     "en": "Private, Incognito and InPrivate windows are recognized by their window title, so some may be missed: pause recording first when something must not be recorded. You can turn this off in the configuration file.",
     "ja": "プライベートブラウズのウインドウはタイトルから判別するため、見落とすことがあります。記録されたくないときは、先に記録を一時停止してください。この項目は設定ファイルでオフにできます。"
-  }
+  },
+  "有一项没能删除，可以在访达中手动处理。": { "en": "One item couldn't be deleted; you can deal with it manually in Finder.", "ja": "1 項目を削除できませんでした。Finder で手動で対応できます。" }
 }

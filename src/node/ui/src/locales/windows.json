@@ -269,6 +269,11 @@
   "en": "Opens in the system tray after you sign in to Windows and picks up where you left off: it keeps recording if it was recording, and stays paused if it was paused.",
   "ja": "Windows にサインインするとシステムトレイで開き、前回の記録状態に戻ります。記録中だった場合は記録を続け、一時停止中だった場合は停止したままです。"
  },
+ "有一项没能删除，可以在访达中手动处理。": {
+  "zh-Hans": "有一项没能删除，可以在文件资源管理器中手动处理。",
+  "en": "One item couldn't be deleted; you can deal with it manually in File Explorer.",
+  "ja": "1 項目を削除できませんでした。エクスプローラーで手動で対応できます。"
+ },
  "这份 Amai 不能登记为登录项：请先把它移到「应用程序」文件夹，再从那里打开。": {
   "zh-Hans": "这份 Amai 不能设为登录时打开。请用安装程序重新安装 Amai。",
   "en": "This copy of Amai can't be opened at sign-in. Reinstall Amai with the installer.",
