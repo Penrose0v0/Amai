@@ -158,6 +158,21 @@ pub(super) async fn panel(check: &mut Check) {
         toggle(check).await;
         check.shown(Page::Assistant).await;
         check.until_focused(Page::Assistant).await;
+        check.parts().pages.open(&check.app, Page::Settings);
+        check.shown(Page::Settings).await;
+        let is_there = check.until_focused(Page::Settings).await;
+        pause(1000).await;
+        let stays = check.seen(Page::Assistant).await;
+        let is_kept = is_there && stays.as_ref().is_some_and(|seen| seen.is_visible);
+        check.expect("the panel stays while the user is in another window of the app", is_kept, stays);
+        give_keyboard(check, other).await;
+        let left = hidden(check).await;
+        check.expect("and closes when the user goes from there to another app", left, "");
+        check.close(Page::Settings).await;
+
+        toggle(check).await;
+        check.shown(Page::Assistant).await;
+        check.until_focused(Page::Assistant).await;
         check.node.set_pinned(true);
         give_keyboard(check, other).await;
         pause(1000).await;
