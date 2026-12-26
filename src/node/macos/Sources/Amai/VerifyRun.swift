@@ -35,6 +35,23 @@ enum VerifyRun {
         }.joined(separator: " ")
     }
 
+    /// 登录时由 macOS 打开的隔离实例没有任何环境变量：不处理的话它会用真实的主目录，也就是正式安装的数据。
+    /// 验证用的包（`com.amai.app.verify…`）因此把替身主目录另记在自己的偏好 `verifyHome` 里：启动时没有带上它，就带上它重新执行自己
+    ///（进程不变）；偏好里也没有时不继续启动。必须在读写任何数据之前调用。
+    nonisolated static func useVerificationHome() {
+        guard Bundle.main.bundleIdentifier?.hasPrefix("com.amai.app.verify") == true,
+              ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] == nil, let executable = Bundle.main.executablePath
+        else { return }
+        guard let home = UserDefaults.standard.string(forKey: "verifyHome"), FileManager.default.fileExists(atPath: home) else {
+            FileHandle.standardError.write(Data("verification build without its own home: not starting\n".utf8))
+            exit(78)
+        }
+        setenv("CFFIXED_USER_HOME", home, 1)
+        var arguments: [UnsafeMutablePointer<CChar>?] = CommandLine.arguments.map { strdup($0) } + [nil]
+        execv(executable, &arguments)
+        exit(78)
+    }
+
     static func runIfRequested(model: AppModel) {
         let args = CommandLine.arguments
         if isVariantBundle, let i = args.firstIndex(of: "--verify-open-settings"), i + 1 < args.count,

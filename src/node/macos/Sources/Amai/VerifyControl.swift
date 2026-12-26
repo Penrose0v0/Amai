@@ -12,6 +12,7 @@ import struct AmaiCore.WindowSurface
 import AmaiHubClient
 import AmaiHubIngest
 import AmaiModels
+import enum AmaiPerception.ScreenRecordingPermission
 import Foundation
 
 /// 双机功能验收时从外面操作隔离实例（eval/experiments/E24-remote-app）：两台 Mac 上的 App 都是真的，界面背后的模型也是同一份，
@@ -73,6 +74,9 @@ enum VerifyControl {
         case "switch": devices.switchHub(toRemote: number("remote") > 0)
         case "address": await devices.changeAddress(text("address"))
         case "retry": model.retryConnection()
+        case "login-item":
+            await model.openAtLogin.set(number("on") > 0)
+            return ["state": "\(model.openAtLogin.state)", "error": model.openAtLogin.error ?? ""]
         case "recover":
             guard let item = devices.setAside.first else { throw Unknown() }
             await devices.recover(item)
@@ -114,6 +118,9 @@ enum VerifyControl {
             for grant in privacy.grants where grant.principal == "external:mcp:\(text("client"))" { await privacy.revoke(grant) }
             return privacy.listError ?? ""
         case "settings": model.requestSettings(tab: SettingsTab(rawValue: text("tab")) ?? .general)
+        // 真实采集（eval/experiments/E26-remote-capture）：排除规则由脚本事先写进隔离实例的配置，只剩显示合成内容的窗口。
+        case "permission": model.requestScreenRecording()
+        case "record": number("on") > 0 ? model.start() : model.pause()
         case "quit": model.quit()
         default: throw Unknown()
         }
@@ -136,7 +143,8 @@ enum VerifyControl {
                 Dictionary(uniqueKeysWithValues: access.ceilings.map { ($0.key.storageValue, $0.value.rawValue) })
             } ?? [:],
             "set_aside": devices.setAside.map { ["records": $0.records, "same_hub": devices.isSameHub($0)] as [String: Any] },
-            "main_window": model.mainWindow != nil,
+            "main_window": model.mainWindow != nil, "screen_recording": ScreenRecordingPermission.isGranted(),
+            "capture": model.status.map { ["state": $0.state.rawValue, "blocked": $0.systemBlocked, "interval": $0.effectiveInterval] as [String: Any] } ?? [:],
         ]
         switch devices.approval {
         case .asking(let r): out["approval"] = ["state": "asking", "name": r.deviceName]
