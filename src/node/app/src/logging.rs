@@ -20,7 +20,8 @@ const MAX_BYTES: u64 = 5 << 20;
 /// 从现在起写到 `directory`。写不进去时照常运行，只是没有日志。
 pub fn start(directory: &Path) -> io::Result<()> {
     let log = RotatingFile::open(directory.join("node.log"), MAX_BYTES)?;
-    let filter = std::env::var(FILTER).ok().and_then(|filter| EnvFilter::try_new(filter).ok());
+    let wanted = std::env::var(FILTER).ok().filter(|filter| !filter.is_empty());
+    let filter = wanted.and_then(|filter| EnvFilter::try_new(filter).ok());
     let filter = filter.unwrap_or_else(|| EnvFilter::new(DEFAULT_FILTER));
     let output = tracing_subscriber::fmt().with_ansi(false).with_env_filter(filter).with_writer(Mutex::new(log));
     output.try_init().map_err(io::Error::other)
