@@ -4,14 +4,14 @@
 //!
 //! 1. [`WindowExclusionPass::begin`]：截图之前的窗口清单。读不到清单就无从确认屏幕上没有需要排除的窗口，不得截图。
 //!    截图请求由 [`WindowExclusionPass::capture_request`] 给出。
-//! 2. [`WindowExclusionPass::redact`]：截图之后再取一次清单。截图要几十到上百毫秒，这期间才出现、或挪了位置的被排除窗口
-//!    不在第一次的清单里，所以两次的排除区域都涂黑。这一次读不到时必须丢弃截到的画面。
+//! 2. [`WindowExclusionPass::redact`]：截图之后再取一次清单。截图要几十到上百毫秒，这期间才出现、挪了位置，或者换了内容
+//!    （浏览器跳到了要排除的网页）的窗口不在第一次的清单里，所以两次的排除区域都涂黑。这一次读不到时必须丢弃截到的画面。
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use super::image::{DisplayMapping, blackout};
-use super::inventory::{WindowFilter, WindowInventory};
+use super::inventory::{WindowFilter, WindowInfo, WindowInventory};
 use super::privacy::WindowPrivacyPolicy;
 use crate::image::PixelImage;
 use crate::platform::{ScreenCapture, ScreenCaptureRequest, WindowListSnapshot};
@@ -38,6 +38,8 @@ pub struct RedactedDisplay {
 #[derive(Clone, Debug, Default)]
 pub struct RedactedScreens {
     pub displays: Vec<RedactedDisplay>,
+    /// 两次清单都允许采集的窗口，从前到后。只有它们可以单独裁剪、读取。
+    pub windows: Vec<WindowInfo>,
     /// 因为无法确认已经涂黑而丢弃的画面数。
     pub discarded: u32,
 }
@@ -72,10 +74,13 @@ impl WindowExclusionPass {
 
     /// 涂不了的画面不在结果里，绝不退回未涂黑的原图。
     pub fn redact(&self, captured: ScreenCapture, after: &WindowListSnapshot) -> RedactedScreens {
+        let now_excluded = self.privacy.excluded_ids(after);
+        let is_allowed = |window: &&WindowInfo| !now_excluded.contains(&window.window_id);
+        let windows = self.inventory.windows.iter().filter(is_allowed).cloned().collect();
         let after =
             WindowInventory::build(after, self.frontmost_pid, &self.filter, &self.privacy, self.apps_removed_by_system);
         let excluded = [self.inventory.excluded_regions.as_slice(), &after.excluded_regions].concat();
-        let mut result = RedactedScreens::default();
+        let mut result = RedactedScreens { windows, ..Default::default() };
         for frame in captured.frames {
             let mut image = frame.image;
             // 第一次清单里没有它（截图时才接上），或两次清单里它的范围不同（截图时换了排列或分辨率）：
@@ -104,10 +109,10 @@ mod tests {
     use super::*;
     use crate::geometry::{DisplayGeometry, Rect};
     use crate::perception::privacy::ExcludedApps;
-    use crate::perception::windows::PixelRect;
     use crate::perception::windows::fixtures::{
         BLACK, DESKTOP, MAIN, SECRET, VAULT, canvas, count, excluding, pixel, window,
     };
+    use crate::perception::windows::{PixelRect, WindowPrivacyRule};
     use crate::platform::{CapturedFrame, RawWindow};
 
     /// 主屏左上方的显示器：全局坐标为负。
@@ -154,6 +159,30 @@ mod tests {
             assert_eq!((pixel(image, 250, 200), pixel(image, 650, 500)), (BLACK, BLACK));
             assert_eq!(pixel(image, 450, 350), DESKTOP);
         }
+    }
+
+    /// 截图期间网页跳转，标题命中了规则：截到的可能已经是新的网页。
+    #[test]
+    fn a_window_that_becomes_excluded_during_the_capture_is_treated_as_excluded_throughout() {
+        let rule = WindowPrivacyRule { app_id: None, title_contains: "bank".into() };
+        let policy = Arc::new(WindowPrivacyPolicy { rules: vec![rule], ..excluding([]) });
+        let titled = |title: Option<&str>| {
+            let page = RawWindow { title: title.map(Into::into), ..vault(100.0, 100.0) };
+            screen(&[MAIN], &[page, window(1, Rect::new(500.0, 400.0, 300.0, 200.0))])
+        };
+        let ids = |windows: &[WindowInfo]| windows.iter().map(|window| window.window_id).collect::<Vec<_>>();
+        for (title, allowed) in [(Some("News"), vec![9, 1]), (Some("My Bank"), vec![1]), (None, vec![1])] {
+            let before = titled(Some("News"));
+            let pass = WindowExclusionPass::begin(&before, None, WindowFilter::default(), policy.clone(), false);
+            assert_eq!(ids(&pass.inventory.windows), [9, 1]);
+            let redacted = pass.redact(capture(vec![frame(&MAIN, &[(100, 100)])]), &titled(title));
+            assert_eq!(ids(&redacted.windows), allowed);
+            assert_eq!(count(&redacted.displays[0].image, SECRET) == 0, allowed.len() == 1);
+        }
+        // 截图之后才关掉的窗口，截到时是允许的。
+        let pass = WindowExclusionPass::begin(&titled(Some("News")), None, WindowFilter::default(), policy, false);
+        let redacted = pass.redact(capture(vec![frame(&MAIN, &[(100, 100)])]), &screen(&[MAIN], &[]));
+        assert_eq!(ids(&redacted.windows), [9, 1]);
     }
 
     #[test]
