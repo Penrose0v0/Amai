@@ -89,23 +89,33 @@ pub struct DeviceKeyStore {
     secrets: Arc<dyn SecretStore>,
     service: String,
     account: String,
+    /// 只认这一台设备的身份。
+    device_id: Option<String>,
 }
 
 impl DeviceKeyStore {
     pub fn new(secrets: Arc<dyn SecretStore>, service: impl Into<String>, account: impl Into<String>) -> Self {
-        Self { secrets, service: service.into(), account: account.into() }
+        Self { secrets, service: service.into(), account: account.into(), device_id: None }
+    }
+
+    /// 只认 `device_id` 的身份，换成了别的就当作没有配对过。
+    ///
+    /// 重新配对得到的身份存在同一个地方，而应用重新启动之前仍以原来的设备运行。它要是用上新的身份，就会把没有送到的记录
+    /// 传上去：那要用户先确认（ADR-0026 第 4 条）。
+    pub fn only_for(mut self, device_id: &str) -> Self {
+        self.device_id = Some(device_id.to_owned());
+        self
     }
 
     /// 没有配对过时是 `None`。
     pub async fn load(&self) -> Result<Option<DeviceIdentity>, HubAuthError> {
         let stored = self.blocking(|store| store.secrets.get(&store.service, &store.account)).await?;
-        match stored {
-            // 读得到却认不出来时报错，不当作没有配对过：那样会丢掉它、另配一台新设备。
-            Some(bytes) => DeviceIdentity::from_stored(&bytes)
-                .map(Some)
-                .ok_or_else(|| HubAuthError::KeyStore("the stored device identity is not readable".into())),
-            None => Ok(None),
-        }
+        let Some(bytes) = stored else { return Ok(None) };
+        // 读得到却认不出来时报错，不当作没有配对过：那样会丢掉它、另配一台新设备。
+        let identity = DeviceIdentity::from_stored(&bytes)
+            .ok_or_else(|| HubAuthError::KeyStore("the stored device identity is not readable".into()))?;
+        let is_expected = self.device_id.as_ref().is_none_or(|expected| *expected == identity.device_id);
+        Ok(is_expected.then_some(identity))
     }
 
     pub async fn save(&self, identity: &DeviceIdentity) -> Result<(), HubAuthError> {

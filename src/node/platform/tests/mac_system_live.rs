@@ -83,6 +83,25 @@ fn the_device_reports_its_name_and_addresses() {
     assert!(addresses.last() == Some(&bonjour));
 }
 
+/// 用户在应用里选过语言时，系统给这个进程的列表以它开头，而"跟随系统"要的是系统的。
+#[test]
+fn the_system_languages_are_not_the_one_chosen_in_the_app() {
+    const EXPECTED: &str = "AMAI_TEST_SYSTEM_LANGUAGES";
+    let languages = device::languages();
+    if let Ok(expected) = std::env::var(EXPECTED) {
+        assert_eq!(languages.join(" "), expected);
+        return;
+    }
+    assert!(!languages.is_empty());
+    // 再运行自己一次。启动参数与应用自己的偏好一样排在全局域之前，又不用写任何偏好。
+    let this = std::env::current_exe().expect("the path of this test");
+    let status = Command::new(this)
+        .args(["--exact", "the_system_languages_are_not_the_one_chosen_in_the_app", "--", "-AppleLanguages", "(fr)"])
+        .env(EXPECTED, languages.join(" "))
+        .status();
+    assert!(status.is_ok_and(|status| status.success()));
+}
+
 #[test]
 fn installed_apps_have_a_name_and_an_icon_of_the_requested_size() {
     let catalog = SystemAppCatalog::default();
