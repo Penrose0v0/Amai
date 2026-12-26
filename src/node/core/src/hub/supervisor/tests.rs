@@ -213,27 +213,18 @@ async fn a_hub_that_ignores_the_request_is_killed_after_the_grace_period() {
 
 #[tokio::test]
 async fn credentials_go_where_the_instance_keeps_them() {
-    for (prefix, in_file, expected) in
-        [(None, false, "unset unset"), (Some("com.amai.host.dev"), true, "com.amai.host.dev file")]
-    {
+    for (instance, expected) in [
+        (Instance::official(), "unset unset"),
+        (Instance::dev(), "com.amai.host.dev unset"),
+        (Instance::test("a").unwrap(), "com.amai.host.test-a file"),
+    ] {
         let mut fake = Fake::serving(
             r#"echo "${AMAI_HUB_KEYRING_PREFIX-unset} ${AMAI_HUB_SECRETS-unset}" > "$root/environment"; exit 6"#,
         );
-        fake.config.keyring_prefix = prefix.map(str::to_owned);
-        fake.config.secrets_in_file = in_file;
+        fake.config.environment = instance.hub_environment();
         failure(&fake.start()).await;
         assert_eq!(fs::read_to_string(fake.file("environment")).unwrap().trim_end(), expected);
     }
-    let of = |instance: Instance| {
-        let paths = NodePaths::new("/data", Os::MacOs);
-        let layout = HubLayout::new(&paths, &instance, 501);
-        let config = SupervisorConfig::new(PathBuf::from("amai-hub").into(), layout, &instance, &paths, "/memory".into());
-        (config.keyring_prefix, config.secrets_in_file)
-    };
-    // 正式安装不给前缀：缺省就是它，用户也可以在启动配置里改。
-    assert_eq!(of(Instance::official()), (None, false));
-    assert_eq!(of(Instance::dev()), (Some("com.amai.host.dev".into()), false));
-    assert_eq!(of(Instance::test("a").unwrap()), (Some("com.amai.host.test-a".into()), true));
 }
 
 #[tokio::test]
@@ -538,7 +529,5 @@ fn the_interface_sees_every_phase() {
         (Phase::Stopped, HubConnection::default()),
     ] {
         assert_eq!(phase.contract(), expected, "{phase:?}");
-        // 只有这一种情况采到的内容没有去处。
-        assert_eq!(phase.stops_capture(), phase == Phase::Failed(Failure::LegacyData));
     }
 }

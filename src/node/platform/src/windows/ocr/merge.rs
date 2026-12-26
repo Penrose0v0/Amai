@@ -369,22 +369,22 @@ impl Line {
     }
 }
 
-/// 引擎按词返回，丢掉了词之间有没有空格：由间距判断。中日文字之间没有空格；
-/// 标点（尤其是等宽字体里的）两侧本来就空，门槛要高一些。
+/// 引擎按词返回，丢掉了词之间有没有空格：由间距判断。标点（尤其是等宽字体里的）两侧本来就空，门槛要高一些。
+///
+/// 中日文字之间一律没有空格，排版特意拉开的（`密　码`）也一样：按关键词认出凭据与敏感内容的规则，以没有空格的文字为准。
 fn join(words: &[Word], height: f32) -> String {
     let (width, count) = words
         .iter()
         .filter(|word| word.text.is_ascii())
         .fold((0.0, 0), |(width, count), word| (width + word.width(), count + word.len()));
     let advance = if count > 0 { width / count as f32 } else { 0.5 * height };
-    let wide = |c: char| is_east_asian(c) || PUNCTUATION.contains(c);
     let mut text = String::new();
     let mut previous: Option<(&Word, char)> = None;
     for word in words {
         let (Some(first), Some(last)) = (word.text.chars().next(), word.text.chars().last()) else { continue };
         if let Some((previous, end)) = previous {
-            let threshold = match (wide(end), wide(first)) {
-                (true, true) => 0.8 * height,
+            let threshold = match (is_full_width(end), is_full_width(first)) {
+                (true, true) => f32::INFINITY,
                 (false, false) if end.is_alphanumeric() && first.is_alphanumeric() => 0.3 * advance,
                 (false, false) => 0.52 * advance,
                 _ => 0.45 * advance,
@@ -513,6 +513,14 @@ fn is_kana(c: char) -> bool {
 
 fn is_east_asian(c: char) -> bool {
     is_han(c) || is_kana(c)
+}
+
+/// 中日文字，以及它们的标点。
+fn is_full_width(c: char) -> bool {
+    is_east_asian(c)
+        || PUNCTUATION.contains(c)
+        || matches!(c, '\u{3001}'..='\u{303f}')
+        || (half_width(c) != c && !half_width(c).is_ascii_alphanumeric())
 }
 
 /// 没有中日文的行里，单个的笔画状汉字其实是这些符号。
@@ -674,6 +682,21 @@ mod tests {
         // 等宽字体：点号两侧空，但不是空格。
         let code = "local@1-38 .@41-43 revision@46-107 >=@116-130 remote@139-184";
         assert_eq!(texts(&[(0.0, code)], &[], &[]), ["local.revision >= remote"]);
+    }
+
+    #[test]
+    fn chinese_and_japanese_characters_are_never_spaced() {
+        // 两端对齐的标签、标点后的空白、长音两侧的空隙都不成为空格；拉丁字母与数字两侧的照旧。
+        let chinese = "登@0-10 录@10-20 密@34-44 码@58-68 ：@68-71 请@80-90 在@90-100 24@104-116 小@120-130 时@130-140 \
+                       内@140-150 改@150-160 ，@160-163 谢@172-182 谢@182-192";
+        assert_eq!(texts(&[(0.0, "24@104-116")], &[(0.0, chinese)], &[]), ["登录密码：请在 24 小时内改，谢谢"]);
+        let japanese = "サ@0-10 ー@12-20 バ@24-34 ー@36-44 の@50-60 パ@60-70 ス@70-80 ワ@80-90 ー@92-100 ド@102-112 \
+                        、@112-116 「@126-130 設@130-140 定@140-150 」@150-154 で@164-174 3@178-184 回@188-198 〜@208-218 \
+                        毎@228-238 日@238-248";
+        assert_eq!(
+            texts(&[(0.0, "3@178-184")], &[], &[(0.0, japanese)]),
+            ["サーバーのパスワード、「設定」で 3 回〜毎日"]
+        );
     }
 
     #[test]

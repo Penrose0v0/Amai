@@ -11,6 +11,7 @@ import { formatBytes } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { useNodeStatus } from '@/lib/node-status'
 import { rpcMutation, rpcQuery } from '@/lib/rpc'
+import { forgetProgress } from '@/windows/onboarding/progress'
 import { FolderRow } from '../shared/folder-row'
 
 export default function AdvancedPage() {
@@ -118,7 +119,7 @@ function removalResult(failed: readonly Leftover[]): string {
 
 function DiagnosticsSection() {
   const relaunch = useMutation(rpcMutation(NodeService.method.relaunch))
-  const reopen = useMutation(rpcMutation(NodeService.method.reopenOnboarding))
+  const reopen = useMutation({ ...rpcMutation(NodeService.method.reopenOnboarding), onMutate: forgetProgress })
   const error = relaunch.error ?? reopen.error
   return (
     <FormSection title={t('诊断')}>

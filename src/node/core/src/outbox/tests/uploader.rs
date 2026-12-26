@@ -14,7 +14,7 @@ use tokio_util::sync::CancellationToken;
 use super::super::records::RecordKind;
 use super::super::store::{Limits, Outbox, Settlement, Verdict};
 use super::super::uploader::{Round, Uploader};
-use super::super::{EraseError, OutboxError, PurgeDevice, PurgeFailed, TimeRange, UploadOptions};
+use super::super::{EraseError, OutboxError, PurgeDevice, PurgeFailed, TimeRange, TransportError, UploadOptions};
 use super::hub::{Call, FakeHub, accept, all, call_error, result, unavailable};
 use super::*;
 
@@ -256,15 +256,18 @@ async fn an_image_that_cannot_be_delivered_is_left_out_and_everything_else_arriv
     let fixture = fixture();
     let mut two_images = batch_with_image(1, 1, 1);
     two_images.surfaces.push(SealedSurface { image: Some(image(2)), ..surface(surface_id(1, 2), text(&["other"])) });
-    fixture.append([two_images, batch_with_image(2, 2, 3)]);
+    fixture.append([two_images, batch_with_image(2, 2, 3), batch_with_image(3, 3, 4)]);
     fixture.hub.state().refused.insert(sha256(1));
-    // 第二批的图像文件不见了。
-    std::fs::remove_file(fixture.outbox.directory().join("blobs").join(sha256(3))).unwrap();
+    // 第二批的图像文件不见了，第三批的在磁盘上坏了：坏的那份不能发出去。
+    let images = fixture.outbox.directory().join("blobs");
+    std::fs::remove_file(images.join(sha256(3))).unwrap();
+    std::fs::write(images.join(sha256(4)), "something else").unwrap();
     fixture.drain().await;
 
     assert_eq!(fixture.pending(), 0);
     let hub = fixture.hub.state();
     assert_eq!(hub.images, HashSet::from([sha256(2)]));
+    assert!(!hub.calls.contains(&Call::Upload(sha256(4))));
     let mut lost = 0;
     for body in &hub.accepted {
         match body {
@@ -281,9 +284,9 @@ async fn an_image_that_cannot_be_delivered_is_left_out_and_everything_else_arriv
             Body::Recognition(_) => panic!("nothing was recognized"),
         }
     }
-    assert_eq!(lost, 2);
+    assert_eq!(lost, 3);
     drop(hub);
-    assert_eq!(fixture.uploader.statistics().images_refused, 2);
+    assert_eq!(fixture.uploader.statistics().images_refused, 3);
 }
 
 #[tokio::test(start_paused = true)]
@@ -322,6 +325,17 @@ async fn a_record_waits_as_long_as_the_hub_suggests_but_never_without_end() {
         let expected = Duration::from_secs(expected);
         assert!(wait >= expected && wait <= expected.max(Duration::from_secs(1)), "{suggested} waits {wait:?}");
         assert_eq!(fixture.outbox.due(10, 1 << 30).unwrap().len(), 0);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_failed_request_waits_as_long_as_the_hub_asks_but_never_without_end() {
+    for (suggested, expected) in [(120, 120), (7 * 86400, 3600)] {
+        let fixture = fixture();
+        fixture.append([batch(1, 1)]);
+        let retry_after = Some(Duration::from_secs(suggested));
+        fixture.hub.answer(move |_, _| Err(TransportError { retry_after, ..unavailable() }));
+        assert_eq!(backoff(fixture.uploader.run_once().await), Duration::from_secs(expected));
     }
 }
 
@@ -437,6 +451,12 @@ async fn a_tombstone_is_acknowledged_only_after_the_device_deleted_its_copies() 
     assert_eq!(acknowledged.last(), Some(&9));
     assert_eq!(fixture.hub.accepted_ids(), [ids(1..=1), ids(3..=3)].concat());
     assert_eq!(fixture.uploader.statistics().tombstones, 2);
+
+    // Hub 又给一次已经确认过的：不再做，也不因此一直问下去。
+    fixture.hub.answer(send);
+    tokio::time::sleep(MINUTE).await;
+    idle(fixture.uploader.run_once().await);
+    assert_eq!(fixture.purged.lock().unwrap().len(), 2);
 }
 
 #[tokio::test(start_paused = true)]

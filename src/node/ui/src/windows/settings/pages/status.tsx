@@ -27,8 +27,8 @@ import { hubPhaseName } from '../shared/hub-connection'
 import { IssueList } from '../shared/issue-list'
 import { useLivePreferences } from '../shared/live-preferences'
 import { captureMetrics, hubStatus, storeStatistics } from '../shared/live-status'
-import { modelLabel } from '../shared/memory-model'
 import { recordingStateName } from '../shared/recording'
+import { modelLabel } from './model/config'
 
 export default function StatusPage() {
   const status = useNodeStatus()
@@ -175,7 +175,7 @@ function ObservationsSection() {
       <FormRow label={t('已保存')} description={t('每个窗口每次采集一条记录；画面不变时多条记录共用同一份文字。')}>
         {t('记录 {0} 条 · 文字 {1} 份', formatNumber(statistics.observations), formatNumber(statistics.contents))}
       </FormRow>
-      {statistics.fileBytes === undefined ? null : <FormRow label={t('占用空间')}>{formatBytes(statistics.fileBytes)}</FormRow>}
+      {statistics.fileBytes > 0n ? <FormRow label={t('占用空间')}>{formatBytes(statistics.fileBytes)}</FormRow> : null}
       {latest ? <FormRow label={t('最新一条')}>{formatDateTimeSeconds(latest)}</FormRow> : null}
     </FormSection>
   )

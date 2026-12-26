@@ -431,7 +431,8 @@ fn replace_with_gaps(tx: &Transaction<'_>, victims: &[Victim], reason: Reason, r
     if matches!(reason, Reason::Capacity | Reason::Retention) {
         add_counter(tx, "overflowed_records", i64::try_from(victims.len()).unwrap_or(i64::MAX))?;
     }
-    deferred::detach_orphans(tx)
+    // 并走的除外：跟着它等同一次识别的面随后也会并走，那时还要知道跟着谁。停在半路的，下次打开时再分开。
+    if reason == Reason::Moved { Ok(()) } else { deferred::detach_orphans(tx) }
 }
 
 /// 占住的最后一个序号是 `last_seq` 的缺口声明。读不出来的当作没有：只是少合并一次。
