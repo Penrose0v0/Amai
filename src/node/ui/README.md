@@ -105,6 +105,7 @@ t('已显示全部 {0} 条结果', count)
 1. 先在 `locales/zh-Hans.json` 里找有没有现成的：它从 macOS 版的译文导出（`npm run strings`），不手改。
 2. 没有时加到 `locales/ui/<页面>.json`，英文、日文都要写：`"重新读取": { "en": "Reload", "ja": "再読み込み" }`。
 3. 提到访达、菜单栏、系统设置、⌘ 这类只属于 macOS 的说法时，在 `locales/windows.json` 里给出 Windows 上的三种语言。测试会列出漏掉的。
+4. 英文里随数量变的词写在 `locales/plural.json`：`{0} {0:file|files}`。
 
 日期、数量、大小、相对时间用 `lib/format.ts`，不自己拼。等级、分类、应用的名称用 `lib/privacy.ts`、`lib/memory-categories.ts`、`lib/apps.ts`。用了 `memo` 的组件要自己调用 `useLocale()`，否则切换语言时不会更新。
 
@@ -129,7 +130,7 @@ t('已显示全部 {0} 条结果', count)
 
 页面里没有 `<a href>` 与原始 HTML：外部链接用 `ExternalLink`（交给 Node 打开），Markdown 用 `<Markdown>`（不渲染 HTML、不加载图片）。这两条由 ESLint 检查。
 
-**键盘与读屏**：所有操作都能用键盘完成，焦点样式不要去掉；只有图标的按钮要有 `aria-label`；`useArrowKeys`、`useCommandKey` 处理窗口级的按键，对话框与菜单打开时自动让开。用鼠标选页面、标签时焦点不动（与 macOS 相同），方向键因此仍然归页面的内容。空、读取中、失败是三种不同的状态，读不出来时不能让用户以为数据没了。
+**键盘与读屏**：所有操作都能用键盘完成，焦点样式不要去掉；只有图标的按钮要有 `aria-label`；`useArrowKeys`、`useCommandKey` 处理窗口级的按键，对话框与菜单打开时自动让开；只有文字、又可能长到要滚动的一块加上 `ref={scrollableByKeyboard}`，方向键才滚得动。用鼠标选页面、标签时焦点不动（与 macOS 相同），方向键因此仍然归页面的内容。空、读取中、失败是三种不同的状态，读不出来时不能让用户以为数据没了。
 
 ## 测试
 
@@ -152,6 +153,7 @@ t('已显示全部 {0} 条结果', count)
 
   - 从 `e2e/app.ts` 引入 `test`，用 `open('index.html', { lang: 'ja' })` 打开窗口：时间已经固定，页面在过程中报的任何错误都算失败。
   - `appearance.spec.ts` 走三种语言、深浅色、两个平台与最小的窗口，检查有没有内容被挤出去（`expectNoHorizontalOverflow`），每一步在 `test-results/` 留一张截图。改了界面之后自己看一遍。
+  - `accessibility.spec.ts` 用 axe 检查每个窗口、每一页与主要的对话框：新的一页或对话框加进去。
   - 几个工作目录同时跑时各用各的端口：`AMAI_UI_PORT=5181 npm run e2e`。同一个工作目录里已经开着 `npm run preview` 时先停掉它，Vite 不允许同一个项目开两个。
 - **连着真的 Node 与 Hub 的测试**在 `e2e-node/`：每个测试启动 `amai-node-probe serve`（合成的屏幕，其余都是正式代码），它再启动并监管一个真的 `amai-hub`。
   界面与后端各自的测试都通过、合起来却不对的问题在这里发现：

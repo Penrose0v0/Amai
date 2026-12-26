@@ -69,7 +69,7 @@ test.describe('settings', () => {
 
       await page.getByRole('tab').nth(PAGES.privacy).click()
       await panel(page).getByRole('region').first().getByRole('button').click()
-      await expect(page.getByRole('dialog').getByRole('button')).toBeFocused()
+      await expect(page.getByRole('dialog').locator(':focus')).toHaveCount(1)
       await look('privacy-levels')
       await page.keyboard.press('Escape')
       await expect(page.getByRole('dialog')).toHaveCount(0)

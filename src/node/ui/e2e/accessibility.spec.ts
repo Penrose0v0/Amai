@@ -1,0 +1,216 @@
+/**
+ * 每个窗口、每一页与主要的对话框都用 axe 查一遍：控件有名称，角色与状态合乎规定，要滚动的地方键盘到得了。
+ * 它查不出名称好不好懂、读出来的顺序对不对，这些要用 VoiceOver 与讲述人听。
+ */
+import type { Locator, Page } from '@playwright/test'
+import axe from 'axe-core'
+import { expect, tabKey, tabTo, test } from './app'
+
+const SETTINGS = { width: 620, height: 560 }
+/** 标签的位置。 */
+const TABS = { privacy: 4, devices: 5, status: 6 }
+/** 「隐私」页里打开等级说明的按钮。 */
+const LEVELS = '查看: 等级说明'
+
+const OPTIONS: axe.RunOptions = {
+  runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
+  rules: {
+    // 随底色、深浅色与系统的强调色变，看图判断。
+    'color-contrast': { enabled: false },
+    // 列表里的一行以标题为名，其余的文字是它的描述，两样都会读出来。
+    'label-content-name-mismatch': { enabled: false },
+  },
+}
+
+/** `within`：打开的菜单只查它自己。那时焦点只在菜单里移动，盖住的内容不读出、但仍然是控件。 */
+async function expectAccessible(page: Page, within = 'html') {
+  await expect(page.locator('.animate-spin')).toHaveCount(0)
+  await page.evaluate(axe.source)
+  const problems = await page.evaluate(
+    async ([selector, options]) => {
+      const { violations } = await (window as unknown as { axe: typeof axe }).axe.run(selector, options)
+      return violations.flatMap(({ id, nodes }) => nodes.map(({ html, failureSummary }) => `${id}: ${html.slice(0, 200)}\n${failureSummary ?? ''}`))
+    },
+    [within, OPTIONS] as const,
+  )
+  expect(problems).toEqual([])
+}
+
+const choices = (page: Page, group: number) => page.getByRole('radiogroup').nth(group).getByRole('radio')
+const inspector = (page: Page) => page.getByRole('complementary')
+
+// 画面停稳了再查：正在收起的对话框还在页面里。
+test.use({ contextOptions: { reducedMotion: 'reduce' } })
+
+test.describe('controls have names, roles and states', () => {
+  test('activity', async ({ open }) => {
+    const page = await open('index.html')
+    await choices(page, 0).first().click()
+    const items = page.locator('[data-item]')
+    await expect(items.first()).toBeVisible()
+    await expectAccessible(page)
+    await items.nth(3).click()
+    await expect(inspector(page)).toBeVisible()
+    await expectAccessible(page)
+    await page.keyboard.press('Escape')
+    await page.getByRole('heading', { level: 1 }).getByRole('button').click()
+    await expect(page.getByRole('grid')).toBeVisible()
+    await expectAccessible(page)
+    await page.keyboard.press('Escape')
+    await page.getByRole('searchbox').fill('lumen')
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('main').getByRole('listitem').first()).toBeVisible()
+    await expectAccessible(page)
+  })
+
+  test('memories and people', async ({ open }) => {
+    const page = await open('index.html')
+    await choices(page, 0).nth(1).click()
+    const memories = page.locator('[data-memory-id]')
+    await expect(memories.first()).toBeVisible()
+    await expectAccessible(page)
+    await choices(page, 1).nth(1).click()
+    await memories.nth(4).click()
+    await expect(inspector(page)).toBeVisible()
+    await expectAccessible(page)
+    await inspector(page).locator('header + div').getByRole('button').first().click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await expectAccessible(page)
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+
+    await choices(page, 1).nth(2).click()
+    const people = page.getByRole('main').getByRole('listitem')
+    await expect(people.first()).toBeVisible()
+    await expectAccessible(page)
+    await people.nth(4).getByRole('button').click()
+    await expect(page.getByRole('main').getByRole('region').first()).toBeVisible()
+    await expectAccessible(page)
+    await page.getByRole('main').getByRole('region').getByRole('button').nth(2).click()
+    await expect(page.getByRole('menu')).toBeVisible()
+    await expectAccessible(page, '[role="menu"]')
+  })
+
+  test('screen records', async ({ open }) => {
+    const page = await open('index.html')
+    await choices(page, 0).nth(2).click()
+    const records = page.locator('[data-record]')
+    await expect(records.first()).toBeVisible()
+    await expectAccessible(page)
+    await records.nth(1).click()
+    await expect(inspector(page).getByRole('listitem').first()).toBeVisible()
+    await expectAccessible(page)
+    await inspector(page).locator('header + div').getByRole('button').first().click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await expectAccessible(page)
+    await page.keyboard.press('Escape')
+    await page.getByRole('searchbox').fill('lumen')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('mark').first()).toBeVisible()
+    await expectAccessible(page)
+  })
+
+  test('assistant', async ({ open }) => {
+    const page = await open('assistant.html')
+    await expect(page.getByRole('textbox')).toBeVisible()
+    await expectAccessible(page)
+    await page.getByRole('banner').getByRole('button').first().click()
+    await expect(page.getByRole('dialog').getByRole('listitem').first()).toBeVisible()
+    await expectAccessible(page)
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('log').locator('pre')).toBeVisible()
+    await expectAccessible(page)
+  })
+
+  test.describe('settings', () => {
+    test.use({ viewport: SETTINGS })
+
+    test('every page and its dialogs', async ({ open }) => {
+      const page = await open('settings.html')
+      const tabs = page.getByRole('tab')
+      await expect(tabs).toHaveCount(8)
+      for (let index = 0; index < 8; index += 1) {
+        await tabs.nth(index).click()
+        await expect(page.getByRole('tabpanel').getByRole('region').first()).toBeVisible()
+        await expectAccessible(page)
+      }
+      for (const [index, name] of [
+        [TABS.privacy, '添加授权…'],
+        [TABS.privacy, LEVELS],
+        [TABS.devices, '连接…'],
+      ] as const) {
+        await tabs.nth(index).click()
+        await page.getByRole('button', { name, exact: true }).click()
+        await expect(page.getByRole('dialog')).toBeVisible()
+        await expectAccessible(page)
+        await page.keyboard.press('Escape')
+        await expect(page.getByRole('dialog')).toHaveCount(0)
+      }
+    })
+  })
+
+  test.describe('onboarding', () => {
+    test.use({ viewport: { width: 600, height: 560 } })
+
+    test('every step', async ({ open }) => {
+      const page = await open('onboarding.html', { onboarding: '1' })
+      const progress = page.getByRole('progressbar')
+      const buttons = page.locator('footer').getByRole('button')
+      const steps = Number(await progress.getAttribute('aria-valuemax'))
+      for (let step = 1; step <= steps; step += 1) {
+        await expect(progress).toHaveAttribute('aria-valuenow', String(step))
+        await expectAccessible(page)
+        // 记忆模型这一步什么都没选时，「下一步」是灰的，左边是「稍后设置」。
+        if (step < steps) await ((await buttons.last().isEnabled()) ? buttons.last() : buttons.nth(-2)).click()
+      }
+    })
+  })
+
+  test.describe('pairing', () => {
+    test.use({ viewport: { width: 380, height: 270 } })
+
+    test('from the question to the new device', async ({ open }) => {
+      const page = await open('pairing.html')
+      const buttons = page.getByRole('button')
+      await expect(buttons).toHaveCount(2)
+      await expectAccessible(page)
+      await buttons.last().click()
+      await expect(buttons).toHaveCount(0)
+      await expectAccessible(page)
+      // 模拟的新设备过几秒输入验证码。
+      await expect(buttons).toHaveCount(1, { timeout: 10_000 })
+      await expectAccessible(page)
+    })
+  })
+})
+
+test.describe('what is only there to be read', () => {
+  test.use({ viewport: SETTINGS })
+
+  test('can be scrolled with the keyboard', async ({ open }) => {
+    const page = await open('settings.html')
+    /** 焦点停在滚动区上，按 End 能翻到底。 */
+    const expectScrollable = async (within: Locator) => {
+      const area = within.locator('.overflow-y-auto')
+      await expect(area).toBeFocused()
+      await page.keyboard.press('End')
+      await expect.poll(() => area.evaluate(({ scrollTop, scrollHeight, clientHeight }) => scrollHeight - clientHeight - scrollTop)).toBeLessThanOrEqual(1)
+    }
+
+    // 一页里只有文字：从标签再按一次 Tab 就到。
+    await page.getByRole('tab').nth(TABS.status).click()
+    await expect(page.getByRole('tabpanel').getByRole('region').first()).toBeVisible()
+    await page.keyboard.press(tabKey(page))
+    await expectScrollable(page.getByRole('tabpanel'))
+
+    // 对话框里只有文字：打开之后就能翻，下一站是「关闭」。
+    await page.getByRole('tab').nth(TABS.privacy).click()
+    await tabTo(page, page.getByRole('button', { name: LEVELS, exact: true }))
+    await page.keyboard.press('Enter')
+    const dialog = page.getByRole('dialog')
+    await expectScrollable(dialog)
+    await page.keyboard.press(tabKey(page))
+    await expect(dialog.getByRole('button')).toBeFocused()
+  })
+})

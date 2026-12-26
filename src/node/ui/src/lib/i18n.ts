@@ -2,7 +2,8 @@
  * 界面文字。以中文原文为键：`t('已显示全部 {0} 条结果', count)`。
  *
  * 译文来自两处：从 Localizable.xcstrings 导出的 `locales/{语言}.json`（scripts/export-ui-strings.mjs），与界面自己新增的
- * `locales/ui/*.json`。Windows 上说法不同的（文件资源管理器、这台电脑、Ctrl……）由 `locales/windows.json` 覆盖。
+ * `locales/ui/*.json`。Windows 上说法不同的（文件资源管理器、这台电脑、Ctrl……）由 `locales/windows.json` 覆盖，英文里随数量
+ * 变的词由 `locales/plural.json` 给出：`{0} {0:file|files}`，参数是 1 时用前一个，其余用后一个。
  *
  * 切换语言立即生效：`setLocale` 换掉文字后通知订阅者，根组件重新渲染整棵树。用了 `memo` 的组件不会随根组件重新渲染，
  * 需要自己调用 `useLocale()`。
@@ -87,6 +88,7 @@ async function loadMessages(locale: Locale): Promise<Messages> {
       for (const [key, translations] of Object.entries(catalog)) messages[key] = translations[locale]
     }
   }
+  if (locale === 'en') Object.assign(messages, (await import('@/locales/plural.json')).default)
   if (platform() === 'windows') {
     const overrides = (await import('@/locales/windows.json')).default as PlatformCatalog
     for (const [key, texts] of Object.entries(overrides)) messages[key] = texts[locale]
@@ -112,9 +114,10 @@ function subscribe(listener: () => void): () => void {
 export function t<Key extends MessageKey>(key: Key, ...values: ArgumentCount<Key>): string {
   const text = state.messages[key] ?? key
   if (values.length === 0) return text
-  return text.replace(/\{(\d)\}/g, (placeholder, index: string) => {
+  return text.replace(/\{(\d)(?::([^|}]*)\|([^}]*))?\}/g, (placeholder, index: string, one?: string, many?: string) => {
     const value = (values as MessageArgument[])[Number(index)]
     if (value === undefined) return placeholder
+    if (one !== undefined && many !== undefined) return String(value) === '1' ? one : many
     return typeof value === 'string' ? value : state.number.format(value)
   })
 }
