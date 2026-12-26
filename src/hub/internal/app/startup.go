@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/files"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
@@ -55,12 +56,12 @@ func (r *startupReporter) progress(p store.MigrationProgress) {
 	if err := os.WriteFile(r.path+".tmp", append(data, '\n'), 0o600); err != nil {
 		return
 	}
-	_ = os.Rename(r.path+".tmp", r.path)
+	_ = files.Replace(r.path+".tmp", r.path)
 }
 
 func (r *startupReporter) finish() {
-	_ = os.Remove(r.path + ".tmp")
-	_ = os.Remove(r.path)
+	_ = files.Remove(r.path + ".tmp")
+	_ = files.Remove(r.path)
 }
 
 // ReadStartupStatus 读出进度。没有正在升级的 Hub 时返回 os.ErrNotExist。

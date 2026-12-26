@@ -7,11 +7,13 @@ import { createPerson, deletePersonRows, familyOf, linkedMemories, linkMemory, m
 import { evidenceLink, memoryRecord, personRecord, stamp } from '../records'
 import { keywordsOf, matches, paged, targetKey, type LinkRow, type PersonMergeRow, type PersonRow, type Target } from '../store'
 import type { MockWorld } from '../world'
+import { pause } from './hub'
 
-export function peopleService({ store }: MockWorld): ServiceImpl<typeof PeopleService> {
+export function peopleService(world: MockWorld): ServiceImpl<typeof PeopleService> {
+  const { store } = world
   const find = (id: string): PersonRow => {
     const row = resolvePerson(store, id)
-    if (!row) throw new ConnectError('person not found', Code.NotFound)
+    if (!row) throw new ConnectError(`person ${id} not found`, Code.NotFound)
     return row
   }
   const active = () => [...store.people.values()].filter((row) => row.status === PersonStatus.ACTIVE)
@@ -61,11 +63,13 @@ export function peopleService({ store }: MockWorld): ServiceImpl<typeof PeopleSe
           // 记忆作为来源不在这里：它们在档案的记忆列表里。
           .filter((source) => family.has(source.personId) && source.target.kind !== 'memory')
           .filter((source) => !seen.has(targetKey(source.target)) && seen.add(targetKey(source.target)))
+          .sort((a, b) => b.createdAt - a.createdAt || targetKey(a.target).localeCompare(targetKey(b.target)))
           .map((source) => evidenceLink({ ...source, target: source.target as Target, role: 1 } satisfies LinkRow)),
       }
     },
     listPersonRevisions: ({ personId }) => ({
-      revisions: [...(store.personRevisions.get(find(personId).id) ?? [])].reverse().map((revision) => ({
+      // 从旧到新，与 Hub 相同。
+      revisions: (store.personRevisions.get(find(personId).id) ?? []).map((revision) => ({
         personId,
         displayName: revision.displayName,
         aliases: [...revision.aliases],
@@ -161,20 +165,15 @@ export function peopleService({ store }: MockWorld): ServiceImpl<typeof PeopleSe
     },
     rejectPersonMerge({ mergeId }) {
       const merge = store.merges.get(mergeId)
-      if (merge?.status !== PersonMergeStatus.PROPOSED) throw new ConnectError('merge proposal not found', Code.NotFound)
+      if (merge?.status !== PersonMergeStatus.PROPOSED) throw new ConnectError(`person_merge ${mergeId} not found`, Code.NotFound)
       Object.assign(merge, { status: PersonMergeStatus.REJECTED, resolvedAt: Date.now() })
       store.changed([ChangeKind.PERSON_MERGE, String(mergeId)])
       return {}
     },
-    // 模拟数据里没有模型：稍等一会儿，像真的识别过一遍、没有新的发现。
-    async identifyPeople(_, { signal }) {
-      await new Promise((resolve) => {
-        const timer = setTimeout(resolve, 1200)
-        signal.addEventListener('abort', () => {
-          clearTimeout(timer)
-          resolve(undefined)
-        })
-      })
+    async identifyPeople(_, context) {
+      if (world.identifyPeople) return { result: await world.identifyPeople(context) }
+      // 模拟数据里没有模型：稍等一会儿，像真的识别过一遍、没有新的发现。
+      await pause(1200, context.signal)
       return { result: IdentifyPeopleResult.COMPLETED }
     },
   }

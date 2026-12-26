@@ -6,6 +6,7 @@
 use std::ptr::NonNull;
 
 use amai_node_core::platform::{SecretStore, SecretStoreError};
+use objc2::rc::autoreleasepool;
 use objc2_core_foundation::{CFBoolean, CFData, CFDictionary, CFRetained, CFString, CFType};
 use objc2_security::{
     SecItemAdd, SecItemCopyMatching, SecItemDelete, SecItemUpdate, errSecDuplicateItem, errSecItemNotFound,
@@ -26,7 +27,7 @@ impl SecretStore for KeychainSecretStore {
         let query = attributes(service, account, &[(return_data, CFBoolean::new(true)), (limit, one)]);
         let mut found = std::ptr::null();
         // SAFETY: 查询的键与值类型正确；`found` 是有效的输出位置。
-        let status = unsafe { SecItemCopyMatching(query.as_opaque(), &raw mut found) };
+        let status = autoreleasepool(|_| unsafe { SecItemCopyMatching(query.as_opaque(), &raw mut found) });
         if status == errSecItemNotFound {
             return Ok(None);
         }
@@ -50,7 +51,7 @@ impl SecretStore for KeychainSecretStore {
 
     fn delete(&self, service: &str, account: &str) -> Result<(), SecretStoreError> {
         // SAFETY: 查询的键与值类型正确。
-        let status = unsafe { SecItemDelete(attributes(service, account, &[]).as_opaque()) };
+        let status = autoreleasepool(|_| unsafe { SecItemDelete(attributes(service, account, &[]).as_opaque()) });
         if status == errSecItemNotFound { Ok(()) } else { check(status) }
     }
 }
@@ -60,7 +61,7 @@ fn update(service: &str, account: &str, value: &[u8]) -> i32 {
     // SAFETY: 读取系统提供的常量。
     let changes = CFDictionary::from_slices(&[unsafe { kSecValueData }], &[&*value]);
     // SAFETY: 两个字典的键与值类型正确。
-    unsafe { SecItemUpdate(attributes(service, account, &[]).as_opaque(), changes.as_opaque()) }
+    autoreleasepool(|_| unsafe { SecItemUpdate(attributes(service, account, &[]).as_opaque(), changes.as_opaque()) })
 }
 
 fn add(service: &str, account: &str, value: &[u8]) -> i32 {
@@ -70,7 +71,7 @@ fn add(service: &str, account: &str, value: &[u8]) -> i32 {
         unsafe { (kSecValueData, kSecAttrAccessible, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly) };
     let item = attributes(service, account, &[(data, &*value), (accessible, this_device_only)]);
     // SAFETY: 字典的键与值类型正确；不需要返回新建的项。
-    unsafe { SecItemAdd(item.as_opaque(), std::ptr::null_mut()) }
+    autoreleasepool(|_| unsafe { SecItemAdd(item.as_opaque(), std::ptr::null_mut()) })
 }
 
 /// 一个条目的标识，加上 `extra`。

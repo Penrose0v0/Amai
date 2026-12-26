@@ -43,7 +43,9 @@ const MAX_SAVED_BYTES: usize = 64 * 1024 * 1024;
 /// 没有复制的原因。只说走到了哪一步，不含内容。
 type Reason = &'static str;
 
-/// 让前台应用 `pid` 复制一次选区。阻塞，全程约 1 秒以内。
+const MAIN_THREAD_IS_BUSY: Reason = "the main thread is busy";
+
+/// 让前台应用 `pid` 复制一次选区。阻塞：通常不到 100 毫秒，两边的主线程都很忙时最长约 2 秒。
 pub(super) fn copy_selection(pid: u32) -> Option<String> {
     static CLIPBOARD: AtomicBool = AtomicBool::new(false);
     match copy_from(pid, &CLIPBOARD) {
@@ -79,21 +81,21 @@ fn check_target(pid: u32) -> Result<(), Reason> {
     if is_secure_event_input_enabled() {
         return Err("secure input is active");
     }
-    if own_window_has_keyboard() {
+    if own_window_has_keyboard()? {
         return Err("an own window has the keyboard");
     }
     Ok(())
 }
 
-/// 本应用的面板可以不激活应用就拿到键盘焦点，只看前台应用是谁不够。问不到时当作有。
-fn own_window_has_keyboard() -> bool {
+/// 本应用的面板可以不激活应用就拿到键盘焦点，只看前台应用是谁不够。
+fn own_window_has_keyboard() -> Result<bool, Reason> {
     unsafe extern "C" {
         /// 没有界面的进程一直为空。
         static NSApp: Option<&'static NSApplication>;
     }
     // SAFETY: 这个变量只在主线程上设置，这里也在主线程上读。
     let key_window = |_| unsafe { NSApp }.is_some_and(|app| app.keyWindow().is_some());
-    main_loop::run(MAIN_THREAD_LIMIT, key_window).unwrap_or(true)
+    main_loop::run(MAIN_THREAD_LIMIT, key_window).ok_or(MAIN_THREAD_IS_BUSY)
 }
 
 // MARK: 菜单
@@ -177,7 +179,7 @@ fn copy_through(
 ) -> Result<String, Reason> {
     let saved = board
         .with(MAIN_THREAD_LIMIT, |pasteboard| Saved::take(pasteboard, MAX_SAVED_BYTES))
-        .ok_or("the main thread is busy")?;
+        .ok_or(MAIN_THREAD_IS_BUSY)?;
     let saved = Arc::new(saved.ok_or("the clipboard cannot be restored")?);
     // 找菜单、存剪贴板都花时间，按下之前再确认一次。
     check()?;

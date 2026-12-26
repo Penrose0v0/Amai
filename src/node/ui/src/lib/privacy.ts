@@ -55,16 +55,18 @@ export function privacyLevelAudience(level: PrivacyLevel): string {
 }
 
 /**
- * 等级的由来。契约里是字符串：`user`、`rule:<规则>`、`inherited`、`auto:llm:<模型>`、`auto:rules-<版本>`。
+ * 等级的由来。契约里是字符串：`user`、`rule:<规则>`（从旧数据带来的初值是 `rule:migration`）、`inherited`、`auto:llm:<模型>`、
+ * `auto:rules-<版本>`、`auto:l4-<版本>`（发给云端模型之前的本地检测）。
  * 还没有分类、也没有可说的由来时为 undefined：那是内容刚保存时的常态，不需要标注。
  */
 export function privacyBasisName(basis: string, level: PrivacyLevel): string | undefined {
   const classified = level !== PrivacyLevel.UNSPECIFIED
   if (basis === 'user') return t('用户设定')
   if (basis === 'inherited') return t('继承自来源')
-  if (basis.startsWith('rule:')) return t('预设规则')
+  if (basis.startsWith('rule:')) return basis === 'rule:migration' ? t('迁移时的初值') : t('预设规则')
   if (basis.startsWith('auto:llm:')) return classified ? t('由模型分类') : t('模型未能判断')
   if (!classified || !basis.startsWith('auto:')) return undefined
+  if (basis.startsWith('auto:l4-')) return t('本地检测')
   return basis.startsWith('auto:rules') ? t('本地规则') : t('自动分类')
 }
 

@@ -30,6 +30,7 @@ import { matchLocale } from '@/lib/i18n'
 import { setPlatform } from '@/lib/platform'
 import { renderScreen } from './screen'
 import type { Scale } from './seed'
+import { assistantServices } from './services/assistant'
 import { activityService, evidenceService, memoryService, noteService, observationService } from './services/content'
 import { hubServices, pause } from './services/hub'
 import { nodeServices } from './services/node'
@@ -55,6 +56,7 @@ export function createMockBackend(params: URLSearchParams): Backend & { world: M
 
   const hub = hubServices(world)
   const node = nodeServices(world)
+  const assistant = assistantServices(world)
   const transport = createRouterTransport(
     ({ service }) => {
       service(ObservationService, observationService(world))
@@ -68,11 +70,11 @@ export function createMockBackend(params: URLSearchParams): Backend & { world: M
       service(ModelAccountService, hub.modelAccountService)
       service(PairingService, hub.pairingService)
       service(StatusService, hub.statusService)
-      service(AssistantService, node.assistantService)
+      service(AssistantService, assistant.assistantService)
       service(NodeService, node.nodeService)
       service(DeviceService, node.deviceService)
       service(ExportService, node.exportService)
-      service(NodeAssistantService, node.nodeAssistantService)
+      service(NodeAssistantService, assistant.nodeAssistantService)
     },
     { transport: { interceptors: [network(world)] } },
   )
@@ -85,9 +87,10 @@ function network(world: MockWorld): Interceptor {
     if (world.options.delay > 0) await pause(world.options.delay, request.signal)
     const local = request.service.typeName.startsWith('amai.node.') || request.method.name === 'WatchChanges'
     if (!local && !world.reachable) throw new ConnectError(HUB_UNREACHABLE, Code.Unavailable)
-    const failure = world.failures.get(request.method.name)
-    if (failure) throw new ConnectError(failure.message ?? '', failure.code)
-    return next(request)
+    const failure = world.failure(request.method)
+    if (failure) throw failure
+    const response = await next(request)
+    return response.stream ? response : { ...response, message: world.adjusted(request.method, response.message) }
   }
 }
 

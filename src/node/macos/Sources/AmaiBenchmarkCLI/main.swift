@@ -2,7 +2,7 @@ import AmaiBenchmark
 import Foundation
 
 // amai-bench：Amai 的统一 Benchmark（docs/benchmark.md）。开发用，不随 App 发布。
-// 被测系统是 Go 的 Hub（amai-hub 的测试构建）；采集与封装是 Node 的正式代码，在评测进程里运行。
+// 被测系统是 Go 的 Hub（amai-hub 的测试构建）；采集与封装是 Node 的正式代码，在评测进程里运行（Swift），或由另一个进程承担（Rust）。
 // v0.2.1 的旧管线与旧版评测（`amai-bench legacy`，结果格式 amai-bench/1）随 Swift 后端一起移除，最后一个能运行它的提交是 171ff95。
 
 var args = Array(CommandLine.arguments.dropFirst())
@@ -36,6 +36,7 @@ amai-bench：Amai 的统一 Benchmark（docs/benchmark.md）。四个维度、�
                  [--label 名字] [--repeat N] [--output eval/benchmark/results] [--baseline <运行目录>|none]
                  [--engine claude] [--engine-model 名字] [--incremental-span-minutes 20]
                  [--qa-model 名字] [--judge-model 名字] [--classifier-model 名字] [--hub-binary 路径]
+                 [--node swift|rust] [--node-binary 路径]
                  [--agent-qa-model 名字] [--agent-qa-effort 级别] [--agent-qa-samples N] [--agent-qa-concurrency N]
                  [--agent-qa-groups baseline,mcp,oracle] [--keep-databases]
   amai-bench report <运行目录或 result.json>          按 result.json 重新生成 report.md
@@ -46,7 +47,8 @@ amai-bench：Amai 的统一 Benchmark（docs/benchmark.md）。四个维度、�
                                                       5 没有变差但结果不完整（运行错误、基线范围内的测量缺失或失败、与基线不可比）
   amai-bench baseline [set <运行目录>]                 查看 / 登记当前基线（eval/benchmark/results/baseline.json）
   amai-bench list [metrics|datasets]                  指标目录、数据集
-  amai-bench probe <场景.json> [--mode perception|direct] [--hub-binary 路径]   把一个场景跑过采集与入库，打印每个事实的去向
+  amai-bench probe <场景.json> [--mode perception|direct] [--hub-binary 路径] [--node swift|rust] [--node-binary 路径]
+                                                      把一个场景跑过采集与入库，打印每个事实的去向
 
 不加 --engine 时只运行不需要模型的部分（感知、Bridge、主数据库、概览、检索、隐私、资源）；记忆与问答相关的指标记为未测。
 --engine claude：记忆生成经本机的 Claude Code，把**合成数据**发给 Anthropic（--engine-model 缺省 sonnet）。
@@ -59,6 +61,8 @@ amai-bench：Amai 的统一 Benchmark（docs/benchmark.md）。四个维度、�
 --classifier-model：隐私分类器的评测（E11 开发集，约 60 次模型调用）；Claude Code 的模型别名。
 --hub-binary：被测的 Hub（amai-hub 的测试构建，经 Unix socket 与 Connect 协议驱动，docs/benchmark.md §7.4）。
   不给时在 src/hub/ 下用 go 构建一个放进临时目录（go build -tags amai_testcontrol ./cmd/amai-hub）。
+--node：评价哪一个 Node 的感知与封装。swift（缺省）在评测进程里运行；rust 是跨平台 Node，由 --node-binary 给出的 amai-node-probe
+  （src/node 下 cargo build --release -p amai-node-probe）在另一个进程里承担，场景、画面与评分相同（docs/benchmark.md §7.13）。
 --keep-databases：每次重复、每个场景结束时把主数据库的快照留在 details/<场景>-<第几次>.sqlite（只有合成数据，不提交）。
 所有数据库都建在系统临时目录里，运行结束删除（除上面这一项）；不读取也不写入用户的数据目录。
 """
@@ -102,6 +106,22 @@ func buildTestHub(_ root: URL) -> URL {
     }
     guard build.terminationStatus == 0 else { fail("构建 amai-hub 失败（退出码 \(build.terminationStatus)）") }
     return out
+}
+
+/// 被评价的 Node：nil 是评测进程里的 Swift 实现。
+@MainActor
+func nodeProgram() -> NodeProgram? {
+    let kind = option("--node") ?? "swift", binary = option("--node-binary")
+    switch kind {
+    case "swift":
+        guard binary == nil else { fail("--node-binary 要与 --node rust 一起用") }
+        return nil
+    case "rust":
+        guard let binary else { fail("--node rust 需要用 --node-binary 给出 amai-node-probe（src/node 下 cargo build --release -p amai-node-probe）") }
+        return NodeProgram(binary: path(binary))
+    default:
+        fail("未知的 Node：\(kind)（swift、rust）")
+    }
 }
 
 @MainActor
@@ -150,12 +170,14 @@ case "run":
     let noReadClassification = flag("--no-read-classification")
     let keepDatabases = flag("--keep-databases")
     let hubBinaryArg = option("--hub-binary")
+    let node = nodeProgram()
     let agentModel = option("--agent-qa-model"), agentEffort = option("--agent-qa-effort")
     let agentSamples = option("--agent-qa-samples").flatMap(Int.init), agentConcurrency = option("--agent-qa-concurrency").flatMap(Int.init)
     let agentGroups = option("--agent-qa-groups")
     guard args.isEmpty else { fail("无法识别的参数：\(args.joined(separator: " "))\n\(usage)") }
     // 被测系统：Hub 的测试构建。
-    let driver = HubDriver(binary: hubBinaryArg.map(path) ?? buildTestHub(root))
+    var driver = HubDriver(binary: hubBinaryArg.map(path) ?? buildTestHub(root))
+    driver.node = node
     if qaArg != nil, engine == nil { fail("--qa-model 需要同时选择 --engine：问答评的是记忆生成之后的结果") }
     if agentModel != nil, engine == nil { fail("--agent-qa-model 需要同时选择 --engine：外部 Agent 读的是记忆生成之后的数据库") }
 
@@ -204,7 +226,8 @@ case "run":
             "agentQA": options.agentQA.map { "\($0.label)，组 \($0.groups.map(\.rawValue).joined(separator: ","))，并发 \($0.concurrency)" } ?? "none",
             "classifier": classifier.map { "claude-code:\($0)" } ?? "none",
             "readClassification": engine == nil ? "n/a" : (noReadClassification ? "off" : "on"),
-        ])
+            // Swift 时不写：与已有的结果保持一样。
+        ].merging(node == nil ? [:] : ["node": "rust"]) { $1 })
         let baseline = baselineArg == "none" ? nil : (baselineArg.map(path) ?? registeredBaseline(root))
         if let baseline {
             // 基线读不了时说出来（并记进结果），不静默地少一段对比。
@@ -338,8 +361,10 @@ case "list":
 case "probe":
     let mode = option("--mode") ?? "perception"
     let hubBinaryArg = option("--hub-binary")
-    guard args.count == 1 else { fail("用法：amai-bench probe <场景.json> [--mode perception|direct] [--hub-binary 路径]") }
-    let driver = HubDriver(binary: hubBinaryArg.map(path) ?? buildTestHub(repositoryRoot()))
+    let node = nodeProgram()
+    guard args.count == 1 else { fail("用法：amai-bench probe <场景.json> [--mode perception|direct] [--hub-binary 路径] [--node swift|rust] [--node-binary 路径]") }
+    var driver = HubDriver(binary: hubBinaryArg.map(path) ?? buildTestHub(repositoryRoot()))
+    driver.node = node
     do { try await ScenarioProbe.run(path(args[0]), mode: mode, driver: driver) } catch { fail("\(error)") }
 
 case "stress-worker":

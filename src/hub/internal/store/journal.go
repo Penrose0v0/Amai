@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+
+	"github.com/Penrose0v0/Amai/src/hub/internal/files"
 )
 
 // 墓碑日志（ADR-0021 第 6 条）：用户删除的时间段，以独立于数据库文件的方式另存一份。
@@ -76,7 +78,8 @@ func openTombstoneJournal(path string) (*tombstoneJournal, error) {
 			_ = j.file.Close()
 			return nil, err
 		}
-		if err := syncDirectory(filepath.Dir(path)); err != nil {
+		// 让新建的文件名本身也落盘。
+		if err := files.SyncDirectory(filepath.Dir(path)); err != nil {
 			_ = j.file.Close()
 			return nil, err
 		}
@@ -127,14 +130,4 @@ func (j *tombstoneJournal) close() error {
 	err := j.file.Close()
 	j.file = nil
 	return err
-}
-
-// syncDirectory 让新建的文件名本身落盘。
-func syncDirectory(dir string) error {
-	d, err := os.Open(dir)
-	if err != nil {
-		return err
-	}
-	defer d.Close()
-	return d.Sync()
 }

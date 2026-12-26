@@ -6,8 +6,8 @@ import { ModelAccountService } from '@/gen/amai/v1/model_accounts_pb'
 import { ModelProvider, ModelSource, SecretName, SettingsService } from '@/gen/amai/v1/settings_pb'
 import { backend } from '@/lib/backend'
 import { call } from '@/lib/rpc'
-import { choose, fill } from '@/test/controls'
 import { renderWithMock } from '@/test/render'
+import { choose, fill } from '../shared/testing'
 import ModelSettings from './model'
 import { ModelProviderForm } from './model/provider-form'
 
@@ -95,21 +95,21 @@ describe('choosing the memory model', () => {
 
   test('keeps what was entered when it cannot be saved', async () => {
     const { user, world } = await renderWithMock(<ModelSettings />)
-    world.failures.set('UpdateSettings', { code: Code.Internal })
+    world.fail(SettingsService.method.updateSettings, new ConnectError('', Code.Internal))
     await choose(user, '来源', API_KEY)
     await fill(user, '模型', 'example-small')
     await save(user)
     await user.click(await screen.findByRole('button', { name: '确认并应用' }))
     const dialog = screen.getByRole('alertdialog')
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('保存配置失败：出错了，请重试。')
-    world.failures.clear()
+    world.recover(SettingsService.method.updateSettings)
     await user.click(within(dialog).getByRole('button', { name: '确认并应用' }))
     expect(await status(/^已应用：API Key · Anthropic · example-small/)).toBeVisible()
   })
 
   test('is not saved unconfirmed when the Hub cannot say where the content goes', async () => {
     const { user, world } = await renderWithMock(<ModelSettings />)
-    world.failures.set('DescribeMemoryEngine', { code: Code.Internal })
+    world.fail(ModelAccountService.method.describeMemoryEngine, new ConnectError('', Code.Internal))
     await choose(user, '来源', API_KEY)
     await save(user)
     expect(await status('保存配置失败：出错了，请重试。')).toBeVisible()
@@ -194,7 +194,7 @@ describe('API keys', () => {
 
   test('that cannot be saved stay in the field', async () => {
     const { user, world } = await renderWithMock(<ModelSettings />)
-    world.failures.set('SetSecret', { code: Code.Internal })
+    world.fail(SettingsService.method.setSecret, new ConnectError('', Code.Internal))
     await choose(user, '来源', API_KEY)
     await user.type(await keyField(), 'sk-example{Enter}')
     expect(await status('保存 Key 失败：出错了，请重试。')).toBeVisible()
@@ -284,7 +284,7 @@ describe('ChatGPT plan', () => {
   test('tells why signing in failed', async () => {
     const { user, world } = await renderWithMock(<ModelSettings />)
     await signOut(user)
-    world.failures.set('SignInChatGPT', { code: Code.FailedPrecondition, message: 'plan_not_eligible: workspace accounts are not supported' })
+    world.fail(ModelAccountService.method.signInChatGPT, new ConnectError('plan_not_eligible: workspace accounts are not supported', Code.FailedPrecondition))
     await user.click(screen.getByRole('button', { name: 'Continue with ChatGPT' }))
     expect(await status('登录失败：当前订阅套餐不能用于此功能：workspace accounts are not supported')).toBeVisible()
   })
@@ -300,12 +300,12 @@ describe('ChatGPT plan', () => {
   test('the list of models can be read again', async () => {
     const { user, world } = await renderWithMock(<ModelSettings />)
     await screen.findByRole('combobox', { name: '模型' })
-    world.failures.set('ListChatGPTModels', { code: Code.FailedPrecondition, message: 'usage_limit' })
+    world.fail(ModelAccountService.method.listChatGPTModels, new ConnectError('usage_limit', Code.FailedPrecondition))
     await user.click(screen.getByRole('button', { name: '刷新' }))
     expect(await status('获取模型列表失败：订阅额度已用尽')).toBeVisible()
     // 已经读到的列表还能用。
     expect(screen.getByRole('combobox', { name: '模型' })).toBeEnabled()
-    world.failures.clear()
+    world.recover(ModelAccountService.method.listChatGPTModels)
     await user.click(screen.getByRole('button', { name: '刷新' }))
     await waitFor(() => expect(screen.queryByText(/获取模型列表失败/)).toBeNull())
   })
@@ -349,7 +349,7 @@ describe('Claude Code', () => {
 
   test('a failed check is not reported as a missing program', async () => {
     const { user, world } = await renderWithMock(<ModelSettings />)
-    world.failures.set('DetectClaudeCode', { code: Code.Internal })
+    world.fail(ModelAccountService.method.detectClaudeCode, new ConnectError('', Code.Internal))
     await choose(user, '来源', CLAUDE)
     expect(await status('出错了，请重试。')).toBeVisible()
     expect(screen.queryByText('未找到')).toBeNull()
@@ -401,7 +401,7 @@ describe('memory generation', () => {
   test('goes back when the change is not saved', async () => {
     const { user, world } = await renderWithMock(<ModelSettings />)
     await screen.findByText('运行中')
-    world.failures.set('UpdateSettings', { code: Code.Internal })
+    world.fail(SettingsService.method.updateSettings, new ConnectError('', Code.Internal))
     await user.click(generation())
     expect(await status('保存配置失败：出错了，请重试。')).toBeVisible()
     expect(generation()).toBeChecked()

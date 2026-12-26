@@ -1557,7 +1557,8 @@ export enum IssueKind {
   STARTUP = 1,
 
   /**
-   * 配置文件读不出来或有不合规的值，用了缺省值（detail 是哪一项）。
+   * 配置文件里有读不出来或不合规的部分（detail 是哪一项）：其余的照用，这几项用缺省值，原文件不被覆盖。
+   * 排除名单不完整时不自动恢复记录，要用户自己开始。
    *
    * @generated from enum value: ISSUE_KIND_CONFIG = 2;
    */

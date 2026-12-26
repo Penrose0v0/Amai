@@ -10,7 +10,7 @@
 //! `grdb_migrations`）和取值的写法必须完全一致：标识是大写的 UUID，时刻是 1970 年起的秒数，`digest` 是 SHA-256 的原始字节。
 //! 已有的迁移不能改；`meta` 里可以加键，另一方会忽略不认识的键。
 
-use std::fs::{self, DirBuilder, OpenOptions};
+use std::fs::{self, OpenOptions};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -19,6 +19,7 @@ use jiff::Timestamp;
 use rusqlite::{Connection, TransactionBehavior};
 
 use super::OutboxError;
+use crate::files::create_private_directory;
 
 const DATABASE: &str = "outbox.sqlite";
 pub(super) const BLOBS: &str = "blobs";
@@ -61,8 +62,10 @@ const USAGE: &str = "
 
 /// 打开 `directory` 里的发件箱，没有时建立。
 pub(super) fn open(directory: &Path) -> Result<Connection, OutboxError> {
-    create_private_directory(directory)?;
-    create_private_directory(&directory.join(BLOBS))?;
+    for private in [directory, &directory.join(BLOBS)] {
+        create_private_directory(private)?;
+        restrict(private, 0o700)?;
+    }
     let path = directory.join(DATABASE);
     // 先以 0600 建好：SQLite 给 -wal、-shm 沿用主文件的权限。
     let mut options = OpenOptions::new();
@@ -142,22 +145,22 @@ pub(super) fn move_aside(directory: &Path, now: Timestamp) -> io::Result<PathBuf
     Ok(aside)
 }
 
-/// 删除改名留下的发件箱：超过期限的，或 `lifetime` 为 `None` 时的全部。
+/// 删除 `parent` 里改名留下的发件箱：超过期限的，或 `lifetime` 为 `None` 时的全部。`name` 是 `None` 时不限是哪个发件箱的。
 pub(super) fn remove_unreadable(
-    directory: &Path,
+    parent: &Path,
+    name: Option<&str>,
     lifetime: Option<Duration>,
     now: Timestamp,
-) -> Result<(), OutboxError> {
-    let prefix = format!("{}{UNREADABLE}", name(directory)?);
-    let Some(parent) = directory.parent() else { return Ok(()) };
+) -> io::Result<()> {
+    let oldest = lifetime.map(|lifetime| now - lifetime);
     let mut removed = 0;
     for entry in fs::read_dir(parent)? {
         let entry = entry?;
         let file_name = entry.file_name();
-        let Some(stamp) = file_name.to_str().and_then(|name| name.strip_prefix(&prefix)) else { continue };
-        let created = stamp.parse().unwrap_or(0);
-        let limit = lifetime.and_then(|lifetime| i64::try_from(lifetime.as_secs()).ok());
-        if limit.is_none_or(|limit| now.as_second().saturating_sub(created) > limit) {
+        let Some((of, stamp)) = file_name.to_str().and_then(|name| name.split_once(UNREADABLE)) else { continue };
+        let moved_at = stamp.parse().ok().and_then(|seconds| Timestamp::from_second(seconds).ok());
+        let is_expired = moved_at.zip(oldest).is_none_or(|(moved_at, oldest)| moved_at < oldest);
+        if is_expired && name.is_none_or(|name| name == of) {
             fs::remove_dir_all(entry.path())?;
             removed += 1;
         }
@@ -168,20 +171,11 @@ pub(super) fn remove_unreadable(
     Ok(())
 }
 
-fn name(directory: &Path) -> io::Result<&str> {
+pub(super) fn name(directory: &Path) -> io::Result<&str> {
     directory.file_name().and_then(|name| name.to_str()).ok_or(io::ErrorKind::InvalidInput.into())
 }
 
 // MARK: 权限
-
-fn create_private_directory(path: &Path) -> io::Result<()> {
-    let mut builder = DirBuilder::new();
-    builder.recursive(true);
-    #[cfg(unix)]
-    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
-    builder.create(path)?;
-    restrict(path, 0o700)
-}
 
 /// Windows 上不设：数据目录在用户自己的 `AppData` 里，沿用它的访问控制。
 fn restrict(path: &Path, mode: u32) -> io::Result<()> {
