@@ -70,7 +70,7 @@ public enum ScenarioRunner {
                 generationMeters.append(meter.stop(hub: await probe()))
             }
         }
-        let trace = await feed.finish()
+        let trace = try await feed.finish()
         resources.append(merge(ingestMeters, stage: options.mode == "direct" ? "bridge+store" : "perception+bridge+store", content: content))
         if !generationMeters.isEmpty { resources.append(merge(generationMeters, stage: "memory-generation", content: content)) }
 
