@@ -32,11 +32,11 @@ export function EmptyState({ icon: Icon, title, description, children, className
   )
 }
 
-/** 读取失败，没有任何内容可以显示。 */
+/** 读取失败，没有任何内容可以显示。`error` 可以是写好的说明。 */
 export function ErrorState({ title, error, onRetry, className }: { title: ReactNode; error: unknown; onRetry?: () => void; className?: string }) {
   return (
     <div role="alert">
-      <EmptyState icon={TriangleAlert} title={title} description={errorText(error)} className={className}>
+      <EmptyState icon={TriangleAlert} title={title} description={typeof error === 'string' ? error : errorText(error)} className={className}>
         {onRetry ? <Button onClick={onRetry}>{t('重试')}</Button> : null}
       </EmptyState>
     </div>
@@ -77,7 +77,7 @@ export function InlineError({ error, onRetry, className }: { error: unknown; onR
 /** 一句不需要用户处理的说明。 */
 export function QuietNotice({ icon: Icon, children, className }: { icon: LucideIcon; children: ReactNode; className?: string }) {
   return (
-    <p className={cn('flex items-start gap-1.5 px-3 text-callout text-muted-foreground', className)}>
+    <p className={cn('flex items-start gap-1.5 px-1 text-callout text-muted-foreground', className)}>
       <Icon className="relative top-[1.5px] icon-13" aria-hidden />
       <span className="min-w-0">{children}</span>
     </p>

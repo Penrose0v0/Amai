@@ -21,6 +21,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use bytes::Bytes;
+use futures::FutureExt;
+use futures::future::BoxFuture;
 use jiff::Timestamp;
 use tokio_util::task::AbortOnDropHandle;
 use unicode_segmentation::UnicodeSegmentation;
@@ -28,6 +30,7 @@ use unicode_segmentation::UnicodeSegmentation;
 pub use target::TargetApp;
 
 use self::capture::{ReadContext, Shot};
+use super::capturer::{CaptureObserver, CapturedScreen};
 use super::fingerprint::ScreenFingerprint;
 use super::privacy::ExclusionRules;
 use super::recent::{RecentScreens, SeenScreen, is_within};
@@ -37,7 +40,7 @@ use crate::capture::AxSnapshot;
 use crate::clock::Clock;
 use crate::image::PixelImage;
 use crate::platform::{
-    AccessibilityReader, AxReadLimits, AxTarget, EncodeError, FrontmostApp, PermissionSource, Platform, ScreenSource,
+    AccessibilityReader, AxReadLimits, AxTarget, EncodeError, PermissionSource, Platform, ScreenSource,
     SecureInputDetector, SelectionSource, TextRecognizer, WindowListSource,
 };
 use crate::rules;
@@ -185,30 +188,19 @@ impl LiveSources {
     }
 }
 
-/// 后台采集刚截到的一屏。
-#[derive(Clone, Debug)]
-pub struct BackgroundFrame {
-    /// 用户正在操作的那块显示器，**已经涂黑**。
-    pub image: PixelImage,
-    pub fingerprint: ScreenFingerprint,
-    pub app: Option<FrontmostApp>,
-    /// 前台窗口的标题，取自涂黑所用的那份窗口清单。那个窗口被排除、或没有标题时为 `None`。
-    pub window_title: Option<String>,
-    pub captured_at: Timestamp,
-}
-
 // MARK: 读取
 
 /// 所有方法都可以并发调用。
 pub struct LiveContext {
     sources: LiveSources,
     target: Arc<TargetApp>,
-    private_windows: Arc<PrivateWindows>,
+    private_windows: PrivateWindows,
     state: Arc<Mutex<State>>,
     /// 要目标应用回应的读取：焦点、控件树。
     target_reads: Arc<BlockingLane>,
-    /// 窗口清单与密码输入的判断。与上面的分开：目标应用卡住时，它们不跟着排队、不会因此被当作判断不了。
-    checks: BlockingLane,
+    /// 判定用的读取：窗口清单、无痕窗口的核对、密码输入。与上面的分开：目标应用卡住时，它们不跟着排队，
+    /// 不会因此被当作判断不了。
+    checks: Arc<BlockingLane>,
     /// 同时来的几次读取依次进行，后一次用得上前一次的结果：面板打开时的准备与用户提问常常紧挨着。
     text_reads: tokio::sync::Mutex<()>,
     recent_reads: tokio::sync::Mutex<()>,
@@ -260,14 +252,7 @@ impl State {
 
 impl LiveContext {
     /// 要在异步运行时里创建：从此刻起，每个来到前台的应用都会为读取选区做准备。
-    ///
-    /// `private_windows` 与后台采集共用同一个，核对过的窗口不再核对。
-    pub fn new(
-        sources: LiveSources,
-        target: Arc<TargetApp>,
-        private_windows: Arc<PrivateWindows>,
-        rules: ExclusionRules,
-    ) -> Self {
+    pub fn new(sources: LiveSources, target: Arc<TargetApp>, rules: ExclusionRules) -> Self {
         let state = Arc::new(Mutex::new(State {
             rules: Arc::new(rules),
             rules_version: 0,
@@ -279,15 +264,16 @@ impl LiveContext {
             recent: RecentScreens::default(),
         }));
         let target_reads = Arc::new(BlockingLane::new("live target"));
+        let checks = Arc::new(BlockingLane::new("live checks"));
         let preparing =
             focus::prepare_apps(target.watch(), state.clone(), sources.selection.clone(), target_reads.clone());
         Self {
+            private_windows: PrivateWindows::new(sources.accessibility.clone(), checks.clone()),
             sources,
             target,
-            private_windows,
             state,
             target_reads,
-            checks: BlockingLane::new("live checks"),
+            checks,
             text_reads: tokio::sync::Mutex::default(),
             recent_reads: tokio::sync::Mutex::default(),
             _preparing: AbortOnDropHandle::new(tokio::spawn(preparing)),
@@ -301,6 +287,9 @@ impl LiveContext {
     // MARK: 与后台采集的衔接
 
     /// 换排除规则。内存里的画面与文字是按旧规则留下的，一并丢弃；正在进行的读取作废。
+    ///
+    /// 先给后台采集换（[`super::capturer::ScreenCapturer::apply`]），再换这里的：反过来的话，它按旧规则截的画面
+    /// 可能在清空之后才交过来。
     pub fn set_rules(&self, rules: ExclusionRules) {
         let mut state = self.state();
         state.rules = Arc::new(rules);
@@ -323,9 +312,13 @@ impl LiveContext {
     }
 
     /// 后台采集截到了一屏。
-    pub async fn did_capture(&self, frame: BackgroundFrame) {
-        let BackgroundFrame { image, fingerprint, app, window_title, captured_at } = frame;
+    async fn keep(&self, screen: CapturedScreen) {
+        let CapturedScreen { image, fingerprint, app, window_title, captured_at } = screen;
         let (pid, app_id, app_name) = app.map_or((None, None, None), |app| (Some(app.pid), app.app_id, app.name));
+        // Amai 自己在前台（主窗口，Windows 上还有助手面板）：画面上是它后面的窗口，不是用户刚在看的一屏。
+        if pid.is_some_and(|pid| self.target.is_own(pid)) {
+            return;
+        }
         let cache_version = {
             let mut state = self.state();
             // 暂停或停止时才到的，不留。
@@ -347,11 +340,6 @@ impl LiveContext {
         if state.cache_version == cache_version {
             state.recent.record(SeenScreen { seen_at: captured_at, app_name, app_id, window_title, fingerprint, jpeg });
         }
-    }
-
-    /// 后台采集这一次没有截图（被排除的应用在前台、正在输入密码、睡眠等）：之前的画面不能再当作现在的。
-    pub fn did_not_capture(&self) {
-        self.state().latest = None;
     }
 
     fn keep_latest(&self, state: &mut State, image: PixelImage, pid: Option<u32>, captured_at: Timestamp) {
@@ -479,18 +467,20 @@ impl LiveContext {
         .await?;
         let fresh =
             |text| LastText { text, fingerprint, scope, read_at: captured_at, window: None, confirmed_at: captured_at };
-        let text = match found {
-            Found::Same(last) => last,
-            Found::Text(text) => fresh(text),
+        let (source, text) = match found {
+            Found::Same(last) => ("the last read", last),
+            Found::Text(text) => ("the control tree", fresh(text)),
             Found::Unread(jpeg) => {
                 let jpeg = jpeg.map_err(|_| LiveContextError::unavailable("encode failed"))?;
                 let text = self.recognize(jpeg, SCREEN_TEXT_LIMIT).await;
-                fresh(text.ok_or_else(|| LiveContextError::unavailable("recognition failed"))?)
+                let text = text.ok_or_else(|| LiveContextError::unavailable("recognition failed"))?;
+                ("recognition", fresh(text))
             }
         };
         self.ensure_current(read)?;
         let last = LastText { window, confirmed_at: captured_at, ..text };
         let text = last.text.clone();
+        tracing::debug!(source, length = text.chars().count(), "read the screen text");
         self.remember(read, |state| state.last_text = Some(last));
         Ok(text)
     }
@@ -535,6 +525,16 @@ impl LiveContext {
         let lines: Vec<_> = result.lines.iter().filter(|line| is_certain(line.confidence)).collect();
         let text = lines.into_iter().map(|line| line.text.as_str()).collect::<Vec<_>>().join("\n");
         Some(screened(&text, limit))
+    }
+}
+
+impl CaptureObserver for LiveContext {
+    fn did_capture(&self, screen: CapturedScreen) -> BoxFuture<'_, ()> {
+        self.keep(screen).boxed()
+    }
+
+    fn did_not_capture(&self) {
+        self.state().latest = None;
     }
 }
 

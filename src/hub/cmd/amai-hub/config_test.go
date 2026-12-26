@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Penrose0v0/Amai/src/hub/internal/localipc"
 )
 
 func env(values map[string]string) func(string) string {
@@ -40,7 +42,7 @@ func TestDefaults_TheDataDirectoryIsNotTheSwiftAppsDirectory(t *testing.T) {
 	if runtime.GOOS == "darwin" && cfg.dataDir != filepath.Join(home, "Library", "Application Support", "Amai-Host") {
 		t.Fatalf("default data directory on macOS: %q", cfg.dataDir)
 	}
-	if cfg.socket != filepath.Join(cfg.dataDir, "host.sock") || cfg.listen != "" || cfg.logLevel != slog.LevelInfo ||
+	if cfg.socket != localipc.Default(cfg.dataDir) || cfg.listen != "" || cfg.logLevel != slog.LevelInfo ||
 		cfg.shutdownTimeout != 20*time.Second || cfg.adoptSwift {
 		t.Fatalf("defaults %+v", cfg)
 	}
@@ -51,9 +53,11 @@ func TestPrecedence_FlagsOverrideEnvironmentOverridesFile(t *testing.T) {
 	isolate(t)
 	dir := t.TempDir()
 	file := filepath.Join(dir, "host.toml")
+	directory := func(name string) string { return filepath.Join(dir, "from", name) }
+	endpoint := localipc.Default(directory("socket"))
 	content := `# 启动配置
-data_dir = "/from/file"
-socket = "/from/file.sock"   # 行尾注释
+data_dir = '` + directory("file") + `'
+socket = '` + endpoint + `'   # 行尾注释
 listen = '127.0.0.1:1111'
 advertise = "a.example:1, b.example:2"
 log_level = "debug"
@@ -66,31 +70,42 @@ shutdown_timeout_seconds = 7
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fromFile.dataDir != "/from/file" || fromFile.socket != "/from/file.sock" || fromFile.listen != "127.0.0.1:1111" ||
+	if fromFile.dataDir != directory("file") || fromFile.socket != endpoint || fromFile.listen != "127.0.0.1:1111" ||
 		len(fromFile.advertise) != 2 || fromFile.advertise[1] != "b.example:2" || fromFile.logLevel != slog.LevelDebug ||
 		fromFile.shutdownTimeout != 7*time.Second || fromFile.configFile != file {
 		t.Fatalf("from file: %+v", fromFile)
 	}
 
 	environment := map[string]string{
-		envConfig: file, envDataDir: "/from/env", envListen: "127.0.0.1:2222", envLogLevel: "warn", envShutdownTimeout: "9",
+		envConfig: file, envDataDir: directory("env"), envListen: "127.0.0.1:2222", envLogLevel: "warn", envShutdownTimeout: "9",
 	}
 	fromEnv, err := resolveSettings(commonFlags{}, env(environment))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fromEnv.dataDir != "/from/env" || fromEnv.socket != "/from/file.sock" || fromEnv.listen != "127.0.0.1:2222" ||
+	if fromEnv.dataDir != directory("env") || fromEnv.socket != endpoint || fromEnv.listen != "127.0.0.1:2222" ||
 		fromEnv.logLevel != slog.LevelWarn || fromEnv.shutdownTimeout != 9*time.Second {
 		t.Fatalf("from env: %+v", fromEnv)
 	}
 
-	fromFlags, err := resolveSettings(commonFlags{dataDir: "/from/flag", socket: "off", listen: "off", logLevel: "error", shutdownTimeout: 3}, env(environment))
+	fromFlags, err := resolveSettings(commonFlags{dataDir: directory("flag"), socket: "off", listen: "off", logLevel: "error", shutdownTimeout: 3}, env(environment))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fromFlags.dataDir != "/from/flag" || fromFlags.socket != "" || fromFlags.listen != "" ||
+	if fromFlags.dataDir != directory("flag") || fromFlags.socket != "" || fromFlags.listen != "" ||
 		fromFlags.logLevel != slog.LevelError || fromFlags.shutdownTimeout != 3*time.Second {
 		t.Fatalf("from flags: %+v", fromFlags)
+	}
+}
+
+// Windows 的编辑器在开头加的字节序标记与行尾的回车不影响读取。
+func TestConfigFile_AcceptsAByteOrderMarkAndCRLF(t *testing.T) {
+	values, err := parseConfigFile("\ufeff# 启动配置\r\ndata_dir = 'D:\\new\\Amai'\r\nlog_level = \"warn\"\r\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if values["data_dir"] != `D:\new\Amai` || values["log_level"] != "warn" {
+		t.Fatalf("values = %q", values)
 	}
 }
 
@@ -151,6 +166,11 @@ func TestInvalidConfiguration_IsRefusedWithAReason(t *testing.T) {
 		"shutdown_timeout_seconds = 0\n":     "shutdown timeout",
 		"data_dir = \"a\" trailing\n":        "unexpected text",
 		"shutdown_timeout_seconds = 99999\n": "shutdown timeout",
+		// 双引号里的 Windows 路径：前两个是合法的转义，得到的却是换行与制表符。
+		`data_dir = "D:\new"`:   "single quotes",
+		`data_dir = "D:\tmp"`:   "single quotes",
+		`data_dir = "C:\Users"`: "single quotes",
+		"\xff\xfed\x00a\x00":    "UTF-16",
 	}
 	for content, want := range cases {
 		_, err := resolveSettings(commonFlags{config: write(content)}, env(nil))
@@ -219,7 +239,7 @@ func TestBackupDirectory_ExplicitMeansScheduledBackupsByDefault(t *testing.T) {
 	}
 	explicitDir := filepath.Join(t.TempDir(), "backups")
 	file := filepath.Join(t.TempDir(), "host.toml")
-	if err := os.WriteFile(file, []byte("backup_dir = \""+explicitDir+"\"\n"), 0o600); err != nil {
+	if err := os.WriteFile(file, []byte("backup_dir = '"+explicitDir+"'\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for name, flags := range map[string]commonFlags{

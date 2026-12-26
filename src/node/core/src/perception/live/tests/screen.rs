@@ -2,11 +2,12 @@
 
 use std::time::Duration;
 
-use super::super::LiveContextError;
 use super::super::ScreenScope::{Desktop, FocusedWindow};
 use super::super::fixtures::*;
+use super::super::{LiveContextError, TEXT_IMAGE_HEIGHT};
 use super::unavailable;
 use crate::image::PixelImage;
+use crate::perception::capturer::CaptureObserver;
 use crate::perception::windows::fixtures::{DESKTOP, GREEN, MAIN, RED, SECRET, SIDE};
 use crate::platform::{ScreenCaptureError, WindowListSnapshot};
 
@@ -31,7 +32,7 @@ async fn a_fresh_background_frame_is_reused_and_a_stale_one_is_not() {
         let requests = h.screen.display_requests.lock().unwrap();
         let excluded: Vec<_> = requests[0].excluded_app_ids.iter().map(String::as_str).collect();
         assert_eq!(excluded, ["com.example.amai", "com.example.passwords"]);
-        assert_eq!((requests[0].frontmost_pid, requests[0].target_height), (Some(FRONT_PID), 1080));
+        assert_eq!(requests[0].frontmost_pid, Some(FRONT_PID));
     }
 
     // 现截的那一张随后也可以用。
@@ -55,6 +56,18 @@ async fn a_frame_that_no_longer_shows_what_the_user_sees_is_not_reused() {
     h.background_capture(desktop(GREEN, DESKTOP), None).await;
     h.clock.set_now(h.now() - Duration::from_secs(60));
     assert!(!h.read_screen(Desktop).await.unwrap().reused_background_frame);
+}
+
+/// 要了一张很小的图之后，留下来的那一张仍然够用来识别文字。
+#[tokio::test(start_paused = true)]
+async fn a_small_picture_is_scaled_down_from_a_frame_that_can_still_be_read() {
+    let h = Harness::plain();
+    let small = decode(&h.live.screen(Desktop, MAX_AGE, 200).await.unwrap().jpeg);
+    assert_eq!((small.width(), small.height()), (250, 200));
+    assert_eq!(h.screen.display_requests.lock().unwrap()[0].target_height, TEXT_IMAGE_HEIGHT);
+    let full = h.read_screen(Desktop).await.unwrap();
+    assert!(full.reused_background_frame);
+    assert_eq!(decode(&full.jpeg).height(), 800);
 }
 
 #[tokio::test(start_paused = true)]
@@ -81,7 +94,8 @@ async fn the_front_window_is_captured_on_its_own_when_there_is_one() {
     assert_eq!(count_near(&image, RED), 300 * 400);
 
     // 截不到、截的时候关掉了、本来就没有窗口：给整屏。
-    let cases: [(&str, fn(&Harness)); 4] = [
+    type Change = fn(&Harness);
+    let cases: [(&str, Change); 4] = [
         ("not found", |h| *h.screen.window.lock().unwrap() = None),
         ("failed", |h| *h.screen.window_error.lock().unwrap() = Some(ScreenCaptureError::Failed("gone".into()))),
         ("closed", |h| {

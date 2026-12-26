@@ -49,7 +49,7 @@ export function PageBar({ className, children, ...props }: ComponentProps<'div'>
 /** 一组内容的标题：标题在左，可选的操作在右。 */
 export function GroupHeading({ title, detail, children, className }: { title: ReactNode; detail?: ReactNode; children?: ReactNode; className?: string }) {
   return (
-    <div className={cn('flex items-baseline gap-2 px-3', className)}>
+    <div className={cn('flex items-baseline gap-2 px-1', className)}>
       <h2 className="text-title3 font-semibold">{title}</h2>
       {detail ? <span className="text-callout text-muted-foreground">{detail}</span> : null}
       {children ? <div className="ml-auto flex items-center gap-2 pl-3">{children}</div> : null}
@@ -59,5 +59,5 @@ export function GroupHeading({ title, detail, children, className }: { title: Re
 
 /** 小一号的分组标题（小节名）。 */
 export function MinorHeading({ children, className }: { children: ReactNode; className?: string }) {
-  return <h3 className={cn('px-3 text-sub font-semibold text-muted-foreground', className)}>{children}</h3>
+  return <h3 className={cn('px-1 text-sub font-semibold text-muted-foreground', className)}>{children}</h3>
 }

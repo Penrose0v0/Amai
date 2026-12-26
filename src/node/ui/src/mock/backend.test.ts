@@ -122,6 +122,18 @@ describe('privacy levels', () => {
   })
 })
 
+test('frames of an activity come from its own windows while something else is going on', async () => {
+  const { activities } = await call(ActivityService.method.listDayActivities, { day: dayString(new Date()) })
+  const framesOf = async (title: string) => {
+    const { id, startTime, endTime } = activities.find((activity) => activity.title === title)!
+    const range = { ...(startTime ? { fromTime: startTime } : {}), ...(endTime ? { toTime: endTime } : {}) }
+    const [own, all] = await Promise.all([{ ...range, activityId: id }, range].map((request) => call(ObservationService.method.listFrames, request)))
+    return { own: own!.frames.map((frame) => frame.appName), all: all!.frames.map((frame) => frame.appName) }
+  }
+  expect(await framesOf('看本地优先软件的讲座录像')).toEqual({ own: ['Safari'], all: ['Safari', 'Terminal', 'Terminal'] })
+  expect((await framesOf('用第 3 批数据跑 Orbit 批量标注')).own).toEqual(['Code', 'Terminal', 'Terminal'])
+})
+
 describe('erasing a time range', () => {
   const moment = async (id: string) => (await call(ObservationService.method.getObservation, { id })).observation!.wallTime
 

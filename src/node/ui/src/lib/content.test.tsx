@@ -29,6 +29,8 @@ describe('privacy levels', () => {
     expect(privacyBasisName('user', L2)).toBe('用户设定')
     expect(privacyBasisName('inherited', UNSPECIFIED)).toBe('继承自来源')
     expect(privacyBasisName('rule:secret', L4)).toBe('预设规则')
+    expect(privacyBasisName('rule:migration', L1)).toBe('迁移时的初值')
+    expect(privacyBasisName('auto:l4-2', L4)).toBe('本地检测')
     expect(privacyBasisName('auto:llm:some-model', L1)).toBe('由模型分类')
     expect(privacyBasisName('auto:llm:some-model', UNSPECIFIED)).toBe('模型未能判断')
     expect(privacyBasisName('auto:rules-3', L3)).toBe('本地规则')

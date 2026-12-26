@@ -1,28 +1,29 @@
 //! 实时上下文测试用的假平台，以及合成的一屏：主屏 1000×800，左边是前台应用的窗口，右边是另一个应用的窗口。
 
 use std::collections::VecDeque;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
 use bytes::Bytes;
 use futures::FutureExt;
 use futures::future::{BoxFuture, ready};
 use jiff::Timestamp;
+use tokio::sync::oneshot;
 use zune_jpeg::JpegDecoder;
 use zune_jpeg::zune_core::bytestream::ZCursor;
 use zune_jpeg::zune_core::colorspace::ColorSpace;
 use zune_jpeg::zune_core::options::DecoderOptions;
 
-use super::{BackgroundFrame, LiveContext, LiveContextError, LiveSources, ScreenImage, ScreenScope, TargetApp};
-use crate::blocking::BlockingLane;
+use super::{LiveContext, LiveContextError, LiveSources, ScreenImage, ScreenScope, TargetApp};
 use crate::capture::{AxCapture, AxNode, AxSnapshot, AxUnavailable, OcrLine, OcrResult};
 use crate::clock::{Clock, ManualClock};
 use crate::geometry::Rect;
 use crate::image::PixelImage;
+use crate::perception::capturer::{CaptureObserver, CapturedScreen};
 use crate::perception::fingerprint::ScreenFingerprint;
 use crate::perception::privacy::{ExcludedApps, ExclusionRules};
 use crate::perception::windows::fixtures::{Color, MAIN, RED, SECRET, canvas, fill, window};
-use crate::perception::windows::{PixelRect, PixelView, PrivateWindows, WindowPrivacyRule};
+use crate::perception::windows::{PixelRect, PixelView, WindowPrivacyRule};
 use crate::platform::{
     AccessibilityReader, AxReadLimits, AxTarget, CapturedFrame, FocusReading, FrontmostApp, FrontmostAppSource,
     Permission, PermissionSource, PermissionStatus, RawWindow, RecognizeError, ScreenCapture, ScreenCaptureError,
@@ -172,6 +173,26 @@ impl Meanwhile {
     }
 }
 
+/// 让一个调用卡住，直到这个值被释放。
+pub(super) struct Hang {
+    /// 已经卡在里面了。
+    pub entered: oneshot::Receiver<()>,
+    _release: mpsc::Sender<()>,
+}
+
+impl Hang {
+    /// 第二项交给 [`Meanwhile::set`]。
+    pub fn new() -> (Self, impl FnOnce() + Send + 'static) {
+        let (enter, entered) = oneshot::channel();
+        let (release, released) = mpsc::channel::<()>();
+        let wait = move || {
+            let _ = enter.send(());
+            let _ = released.recv();
+        };
+        (Self { entered, _release: release }, wait)
+    }
+}
+
 #[derive(Default)]
 pub(super) struct FakeScreen {
     pub displays: Mutex<Vec<(u32, PixelImage)>>,
@@ -302,6 +323,8 @@ impl TextRecognizer for FakeRecognizer {
         async move {
             *self.calls.lock().unwrap() += 1;
             self.during_recognition.happens();
+            // 识别要一会儿：同时进行的别的读取在这期间继续。
+            tokio::task::yield_now().await;
             let scripted = self.script.lock().unwrap().pop_front();
             if let Some(result) = scripted {
                 return result.await;
@@ -315,6 +338,7 @@ impl TextRecognizer for FakeRecognizer {
     }
 }
 
+#[derive(Default)]
 pub(super) struct FakeSelection {
     pub title: Mutex<Option<String>>,
     /// 控件树读得到的选区。
@@ -367,10 +391,16 @@ impl AccessibilityReader for FakeAccessibility {
     }
 }
 
-/// 状态类的来源：测试直接改这里的值。
+/// 状态类的来源：测试直接改这里的值。缺省没有在输入密码，权限都有。
 pub(super) struct FakeStatus {
     pub secure_input: Mutex<SecureInput>,
     pub denied: Mutex<Vec<Permission>>,
+}
+
+impl Default for FakeStatus {
+    fn default() -> Self {
+        Self { secure_input: Mutex::new(SecureInput::Inactive), denied: Mutex::default() }
+    }
 }
 
 impl SecureInputDetector for FakeStatus {
@@ -442,10 +472,7 @@ impl Harness {
         let selection = Arc::new(FakeSelection {
             title: Mutex::new(title),
             selected: Mutex::new(Some("selected in the front window".into())),
-            copyable: Mutex::default(),
-            calls: Mutex::default(),
-            prepared: Mutex::default(),
-            during_read: Meanwhile::default(),
+            ..Default::default()
         });
         let accessibility = Arc::new(FakeAccessibility {
             tree: Mutex::new(Err(AxUnavailable::WindowNotFound)),
@@ -453,7 +480,7 @@ impl Harness {
             targets: Mutex::default(),
             during_read: Meanwhile::default(),
         });
-        let status = Arc::new(FakeStatus { secure_input: Mutex::new(SecureInput::Inactive), denied: Mutex::default() });
+        let status = Arc::new(FakeStatus::default());
         let clock = Arc::new(ManualClock::new("2026-12-26T08:00:00Z".parse().unwrap()));
         let sources = LiveSources {
             screen: screen.clone(),
@@ -466,9 +493,7 @@ impl Harness {
             clock: clock.clone(),
         };
         let target = Arc::new(TargetApp::follow(&*frontmost, OWN_PID));
-        let private_windows =
-            Arc::new(PrivateWindows::new(accessibility.clone(), Arc::new(BlockingLane::new("private windows"))));
-        let live = Arc::new(LiveContext::new(sources, target, private_windows, rules));
+        let live = Arc::new(LiveContext::new(sources, target, rules));
         live.set_background_active(true);
         Self { live, frontmost, screen, windows, recognizer, selection, accessibility, status, clock }
     }
@@ -499,13 +524,13 @@ impl Harness {
 
     /// 后台采集截到了一屏：`image` 是涂黑之后的。
     pub async fn background_capture(&self, image: PixelImage, window_title: Option<&str>) {
-        let frame = BackgroundFrame {
+        let screen = CapturedScreen {
             fingerprint: ScreenFingerprint::of(&PixelView::whole(image.clone())),
             image,
             app: self.frontmost.frontmost_app(),
             window_title: window_title.map(Into::into),
             captured_at: self.clock.now(),
         };
-        self.live.did_capture(frame).await;
+        self.live.did_capture(screen).await;
     }
 }

@@ -9,6 +9,7 @@ use std::cell::{Cell, OnceCell};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
+use block2::RcBlock;
 use dispatch2::{DispatchQueue, DispatchTime};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObjectProtocol, ProtocolObject, Sel};
@@ -19,7 +20,8 @@ use objc2_app_kit::{
     NSTableView, NSTableViewDataSource, NSTextField, NSTextView, NSView, NSWindow, NSWindowAnimationBehavior,
     NSWindowSharingType, NSWindowStyleMask,
 };
-use objc2_foundation::{NSInteger, NSObject, NSPoint, NSRange, NSRect, NSSize, NSString};
+use objc2_foundation::{NSError, NSInteger, NSObject, NSPoint, NSRange, NSRect, NSSize, NSString};
+use objc2_web_kit::{WKWebView, WKWebViewConfiguration, WKWebsiteDataStore};
 
 pub const TITLE: &str = "Amai synthetic controls";
 /// 位置与大小完全相同的两个窗口。
@@ -39,7 +41,15 @@ pub const SELECTED_IN_TEXT: &str = "line 3";
 /// 自绘的编辑器复制出来的文字。
 pub const COPIED: &str = "text copied by the synthetic editor";
 
-/// 窗口左半边放单个的控件，右半边放表格。
+/// `page` 命令打开的网页里的内容：元素的 id 与其中的文字。
+pub const WEB_TEXTS: [(&str, &str); 4] = [
+    ("paragraph", "web paragraph 网页里的文字"),
+    ("textarea", "web textarea text"),
+    ("editable", "web editable text"),
+    ("password", SECRET),
+];
+
+/// 窗口左半边放单个的控件，右半边放表格与网页。
 pub const SIZE: (f64, f64) = (640.0, 480.0);
 const TABLE_LEFT: f64 = 340.0;
 
@@ -150,6 +160,7 @@ struct Stage {
     secure: Retained<NSSecureTextField>,
     text: Retained<NSTextView>,
     editor: Retained<Editor>,
+    page: OnceCell<Retained<WKWebView>>,
     /// 表格不持有它的数据来源。
     _rows: Retained<Rows>,
 }
@@ -210,13 +221,19 @@ impl Stage {
         table.reloadData();
 
         window.orderFrontRegardless();
-        Self { window, twins, field, empty, secure, text, editor, _rows: rows }
+        Self { window, twins, field, empty, secure, text, editor, page: OnceCell::new(), _rows: rows }
     }
 
     fn perform(&self, command: &str) {
         let (name, argument) = command.split_once(' ').unwrap_or((command, ""));
         match name {
             "focus" => self.focus(argument),
+            "page" => {
+                let page = self.page.get_or_init(|| web_page(self.window.mtm()));
+                add(&self.window, page, rect(TABLE_LEFT, 20.0, 280.0, 110.0));
+            }
+            // 选好之后才回答。
+            "select" => return self.select_in_page(argument),
             "scroll" => {
                 let location = if argument == "end" { self.text.string().length() } else { 0 };
                 self.text.scrollRangeToVisible(NSRange::new(location, 0));
@@ -266,6 +283,25 @@ impl Stage {
         }
     }
 
+    /// 把键盘焦点交给网页里的一个元素，并选中其中的文字；回答是网页自己报告的选中的文字。
+    fn select_in_page(&self, id: &str) {
+        let page = self.page.get().expect("the page is open");
+        assert!(self.window.makeFirstResponder(Some(page)), "the page accepts the focus");
+        let script = format!(
+            "(element => {{ document.activeElement?.blur(); element.focus(); \
+             if (element.select) {{ element.select(); return element.value; }} \
+             getSelection().selectAllChildren(element); return getSelection().toString(); }})\
+             (document.getElementById('{id}'))"
+        );
+        let answer = RcBlock::new(|result: *mut AnyObject, _error: *mut NSError| {
+            // SAFETY: 结果为空，或在回调期间有效。
+            let text = unsafe { result.as_ref() }.and_then(|result| result.downcast_ref::<NSString>());
+            println!("{}", text.map_or("failed".into(), ToString::to_string));
+        });
+        // SAFETY: 回调的参数类型相符。
+        unsafe { page.evaluateJavaScript_completionHandler(&NSString::from_str(&script), Some(&answer)) };
+    }
+
     /// 变成看得见、点得到的普通应用。能不能直接来到前台由系统决定。
     fn show(&self) {
         let app = NSApplication::sharedApplication(self.window.mtm());
@@ -296,6 +332,24 @@ fn window(mtm: MainThreadMarker, title: &str, frame: NSRect) -> Retained<NSWindo
     window.setSharingType(NSWindowSharingType::None);
     window.setIgnoresMouseEvents(true);
     window
+}
+
+fn web_page(mtm: MainThreadMarker) -> Retained<WKWebView> {
+    let [paragraph, textarea, editable, password] = WEB_TEXTS.map(|(_, text)| text);
+    let page = format!(
+        "<!doctype html><meta charset=utf-8><title>synthetic page</title><style>* {{ margin: 0; font-size: 12px }}</style>\
+         <p id=paragraph>{paragraph}</p><textarea id=textarea rows=1>{textarea}</textarea>\
+         <div id=editable contenteditable>{editable}</div><input id=password type=password value='{password}'>"
+    );
+    // SAFETY: 在主线程上创建；不落盘的数据仓库，不在用户的资料库里留下文件。
+    unsafe {
+        let configuration = WKWebViewConfiguration::new(mtm);
+        configuration.setWebsiteDataStore(&WKWebsiteDataStore::nonPersistentDataStore(mtm));
+        let frame = rect(0.0, 0.0, 1.0, 1.0);
+        let web = WKWebView::initWithFrame_configuration(WKWebView::alloc(mtm), frame, &configuration);
+        web.loadHTMLString_baseURL(&NSString::from_str(&page), None);
+        web
+    }
 }
 
 fn add(window: &NSWindow, view: &NSView, frame: NSRect) {

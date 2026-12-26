@@ -95,6 +95,10 @@ fn installed_apps_have_a_name_and_an_icon_of_the_requested_size() {
     let small = catalog.info("com.apple.finder", 32).and_then(|app| app.icon).expect("an icon");
     assert_eq!(png_size(&small), (32, 32));
 
+    // 只要名字。
+    let name = catalog.info("com.apple.finder", 0).expect("the Finder is always installed");
+    assert!(!name.name.is_empty() && name.icon.is_none());
+
     assert_eq!(catalog.info("com.example.not-installed", 64), None);
     assert_eq!(catalog.info("", 64), None);
 }

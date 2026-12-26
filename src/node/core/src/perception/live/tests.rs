@@ -1,5 +1,6 @@
 //! 实时上下文的行为，按出口分开。
 
+mod background;
 mod focus;
 mod privacy;
 mod recent;

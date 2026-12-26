@@ -17,6 +17,14 @@ export function setPlatform(value: Platform = current): void {
   document.documentElement.dataset.platform = value
 }
 
+/**
+ * 这次按键归输入法：正在组字，或者正好结束了组字（回车确认、Esc 取消）。WebKit 先结束组字、再发这次按键，
+ * 那时 `isComposing` 已经是 false，只有 `keyCode` 229 认得出来。
+ */
+export function isComposing(event: Pick<KeyboardEvent, 'isComposing' | 'keyCode'>): boolean {
+  return event.isComposing || event.keyCode === 229
+}
+
 /** 菜单快捷键的主修饰键是否按下（⌘ 或 Ctrl）。 */
 export function hasCommandModifier(event: Pick<KeyboardEvent, 'metaKey' | 'ctrlKey' | 'altKey'>): boolean {
   if (event.altKey) return false

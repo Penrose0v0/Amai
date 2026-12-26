@@ -11,6 +11,7 @@ license-file.workspace = true
 amai-node-core.workspace = true
 bytes.workspace = true
 futures.workspace = true
+jiff.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
@@ -40,18 +41,20 @@ regex.workspace = true
 [target.'cfg(windows)'.dependencies]
 fast_image_resize.workspace = true
 jpeg-encoder.workspace = true
+zune-jpeg.workspace = true
 windows = { version = "0.101", features = [
   "Foundation", "Foundation_Collections", "Foundation_Metadata", "Globalization",
   "Graphics", "Graphics_Capture", "Graphics_DirectX", "Graphics_DirectX_Direct3D11", "Graphics_Imaging",
-  "Media_Ocr", "Networking_Connectivity", "Storage_Streams", "System_Power",
+  "Media_Ocr", "Networking_Connectivity", "Storage_Streams", "System_Power", "System_UserProfile",
   "Win32_Devices_Display",
-  "Win32_Foundation", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common",
+  "Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common",
   "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Media_MediaFoundation", "Win32_Security", "Win32_Security_Credentials",
   "Win32_Storage_FileSystem", "Win32_Storage_Packaging_Appx",
-  "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_LibraryLoader", "Win32_System_Ole", "Win32_System_Power",
-  "Win32_System_ProcessStatus", "Win32_System_RemoteDesktop", "Win32_System_StationsAndDesktops", "Win32_System_SystemInformation",
+  "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_DataExchange", "Win32_System_LibraryLoader",
+  "Win32_System_Memory", "Win32_System_Ole", "Win32_System_Power",
+  "Win32_System_ProcessStatus", "Win32_System_Registry", "Win32_System_RemoteDesktop", "Win32_System_StationsAndDesktops", "Win32_System_SystemInformation",
   "Win32_System_Threading", "Win32_System_Variant", "Win32_System_WinRT", "Win32_System_WinRT_Direct3D11", "Win32_System_WinRT_Graphics_Capture",
-  "Win32_UI_Accessibility", "Win32_UI_HiDpi", "Win32_UI_Input", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell",
+  "Win32_UI_Accessibility", "Win32_UI_Controls", "Win32_UI_HiDpi", "Win32_UI_Input", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell",
   "Win32_UI_Shell_PropertiesSystem", "Win32_UI_WindowsAndMessaging",
 ] }
 
@@ -60,3 +63,6 @@ serde_json.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 tracing-subscriber.workspace = true
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2-web-kit = "0.3"

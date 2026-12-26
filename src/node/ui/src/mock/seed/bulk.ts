@@ -1,10 +1,36 @@
-/** 检查内容很多时的排版：几百条记忆与几十份人物档案，都是编号的占位句子，没有任何含义。 */
+/** 检查内容很多时的排版：几百条记忆、几十份人物档案与一天几十条的活动，都是编号的占位句子，没有任何含义。 */
+import { saveActivity } from '../domain/activities'
 import { createMemory } from '../domain/memories'
 import { createPerson } from '../domain/people'
 import { inherited, type SeedContext } from '.'
 import type { Text, Tri } from './text'
 
 export function seedBulk({ store, clock, text, run }: SeedContext): void {
+  // 与更早几天里密集的屏幕记录（plan.ts）对应：每一刻钟一条。
+  for (let day = 6; day >= 4; day -= 1) {
+    for (let index = 0; index < 50; index += 1) {
+      const start = clock.at(-day, 8, 0) + index * 15 * 60_000
+      const number = (6 - day) * 50 + index + 1
+      const content = {
+        id: undefined,
+        day: clock.dayString(start),
+        start,
+        end: start + (index % 6 === 5 ? 20 : 15) * 60_000,
+        title: text([`占位的活动 ${number}`, `Sample activity ${number}`, `サンプルのアクティビティ ${number}`]),
+        summary: text([
+          `这是第 ${number} 条占位的摘要${index % 4 === 0 ? '，特意写得长一些：一天里有很多条活动时，长短不一的摘要排在一起应当仍然容易浏览' : ''}。`,
+          `Placeholder summary no. ${number}${index % 4 === 0 ? ', deliberately longer: summaries of different lengths should still be easy to scan on a busy day' : ''}.`,
+          `仮の要約 ${number}${index % 4 === 0 ? '。わざと長くしてある。アクティビティの多い日でも、長さの違う要約が並んで読みやすいこと' : ''}。`,
+        ]),
+        category: 'work',
+        apps: [['com.apple.dt.Xcode'], ['com.apple.Safari', 'com.tinyspeck.slackmacgap'], ['com.microsoft.VSCode']][index % 3]!,
+        confidence: 0.8,
+        privacy: inherited(1),
+      }
+      saveActivity(store, content, run(day), content.end)
+    }
+  }
+
   let serial = 0
   const add = (category: string, section: Text, wording: Tri, attributes: Record<string, string> = {}) => {
     serial += 1

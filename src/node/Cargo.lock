@@ -83,6 +83,7 @@ dependencies = [
  "tokio-stream",
  "tokio-util",
  "tracing",
+ "tracing-subscriber",
  "webview2-com",
  "windows 0.62.2",
 ]
@@ -117,6 +118,7 @@ dependencies = [
  "regex",
  "ring",
  "rusqlite",
+ "rustix",
  "rustls",
  "serde",
  "serde_json",
@@ -148,6 +150,7 @@ dependencies = [
  "dispatch2",
  "fast_image_resize",
  "futures",
+ "jiff",
  "jpeg-encoder",
  "libc",
  "objc2",
@@ -166,6 +169,7 @@ dependencies = [
  "objc2-service-management",
  "objc2-system-configuration",
  "objc2-vision",
+ "objc2-web-kit",
  "regex",
  "serde_json",
  "tempfile",
@@ -174,6 +178,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "windows 0.101.0",
+ "zune-jpeg",
 ]
 
 [[package]]

@@ -1,7 +1,7 @@
 //! 焦点：前台应用、窗口标题与选区，以及什么时候允许经"复制"读选区。
 
 use super::super::fixtures::*;
-use super::super::focus::FOCUS_LIMIT;
+use super::super::focus::{FOCUS_LIMIT, OPENING_LIMIT};
 use crate::perception::privacy::{ExcludedApps, ExclusionRules};
 use crate::platform::{Permission, SecureInput};
 
@@ -61,23 +61,35 @@ async fn a_selection_is_copied_only_when_opening_and_only_when_it_cannot_be_read
 #[tokio::test(start_paused = true)]
 async fn an_app_that_does_not_answer_leaves_only_its_name() {
     let h = Harness::plain();
-    let (release, hanging) = std::sync::mpsc::channel::<()>();
-    let (entered, reading) = tokio::sync::oneshot::channel();
-    h.selection.during_read.set(move || {
-        let _ = entered.send(());
-        let _ = hanging.recv();
-    });
+    let (hang, wait) = Hang::new();
+    h.selection.during_read.set(wait);
     let live = h.live.clone();
     let focus = tokio::spawn(async move { live.focus_for_opening().await });
-    reading.await.unwrap();
+    hang.entered.await.unwrap();
     tokio::time::advance(FOCUS_LIMIT).await;
     let focus = focus.await.unwrap();
     assert_eq!(focus.app_name.as_deref(), Some("Editor"));
     assert_eq!((focus.window_title, focus.selected_text), (None, None));
-    release.send(()).unwrap();
-    // 没有回应的应用也不去复制；它恢复之后照常。
-    assert_eq!(h.live.focus().await.window_title.as_deref(), Some("Draft.md"));
-    assert_eq!(*h.selection.calls.lock().unwrap(), [(FRONT_PID, false), (FRONT_PID, false)]);
+    // 没有回应的应用也不去复制。
+    assert_eq!(*h.selection.calls.lock().unwrap(), [(FRONT_PID, false)]);
+}
+
+/// 复制卡住时，面板不会一直等下去，已经读到的标题照常给出。
+#[tokio::test(start_paused = true)]
+async fn a_copy_that_hangs_only_costs_the_selection() {
+    let h = Harness::plain();
+    *h.selection.selected.lock().unwrap() = None;
+    *h.selection.copyable.lock().unwrap() = Some("copied".into());
+    let (hang, wait) = Hang::new();
+    let selection = h.selection.clone();
+    h.selection.during_read.set(move || selection.during_read.set(wait));
+    let live = h.live.clone();
+    let focus = tokio::spawn(async move { live.focus_for_opening().await });
+    hang.entered.await.unwrap();
+    tokio::time::advance(OPENING_LIMIT).await;
+    let focus = focus.await.unwrap();
+    assert_eq!((focus.window_title.as_deref(), focus.selected_text), (Some("Draft.md"), None));
+    assert_eq!(*h.selection.calls.lock().unwrap(), [(FRONT_PID, false), (FRONT_PID, true)]);
 }
 
 /// 准备会改变目标应用的状态：不允许读取的应用不碰。

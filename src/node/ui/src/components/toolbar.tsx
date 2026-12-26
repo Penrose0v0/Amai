@@ -2,15 +2,25 @@
 import { ChevronDown, Search, X, type LucideIcon } from 'lucide-react'
 import { useRef, type ComponentProps, type Ref } from 'react'
 import { t } from '@/lib/i18n'
+import { isComposing } from '@/lib/platform'
 import { cn } from '@/lib/utils'
 import { Tooltip } from './ui/feedback'
 
 const control = 'inline-flex h-(--toolbar-control) shrink-0 items-center justify-center border border-card-border bg-card rounded-toolbar'
 
-/** 顶栏上的图标按钮。`menu` 为真时带一个向下的箭头，作为 MenuTrigger 的内容使用。 */
-export function ToolbarButton({ icon: Icon, label, menu = false, className, ...props }: ComponentProps<'button'> & { icon: LucideIcon; label: string; menu?: boolean }) {
+interface ToolbarButtonProps extends ComponentProps<'button'> {
+  icon: LucideIcon
+  label: string
+  /** 悬停时更完整的说明；缺省与 `label` 相同。 */
+  hint?: string
+  /** 带一个向下的箭头，作为 MenuTrigger 的内容使用。 */
+  menu?: boolean
+}
+
+/** 顶栏上的图标按钮。 */
+export function ToolbarButton({ icon: Icon, label, hint, menu = false, className, ...props }: ToolbarButtonProps) {
   return (
-    <Tooltip content={label}>
+    <Tooltip content={hint ?? label}>
       <button
         type="button"
         aria-label={label}
@@ -59,11 +69,10 @@ export function SearchField({ value, onValueChange, onSubmit, label, className, 
         value={value}
         placeholder={label}
         aria-label={label}
-        className="min-w-0 flex-1 bg-transparent text-body focus-visible:outline-none"
+        className="min-w-0 flex-1 bg-transparent text-body text-ellipsis focus-visible:outline-none"
         onChange={(event) => onValueChange(event.target.value)}
         onKeyDown={(event) => {
-          // 输入法组字时的回车与 Esc 归输入法。
-          if (event.nativeEvent.isComposing) return
+          if (isComposing(event.nativeEvent)) return
           if (event.key === 'Enter') onSubmit(event.currentTarget.value)
           else if (event.key === 'Escape' && value !== '') {
             event.preventDefault()

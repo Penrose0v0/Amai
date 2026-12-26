@@ -23,3 +23,6 @@ func processAlive(pid int) bool {
 func detach(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 }
+
+// withoutWindow：只在 Windows 上有意义。
+func withoutWindow(*exec.Cmd) {}
