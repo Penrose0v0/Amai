@@ -2,7 +2,8 @@
  * 颜色、字号与尺寸。名称沿用 shadcn/ui 的约定（background、card、primary……），组件里只用这些名称，不写具体的色值，
  * 也不用 `dark:` 变体：深浅色由 light-dark() 在这里一处决定，跟随系统；`data-theme` 可以固定成一种（截图与检查用）。
  *
- * 取值对照 macOS 版的 MainWindowStyle.swift。正文与说明文字在各自的底色上都不低于 4.5:1。
+ * 取值对照 macOS 版的 MainWindowStyle.swift。文字在各自的底色上都不低于 4.5:1，选中的行与次要按钮上也一样
+ * （e2e/accessibility.spec.ts 检查，悬停时的样子不在内）。
  */
 :root {
   color-scheme: light dark;
@@ -17,14 +18,14 @@
   /* 文字：主要、次要、更次要（时刻、数量） */
   --foreground: light-dark(rgb(0 0 0 / 0.86), rgb(255 255 255 / 0.88));
   --muted-foreground: light-dark(rgb(0 0 0 / 0.62), rgb(255 255 255 / 0.64));
-  --faint-foreground: light-dark(rgb(0 0 0 / 0.56), rgb(255 255 255 / 0.52));
+  --faint-foreground: light-dark(rgb(0 0 0 / 0.56), rgb(255 255 255 / 0.56));
 
   /* 叠在底色上的填充：凹槽、次要按钮、悬停、选中 */
   --muted: light-dark(rgb(0 0 0 / 0.045), rgb(255 255 255 / 0.06));
   --secondary: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.1));
   --secondary-hover: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.15));
   --accent: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.07));
-  --selected: light-dark(rgb(0 113 227 / 0.13), rgb(10 132 255 / 0.26));
+  --selected: light-dark(rgb(0 113 227 / 0.13), rgb(10 132 255 / 0.2));
   --selected-border: light-dark(rgb(0 113 227 / 0.5), rgb(10 132 255 / 0.7));
 
   --border: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.12));
@@ -39,7 +40,7 @@
   --link: light-dark(#0b62d0, #5aa9ff);
   --success: light-dark(#1b7a33, #30db5b);
   --warning: light-dark(#b84300, #ffb340);
-  --destructive: light-dark(#d70015, #ff6961);
+  --destructive: light-dark(#b80011, #ff9a94);
   --destructive-solid: light-dark(#d70015, #d92c26);
   --info: light-dark(#0040dd, #6cb2ff);
   --protected: light-dark(#8944ab, #da8fff);

@@ -1,6 +1,6 @@
 /**
- * 每个窗口、每一页与主要的对话框都用 axe 查一遍：控件有名称，角色与状态合乎规定，要滚动的地方键盘到得了。
- * 它查不出名称好不好懂、读出来的顺序对不对，这些要用 VoiceOver 与讲述人听。
+ * 每个窗口、每一页与主要的对话框都用 axe 查一遍：控件有名称，角色与状态合乎规定，要滚动的地方键盘到得了，浅色与深色里文字都
+ * 看得清。它查不出名称好不好懂、读出来的顺序对不对，这些要用 VoiceOver 与讲述人听。
  */
 import type { Locator, Page } from '@playwright/test'
 import axe from 'axe-core'
@@ -14,24 +14,37 @@ const LEVELS = '查看: 等级说明'
 
 const OPTIONS: axe.RunOptions = {
   runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
-  rules: {
-    // 随底色、深浅色与系统的强调色变，看图判断。
-    'color-contrast': { enabled: false },
-    // 列表里的一行以标题为名，其余的文字是它的描述，两样都会读出来。
-    'label-content-name-mismatch': { enabled: false },
-  },
+  // 列表里的一行以标题为名，其余的文字是它的描述，两样都会读出来。
+  rules: { 'label-content-name-mismatch': { enabled: false } },
 }
+/** 深色里不同的只有颜色。 */
+const DARK: axe.RunOptions = { runOnly: ['color-contrast'] }
 
 /** `within`：打开的菜单只查它自己。那时焦点只在菜单里移动，盖住的内容不读出、但仍然是控件。 */
 async function expectAccessible(page: Page, within = 'html') {
   await expect(page.locator('.animate-spin')).toHaveCount(0)
   await page.evaluate(axe.source)
   const problems = await page.evaluate(
-    async ([selector, options]) => {
-      const { violations } = await (window as unknown as { axe: typeof axe }).axe.run(selector, options)
-      return violations.flatMap(({ id, nodes }) => nodes.map(({ html, failureSummary }) => `${id}: ${html.slice(0, 200)}\n${failureSummary ?? ''}`))
+    async ([selector, options, dark]) => {
+      const { axe: checker } = window as unknown as { axe: typeof axe }
+      const { dataset } = document.documentElement
+      const check = async (options: axe.RunOptions) => {
+        // 减弱动态效果时每个元素仍有一段极短的过渡，换了深浅色之后颜色一层一层传下去：等它们都停下来。
+        do await new Promise(requestAnimationFrame)
+        while (document.getAnimations().length > 0)
+        const { violations } = await checker.run(selector, options)
+        return violations.flatMap(({ id, nodes }) => nodes.map(({ html, failureSummary }) => `${dataset.theme}, ${id}: ${html.slice(0, 200)}\n${failureSummary ?? ''}`))
+      }
+      const problems = await check(options)
+      // 助手面板只有深色。
+      if (dataset.theme === 'light') {
+        dataset.theme = 'dark'
+        problems.push(...(await check(dark)))
+        dataset.theme = 'light'
+      }
+      return problems
     },
-    [within, OPTIONS] as const,
+    [within, OPTIONS, DARK] as const,
   )
   expect(problems).toEqual([])
 }
@@ -111,7 +124,9 @@ test.describe('controls have names, roles and states', () => {
   })
 
   test('assistant', async ({ open }) => {
-    const page = await open('assistant.html')
+    const page = await open('assistant.html', { theme: 'dark' })
+    // 窗口后面的材质由外壳放，网页里没有：用一种比深色的亚克力更亮的灰代替。macOS 的底是渐变，axe 算不出来，看图判断。
+    await page.addStyleTag({ content: 'html { background: #505050 }' })
     await expect(page.getByRole('textbox')).toBeVisible()
     await expectAccessible(page)
     await page.getByRole('banner').getByRole('button').first().click()
