@@ -9,6 +9,7 @@ use std::convert::Infallible;
 use std::sync::Arc;
 use std::task::{Context, Poll};
 
+use amai_contract::node::{AssistantServiceExt, DeviceServiceExt, ExportServiceExt, NodeServiceExt};
 use bytes::Bytes;
 use connectrpc::{ConnectError, ConnectRpcService, Router};
 use futures::future::BoxFuture;
@@ -44,6 +45,26 @@ pub trait HubForward: Send + Sync + 'static {
     ) -> BoxFuture<'static, Result<Response<Body>, ConnectError>>;
 }
 
+/// 本机实现的全部服务。
+pub struct Services {
+    pub node: node::NodeApi,
+    pub assistant: assistant::AssistantApi,
+    pub devices: devices::DevicesApi,
+    pub export: export::ExportApi,
+    /// 属于 Hub、由本机先做一部分的方法。
+    pub intercepted: intercept::Intercepted,
+}
+
+impl Services {
+    pub fn router(self) -> Router {
+        let router = NodeServiceExt::register(Arc::new(self.node), Router::new());
+        let router = AssistantServiceExt::register(Arc::new(self.assistant), router);
+        let router = DeviceServiceExt::register(Arc::new(self.devices), router);
+        let router = ExportServiceExt::register(Arc::new(self.export), router);
+        Arc::new(self.intercepted).register(router)
+    }
+}
+
 /// 界面调用的入口。复制它只是多一个引用。
 #[derive(Clone)]
 pub struct Api {
@@ -68,7 +89,7 @@ fn is_forwarded_response_header(name: &HeaderName) -> bool {
 }
 
 impl Api {
-    /// `router` 里登记本机实现的服务，以及归类为 [`Route::Intercept`] 的方法。
+    /// `router` 里登记本机实现的服务，以及归类为 [`Route::Intercept`] 的方法（[`Services::router`]）。
     pub fn new(router: Router, hub: Arc<dyn HubForward>) -> Self {
         Self { local: ConnectRpcService::new(router), hub }
     }

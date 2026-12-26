@@ -20,8 +20,10 @@ use super::time::Time;
 
 /// 正在跑一个场景的 Node。
 pub trait Node {
-    /// 时钟与系统都已经到了这一刻，触发循环还没有运行。
-    fn notify(&mut self, notice: Notice);
+    /// 时钟与系统都已经到了这一刻，触发循环还没有运行。没有通知时也会调用。
+    ///
+    /// 要在第一次让出之前就把通知交给触发循环：它醒来时，切换与到期的计时已经在同一个时刻，该合并的合并。
+    fn notify(&mut self, notices: Vec<Notice>) -> BoxFuture<'_, ()>;
 
     /// 用户暂停期间的一次定时采集：应当只得到"已暂停"的占位。
     fn capture_while_paused(&mut self) -> BoxFuture<'_, ()>;
@@ -148,10 +150,7 @@ impl Session {
     async fn beat(&mut self, mut beat: Beat) -> Vec<Tick> {
         self.system.update(&mut beat);
         self.time.advance_to(beat.ms);
-        // 趁触发循环还没有运行把通知交给它：它醒来时，切换与到期的计时已经在同一个时刻，该合并的合并。
-        for notice in beat.notices {
-            self.node.notify(notice);
-        }
+        self.node.notify(beat.notices).await;
         if beat.is_placeholder_due {
             self.node.capture_while_paused().await;
         }

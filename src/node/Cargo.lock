@@ -167,6 +167,7 @@ dependencies = [
  "objc2-service-management",
  "objc2-system-configuration",
  "objc2-vision",
+ "objc2-web-kit",
  "regex",
  "serde_json",
  "tempfile",
@@ -175,6 +176,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "windows 0.101.0",
+ "zune-jpeg",
 ]
 
 [[package]]

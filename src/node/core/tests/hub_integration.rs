@@ -1,5 +1,4 @@
-//! 与真实 Hub 的往返：隔离启动 `AMAI_HUB_BIN` 指向的程序，经 Unix socket 与 TLS 连接。没有设置时跳过。
-#![cfg(unix)]
+//! 与真实 Hub 的往返：隔离启动 `AMAI_HUB_BIN` 指向的程序，经同机的端点与 TLS 连接。没有设置时跳过。
 
 mod hub_support;
 
@@ -26,7 +25,7 @@ use amai_node_core::hub::keys::{DeviceIdentity, DeviceKeyStore};
 use amai_node_core::hub::monitor::{ConnectionMonitor, HubConnectionPhase};
 use amai_node_core::hub::pairing::{HubJoin, JoinContext, PairingAttempt, PairingError, PairingRequestWatcher};
 use amai_node_core::hub::remote::RemoteHubSettings;
-use amai_node_core::hub::testing::{HUB_BINARY, IsolatedHub, MemorySecrets, synthetic_batch};
+use amai_node_core::hub::testing::{HUB_BINARY, IsolatedHub, MemorySecrets, local_endpoint, synthetic_batch};
 use amai_node_core::hub::{HubBody, HubClient, HubEndpoint, HubError};
 use amai_node_core::platform::SystemEvent;
 use amai_node_core::preferences::MemoryPreferences;
@@ -426,7 +425,7 @@ async fn a_sensor_cannot_use_what_belongs_to_the_owner() {
 async fn the_local_device_registers_itself_and_gets_a_missing_role_without_a_new_identity() {
     let Some(mut hub) = launch().await else { return };
     let local = |hub: &IsolatedHub| Enrollment::Local(LocalTokenAuthenticator::new(&hub.data_directory()));
-    let endpoint = HubEndpoint::UnixSocket(hub.socket());
+    let endpoint = local_endpoint(&hub.endpoint());
     let node = Node::new(endpoint.clone(), local(&hub), "This Mac");
     assert_eq!(submit(&node, 1..=1).await.unwrap().1, 1);
     let roles = |device: &Device| {

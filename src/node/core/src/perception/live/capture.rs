@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 
-use super::{LiveContext, LiveContextError, ScreenScope, State, compute};
+use super::{LiveContext, LiveContextError, ScreenScope, State, TEXT_IMAGE_HEIGHT, compute};
 use crate::image::PixelImage;
 use crate::perception::privacy::{ExclusionRules, SkipReason};
 use crate::perception::recent::is_within;
@@ -147,6 +147,8 @@ impl LiveContext {
     }
 
     /// 用户正在操作的那块显示器，被排除的窗口已经涂黑。
+    ///
+    /// 现截的不会比识别文字需要的更小，调用方再缩到 `max_height`：它会留下来，接着可能就用来识别。
     pub(super) async fn capture_display(
         &self,
         read: &ReadContext,
@@ -169,12 +171,12 @@ impl LiveContext {
         let removed_by_system = screen.removes_excluded_apps();
         let pass =
             WindowExclusionPass::begin(&before, pid, WindowFilter::default(), rules.windows.clone(), removed_by_system);
-        let captured =
-            screen.capture_displays(pass.capture_request(max_height)).await.map_err(|error| match error {
-                ScreenCaptureError::PermissionDenied => LiveContextError::ScreenRecordingDenied,
-                ScreenCaptureError::NoDisplay => LiveContextError::unavailable("no display"),
-                ScreenCaptureError::Failed(_) => LiveContextError::unavailable("capture failed"),
-            })?;
+        let request = pass.capture_request(max_height.max(TEXT_IMAGE_HEIGHT));
+        let captured = screen.capture_displays(request).await.map_err(|error| match error {
+            ScreenCaptureError::PermissionDenied => LiveContextError::ScreenRecordingDenied,
+            ScreenCaptureError::NoDisplay => LiveContextError::unavailable("no display"),
+            ScreenCaptureError::Failed(_) => LiveContextError::unavailable("capture failed"),
+        })?;
         let after = self.window_list(rules).await?;
         let focus = captured.focus_display_id;
         let mut redacted = compute(move || pass.redact(captured, &after)).await?;

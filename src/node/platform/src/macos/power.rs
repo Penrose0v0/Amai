@@ -3,6 +3,7 @@
 use std::ffi::CStr;
 
 use amai_node_core::platform::{PowerSnapshot, PowerSource, ThermalLevel};
+use objc2::rc::autoreleasepool;
 use objc2_core_foundation::{CFArray, CFDictionary, CFRetained, CFString, CFType};
 use objc2_foundation::{NSProcessInfo, NSProcessInfoThermalState};
 use objc2_io_kit::{
@@ -19,13 +20,15 @@ impl PowerSource for SystemPowerSource {
     fn snapshot(&self) -> PowerSnapshot {
         // 读不到电源信息时按接着电源算：没有电池的机器就是这样，而且不会因此把采集降到最低。
         let (is_on_ac, batteries) = read_sources().unwrap_or((true, Vec::new()));
-        let process = NSProcessInfo::processInfo();
-        PowerSnapshot {
-            on_ac_power: is_on_ac,
-            battery_percent: main_battery(&batteries),
-            low_power_mode: process.isLowPowerModeEnabled(),
-            thermal: thermal_level(process.thermalState()),
-        }
+        autoreleasepool(|_| {
+            let process = NSProcessInfo::processInfo();
+            PowerSnapshot {
+                on_ac_power: is_on_ac,
+                battery_percent: main_battery(&batteries),
+                low_power_mode: process.isLowPowerModeEnabled(),
+                thermal: thermal_level(process.thermalState()),
+            }
+        })
     }
 }
 

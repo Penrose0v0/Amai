@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use super::windows::{WindowPrivacyPolicy, WindowPrivacyRule};
+use crate::config::ExclusionConfiguration;
 use crate::platform::{FrontmostApp, SecureInput};
 
 /// 整次采集被跳过的原因。写进占位记录与批次，取值是持久化的。
@@ -71,32 +72,6 @@ impl<S: AsRef<str>> FromIterator<S> for AppIds {
     }
 }
 
-/// 缺省排除的应用：密码管理器。密码框由安全输入保护，但在这些应用里**查看**的密码是普通文字。
-pub const DEFAULT_EXCLUDED_MACOS: &[&str] = &[
-    "com.1password.1password",
-    "com.agilebits.onepassword7",
-    "com.apple.keychainaccess",
-    // macOS 15 起系统自带的"密码"。
-    "com.apple.Passwords",
-    "com.bitwarden.desktop",
-    "org.keepassxc.keepassxc",
-];
-
-/// 见 [`DEFAULT_EXCLUDED_MACOS`]。
-pub const DEFAULT_EXCLUDED_WINDOWS: &[&str] = &[
-    // MSI 与旧的安装包。
-    "1Password.exe",
-    // MSIX 安装包的包名（winget 清单 AgileBits.1Password：包系列名 `Agilebits.1Password_amwd9z03whsfe`）。
-    "Agilebits.1Password",
-    // 安装包与便携版（electron-builder.json 的 productName）。
-    "Bitwarden.exe",
-    // 商店版的包名（同一文件的 appx.identityName）。
-    "8bitSolutionsLLC.bitwardendesktop",
-    // KeePass 2 与 KeePassXC 都没有打包应用。
-    "KeePass.exe",
-    "KeePassXC.exe",
-];
-
 /// 被排除的应用。前台是其中之一时整次不采集；它们的窗口在别的应用在前台时逐个抹掉。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ExcludedApps {
@@ -145,6 +120,15 @@ pub struct ExclusionRules {
 }
 
 impl ExclusionRules {
+    /// 按用户的配置。`own_app_ids` 是 Amai 自己。
+    pub fn configured<S: AsRef<str>>(
+        configuration: &ExclusionConfiguration,
+        own_app_ids: impl IntoIterator<Item = S>,
+    ) -> Self {
+        let ExclusionConfiguration { app_ids, app_names, window_rules, exclude_private_browsing, .. } = configuration;
+        Self::new(ExcludedApps::new(app_ids, app_names), window_rules.clone(), *exclude_private_browsing, own_app_ids)
+    }
+
     pub fn new<S: AsRef<str>>(
         apps: ExcludedApps,
         window_rules: Vec<WindowPrivacyRule>,
@@ -167,6 +151,7 @@ impl ExclusionRules {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::instance::Os;
 
     fn front(name: Option<&str>, app_id: Option<&str>) -> FrontmostApp {
         FrontmostApp { name: name.map(Into::into), app_id: app_id.map(Into::into), pid: 7 }
@@ -211,11 +196,12 @@ mod tests {
 
     #[test]
     fn default_lists_cover_password_managers_on_both_platforms() {
-        let macos = ExcludedApps::new(DEFAULT_EXCLUDED_MACOS, &[]);
+        let defaults = |os| ExclusionRules::configured(&ExclusionConfiguration::default_for(os), [""; 0]).apps;
+        let macos = defaults(Os::MacOs);
         for id in ["com.apple.Passwords", "com.1password.1password", "org.keepassxc.keepassxc"] {
             assert_eq!(skip(&macos, &front(None, Some(id))), Some(SkipReason::ExcludedApp), "{id}");
         }
-        let windows = ExcludedApps::new(DEFAULT_EXCLUDED_WINDOWS, &[]);
+        let windows = defaults(Os::Windows);
         for id in [
             "1password.exe",
             "Bitwarden.exe",
@@ -230,9 +216,21 @@ mod tests {
     }
 
     #[test]
-    fn amai_itself_is_excluded_from_windows_but_does_not_stop_capture() {
-        let rules = ExclusionRules::new(ExcludedApps::default(), Vec::new(), true, ["com.example.self"]);
+    fn everything_the_user_configured_applies_and_amai_itself_does_not_stop_capture() {
+        let rule = WindowPrivacyRule { app_id: None, title_contains: "bank".into() };
+        let configuration = ExclusionConfiguration {
+            app_ids: vec!["com.example.vault".into()],
+            app_names: vec!["Secret Notes".into()],
+            window_rules: vec![rule.clone()],
+            exclude_private_browsing: false,
+            ..ExclusionConfiguration::default_for(Os::MacOs)
+        };
+        let rules = ExclusionRules::configured(&configuration, ["com.example.self"]);
+        assert_eq!(rules.apps, ExcludedApps::new(["com.example.vault"], ["Secret Notes"]));
+        assert_eq!((&rules.windows.rules, rules.windows.excludes_private_browsing), (&vec![rule], false));
+        // 自己的窗口要排除，自己在前台时照常采集别的窗口。
         assert!(rules.windows.excluded_apps.contains(Some("com.Example.Self"), None));
+        assert!(rules.windows.excluded_apps.contains(Some("com.example.vault"), None));
         assert_eq!(skip(&rules.apps, &front(None, Some("com.example.self"))), None);
     }
 }

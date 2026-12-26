@@ -250,8 +250,8 @@ pub(super) enum Reason {
     Failure,
     /// 用户删除了这段时间。
     Erased,
-    /// 换了一个新的流，这些序号属于原来的流。没有丢东西。
-    Restarted,
+    /// 没有丢东西：换新的流之前已经送到的，或并进了另一个发件箱的。
+    Moved,
 }
 
 impl Reason {
@@ -261,7 +261,7 @@ impl Reason {
             Self::Retention => "retention",
             Self::Failure => "failure",
             Self::Erased => "erased",
-            Self::Restarted => "reinstall",
+            Self::Moved => "reinstall",
         }
     }
 }
@@ -338,7 +338,7 @@ pub(super) fn fill_holes(tx: &Transaction<'_>) -> Result<()> {
         }
         next = last + 1;
     }
-    holes.into_iter().try_for_each(|hole| Loss::default().declare(tx, Reason::Restarted, Some(hole)))
+    holes.into_iter().try_for_each(|hole| Loss::default().declare(tx, Reason::Moved, Some(hole)))
 }
 
 /// 要放弃的一条记录。
@@ -399,9 +399,11 @@ fn replace_with_gaps(tx: &Transaction<'_>, victims: &[Victim], reason: Reason, r
         let to = run.last().map_or(first.last_seq, |victim| victim.last_seq);
         let mut loss = Loss::default();
         for victim in run {
-            loss.batches += i64::from(victim.kind == RecordKind::Batch);
-            loss.images += victim.images;
-            loss.cover(victim.wall_time);
+            if reason != Reason::Moved {
+                loss.batches += i64::from(victim.kind == RecordKind::Batch);
+                loss.images += victim.images;
+                loss.cover(victim.wall_time);
+            }
             delete(tx, victim.seq, released)?;
             if let (RecordKind::Batch, Some(batch_id)) = (victim.kind, &victim.item_id) {
                 // 批次不会到 Hub 了，它的面不再等事后识别。
