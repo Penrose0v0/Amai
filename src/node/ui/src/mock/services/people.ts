@@ -1,8 +1,6 @@
 import { Code, ConnectError, type ServiceImpl } from '@connectrpc/connect'
-import type { PeopleService } from '@/gen/amai/v1/people_pb';
-import { IdentifyPeopleResult } from '@/gen/amai/v1/people_pb'
+import { IdentifyPeopleResult, type PeopleService, PersonMergeStatus } from '@/gen/amai/v1/people_pb'
 import { PrivacyLevel } from '@/gen/amai/v1/common_pb'
-import { PersonMergeStatus } from '@/gen/amai/v1/people_pb'
 import { MemoryStatus, PersonStatus } from '@/gen/amai/v1/records_pb'
 import { ChangeKind } from '@/gen/amai/v1/status_pb'
 import { createPerson, deletePersonRows, familyOf, linkedMemories, linkMemory, mergedView, mergePeople, ownersOf, resolvePerson, undoMerge, unlinkMemory, updatePerson, writablePerson } from '../domain/people'

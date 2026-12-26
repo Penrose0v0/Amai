@@ -195,3 +195,20 @@ function fit(text: string, size: number, width: number, mono: boolean): string {
 function escape(text: string): string {
   return text.replace(/[&<>"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[character]!)
 }
+
+/** 应用图标：真的 Node 给出系统里的那个，这里用主色加首字母代替。没有画布的环境（单元测试）里没有图标。 */
+export async function renderIcon(app: SeedApp): Promise<Uint8Array> {
+  if (typeof OffscreenCanvas === 'undefined') return new Uint8Array()
+  const canvas = new OffscreenCanvas(64, 64)
+  const context = canvas.getContext('2d')!
+  context.fillStyle = app.accent
+  context.beginPath()
+  context.roundRect(5, 5, 54, 54, 13)
+  context.fill()
+  context.fillStyle = '#FFFFFF'
+  context.font = `600 32px ${SANS}`
+  context.textAlign = 'center'
+  context.textBaseline = 'middle'
+  context.fillText(app.name.charAt(0), 32, 34)
+  return new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer())
+}
