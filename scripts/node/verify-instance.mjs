@@ -24,7 +24,8 @@ import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 
 import { Installation } from './installation.mjs'
-import { InstanceClient, contract, sleep } from './instance-client.mjs'
+import { InstanceClient, contract } from './instance-client.mjs'
+import { check, fail, finish, ok, sleep, step, until } from './report.mjs'
 
 const { positionals, values: options } = parseArgs({
   allowPositionals: true,
@@ -37,7 +38,7 @@ if (positionals.length !== 1) {
   process.exit(2)
 }
 
-const { HubPhase, InterfaceLanguage, IssueKind, NodeService, PermissionKind, PermissionState, RecordingState } = await contract('amai/node/v1/node_pb')
+const { InterfaceLanguage, IssueKind, NodeService, PermissionKind, PermissionState, RecordingState } = await contract('amai/node/v1/node_pb')
 const { AssistantService } = await contract('amai/node/v1/assistant_pb')
 const { NoteService } = await contract('amai/v1/note_pb')
 const { PrivacyService } = await contract('amai/v1/privacy_pb')
@@ -53,15 +54,6 @@ if (existsSync(installed.data)) {
   process.exit(2)
 }
 
-let failures = 0
-const step = (text) => console.log(`→ ${text}`)
-const ok = (text) => console.log(`  ✓ ${text}`)
-const fail = (text) => {
-  failures += 1
-  console.log(`  ✗ ${text}`)
-}
-const check = (holds, text, found = '') => (holds ? ok(text) : fail(`${text}${found === '' ? '' : `: ${found}`}`))
-
 let app
 try {
   await verify()
@@ -69,12 +61,11 @@ try {
   fail(error.message)
   await app?.quit().catch(() => {})
 } finally {
-  for (let waited = 0; installed.running().length > 0 && waited < 200; waited += 1) await sleep(100)
+  await until(() => installed.running().length === 0)
   if (options.keep) console.log(`  the data was kept: ${installed.data}`)
   else installed.erase()
 }
-console.log(failures === 0 ? `✓ ${installed.name} ${installed.version} works` : `✗ ${failures} check(s) failed`)
-process.exit(failures > 0 ? 1 : 0)
+finish(`${installed.name} ${installed.version} works`)
 
 async function verify() {
   step(`first start of ${installed.name} ${installed.version}`)
@@ -87,7 +78,7 @@ async function verify() {
   app = new InstanceClient(installed.data)
   let node = app.client(NodeService)
   const { pid } = await start()
-  let status = await connected(node)
+  let status = await connected()
   const versions = [status.appVersion, status.hub.hubVersion]
   check(versions.every((version) => version === installed.version), `the app and the Hub are version ${installed.version}`, versions.join(', '))
   const issues = status.issues.map(({ kind }) => IssueKind[kind]).join(', ')
@@ -142,7 +133,7 @@ async function verify() {
   for (const again of ['reopen', 'launch']) {
     installed[again]()
     const seen = await shown('main')
-    await until(() => installed.running('Amai').length === 1, 'only one copy is running')
+    await settles(() => installed.running('Amai').length === 1, 'only one copy is running')
     check(seen.pid === pid, 'it is the first one')
     await closed('main')
   }
@@ -154,7 +145,7 @@ async function verify() {
   app = new InstanceClient(installed.data)
   node = app.client(NodeService)
   await start('--background')
-  status = await connected(node)
+  status = await connected()
   const visible = (await app.look()).windows.filter((window) => window.visible)
   check(visible.length === 0, 'no window opens', visible.map(({ page }) => page).join(', '))
   check(!status.onboardingRequired && status.recording.state === RecordingState.PAUSED, 'it is still set up and paused', RecordingState[status.recording.state])
@@ -188,7 +179,7 @@ async function start(...args) {
 async function quit() {
   const asked = Date.now()
   await app.quit()
-  await until(() => installed.running().length === 0, 'the app and its Hub are gone')
+  await settles(() => installed.running().length === 0, 'the app and its Hub are gone')
   console.log(`    after ${((Date.now() - asked) / 1000).toFixed(1)} s`)
 }
 
@@ -200,12 +191,9 @@ async function closed(page) {
   }
 }
 
-async function connected(node) {
-  let status
-  await until(async () => {
-    status = (await node.getStatus({})).status
-    return status.hub?.phase === HubPhase.CONNECTED
-  }, 'the Hub is connected', 120_000, () => HubPhase[status?.hub?.phase])
+async function connected() {
+  const status = await app.connected()
+  ok('the Hub is connected')
   return status
 }
 
@@ -213,11 +201,11 @@ async function connected(node) {
 async function shown(page, locale) {
   let seen
   const content = () => seen?.windows.find((window) => window.page === page)?.content
-  await until(async () => {
+  await settles(async () => {
     seen = await app.look()
     const window = seen.windows.find((window) => window.page === page)
     return window?.visible && window.content?.text > 0 && (!locale || window.content.language === locale)
-  }, `the ${page} window shows its content${locale ? ` in ${locale}` : ''}`, 20_000, () => JSON.stringify(content()))
+  }, `the ${page} window shows its content${locale ? ` in ${locale}` : ''}`, () => JSON.stringify(content()))
   if (content()?.alerts > 0) fail(`the ${page} window reports ${content().alerts} problem(s)`)
   return seen
 }
@@ -237,8 +225,8 @@ function statistics() {
   return app.client(PrivacyService).getStatistics({})
 }
 
-async function until(holds, what, limit = 20_000, found = () => '') {
-  for (const deadline = Date.now() + limit; Date.now() < deadline; await sleep(200)) if (await holds()) return ok(what)
-  const last = found()
-  fail(`${what}: not within ${limit / 1000} s${last ? ` (${last})` : ''}`)
+/** 等到成立，记一项。没有等到时，`found` 说现在是什么样子。 */
+async function settles(holds, what, found = () => '') {
+  const isSettled = await until(holds)
+  check(isSettled, what, found() ? `not in time (${found()})` : 'not in time')
 }
