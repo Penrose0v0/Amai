@@ -1,15 +1,11 @@
 /** 感知数据、来源、活动、记忆与笔记。 */
 import { Code, ConnectError, type ServiceImpl } from '@connectrpc/connect'
-import type { ActivityService} from '@/gen/amai/v1/activity_pb';
-import { ActivityWriteResult } from '@/gen/amai/v1/activity_pb'
+import { type ActivityService, ActivityWriteResult } from '@/gen/amai/v1/activity_pb'
 import { PrivacyLevel } from '@/gen/amai/v1/common_pb'
 import type { EvidenceService } from '@/gen/amai/v1/evidence_pb'
-import type { MemoryService } from '@/gen/amai/v1/memory_pb';
-import { MemoryOrder } from '@/gen/amai/v1/memory_pb'
-import type { NoteService} from '@/gen/amai/v1/note_pb';
-import { type NoteScope } from '@/gen/amai/v1/note_pb'
-import type { ObservationService } from '@/gen/amai/v1/observation_pb';
-import { ContextField } from '@/gen/amai/v1/observation_pb'
+import { MemoryOrder, type MemoryService } from '@/gen/amai/v1/memory_pb'
+import { type NoteScope, type NoteService } from '@/gen/amai/v1/note_pb'
+import { ContextField, type ObservationService } from '@/gen/amai/v1/observation_pb'
 import { MemoryStatus } from '@/gen/amai/v1/records_pb'
 import { ChangeKind } from '@/gen/amai/v1/status_pb'
 import { saveActivity } from '../domain/activities'
