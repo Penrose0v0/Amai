@@ -354,6 +354,11 @@ impl ScreenCapturer {
         }
     }
 
+    /// 在后台让系统加载识别文字的模型（macOS 上十几秒）：不等到第一次采集之后才开始。
+    pub fn warm_up_recognizer(&self) {
+        self.queue.warm_up();
+    }
+
     // MARK: 控制
 
     /// 用户暂停或继续。暂停时与 [`Self::interrupt`] 相同；此后的采集只留下"暂停"的占位，不看屏幕上有什么。

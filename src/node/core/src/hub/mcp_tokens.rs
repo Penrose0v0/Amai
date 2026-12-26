@@ -31,7 +31,7 @@ const PRINCIPAL_PREFIX: &str = "external:mcp:";
 
 pub struct McpTokens {
     hub: Arc<dyn HubAdmin>,
-    directory: PathBuf,
+    hub_data_directory: PathBuf,
     /// 这台设备在 Hub 上的标识。`None`：Hub 就在这台设备上，那里签发的令牌不记设备。
     device: Option<String>,
     /// 就绪之后的补签与用户正在做的授权不能同时给一个客户端签发：先写下的那个令牌谁也没有，却还有效。
@@ -92,11 +92,16 @@ fn is_valid(client: &str) -> bool {
     client.len() <= 64 && client.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"-_.".contains(&byte))
 }
 
+/// 这个客户端的令牌在这台设备上的文件。外部 Agent 启动的转发程序从这里读。
+pub fn file(hub_data_directory: &Path, client: &str) -> PathBuf {
+    hub_data_directory.join("mcp-tokens").join(format!("{client}.token"))
+}
+
 impl McpTokens {
     pub const STEP: &str = "mcp-tokens";
 
     pub fn new(hub: Arc<dyn HubAdmin>, hub_data_directory: &Path, device: Option<String>) -> Self {
-        Self { hub, directory: hub_data_directory.join("mcp-tokens"), device, turn: tokio::sync::Mutex::default() }
+        Self { hub, hub_data_directory: hub_data_directory.to_owned(), device, turn: tokio::sync::Mutex::default() }
     }
 
     /// 有授权的客户端都要有能用的令牌：从旧版本接管过来的授权没有，不补上的话外部 Agent 升级之后连不上。
@@ -179,16 +184,19 @@ impl McpTokens {
     }
 
     fn file(&self, client: &str) -> PathBuf {
-        self.directory.join(format!("{client}.token"))
+        file(&self.hub_data_directory, client)
     }
 
     /// 只有当前用户读得到：Unix 上是文件与目录的权限；Windows 上这个目录在用户自己的目录里，别的用户本来就没有权限，
     /// 新建的文件继承它的访问控制，不另外设置。
     fn write(&self, client: &str, token: &str) -> io::Result<()> {
-        files::create_private_directory(&self.directory)?;
-        #[cfg(unix)]
-        std::fs::set_permissions(&self.directory, std::os::unix::fs::PermissionsExt::from_mode(0o700))?;
-        files::replace_durably(&self.file(client), format!("{token}\n").as_bytes())
+        let file = self.file(client);
+        if let Some(directory) = file.parent() {
+            files::create_private_directory(directory)?;
+            #[cfg(unix)]
+            std::fs::set_permissions(directory, std::os::unix::fs::PermissionsExt::from_mode(0o700))?;
+        }
+        files::replace_durably(&file, format!("{token}\n").as_bytes())
     }
 
     // MARK: 管理端点
@@ -372,7 +380,8 @@ mod tests {
         {
             use std::os::unix::fs::PermissionsExt;
             let mode = |path: &Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
-            assert_eq!((mode(&tokens.directory), mode(&tokens.file("codex"))), (0o700, 0o600));
+            let file = tokens.file("codex");
+            assert_eq!((mode(file.parent().unwrap()), mode(&file)), (0o700, 0o600));
         }
     }
 

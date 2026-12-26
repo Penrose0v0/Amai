@@ -81,6 +81,8 @@ interface PageFrame {
   page: MainPage
   /** 顶栏里提交的关键词；空字符串是浏览。 */
   keywords: string
+  /** 每提交一次就变：关键词没有改、只是又按了一次回车时，也认得出来。 */
+  submission: number
   /** 正在显示。隐藏的页面不处理快捷键。 */
   active: boolean
   /** 这一页的操作在顶栏里的位置。 */
@@ -106,7 +108,7 @@ function useFrame(): PageFrame {
   return value
 }
 
-export function usePage(): Pick<PageFrame, 'keywords' | 'active'> {
+export function usePage(): Pick<PageFrame, 'keywords' | 'submission' | 'active'> {
   return useFrame()
 }
 

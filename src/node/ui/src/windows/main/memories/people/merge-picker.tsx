@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { PeopleService } from '@/gen/amai/v1/people_pb'
 import type { PersonRecord } from '@/gen/amai/v1/records_pb'
 import { t } from '@/lib/i18n'
+import { isComposing } from '@/lib/platform'
 import { rpcMutation, rpcQuery } from '@/lib/rpc'
 import { useBoard } from '../board'
 import { KeptNameChoice, mergeExplanation } from './kept-name'
@@ -95,7 +96,7 @@ function Candidates({ person, query, onQueryChange, onChoose }: CandidatesProps)
   /** 上下方向键在筛选框与各行之间移动。 */
   const moveFocus = (event: KeyboardEvent<HTMLElement>) => {
     const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
-    if (step === 0 || event.nativeEvent.isComposing) return
+    if (step === 0 || isComposing(event.nativeEvent)) return
     const stops = [...(container.current?.querySelectorAll<HTMLElement>('input, button') ?? [])]
     const next = stops[stops.indexOf(event.currentTarget) + step]
     if (!next) return

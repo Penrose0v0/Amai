@@ -46,7 +46,7 @@ function browse(view: View, category: MemoryCategory): View {
 type Editing = { kind: 'new-memory' } | { kind: 'memory'; memory: MemoryRecord } | { kind: 'new-person' }
 
 export default function MemoriesPage() {
-  const { keywords } = usePage()
+  const { keywords, submission } = usePage()
   const { open } = useMainWindow()
   const [view, setView] = useState<View>({ category: 'general', expanded: new Set() })
   const [editing, setEditing] = useState<Editing>()
@@ -55,10 +55,10 @@ export default function MemoriesPage() {
   const memoryExport = useMemoryExport()
   const { category, personId, selectedId, expanded } = view
 
-  // 提交了新的关键词：结果在列表里，人物页让开。清空关键词时人物页留着。
-  const [searched, setSearched] = useState(keywords)
-  if (keywords !== searched) {
-    setSearched(keywords)
+  // 提交了关键词（没有改、只是又按了一次回车也算）：结果在列表里，人物页让开。清空关键词时人物页留着。
+  const [handled, setHandled] = useState(submission)
+  if (submission !== handled) {
+    setHandled(submission)
     if (keywords) setView(browse(view, category))
   }
 

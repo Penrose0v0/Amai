@@ -210,15 +210,19 @@ async fn what_waits_for_recognition_and_what_lost_its_image_are_recovered_too() 
     {
         let old = device.old();
         old.append(&batch_of(7, 210, vec![deferred_surface(surface_id(7, 1), None)])).unwrap();
+        old.append(&batch_of(8, 240, vec![deferred_surface(surface_id(8, 1), Some(surface_id(7, 1)))])).unwrap();
         std::fs::remove_file(device.old.join("blobs").join(sha256(2))).unwrap();
     }
     let id = device.others.waiting().unwrap().remove(0).id;
-    assert_eq!(device.recover(&id).await, Recovered { records: 7, is_complete: true });
-    assert_eq!(batches(&device.current), ids(1..=7));
+    assert_eq!(device.recover(&id).await, Recovered { records: 8, is_complete: true });
+    assert_eq!(batches(&device.current), ids(1..=8));
     let status = device.current.status().unwrap();
     assert_eq!((status.images, status.gaps), (2, 0));
+    // 仍然只识别一次。
     let waiting = device.current.pending_recognitions(10).unwrap();
-    assert_eq!(waiting.iter().map(|task| task.surface_id).collect::<Vec<_>>(), [surface_id(7, 1)]);
+    assert_eq!(waiting.len(), 1);
+    let targets: Vec<_> = waiting[0].targets.iter().map(|target| target.surface_id).collect();
+    assert_eq!(targets, [surface_id(7, 1), surface_id(8, 1)]);
 }
 
 #[tokio::test(start_paused = true)]
