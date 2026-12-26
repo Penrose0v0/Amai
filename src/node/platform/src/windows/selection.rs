@@ -3,7 +3,7 @@
 //! 按焦点所在的界面，有四种读法：
 //!
 //! 1. 标准的输入框：直接问它。有的框架（.NET Framework 的 WinForms）换掉了它的辅助功能实现，那里面没有选区。
-//! 2. 网页（Chromium）：见 [`super::web_selection`]。
+//! 2. 网页（Chromium 与 Firefox）：见 [`super::web_selection`]。
 //! 3. 其他原生界面：UI Automation 的文字模式。先问焦点所在的元素，再看它的孩子与包着它的。
 //! 4. 控件说自己有选区，上面几种却读不出文字（自己画文字的编辑器，例如 Notepad++）：允许的话让它自己复制一次，见
 //!    [`super::clipboard`]。没有选区时绝不去复制：不知道有没有选区的（自己画界面又不支持辅助功能的应用）也算没有。
@@ -61,7 +61,7 @@ impl Default for SystemSelectionSource {
 }
 
 impl SelectionSource for SystemSelectionSource {
-    /// Chromium 平时没有网页的控件树，问过之后要过一会儿才读得到。其他应用不需要。
+    /// 浏览器平时没有网页的控件树，问过之后要过一会儿才读得到。其他应用不需要。
     fn prepare(&self, app: &FrontmostApp) {
         let Some(window) = window_of(app.pid).filter(|window| can_ask(*window, app.pid)) else { return };
         if web_content(window).is_some_and(|(_, pid)| OPENED.enter(window, pid).is_some()) {
