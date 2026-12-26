@@ -11,7 +11,7 @@ import { t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { useBoard } from './board'
 import { levelNote, memoryLocation } from './labels'
-import { financeDisplay, leadingTag, memoryDay, sectionName, type Amount, type FinanceDisplay } from './organizer'
+import { financeDisplay, leadingTag, listText, memoryDay, sectionName, type Amount, type FinanceDisplay } from './organizer'
 
 /** 除了正文还写出什么：不写日期；日期（右侧）；"分类 · 小节"（正文下面，人物页用）；只有小节（正文下面，搜索结果用）。 */
 export type MemoryCaption = 'none' | 'date' | 'location' | 'section'
@@ -55,7 +55,7 @@ export function MemoryRow({ memory, caption = 'date', lead = false, dimmed = fal
 }
 
 function MemoryText({ memory, finance, lead, dimmed }: { memory: MemoryRecord; finance: FinanceDisplay | undefined; lead: boolean; dimmed: boolean }) {
-  const { tag, body } = leadingTag(finance?.text ?? memory.text)
+  const { tag, body } = leadingTag(listText(memory))
   const muted = dimmed || memory.status !== MemoryStatus.ACTIVE
   return (
     <span className="flex items-baseline gap-[7px]">
