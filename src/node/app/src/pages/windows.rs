@@ -11,21 +11,18 @@ use crate::{panel, webview2};
 
 type Builder<'a> = WebviewWindowBuilder<'a, Wry, AppHandle>;
 
-pub(super) fn configure<'a>(builder: Builder<'a>, state_directory: &Path) -> Builder<'a> {
+/// 在后台线程上调用。
+pub(super) fn configure<'a>(builder: Builder<'a>, app: &AppHandle, state_directory: &Path) -> Builder<'a> {
     let directory = webview2::directory(state_directory);
-    let environment = webview2::environment(&directory);
     let builder = builder
         .initialization_script(include_str!("../scripts/drag_regions.js"))
-        .data_directory(directory)
+        .data_directory(directory.clone())
         // 刷新、打印、查找这些是浏览器的快捷键；拷贝、粘贴、全选不受影响。
         .browser_accelerator_keys(false);
-    match environment {
-        Ok(environment) => builder.with_environment(environment),
+    match webview2::environment(app, directory) {
+        Some(environment) => builder.with_environment(environment),
         // 网页视图库会自己再建一次；还是不行时窗口打不开，由它报告。
-        Err(error) => {
-            tracing::warn!(code = error.code().0, "the webview environment could not be created");
-            builder
-        }
+        None => builder,
     }
 }
 

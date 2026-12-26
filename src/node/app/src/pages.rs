@@ -251,7 +251,7 @@ impl Pages {
         if !self.allows_inspection {
             builder = builder.initialization_script(include_str!("scripts/context_menu.js"));
         }
-        system::configure(builder, &self.state_directory)
+        system::configure(builder, app, &self.state_directory)
     }
 
     /// 网页的进程崩溃了。返回该不该重新加载：反复崩溃时不再试，留着只会一直占用处理器。

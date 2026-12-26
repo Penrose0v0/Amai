@@ -291,4 +291,11 @@ pub(super) async fn crash(check: &mut Check) {
     check.node.show_main();
     let again = check.shown(Page::Main).await.is_some();
     check.expect("the window can be opened again after that", again, "");
+    #[cfg(windows)]
+    {
+        let dumps = crate::webview2::crash_dumps(&crate::webview2::directory(&check.state_directory));
+        let written = std::fs::read_dir(&dumps).map_or(0, Iterator::count);
+        let gone = check.within(Duration::from_secs(20), async || (!dumps.exists()).then_some(())).await;
+        check.expect("their memory dumps do not stay on the disk", gone.is_some(), written);
+    }
 }
