@@ -78,6 +78,7 @@ dependencies = [
  "block2",
  "bytes",
  "dispatch2",
+ "fast_image_resize",
  "futures",
  "jpeg-encoder",
  "objc2",
