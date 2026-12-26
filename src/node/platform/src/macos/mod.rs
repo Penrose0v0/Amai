@@ -1,6 +1,8 @@
 //! macOS 适配：ScreenCaptureKit、Vision、辅助功能、AVFoundation 等（objc2）。
 
+mod accessibility;
 mod apps;
+mod ax;
 mod cf;
 pub mod device;
 mod frames;
@@ -20,6 +22,7 @@ mod system_events;
 mod vision;
 mod windows;
 
+pub use accessibility::SystemAccessibilityReader;
 pub use apps::SystemAppCatalog;
 pub use frames::HevcFrameCodec;
 pub use frontmost::SystemFrontmostAppSource;

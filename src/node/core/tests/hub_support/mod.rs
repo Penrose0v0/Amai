@@ -3,30 +3,11 @@
 
 pub mod tls;
 
-use std::collections::HashMap;
 use std::io::Write;
 use std::sync::{Arc, Mutex};
 
-use amai_node_core::hub::remote::PreferenceStore;
 use amai_node_core::platform::{Subscription, SystemEvent, SystemEventSource};
 use tracing_subscriber::fmt::MakeWriter;
-
-#[derive(Clone, Default)]
-pub struct MemoryPreferences(Arc<Mutex<HashMap<String, String>>>);
-
-impl PreferenceStore for MemoryPreferences {
-    fn string(&self, key: &str) -> Option<String> {
-        self.0.lock().unwrap().get(key).cloned()
-    }
-
-    fn set_string(&self, key: &str, value: Option<&str>) {
-        let mut values = self.0.lock().unwrap();
-        match value {
-            Some(value) => values.insert(key.into(), value.into()),
-            None => values.remove(key),
-        };
-    }
-}
 
 type Handler = Arc<dyn Fn(SystemEvent) + Send + Sync>;
 
