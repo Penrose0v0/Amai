@@ -9,13 +9,15 @@ use std::path::Path;
 use std::time::Duration;
 
 use amai_contract::hub::PrivacyLevel;
-use amai_node_core::capture::{CapturedSurface, TextExtraction};
+use amai_node_core::capture::{CapturedSurface, OcrLine, OcrResult, TextExtraction};
+use amai_node_core::geometry::{Rect, UnitRect};
+use amai_node_core::image::PixelImage;
 use amai_node_core::outbox::{
     EraseError, EraseScope, HubIngestTransport, IngestOptions, IngestTransport, Limits, OutboxStatus, TimeRange,
 };
 use connectrpc::ErrorCode;
 use outbox_support::*;
-use seal_fixtures::{SECRET, recognized};
+use seal_fixtures::{SECRET, color, decoded, line, pictured, recognized, window};
 use uuid::Uuid;
 
 fn surfaces(device: u32, batches: std::ops::RangeInclusive<u32>) -> Vec<Uuid> {
@@ -380,12 +382,50 @@ async fn the_hub_checks_l4_again_and_what_it_cannot_take_yet_does_not_hold_up_th
     assert_eq!(node.pipeline.statistics().upload.retried_later, 1);
 }
 
+/// Hub 按内容块的坐标遮挡 L4 的行：坐标要正好落在那一行的像素上。只露出一部分的窗口，画面补到整个窗口大小之后也一样。
+#[tokio::test]
+async fn protected_lines_are_where_the_hub_masks_them() {
+    let Some(hub) = launch().await else { return };
+    let (root, contents) = (tempfile::tempdir().unwrap(), Contents::of(&hub));
+    let node = Node::open(root.path(), &Device::local(&hub), options(100)).await;
+    // 只有右下的四分之一露在屏幕上，一单位两像素；画面里那一行是红的，其余是蓝的。
+    let shown = Rect::new(300.0, 250.0, 200.0, 150.0);
+    let is_line = |x: u32, y: u32| (80..320).contains(&x) && (180..210).contains(&y);
+    let pixels = (0..300).flat_map(|y| (0..400).map(move |x| (x, y)));
+    let pixels = pixels.flat_map(|(x, y)| if is_line(x, y) { [0, 0, 255, 255] } else { [255, 0, 0, 255] }).collect();
+    let picture = PixelImage::from_bgra(400, 300, 400 * 4, pixels).unwrap();
+    let line = OcrLine { bounds: Some(UnitRect::new(0.6, 0.8, 0.3, 0.05)), ..line("password: hunter2", 0.0) };
+    let text = TextExtraction::Fresh(OcrResult { lines: vec![line] });
+    let id = surface_id(1, 1);
+    let surface = pictured(CapturedSurface { id, ..window(text) }, &picture, shown);
+    node.capture([seal(batch_id(1, 1), time_of(1), vec![surface])]).await;
+    node.upload().await;
+
+    let found = contents.observation(id).await.unwrap();
+    let [block] = &found.blocks[..] else { panic!("{:?}", found.blocks) };
+    assert_eq!(block.privacy_level, PrivacyLevel::PRIVACY_LEVEL_L4);
+    let image = decoded(&contents.image(id, 4320).await.unwrap());
+    assert_eq!((image.width(), image.height()), (800, 600));
+    let place = |unit: f64, length: u32| (unit * f64::from(length)).round() as u32;
+    let (left, right) = (place(block.r#box.x, 800), place(block.r#box.x + block.r#box.width, 800));
+    let (top, bottom) = (place(block.r#box.y, 600), place(block.r#box.y + block.r#box.height, 600));
+    // 压缩会让边缘的几个像素混色。
+    let is_red = |x, y| matches!(color(&image, x, y), [b, _, r] if r > 200 && b < 60);
+    let is_blue = |x, y| matches!(color(&image, x, y), [b, _, r] if b > 200 && r < 60);
+    for (x, y) in [(left + 4, top + 4), (right - 5, top + 4), (left + 4, bottom - 5), (right - 5, bottom - 5)] {
+        assert!(is_red(x, y), "({x}, {y}) is {:?}", color(&image, x, y));
+    }
+    let (middle, center) = ((left + right) / 2, (top + bottom) / 2);
+    for (x, y) in [(left - 9, center), (right + 8, center), (middle, top - 9), (middle, bottom + 8)] {
+        assert!(is_blue(x, y), "({x}, {y}) is {:?}", color(&image, x, y));
+    }
+}
+
 // MARK: 事后识别
 
 #[tokio::test]
 async fn text_that_is_recognized_later_completes_what_was_uploaded_before() {
     use amai_node_core::capture::DeferredRecognition;
-    use amai_node_core::geometry::UnitRect;
     use amai_node_core::seal::deferred::RecognitionQueue;
 
     let Some(hub) = launch().await else { return };

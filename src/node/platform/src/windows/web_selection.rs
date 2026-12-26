@@ -1,7 +1,7 @@
-//! 网页里选中的文字（Chromium：浏览器、Electron、WebView2），经 IAccessible2 读取。
+//! 网页里选中的文字（Chromium：浏览器、Electron、WebView2；以及 Firefox），经 IAccessible2 读取。
 //!
-//! UI Automation 的文字模式给出同样的文字，但 Chromium 会把它当作有屏幕阅读器在用（见 [`super::engine`]），IAccessible2
-//! 不会。跨进程的代理是系统自带的（`ia2comproxy.dll`），不需要安装什么。
+//! UI Automation 的文字模式也给得出文字，但 Chromium 会把它当作有屏幕阅读器在用（见 [`super::engine`]），Firefox 给的
+//! 段落之间没有换行。IAccessible2 没有这两个问题。跨进程的代理是系统自带的（`ia2comproxy.dll`），不需要安装什么。
 //!
 //! 一个元素的文字里，嵌在其中的每个元素（段落、列表、链接……）只占一个 U+FFFC。所以从有选区的元素开始，逐个走进去，取它们
 //! 各自被选中的那一段再拼起来。一次往返约 0.05 毫秒，一个嵌入的元素要问七八次。
@@ -20,6 +20,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{BOOL, BSTR, GUID, HRESULT, IUnknown, Interface, interface_decl};
 
+use super::engine::Engine;
 use super::windows::class_name;
 use super::{controls, uia};
 
@@ -39,7 +40,7 @@ pub(super) enum Found {
 }
 
 impl Place {
-    /// `window` 里有键盘焦点的地方。`window` 是 Chromium 的窗口。应用没有回应时是错误。
+    /// `window` 里有键盘焦点的地方。`window` 是网页引擎的窗口。应用没有回应时是错误。
     pub fn focused(window: HWND) -> uia::Fetched<Option<Self>> {
         /// 窗口、页面、嵌着的页面各给出自己里面的那一级。
         const LEVELS: usize = 8;
@@ -59,7 +60,9 @@ impl Place {
 
     /// 窗口里看得见的各个页面。应用不在前台、又没有见过它的焦点时，只能这样找。
     pub fn pages(window: HWND) -> uia::Fetched<Vec<Self>> {
-        let mut pages: Vec<HWND> = Vec::new();
+        // Firefox 的页面没有自己的窗口。
+        let is_whole = Engine::of_class(&class_name(window)) == Some(Engine::Gecko);
+        let mut pages: Vec<HWND> = is_whole.then_some(window).into_iter().collect();
         // SAFETY: 回调只在调用期间执行，`pages` 在这期间独占地交给它。返回值没有意义。
         let _ = unsafe { EnumChildWindows(Some(window), Some(collect_page), LPARAM(&raw mut pages as isize)) };
         let places = pages.into_iter().map(Self::focused).collect::<uia::Fetched<Vec<_>>>()?;

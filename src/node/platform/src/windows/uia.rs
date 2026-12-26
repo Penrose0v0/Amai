@@ -14,11 +14,12 @@ use std::time::Duration;
 use amai_node_core::geometry::Point;
 use windows::Win32::Foundation::{HWND, POINT};
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
+use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::{
     AutomationElementMode_Full, CUIAutomation8, IUIAutomation2, IUIAutomationCacheRequest, IUIAutomationCondition,
     IUIAutomationElement, IUIAutomationTextPattern, IUIAutomationTreeWalker, TextPatternRangeEndpoint_End, TreeScope,
-    TreeScope_Children, TreeScope_Element, UIA_E_TIMEOUT, UIA_IsReadOnlyAttributeId, UIA_PROPERTY_ID,
-    UIA_TextPatternId,
+    TreeScope_Children, TreeScope_Descendants, TreeScope_Element, UIA_E_TIMEOUT, UIA_IsPasswordPropertyId,
+    UIA_IsReadOnlyAttributeId, UIA_PROPERTY_ID, UIA_TextPatternId,
 };
 use windows::core::BSTR;
 
@@ -128,6 +129,21 @@ impl Client {
         let point = POINT { x: point.x.round() as i32, y: point.y.round() as i32 };
         // SAFETY: 没有前提。
         Ok(unsafe { self.automation.ElementFromPointBuildCache(point, request) }?)
+    }
+
+    /// `element` 里面有没有密码框。要在应用那边走遍它下面的整棵树，几千个元素要几十毫秒：只在没有别的办法时用。
+    pub fn has_password_field(&self, element: &Element) -> Fetched<bool> {
+        // SAFETY: 各对象都在当前线程上。
+        let found = unsafe {
+            let condition = self.automation.CreatePropertyCondition(UIA_IsPasswordPropertyId, &VARIANT::from(true))?;
+            element.FindFirst(TreeScope_Descendants, &condition)
+        };
+        match found {
+            Ok(_) => Ok(true),
+            // 没有找到不是失败，只是没有给出元素。
+            Err(error) if error.code().is_ok() => Ok(false),
+            Err(error) => Err(error.into()),
+        }
     }
 
     pub fn walker(&self, view: View) -> Fetched<IUIAutomationTreeWalker> {

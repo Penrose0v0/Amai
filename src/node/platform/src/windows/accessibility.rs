@@ -5,7 +5,7 @@
 //! - **密码框**：是不是密码框与位置、角色一起取；值与正文只在知道它不是密码框之后才单独去取。
 //! - **只看看得见的**：看不见的元素不去要孩子；很长的列表从屏幕上的那几行开始，不逐行枚举。
 //! - **读不到就说读不到**：权限更高的窗口、还没有准备好的网页返回错误，不返回一棵看上去"没有密码框"的树。
-//! - 会改变 Chromium 应用的状态，规则见 [`super::engine`]。
+//! - 会改变浏览器与 Electron 应用的状态，规则见 [`super::engine`]。
 #![allow(non_upper_case_globals, reason = "系统常量用在匹配里")]
 
 use std::cell::{Cell, OnceCell};
@@ -24,7 +24,7 @@ use windows::Win32::UI::Accessibility::*;
 use windows::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, IsHungAppWindow, WindowFromPoint};
 
 use super::controls::{child_count, is_drop_down_list, is_multiline_edit, is_standard, slice, visible_characters};
-use super::engine::{Engine, OPENED, chromium_process};
+use super::engine::{Engine, OPENED, web_content};
 use super::uia::{
     CallError, Client, ClientThread, Element, Failure, Fetched, MESSAGE_TIMEOUT, Request, TextView, View, cached_flag,
     cached_text, cached_units, children, refreshed,
@@ -83,9 +83,9 @@ fn is_fragile(pid: u32) -> bool {
 fn read_window(client: &Client, target: &AxTarget, limits: &AxReadLimits) -> AxCapture {
     let window = window_handle(target.window_id);
     let started = Instant::now();
-    let web = match chromium_process(window) {
+    let web = match web_content(window) {
         None => None,
-        Some(pid) => Some(OPENED.enter(window, pid).ok_or(AxUnavailable::WindowNotFound)?),
+        Some((_, pid)) => Some(OPENED.enter(window, pid).ok_or(AxUnavailable::WindowNotFound)?),
     };
     let requests = Requests::new(client).map_err(|_| AxUnavailable::NotTrusted)?;
     loop {
@@ -192,8 +192,10 @@ struct Around {
     engine: Engine,
     /// 能露出来的范围：窗口的可见区域，再被祖先里会裁剪的元素逐层裁小。
     clip: Vec<Rect>,
-    /// 父元素是浏览器放页面的那个窗口。
+    /// 父元素是 Chromium 放页面的那个窗口。
     is_page_host: bool,
+    /// 外面已经有一层页面。
+    is_in_page: bool,
     /// 父元素是列表或表格里的一行。
     is_row: bool,
 }
@@ -320,6 +322,7 @@ impl AxTreeSource for Tree<'_> {
             engine: Engine::Native,
             clip: target.visible_region.clone(),
             is_page_host: false,
+            is_in_page: false,
             is_row: false,
         };
         let window = self.client.window(self.window, &self.requests.window);
@@ -362,6 +365,11 @@ impl Tree<'_> {
         }
 
         let engine = self.engine(node)?;
+        // Firefox 的孩子先到，位置后到：没有位置就分不出哪些看得见。
+        if engine == Engine::Gecko && is_pending_page(node, engine) {
+            self.is_page_pending.set(true);
+            return Ok(structure);
+        }
         let (shape, editable, text) = self.read(node, engine)?;
         structure.editable = editable;
         structure.clips_children = facts.window.is_some()
@@ -386,8 +394,10 @@ impl Tree<'_> {
             _ => node.around.clip.clone(),
         };
         let is_page_host = engine == Engine::Chromium && facts.window.is_some();
+        let is_in_page = node.around.is_in_page || engine.is_web() && facts.kind == UIA_DocumentControlTypeId;
         let is_row = matches!(facts.kind, UIA_ListItemControlTypeId | UIA_DataItemControlTypeId);
-        let around = Rc::new(Around { depth: node.around.depth + 1, engine, clip, is_page_host, is_row });
+        let around = Around { depth: node.around.depth + 1, engine, clip, is_page_host, is_in_page, is_row };
+        let around = Rc::new(around);
         if let Some(rows) = self.rows_on_screen(node, &around)? {
             structure.visible_rows = Some(rows);
             return Ok(structure);
@@ -723,10 +733,15 @@ fn is_leaf(facts: &Facts, engine: Engine, shape: Shape, has_text: bool) -> bool 
 
 /// 整个页面的文档还没有位置：它的控件树还在路上。
 fn is_pending_page(node: &Node, engine: Engine) -> bool {
-    engine == Engine::Chromium
-        && node.facts.kind == UIA_DocumentControlTypeId
-        && node.facts.frame.is_none()
-        && (node.around.is_page_host || node.around.engine == Engine::Native)
+    if node.facts.kind != UIA_DocumentControlTypeId || node.facts.frame.is_some() {
+        return false;
+    }
+    match engine {
+        Engine::Native => false,
+        Engine::Chromium => node.around.is_page_host || node.around.engine == Engine::Native,
+        // 别的标签页、大小为零的内嵌页面也在它的树里，这些说自己不在屏幕上。
+        Engine::Gecko => !node.facts.is_offscreen && !node.around.is_in_page,
+    }
 }
 
 /// 列表里的一项或一个控件，不是容器：说自己不在屏幕上，里面就没有看得见的。

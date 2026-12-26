@@ -117,8 +117,7 @@ fn start_displays(
     if displays.is_empty() {
         return Err(ScreenCaptureError::NoDisplay);
     }
-    // 有窗口却枚举不到任何应用，说明共享内容不完整，排除无法保证生效：宁可丢这一帧。
-    if applications.is_empty() && !windows.is_empty() && !request.excluded_app_ids.is_empty() {
+    if !can_exclude(&request.excluded_app_ids, applications.len(), windows.len()) {
         return Err(ScreenCaptureError::Failed("shareable content incomplete".into()));
     }
     let excluded = excluded_applications(&applications, &request.excluded_app_ids);
@@ -154,6 +153,11 @@ fn start_displays(
         .and_then(|pid| display_showing(&geometry, app_windows(&windows, pid)))
         .or_else(|| display_under(&geometry, mouse_location()));
     Ok(StartedCapture { frames, focus_display_id })
+}
+
+/// 要排除的应用有没有可能找得到。有窗口却枚举不到任何应用，说明共享内容不完整，排除无法保证生效：宁可丢这一帧。
+fn can_exclude(app_ids: &BTreeSet<String>, applications: usize, windows: usize) -> bool {
+    app_ids.is_empty() || applications > 0 || windows == 0
 }
 
 /// 名单里的应用。应用标识的比较不分大小写。
@@ -401,6 +405,16 @@ mod tests {
         let denied = || Err(ScreenCaptureError::PermissionDenied);
         assert_eq!(error(vec![failed("a"), denied(), failed("b")]), ScreenCaptureError::PermissionDenied);
         assert_eq!(error(Vec::new()), ScreenCaptureError::NoDisplay);
+    }
+
+    #[test]
+    fn windows_without_any_application_are_not_captured_while_something_is_excluded() {
+        let excluded = BTreeSet::from(["com.example.vault".to_owned()]);
+        assert!(!can_exclude(&excluded, 0, 3));
+        // 枚举到了应用，只是名单里的没在运行；桌面上本来就没有窗口；没有要排除的应用。
+        assert!(can_exclude(&excluded, 1, 3));
+        assert!(can_exclude(&excluded, 0, 0));
+        assert!(can_exclude(&BTreeSet::new(), 0, 3));
     }
 
     #[test]

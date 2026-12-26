@@ -3,7 +3,7 @@
 //! 按焦点所在的界面，有四种读法：
 //!
 //! 1. 标准的输入框：直接问它。有的框架（.NET Framework 的 WinForms）换掉了它的辅助功能实现，那里面没有选区。
-//! 2. 网页（Chromium）：见 [`super::web_selection`]。
+//! 2. 网页（Chromium 与 Firefox）：见 [`super::web_selection`]。
 //! 3. 其他原生界面：UI Automation 的文字模式。先问焦点所在的元素，再看它的孩子与包着它的。
 //! 4. 控件说自己有选区，上面几种却读不出文字（自己画文字的编辑器，例如 Notepad++）：允许的话让它自己复制一次，见
 //!    [`super::clipboard`]。没有选区时绝不去复制：不知道有没有选区的（自己画界面又不支持辅助功能的应用）也算没有。
@@ -26,7 +26,7 @@ use windows::Win32::UI::Accessibility::{
 };
 use windows::Win32::UI::WindowsAndMessaging::IsHungAppWindow;
 
-use super::engine::{Engine, OPENED, chromium_process};
+use super::engine::{Engine, OPENED, web_content};
 use super::focus::Focus;
 use super::frontmost::window_of;
 use super::process::is_more_privileged;
@@ -61,10 +61,10 @@ impl Default for SystemSelectionSource {
 }
 
 impl SelectionSource for SystemSelectionSource {
-    /// Chromium 平时没有网页的控件树，问过之后要过一会儿才读得到。其他应用不需要。
+    /// 浏览器平时没有网页的控件树，问过之后要过一会儿才读得到。其他应用不需要。
     fn prepare(&self, app: &FrontmostApp) {
         let Some(window) = window_of(app.pid).filter(|window| can_ask(*window, app.pid)) else { return };
-        if chromium_process(window).is_some_and(|pid| OPENED.enter(window, pid).is_some()) {
+        if web_content(window).is_some_and(|(_, pid)| OPENED.enter(window, pid).is_some()) {
             let id = window_id(window);
             // 做不成也不要紧：读的时候还会再问。
             let _ = self.thread.call(PREPARE_LIMIT, move |_| {
@@ -169,7 +169,7 @@ fn find_selection(client: &Client, window: HWND, deadline: Instant) -> Fetched<S
         Some(Focused::Edit(control)) => selection_of_edit(control)?,
         Some(Focused::Page(place)) => place.selection(MOST_TEXT, deadline),
         Some(Focused::Element(element)) => search_around(client, &requests, element, deadline)?,
-        None if now.is_none() && chromium_process(window).is_some() => search_pages(window, deadline)?,
+        None if now.is_none() && web_content(window).is_some() => search_pages(window, deadline)?,
         None => return Ok(Selection::NoFocus),
     };
     Ok(match found {
@@ -187,9 +187,9 @@ fn focused_place(client: &Client, requests: &Requests, focus: Focus) -> Fetched<
     if let Some(control) = focus.control.filter(|control| controls::is_unicode_edit(*control)) {
         return Ok(Some(Focused::Edit(control)));
     }
-    let is_web = |control: &HWND| Engine::of_class(&class_name(*control)) == Some(Engine::Chromium);
+    let is_web = |control: &HWND| Engine::of_class(&class_name(*control)).is_some();
     if let Some(control) = focus.control.filter(is_web) {
-        let is_open = chromium_process(focus.front).is_some_and(|pid| OPENED.enter(focus.front, pid).is_some());
+        let is_open = web_content(focus.front).is_some_and(|(_, pid)| OPENED.enter(focus.front, pid).is_some());
         return if is_open { Ok(Place::focused(control)?.map(Focused::Page)) } else { Ok(None) };
     }
     let element = match client.focused(&requests.element) {

@@ -196,6 +196,10 @@ describe('the connection to the hub on another device', () => {
     expect(await screen.findByText('Hub 的版本（0.5.0）与这个 App 不兼容。')).toBeVisible()
     expect(await status()).toHaveTextContent('版本不兼容')
     expect(screen.queryByText('重新配对')).not.toBeInTheDocument()
+
+    expect(screen.getByText('那台 Mac 上的 Amai 版本太旧，请先更新。')).toBeVisible()
+    world.report({ appVersion: '0.4.11' })
+    expect(await screen.findByText('这台 Mac 上的 Amai 版本太旧，请先更新。')).toBeVisible()
   })
 })
 
