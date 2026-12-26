@@ -561,6 +561,11 @@ fn surfaces_with_the_same_picture_wait_for_one_recognition() {
     assert_eq!(task.targets[1].wall_time, at(20));
     assert_eq!(task.targets[1].app_id.as_deref(), Some("com.apple.Notes"));
     assert!(task.targets[1].is_window);
+    let waiting = |outbox: &Outbox| {
+        let status = outbox.status().unwrap();
+        (status.awaiting_recognition, status.recognitions)
+    };
+    assert_eq!(waiting(&outbox), (3, 0));
 
     let results = [completion(a, "hello"), completion(b, "hello"), completion(c, "hello")];
     let mut written = outbox.complete(&results).unwrap();
@@ -575,7 +580,7 @@ fn surfaces_with_the_same_picture_wait_for_one_recognition() {
         records[3..].iter().map(|record| record.wall_time).collect::<Vec<_>>().last(),
         Some(&records[0].wall_time)
     );
-    assert_eq!(outbox.status().unwrap().recognitions, 3);
+    assert_eq!(waiting(&outbox), (0, 3));
 }
 
 #[test]
