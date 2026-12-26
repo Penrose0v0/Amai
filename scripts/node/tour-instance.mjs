@@ -63,6 +63,7 @@ async function tour(language) {
   await node.updatePreferences({ interfaceLanguage: LANGUAGES[language] })
 
   await app.close('onboarding')
+  await until(async () => !(await find('onboarding')))
   await node.reopenOnboarding({})
   const needsPermission = permissions.some(({ state }) => state !== PermissionState.NOT_REQUIRED)
   const steps = ['welcome', 'privacy', ...(needsPermission ? ['permission'] : []), 'memory-model', 'assistant', 'done']
