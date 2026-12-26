@@ -22,15 +22,14 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { gunzipSync } from 'node:zlib'
 
 import { Installation } from './installation.mjs'
 import { InstanceClient, contract } from './instance-client.mjs'
 import { check, fail, finish, same, sleep, step, until } from './report.mjs'
+import { addLibrary, addRecords, expectedRecords } from './synthetic.mjs'
 
 const { positionals, values: options } = parseArgs({
   allowPositionals: true,
@@ -93,7 +92,9 @@ function requirements() {
 async function prepare() {
   step(`the Swift app ${swift.version}, with data from 0.3`)
   rust.forgetPreferences()
-  writeOldLibrary()
+  const library = new DatabaseSync(addLibrary(rust), { readOnly: true })
+  for (const table of OLD_TABLES) old[table] = library.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n
+  library.close()
   writeFileSync(join(data, 'config.json'), JSON.stringify(CONFIGURATION, null, 2))
   for (const [key, ...value] of PREFERENCES) execFileSync('defaults', ['write', IDENTIFIER, key, ...value])
   install(swift)
@@ -164,7 +165,7 @@ async function takeOver(device) {
   await app.quit()
   await gone()
 
-  leaveBehind()
+  addRecords(rust, probe, B, LATER)
   const { batches, images } = waiting()
   check(batches === LATER && images > 0, `${batches} batches and ${images} images are not sent`)
 }
@@ -250,36 +251,12 @@ const settingsOf = ({ settings }) => [settings.hot_key, settings.interface_langu
 const OLD_TABLES = ['capture', 'observation', 'activity', 'memory', 'note', 'person', 'link']
 const old = {}
 
-/** 冻结的 v0.3 合成库，摆成 Swift 版的布局（同 scripts/verify-hub-adoption.sh）。 */
-function writeOldLibrary() {
-  const root = join(dirname(fileURLToPath(import.meta.url)), '../..')
-  const frozen = join(root, 'src/node/macos/Tests/AmaiBenchmarkTests/Fixtures/frozen-v0.3-store/amai.sqlite.gz')
-  mkdirSync(join(data, 'store'), { recursive: true })
-  const file = join(data, 'store/amai.sqlite')
-  writeFileSync(file, gunzipSync(readFileSync(frozen)))
-  const library = new DatabaseSync(file)
-  // v0.3 的应用建库时写下的标记，冻结的库里没有：没有它时会被当成 v0.2 的数据。
-  library.exec("INSERT INTO cursor (name, position, updated_at) VALUES ('memory.truth.database', 1797465600, 1797465600)")
-  for (const table of OLD_TABLES) old[table] = library.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n
-  library.close()
-}
-
 /** 换上另一份应用，像升级那样：原来的先不在了，再放上新的。 */
 function install(app) {
   rmSync(place, { recursive: true, force: true })
   execFileSync('ditto', [app.path, place])
   installed = new Installation(place)
 }
-
-/** 应用不在运行时往发件箱里写一批，用的是同一份封装与发件箱；不连接 Hub。 */
-function leaveBehind() {
-  const nowhere = { address: '127.0.0.1:9', fingerprint: '0'.repeat(64) }
-  writeFileSync(join(data, 'connection.json'), JSON.stringify(nowhere))
-  execFileSync(probe, ['run', '--dir', data, ...probeArguments(B, LATER), '--interval-ms', '0', '--no-wait'], { encoding: 'utf8' })
-  for (const name of ['connection.json', 'identity.json', 'progress', 'images.jsonl']) rmSync(join(data, name), { force: true })
-}
-
-const probeArguments = ({ tag, base, images }, through) => ['--tag', tag, '--base', String(base), '--images-every', String(images), '--through', String(through)]
 
 // MARK: 核对
 
@@ -312,7 +289,7 @@ async function delivered(device, sent) {
   const observation = hub.prepare(`SELECT upper(o.capture_id) AS capture, c.window_title AS title, o.text_content_id AS content, o.image_blob_id AS image, o.image_state
     FROM observation o JOIN context c ON c.id = o.context_id WHERE upper(o.id) = ?`)
   const text = hub.prepare('SELECT b.text FROM content_block cb JOIN block b ON b.id = cb.block_id WHERE cb.content_id = ? ORDER BY cb.ordinal')
-  const expected = sent.flatMap(([source, through]) => execFileSync(probe, ['expect', ...probeArguments(source, through)], { encoding: 'utf8', maxBuffer: 1 << 26 }).trim().split('\n').map(JSON.parse))
+  const expected = sent.flatMap(([records, count]) => expectedRecords(probe, records, count))
   for (const batch of expected) {
     const capture = known.get(batch.batch)
     if (!capture || capture.device_id !== device || capture.stream_id !== stream || capture.wall_time !== batch.wall_time) problems.push(`batch ${batch.wall_time}`)

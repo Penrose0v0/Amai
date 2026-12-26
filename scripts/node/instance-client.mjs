@@ -82,7 +82,7 @@ export class InstanceClient {
     if (onboardingRequired) await node.finishOnboarding({})
   }
 
-  /** 现在有哪些窗口、页面起来没有。`pictures` 时返回的 `picture` 是图片的路径。 */
+  /** 现在有哪些窗口、页面起来没有。`pictures` 时还有 `picture`（图片的路径）与 `cut`（没有显示全的文字）。 */
   async look({ pictures = false } = {}) {
     const seen = await this.ask({ look: { pictures } })
     for (const window of seen.windows) if (window.picture) window.picture = join(this.#directory, window.picture)
@@ -95,6 +95,11 @@ export class InstanceClient {
 
   close(page) {
     return this.ask({ close: page })
+  }
+
+  /** 点一下页面里的一处（CSS 选择器）。 */
+  press(page, what) {
+    return this.ask({ press: { page, what } })
   }
 
   quit() {
