@@ -204,7 +204,8 @@ impl CaptureScheduler {
         &self.stats
     }
 
-    pub fn has_pending(&self) -> bool {
+    #[cfg(test)]
+    fn has_pending(&self) -> bool {
         self.pending.is_some()
     }
 

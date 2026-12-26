@@ -6,13 +6,11 @@
 mod detector;
 #[cfg(test)]
 mod fixtures;
-mod look;
 mod run;
 mod scheduler;
 
 pub use detector::DetectorConfig;
 pub use run::{
-    CaptureHandler, LookHandler, TriggerConfig, TriggerConfigError, TriggerInputs, TriggerLoop, TriggerMode,
-    TriggerStats,
+    CaptureHandler, TriggerConfig, TriggerConfigError, TriggerInputs, TriggerLoop, TriggerMode, TriggerStats,
 };
 pub use scheduler::{CaptureFeedback, CaptureRequest, SchedulerConfig, SchedulerStats};
