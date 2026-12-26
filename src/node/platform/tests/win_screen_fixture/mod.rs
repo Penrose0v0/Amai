@@ -10,7 +10,7 @@ use std::ffi::c_void;
 use std::sync::mpsc;
 use std::sync::{Mutex, MutexGuard, Once, PoisonError};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use amai_node_core::geometry::Rect;
 use amai_node_core::image::PixelImage;
@@ -313,7 +313,12 @@ impl Stage {
         foreign.next().map(|window| Intruder { layer: window.layer, app_id: window.app_id })
     }
 
+    /// 通知画在幕布前面，通常几秒后消失：等一等。一直不消失的就不截。
     pub fn assert_only_ours(&self) {
+        let started = Instant::now();
+        while self.intruder().is_some() && started.elapsed() < Duration::from_secs(10) {
+            std::thread::sleep(Duration::from_millis(200));
+        }
         assert_eq!(self.intruder(), None, "a window of another program is above the curtain");
     }
 }
