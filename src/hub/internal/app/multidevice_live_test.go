@@ -51,6 +51,13 @@ type multiDeviceScenario struct {
 		Static bool     `json:"static"`
 		// Unattended：没有人操作（空闲秒数一直增长）。
 		Unattended bool `json:"unattended"`
+		// Background：同一时间看得见、但没有焦点的窗口，文字同样逐步出现。
+		Background []struct {
+			App    string   `json:"app"`
+			Bundle string   `json:"bundle"`
+			Title  string   `json:"title"`
+			Lines  []string `json:"lines"`
+		} `json:"background"`
 	} `json:"segments"`
 	// Checkpoints：到这些时刻各记一次当时的活动与记忆。
 	Checkpoints []time.Time `json:"checkpoints"`
@@ -76,11 +83,12 @@ func (s *multiDeviceScenario) batches() []multiDeviceBatch {
 		}
 		for at := segment.From.Add(offset); at.Before(segment.To); at = at.Add(interval) {
 			n++
-			shown := len(segment.Lines)
+			// 前四分之三的时间里逐行出现。
+			progress := float64(at.Sub(segment.From)) / (0.75 * float64(length))
+			visible := func(lines []string) []string { return lines[:min(len(lines), 1+int(progress*float64(len(lines))))] }
+			lines := segment.Lines
 			if !segment.Static {
-				// 前四分之三的时间里逐行出现。
-				progress := float64(at.Sub(segment.From)) / (0.75 * float64(length))
-				shown = min(shown, 1+int(progress*float64(shown)))
+				lines = visible(lines)
 			}
 			idle := 2.0
 			if segment.Unattended {
@@ -97,8 +105,15 @@ func (s *multiDeviceScenario) batches() []multiDeviceBatch {
 				RedactionVersion: textrules.RedactionVersion, L4RulesVersion: textrules.L4RulesVersion,
 				Modality: amaiv1.SealedBatch_MODALITY_SCREEN,
 				Surfaces: []*amaiv1.Surface{it.Surface(id(0x50000), it.SurfaceSpec{
-					App: segment.App, AppID: segment.Bundle, Title: segment.Title, Lines: segment.Lines[:shown], WindowID: uint32(10 + k),
+					App: segment.App, AppID: segment.Bundle, Title: segment.Title, Lines: lines, WindowID: uint32(10 + k),
 				})},
+			}
+			for j, side := range segment.Background {
+				surface := it.Surface(id(0x60000+j), it.SurfaceSpec{
+					App: side.App, AppID: side.Bundle, Title: side.Title, Lines: visible(side.Lines), WindowID: uint32(100 + 10*k + j),
+				})
+				surface.IsFocused = false
+				batch.Surfaces = append(batch.Surfaces, surface)
 			}
 			arrives := at
 			if segment.ArrivesAt != nil {

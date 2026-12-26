@@ -30,7 +30,7 @@ def hit(fact, text):
 
 
 def expected_captures(s):
-    """每台设备应当有的采集：{device: {wall_time: (标题, 行数)}}，与驱动程序的生成规则一致。"""
+    """每台设备应当有的采集：{device: {(wall_time, 标题): 行数}}，与驱动程序的生成规则一致。"""
     out = defaultdict(dict)
     for g in s["segments"]:
         start, end = ts(g["from"]), ts(g["to"])
@@ -39,7 +39,10 @@ def expected_captures(s):
             shown = len(g["lines"])
             if not g.get("static"):
                 shown = min(shown, 1 + int((at - start) / (0.75 * (end - start)) * shown))
-            out[g["device"]][round(at)] = (g["title"], shown)
+            out[g["device"]][(round(at), g["title"])] = shown
+            for side in g.get("background", []):
+                n = len(side["lines"])
+                out[g["device"]][(round(at), side["title"])] = min(n, 1 + int((at - start) / (0.75 * (end - start)) * n))
             at += s["interval_seconds"]
     return out
 
@@ -78,7 +81,7 @@ def load(folder):
                            from capture c join observation o on o.capture_id = c.id join context x on x.id = o.context_id"""):
         if c["d"] != c["od"]:
             problems.append("capture/observation device differ")
-        got[name(c["d"])][round(c["w"])] = (c["title"], c["lines"])
+        got[name(c["d"])][(round(c["w"]), c["title"])] = c["lines"]
     for d in want:
         missing = want[d].keys() - got[d].keys()
         extra = got[d].keys() - want[d].keys()
@@ -124,12 +127,46 @@ def load(folder):
     # 并集时长：活动覆盖了多少有采集的时间（逐台）。
     r["coverage"] = {}
     for d, want_d in want.items():
-        times = list(want_d)
+        times = sorted({k[0] for k in want_d})
         r["coverage"][d] = sum(any(a["start_time"] - 30 <= x <= a["end_time"] + 30 for a in activities) for x in times) / len(times)
     before = [c for c in sorted(folder.glob("checkpoint-*.json")) if "final" not in c.name]
     r["overview"] = overview_time(folder, s)
     r["before"] = json.loads(before[0].read_text()) if before else None
     return r
+
+
+def union(spans):
+    out = []
+    for a, b in sorted(spans):
+        if out and a <= out[-1][1]:
+            out[-1][1] = max(out[-1][1], b)
+        else:
+            out.append([a, b])
+    return out
+
+
+def length(spans):
+    return sum(b - a for a, b in union(spans))
+
+
+def timing(r):
+    """每件事有没有只写它的活动，这些活动与真实起止的交并比；同一件事在重叠的时间里写了两条的次数；时长合计与并集。"""
+    s, acts = r["scenario"], [a for a in r["activities"] if not a["origin"].startswith(("rule:", "fallback:"))]
+    own = {}
+    for task, (start, end) in s["spans"].items():
+        truth = (ts(f"2026-12-14T{start}:00+09:00"), ts(f"2026-12-14T{end}:00+09:00"))
+        spans = [(a["start_time"], a["end_time"]) for a in acts if a["tasks"] == [task]]
+        inside = length([(max(a, truth[0]), min(b, truth[1])) for a, b in spans if min(b, truth[1]) > max(a, truth[0])])
+        whole = length(spans + [truth])
+        own[task] = round(inside / whole, 2) if spans else None
+    twice = 0
+    for i, a in enumerate(acts):
+        for b in acts[i + 1:]:
+            both = min(a["end_time"], b["end_time"]) - max(a["start_time"], b["start_time"])
+            shorter = min(a["end_time"] - a["start_time"], b["end_time"] - b["start_time"])
+            twice += len(a["tasks"]) == 1 and a["tasks"] == b["tasks"] and both >= shorter / 2
+    spans = [(a["start_time"], a["end_time"]) for a in acts]
+    return own, twice, f"{sum(b - a for a, b in spans) / 60:.0f}/{length(spans) / 60:.0f}"
 
 
 def main():
@@ -156,7 +193,8 @@ def main():
         for r in rs:
             print(f"- {r['folder']}: 活动 {len(r['activities'])} 记忆 {len(r['memories'])} 混写 {len(r['mixed'])}/{len(r['mixed_memory'])} "
                   f"过时或误记 {[w[0] for w in r['wrong']]} 错配 {len(r['swaps'])} 拒绝 {dict(r['rejected'])} 运行 {dict(r['runs'])} "
-                  f"覆盖 { {d: round(v, 2) for d, v in r['coverage'].items()} }")
+                  f"覆盖 { {d: round(v, 2) for d, v in r['coverage'].items()} } "
+                  "自己的活动 %s 重复 %d 合计/并集分钟 %s" % timing(r))
             if text:
                 if r["before"]:
                     print("   · 晚到之前：")

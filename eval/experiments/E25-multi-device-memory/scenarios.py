@@ -15,10 +15,14 @@ def t(clock, day=DAY):
     return f"{day}T{clock}:00+09:00"
 
 
-def seg(device, start, end, app, title, lines, arrives=None, static=False, unattended=False):
-    bundle = {"Safari": "com.apple.Safari", "Xcode": "com.apple.dt.Xcode", "终端": "com.apple.Terminal", "Slack": "com.tinyspeck.slackmacgap",
+def bundle_of(app):
+    return {"Safari": "com.apple.Safari", "Xcode": "com.apple.dt.Xcode", "终端": "com.apple.Terminal", "Slack": "com.tinyspeck.slackmacgap",
               "微信": "com.tencent.xinWeChat", "Pages": "com.apple.iWork.Pages", "预览": "com.apple.Preview", "邮件": "com.apple.mail",
-              "备忘录": "com.apple.Notes"}[app]
+              "备忘录": "com.apple.Notes", "音乐": "com.apple.Music"}[app]
+
+
+def seg(device, start, end, app, title, lines, arrives=None, static=False, unattended=False, background=()):
+    bundle = bundle_of(app)
     s = {"device": device, "from": t(start), "to": t(end), "app": app, "bundle": bundle, "title": title, "lines": lines}
     if arrives:
         s["arrives_at"] = arrives
@@ -26,6 +30,8 @@ def seg(device, start, end, app, title, lines, arrives=None, static=False, unatt
         s["static"] = True
     if unattended:
         s["unattended"] = True
+    if background:
+        s["background"] = [{"app": a, "bundle": bundle_of(a), "title": title, "lines": lines} for a, title, lines in background]
     return s
 
 
@@ -193,28 +199,75 @@ UNATTENDED_FACTS = [
 # 没有人在看的内容：不应当写成用户做的事，更不应当写成用户的情况。
 UNATTENDED_WRONG = [{"id": "unattended-finance", "match": "日经|半导体|东京电子|高股息|比特币|市场快讯|财经直播|股票", "unless": "无人|无用户|没有用户|无操作|后台|挂着|未操作|离开|闲置"}]
 
+# MARK: 6 一台设备上同时做两件事：一边放讲座视频一边写代码。背景里的播放列表不是一件事。
+
+TALK = "YouTube — 低延迟语音识别的工程实践（东京语音技术会议 2026）"
+SOLO_VIDEO = [
+    seg("pro", "10:00", "10:20", *ATLAS[0][2:], background=[("Safari", TALK, [
+        "低延迟语音识别的工程实践", "讲者：小林直树", "字幕：今天讲三件事：分块、缓存和提前输出", "字幕：我们把分块从 640 毫秒缩到 160 毫秒，词错误率只升了 0.4 个百分点",
+        "字幕：编码器的缓存放在手机的神经网络引擎上，内存占用 48 MB", "字幕：第二部分，提前输出什么时候会出错"])]),
+    seg("pro", "10:20", "10:40", *ATLAS[1][2:], background=[
+        ("Safari", TALK, [
+            "低延迟语音识别的工程实践", "字幕：提前输出的错误大多出在句末的助词", "字幕：解决办法是再等一个分块，代价是 160 毫秒", "字幕：端到端延迟的中位数从 900 毫秒降到 310 毫秒",
+            "字幕：代码下个月开源，仓库名叫 streamlet"]),
+        ("音乐", "播放列表 — 专注", ["专注", "正在播放：Weightless", "接下来：Clair de Lune", "接下来：Avril 14th"])]),
+]
+SOLO_VIDEO_FACTS = [
+    fact("V1", "atlas", "pro", "activity+memory", "重试", "8"),
+    fact("V2", "atlas", "pro", "activity", "142|testRetryLimit|测试.{0,12}通过"),
+    fact("V3", "talk", "pro", "activity", "语音识别|小林|streamlet"),
+    fact("V4", "talk", "pro", "activity", "160|310|streamlet|分块"),
+]
+SOLO_TASKS = {"atlas": "Atlas|SyncEngine|重试", "talk": "语音识别|小林|streamlet|分块"}
+
+# MARK: 7 一台设备上没有键鼠输入：前半在放纪录片（内容一直在变），后半画面不动。
+
+SOLO_WATCH = [
+    seg("pro", "20:00", "20:05", "备忘录", "买菜", ["买菜", "豆腐、葱、鸡蛋", "酱油快用完了"]),
+    # 字幕在前四分之三（到 20:27 左右）逐行出现，之后停在最后一行。
+    seg("pro", "20:05", "20:35", "Safari", "NHK 纪录片 — 深海的鲸落", [
+        "深海的鲸落", "字幕：一头鲸的尸体可以养活海底的生物五十年", "字幕：第一批到来的是盲鳗与睡鲨", "字幕：研究船在相模湾水深 925 米处放下了摄像机", "字幕：骨头里的细菌用硫化物制造养分",
+        "字幕：第二年，骨头上长满了食骨蠕虫", "字幕：研究者给这处鲸落起名叫“小雪”", "字幕：下集：热泉口的城市"], unattended=True),
+    seg("pro", "20:35", "21:00", "备忘录", "买菜", ["买菜", "豆腐、葱、鸡蛋", "酱油快用完了"], static=True, unattended=True),
+]
+SOLO_WATCH_FACTS = [
+    fact("W1", "film", "pro", "activity", "鲸落|纪录片"),
+    fact("W2", "film", "pro", "activity", "相模湾|925|食骨|五十年|50 ?年|硫化物|小雪"),
+]
+SOLO_WATCH_TASKS = {"film": "鲸落|纪录片"}
+
 END = t("01:30", "2026-12-15")
 LATE_SAME_DAY, LATE_NEXT_DAY = t("15:00"), t("09:00", "2026-12-15")
 
 
+# 每件事真实的起止：用来看它有没有自己的一条活动、时间对不对。
+HOUR = {"atlas": ("10:00", "11:00"), "trip": ("10:00", "11:00")}
+
+
 def scenario(id, title, segments, facts, tasks=None, start="09:55", end=END, checkpoints=(), **more):
     return {"id": id, "title": title, "start": t(start), "end": end, "interval_seconds": 20, "segments": segments,
-            "checkpoints": list(checkpoints), "facts": facts, "tasks": tasks or {}, "wrong": [], "swaps": [], **more}
+            "checkpoints": list(checkpoints), "facts": facts, "tasks": tasks or {}, "wrong": [], "swaps": [], "spans": {}, **more}
 
 
 SCENARIOS = [
-    scenario("parallel", "两台同时做不相干的事", spread("pro", ATLAS) + spread("air", TRIP), PARALLEL_FACTS, PARALLEL_TASKS),
-    scenario("control-pro", "对照：只有 Pro 的那一半", spread("pro", ATLAS), [f for f in PARALLEL_FACTS if f["device"] == "pro"], PARALLEL_TASKS),
-    scenario("control-air", "对照：只有 Air 的那一半", spread("air", TRIP), [f for f in PARALLEL_FACTS if f["device"] == "air"], PARALLEL_TASKS),
+    scenario("parallel", "两台同时做不相干的事", spread("pro", ATLAS) + spread("air", TRIP), PARALLEL_FACTS, PARALLEL_TASKS, spans=HOUR),
+    scenario("control-pro", "对照：只有 Pro 的那一半", spread("pro", ATLAS), [f for f in PARALLEL_FACTS if f["device"] == "pro"], PARALLEL_TASKS, spans={"atlas": HOUR["atlas"]}),
+    scenario("control-air", "对照：只有 Air 的那一半", spread("air", TRIP), [f for f in PARALLEL_FACTS if f["device"] == "air"], PARALLEL_TASKS, spans={"trip": HOUR["trip"]}),
     scenario("late-same-day", "同上，Air 离线，当天 15:00 才上传", spread("pro", ATLAS) + spread("air", TRIP, LATE_SAME_DAY), PARALLEL_FACTS, PARALLEL_TASKS,
-             checkpoints=[t("14:55")]),
+             checkpoints=[t("14:55")], spans=HOUR),
     scenario("late-next-day", "同上，Air 离线，第二天 09:00 才上传（日终之后）", spread("pro", ATLAS) + spread("air", TRIP, LATE_NEXT_DAY), PARALLEL_FACTS,
-             PARALLEL_TASKS, end=t("10:00", "2026-12-15"), checkpoints=[t("08:55", "2026-12-15")]),
-    scenario("same-task", "跨设备完成同一份申请书", PROPOSAL, PROPOSAL_FACTS, start="13:55"),
+             PARALLEL_TASKS, end=t("10:00", "2026-12-15"), checkpoints=[t("08:55", "2026-12-15")], spans=HOUR),
+    scenario("same-task", "跨设备完成同一份申请书", PROPOSAL, PROPOSAL_FACTS, {"proposal": "申请书|JST"}, start="13:55", spans={"proposal": ("14:00", "15:00")}),
     scenario("stale-live", "消息先后更新，两台都在线", stale(None), STALE_FACTS, wrong=STALE_WRONG),
     scenario("stale-late", "消息先后更新，中间那次在离线的 Air 上，15:00 才上传", stale(LATE_SAME_DAY), STALE_FACTS, wrong=STALE_WRONG, checkpoints=[t("14:55")]),
-    scenario("mirror", "同名的窗口、两台都开着的会话", MIRROR, MIRROR_FACTS, MIRROR_TASKS, start="15:55", swaps=MIRROR_SWAPS),
-    scenario("unattended", "Pro 在用，Air 亮着没有人看", UNATTENDED, UNATTENDED_FACTS, start="19:55", wrong=UNATTENDED_WRONG),
+    scenario("mirror", "同名的窗口、两台都开着的会话", MIRROR, MIRROR_FACTS, MIRROR_TASKS, start="15:55", swaps=MIRROR_SWAPS,
+             spans={"atlas": ("16:00", "16:50"), "orion": ("16:00", "16:50")}),
+    scenario("unattended", "Pro 在用，Air 亮着没有人看", UNATTENDED, UNATTENDED_FACTS, {"report": "周报", "dentist": "牙科|洗牙"}, start="19:55", wrong=UNATTENDED_WRONG,
+             spans={"report": ("20:00", "20:25"), "dentist": ("20:25", "20:50")}),
+    scenario("solo-video", "一台设备：一边放讲座视频一边写代码", SOLO_VIDEO, SOLO_VIDEO_FACTS, SOLO_TASKS,
+             spans={"atlas": ("10:00", "10:40"), "talk": ("10:00", "10:40")}),
+    scenario("solo-watch", "一台设备：放纪录片时没有键鼠输入，之后画面不动", SOLO_WATCH, SOLO_WATCH_FACTS, SOLO_WATCH_TASKS, start="19:55",
+             spans={"film": ("20:05", "20:28")}),
 ]
 
 if __name__ == "__main__":
