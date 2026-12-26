@@ -32,6 +32,8 @@ struct StressWorkerRequest: Codable {
     var hubBinary: String?
     var hubEnvironment: [String: String]?
     var hubStartTimeout: TimeInterval?
+    /// 被评价的 Node 在另一个进程里时，怎样启动它。
+    var node: NodeProgram?
 }
 
 /// 子进程的结果：评测上下文里压力实验写下的全部内容。
@@ -62,6 +64,7 @@ public enum StressIsolation {
             request.hubBinary = hub.binary.path
             request.hubEnvironment = hub.environment
             request.hubStartTimeout = hub.startTimeout
+            request.node = hub.node
         case let other?:
             ctx.error("压力实验没有运行：驱动 \(other.name) 不能交给子进程")
             return
@@ -114,6 +117,7 @@ public enum StressIsolation {
             var driver = HubDriver(binary: URL(fileURLWithPath: binary))
             driver.environment = request.hubEnvironment ?? [:]
             if let timeout = request.hubStartTimeout { driver.startTimeout = timeout }
+            driver.node = request.node
             options.driver = driver
         }
         options.log = { line in print(line); fflush(stdout) }
