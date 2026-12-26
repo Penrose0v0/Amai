@@ -14,7 +14,7 @@ use amai_node_core::hub::supervisor::HubProgram;
 use amai_node_core::instance::{BaseDirectories, Instance, NodePaths, Os};
 use amai_node_core::node::shell::{NoShell, Reveal, Shell, ShellError};
 use amai_node_core::node::{Device, Node, NodeOptions};
-use amai_node_core::platform::Platform;
+use amai_node_core::platform::{Platform, SecretStore, SecretStoreError};
 use amai_node_core::preferences::{CaptureIntent, JsonPreferences, set_capture_intent};
 use amai_node_core::service::images::ImageFormats;
 use amai_node_platform::platform;
@@ -158,9 +158,34 @@ impl Installation {
             system: desktop.clone(),
             permissions: desktop.clone(),
             selection: desktop,
-            secrets: Arc::new(FileSecrets(self.directory.join("identity.json"))),
+            secrets: Arc::new(Secrets(self.directory.clone())),
             ..platform()
         })
+    }
+}
+
+/// 每一项凭据各在一个文件里：连着哪个 Hub 用哪一个身份，没有存过的 API Key 就是没有。
+struct Secrets(PathBuf);
+
+impl Secrets {
+    fn item(&self, service: &str, account: &str) -> FileSecrets {
+        // 账户可以是本机端点的路径。
+        let name = format!("{service} {account}").replace(|c: char| !c.is_ascii_alphanumeric(), "-");
+        FileSecrets(self.0.join(name + ".secret"))
+    }
+}
+
+impl SecretStore for Secrets {
+    fn get(&self, service: &str, account: &str) -> std::result::Result<Option<Vec<u8>>, SecretStoreError> {
+        self.item(service, account).get(service, account)
+    }
+
+    fn set(&self, service: &str, account: &str, value: &[u8]) -> std::result::Result<(), SecretStoreError> {
+        self.item(service, account).set(service, account, value)
+    }
+
+    fn delete(&self, service: &str, account: &str) -> std::result::Result<(), SecretStoreError> {
+        self.item(service, account).delete(service, account)
     }
 }
 
