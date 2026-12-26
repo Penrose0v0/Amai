@@ -33,5 +33,6 @@ export function DateTimeInput({ value, onChange, className, ...props }: Omit<Com
 
 function localValue(date: Date): string {
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
-  return local.toISOString().slice(0, 19)
+  // 浏览器自己把整分钟写成不带秒的样子。写法与它一致，React 才不会在每次渲染时都重设一遍、打断正在输入的人。
+  return local.toISOString().slice(0, 19).replace(/:00$/, '')
 }
