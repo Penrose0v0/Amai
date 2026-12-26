@@ -331,11 +331,15 @@ impl Inner {
 
     async fn stop(&self, ticker: &mut Option<Ticker>) {
         self.leave_recording(Phase::Stopped);
+        // 等已经截到的批次时不再截新的。
+        let last_capture = ticker.take().map(Ticker::finish);
         if timeout(DELIVERY_LIMIT, self.shared.capturer.flush()).await.is_err() {
             tracing::warn!("some captures were not processed before stopping and are lost");
         }
         self.shared.capturer.stop().await;
-        stop_ticker(ticker).await;
+        if let Some(last_capture) = last_capture {
+            let _ = last_capture.await;
+        }
         let triggers = self.triggers.lock().unwrap().take();
         if let Some(triggers) = triggers {
             triggers.stop().await;
@@ -412,14 +416,18 @@ impl Ticker {
         });
         Self { stop, task: AbortOnDropHandle::new(task) }
     }
+
+    /// 不再开始下一次。返回的任务在进行中的那一次做完时结束，采集中的意外已经在里面处理。
+    fn finish(self) -> AbortOnDropHandle<()> {
+        drop(self.stop);
+        self.task
+    }
 }
 
 /// 返回时没有还在进行的采集。
 async fn stop_ticker(ticker: &mut Option<Ticker>) {
-    if let Some(Ticker { stop, task }) = ticker.take() {
-        drop(stop);
-        // 采集中的意外已经在里面处理。
-        let _ = task.await;
+    if let Some(ticker) = ticker.take() {
+        let _ = ticker.finish().await;
     }
 }
 
