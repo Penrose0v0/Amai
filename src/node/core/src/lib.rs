@@ -22,6 +22,7 @@ pub mod instance;
 pub mod outbox;
 pub mod perception;
 pub mod platform;
+pub mod preferences;
 pub mod rules;
 pub mod seal;
 pub mod sealed;
