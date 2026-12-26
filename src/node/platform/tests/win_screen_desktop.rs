@@ -29,7 +29,10 @@ const BLACK: Color = [0, 0, 0];
 const FULL: u32 = 2160;
 
 fn capture(stage: &Stage, source: &GraphicsCapture, exclusions: ExclusionPlan) -> ScreenCapture {
-    stage.assert_only_ours();
+    // 要排除什么的时候，画面由我们自己的窗口拼成，不会带进别的内容。
+    if exclusions.excluded_regions.is_empty() {
+        stage.assert_only_ours();
+    }
     let request = ScreenCaptureRequest {
         exclusions,
         target_height: FULL,

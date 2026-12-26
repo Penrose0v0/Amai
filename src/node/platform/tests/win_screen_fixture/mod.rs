@@ -1,7 +1,7 @@
 //! 桌面测试用的合成窗口。
 //!
-//! 每个测试先搭一座台（[`Stage`]）：一块铺满主屏的幕布盖住用户的桌面，测试窗口都在它上面。截整屏之前先确认幕布上面
-//! 没有别的进程的窗口（[`Stage::assert_only_ours`]），所以画面里只有合成内容。
+//! 每个测试先搭一座台（[`Stage`]）：一块铺满屏幕的幕布盖住用户的桌面，测试窗口都在它上面。截整屏之前先确认幕布上面
+//! 没有别的进程的窗口（[`Stage::assert_only_ours`]），所以画面里只有合成内容。只能在一块屏幕的机器上运行。
 #![allow(dead_code, reason = "测试与探针各用一部分")]
 
 pub mod page;
@@ -284,6 +284,7 @@ impl Stage {
         let stage =
             Self { curtain, list: DesktopWindows::new(), width: width as u32, height: height as u32, _turn: turn };
         std::thread::sleep(Duration::from_millis(300));
+        assert_eq!(stage.snapshot().displays.len(), 1, "the curtain covers only one display");
         stage
     }
 

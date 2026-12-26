@@ -4,7 +4,7 @@
 //! win_screen_soak [--minutes 10] [--interval-ms 0] [--without screen,ocr,jpeg,frames,read]
 //! ```
 //!
-//! 画面都是合成的：截屏时一块幕布盖住用户的桌面，幕布上面出现别的程序的窗口（通知）时跳过这一轮。
+//! 画面都是合成的：截屏时一块幕布盖住用户的桌面，幕布上面出现别的程序的窗口（通知）时这一轮不截整屏。
 //! 截屏需要已登录的桌面，其余的不需要（`--without screen`）。
 //! 每隔几秒、在一个分段刚写完时打印一行，最后给出每小时与每一千轮的增长、每一步的平均耗时。
 
@@ -212,18 +212,18 @@ mod soak {
                 let windows = [&self.stage.curtain, &self.below, &self.secret, &self.absent];
                 windows.into_iter().chain(&self.above).for_each(Window::raise);
             }
-            if let Some(intruder) = self.stage.intruder() {
-                *steps.skipped.entry(intruder).or_default() += 1;
-                return;
-            }
             let request = |exclusions, target_height| ScreenCaptureRequest {
                 exclusions,
                 target_height,
                 frontmost_pid: Some(std::process::id()),
                 ..Default::default()
             };
-            let whole = self.source.capture_displays(request(ExclusionPlan::default(), 1080));
-            steps.measure("whole", || drop(block_on(whole).expect("capture displays")));
+            if let Some(intruder) = self.stage.intruder() {
+                *steps.skipped.entry(intruder).or_default() += 1;
+            } else {
+                let whole = self.source.capture_displays(request(ExclusionPlan::default(), 1080));
+                steps.measure("whole", || drop(block_on(whole).expect("capture displays")));
+            }
 
             let listed = [self.above.as_ref().expect("open"), &self.below].map(|window| self.stage.listed(window));
             let plan = ExclusionPlan {
@@ -320,7 +320,7 @@ mod soak {
     fn report(rounds: usize, samples: &[(Duration, usize, Usage)], steps: &Steps) {
         println!("\n{rounds} rounds");
         for (intruder, count) in &steps.skipped {
-            println!("{count} of them without the screen: {intruder:?}");
+            println!("{count} of them without the whole screen: {intruder:?}");
         }
         for (name, (count, time, cpu)) in &steps.times {
             let average = |total: &Duration| total.as_secs_f64() * 1000.0 / f64::from(*count);
