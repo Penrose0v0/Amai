@@ -34,9 +34,11 @@ export function trimmed(config: ModelConfig): ModelConfig {
   }
 }
 
-/** 还没有选过 ChatGPT 的模型时用哪一个：有推荐的用推荐的，否则第一个。 */
-export function defaultChatGPTModel(slugs: readonly string[]): string {
-  return slugs.includes(RECOMMENDED_CHATGPT_MODEL) ? RECOMMENDED_CHATGPT_MODEL : (slugs[0] ?? '')
+/** 还没有选过 ChatGPT 的模型时先填上一个：可用的里面有推荐的用推荐的，否则第一个。 */
+export function withChatGPTModel(config: ModelConfig, available: readonly { slug: string }[] = []): ModelConfig {
+  if (config.chatgptModel !== '') return config
+  const chosen = available.find(({ slug }) => slug === RECOMMENDED_CHATGPT_MODEL) ?? available[0]
+  return { ...config, chatgptModel: chosen?.slug ?? '' }
 }
 
 export function sourceName(source: ModelSource): string {
@@ -64,7 +66,7 @@ export function apiKeyName(provider: ModelProvider): SecretName {
 export function serviceName(config: ModelConfig): string {
   switch (config.source) {
     case ModelSource.CHATGPT_PLAN:
-      return 'OpenAI（ChatGPT）'
+      return t('{0}（{1}）', 'OpenAI', 'ChatGPT')
     case ModelSource.CLAUDE_CODE:
       return t('Anthropic（经 Claude Code）')
     default:

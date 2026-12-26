@@ -20,7 +20,6 @@ import { ClaudeCodeSections } from './claude-code'
 import {
   MODEL_SOURCES,
   apiKeyName,
-  defaultChatGPTModel,
   isApiKeyOptional,
   modelLabel,
   privacyNote,
@@ -29,6 +28,7 @@ import {
   serviceName,
   sourceName,
   trimmed,
+  withChatGPTModel,
   type ModelConfig,
 } from './config'
 import { useDraft } from './draft'
@@ -72,7 +72,7 @@ function ProviderForm({ hub, requiresChoice = false, enablesGeneration = false, 
   const [unconfirmed, setUnconfirmed] = useState<Required<Submission>>()
 
   const chatGPT = useChatGPTAccount(draft.source === ModelSource.CHATGPT_PLAN)
-  const config: ModelConfig = { ...draft, chatgptModel: draft.chatgptModel || defaultChatGPTModel(chatGPT.models.data?.models.map(({ slug }) => slug) ?? []) }
+  const config = withChatGPTModel(draft, chatGPT.models.data?.models)
   const needsChoice = !chosen && (requiresChoice || saved.source === ModelSource.UNSPECIFIED)
 
   const save = useMutation({
