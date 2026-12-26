@@ -104,7 +104,7 @@ async fn screen(jpeg: Bytes, recognizer: &dyn TextRecognizer, context: &EgressCo
     fn sendable<T: Send>(future: T) -> T {
         future
     }
-    sendable(screen_image(&EgressGate::default(), jpeg, recognizer, context)).await
+    sendable(screen_image(&EgressGate::default(), jpeg, recognizer, &[context.app_id])).await
 }
 
 #[tokio::test]

@@ -41,6 +41,7 @@ pub use self::index::{FrameEvent, SpoolEvent, SpoolEventContent};
 use crate::clock::Clock;
 use crate::config::ScreenConfiguration;
 pub use crate::config::SpoolLimits;
+use crate::files::create_private_directory;
 use crate::image::PixelImage;
 use crate::platform::{FrameCodec, FrameCodecError, SegmentSettings, SegmentWriter};
 
@@ -181,6 +182,7 @@ pub struct RawSpool {
 
 impl RawSpool {
     /// 打开（没有就新建）缓冲目录，并收拾上次异常退出留下的、没写完的分段。
+    /// 目录只有当前用户能进：画面没有脱敏，不只靠上级目录挡着；旧版留下的目录一起改过来。
     ///
     /// `zone` 决定日期目录与文件名里的时刻。
     pub fn open(
@@ -190,7 +192,9 @@ impl RawSpool {
         clock: Arc<dyn Clock>,
         zone: TimeZone,
     ) -> Result<Self, SpoolError> {
-        fs::create_dir_all(&root)?;
+        create_private_directory(&root)?;
+        #[cfg(unix)]
+        fs::set_permissions(&root, std::os::unix::fs::PermissionsExt::from_mode(0o700))?;
         let state = Mutex::new(State { settings, segments: BTreeMap::new() });
         let spool = Self { root, codec, clock, zone, state, total_bytes: AtomicU64::new(0), files: RwLock::new(()) };
         spool.recover_interrupted()?;

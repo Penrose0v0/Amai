@@ -193,8 +193,10 @@ impl ScreenReader {
             Err(LiveContextError::ScreenRecordingDenied) => return withheld("screen recording denied"),
             Err(LiveContextError::Unavailable(_)) => return withheld("unavailable"),
         };
+        // 截的那一刻前台可能正在换，图上是哪一个说不准：截图时的与现在的都查。
         let focus = self.live.focus().await;
-        match screen_image(&self.gate, image.jpeg, &*self.recognizer, &egress_context(&focus)).await {
+        let apps = [image.app_id.as_deref(), focus.app_id.as_deref()];
+        match screen_image(&self.gate, image.jpeg, &*self.recognizer, &apps).await {
             Some(jpeg) => attachment(jpeg, ""),
             None => withheld("withheld"),
         }
@@ -596,6 +598,7 @@ pub(crate) mod testing {
                 text: Mutex::new(Ok("Quarterly plan\nfinish the sync".into())),
                 screen: Mutex::new(Ok(ScreenImage {
                     jpeg: screenshot(),
+                    app_id: Some("com.example.notes".into()),
                     fingerprint: 0,
                     scope: ScreenScope::FocusedWindow,
                     captured_at: at(),
@@ -717,13 +720,26 @@ mod tests {
         let vault = FocusSnapshot { app_id: Some(PASSWORD_MANAGER.into()), ..focus("1Password", "Vault", None) };
         *fixture.live.focus.lock().unwrap() = vault;
         *fixture.live.text.lock().unwrap() = Ok("GitHub\nuser octocat".into());
-        let asked = fixture.ask(pb::AskRequest { attach_screen: true, ..question("s") }).await;
+        let asked = fixture.ask(question("s")).await;
         let context = asked.context.as_option().unwrap();
         assert_eq!(selection(context), Some("hello"));
         assert_eq!(context.screen_text.as_deref(), Some(WITHHELD_LINE));
-        let attachment = asked.attachment.as_option().unwrap();
-        assert!(attachment.jpeg.is_empty());
-        assert_eq!(attachment.note, "withheld");
+    }
+
+    /// 截图与读焦点之间换了应用：哪一边是密码管理器都不发。
+    #[tokio::test]
+    async fn a_screenshot_is_withheld_when_a_password_manager_was_in_front_before_or_after() {
+        for (at_capture, afterwards) in
+            [(PASSWORD_MANAGER, "com.example.notes"), ("com.example.notes", PASSWORD_MANAGER)]
+        {
+            let fixture = fixture();
+            fixture.live.screen.lock().unwrap().as_mut().unwrap().app_id = Some(at_capture.into());
+            fixture.live.focus.lock().unwrap().app_id = Some(afterwards.into());
+            let asked = fixture.ask(pb::AskRequest { attach_screen: true, ..question("s") }).await;
+            let attachment = asked.attachment.as_option().unwrap();
+            assert!(attachment.jpeg.is_empty(), "{at_capture}");
+            assert_eq!(attachment.note, "withheld");
+        }
     }
 
     #[tokio::test]

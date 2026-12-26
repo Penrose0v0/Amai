@@ -23,11 +23,11 @@ use serde_json::json;
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 
-use crate::Result;
 use crate::desktop::Desktop;
 use crate::node::FileSecrets;
 use crate::options::Options;
 use crate::serve::{Backend, ServeOptions, Server, ShellActions};
+use crate::{ProbeError, Result};
 
 pub async fn serve(options: &Options) -> Result<()> {
     let installation = Installation::open(options)?;
@@ -96,6 +96,7 @@ async fn stop_requested() -> std::io::Result<()> {
 /// 一个目录里的一份安装。应用请求重新启动时，在同一个进程里停下，再从它打开。
 struct Installation {
     directory: PathBuf,
+    real: RealSources,
     hub: HubProgram,
     device: Device,
     preferences: Arc<JsonPreferences>,
@@ -104,6 +105,7 @@ struct Installation {
 
 impl Installation {
     fn open(options: &Options) -> Result<Self> {
+        let real = options.text("real").map(RealSources::parse).transpose()?.unwrap_or_default();
         let directory = std::path::absolute(options.path("dir")?)?;
         let home = directory.join("home");
         std::fs::create_dir_all(&home)?;
@@ -120,7 +122,7 @@ impl Installation {
             opens_at_login: AtomicBool::new(false),
             folder: home.join("Documents"),
         });
-        Ok(Self { hub: hub(options, &home)?, directory, device, preferences, shell })
+        Ok(Self { hub: hub(options, &home)?, directory, real, device, preferences, shell })
     }
 
     async fn start(&self) -> Result<Node> {
@@ -144,23 +146,48 @@ impl Installation {
         Ok(node)
     }
 
-    /// 桌面、系统事件与凭据是合成的，识别、编码与其余的都是这个系统真正的。
+    /// 桌面、系统事件与凭据是合成的，识别、编码与其余的都是这个系统真正的。`--real` 点名的也是。
     fn platform(&self) -> Result<Platform> {
         let desktop = Desktop::open()?;
+        let system = platform();
         Ok(Platform {
             screen: desktop.clone(),
             windows: desktop.clone(),
             accessibility: desktop.clone(),
             counters: desktop.clone(),
             idle: desktop.clone(),
-            secure_input: desktop.clone(),
+            secure_input: if self.real.secure_input { system.secure_input.clone() } else { desktop.clone() },
             frontmost: desktop.clone(),
-            system: desktop.clone(),
+            system: if self.real.system { system.system.clone() } else { desktop.clone() },
             permissions: desktop.clone(),
             selection: desktop,
             secrets: Arc::new(FileSecrets(self.directory.join("identity.json"))),
-            ..platform()
+            ..system
         })
+    }
+}
+
+/// `--real`：这几项问真正的系统。它们只回答此刻能不能采集，不看屏幕上有什么，画面仍是合成的——
+/// 所以能在用户的电脑上核对：锁着屏、密码框有焦点时，整个 Node 什么都没有留下。
+#[derive(Debug, Default, PartialEq)]
+struct RealSources {
+    /// `secure-input`：有没有密码框在接收输入。
+    secure_input: bool,
+    /// `system`：睡眠、锁屏与屏保。
+    system: bool,
+}
+
+impl RealSources {
+    fn parse(names: &str) -> Result<Self> {
+        let mut sources = Self::default();
+        for name in names.split(',') {
+            match name {
+                "secure-input" => sources.secure_input = true,
+                "system" => sources.system = true,
+                _ => return Err(ProbeError::new(format!("--real {name}: only secure-input and system")).into()),
+            }
+        }
+        Ok(sources)
     }
 }
 
@@ -177,9 +204,7 @@ fn hub(options: &Options, home: &Path) -> Result<HubProgram> {
         .chain([("AMAI_HUB_BACKUP_DIR", "off"), ("AMAI_HUB_SECRETS", "file")])
         .map(|(name, value)| (name.into(), value.into()))
         // 测试构建的 Hub 由它们选择按脚本回答的模型。监管者不把外面的 AMAI_* 带给 Hub。
-        .chain(
-            std::env::vars().filter(|(name, _)| name.starts_with("AMAI_HUB_TEST_")),
-        )
+        .chain(std::env::vars().filter(|(name, _)| name.starts_with("AMAI_HUB_TEST_")))
         .collect();
     Ok(program)
 }
@@ -229,5 +254,21 @@ impl Shell for Browser {
 
     fn relaunch(&self) {
         self.relaunch.notify_one();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 看得到内容的来源不能换成真的：这个工具从不看用户的屏幕。
+    #[test]
+    fn only_sources_without_content_can_be_real() {
+        let parse = |names| RealSources::parse(names).ok();
+        assert_eq!(parse("system"), Some(RealSources { secure_input: false, system: true }));
+        assert_eq!(parse("secure-input,system"), Some(RealSources { secure_input: true, system: true }));
+        for refused in ["screen", "system,windows", "accessibility", ""] {
+            assert_eq!(parse(refused), None, "{refused}");
+        }
     }
 }
