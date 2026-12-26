@@ -268,7 +268,7 @@ impl LiveContext {
         let preparing =
             focus::prepare_apps(target.watch(), state.clone(), sources.selection.clone(), target_reads.clone());
         Self {
-            private_windows: PrivateWindows::new(sources.accessibility.clone(), checks.clone()),
+            private_windows: PrivateWindows::new(sources.accessibility.clone(), checks.clone(), sources.clock.clone()),
             sources,
             target,
             state,

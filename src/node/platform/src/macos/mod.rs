@@ -33,7 +33,7 @@ use std::sync::Arc;
 use amai_node_core::instance::{Environment, Instance, NodePaths};
 use amai_node_core::node::Device;
 use amai_node_core::platform::Platform;
-use amai_node_core::preferences::PreferenceStore;
+use amai_node_core::preferences::{PreferenceError, PreferenceStore};
 use jiff::tz::TimeZone;
 use objc2::rc::autoreleasepool;
 use objc2_foundation::NSLocale;
@@ -92,13 +92,18 @@ pub fn device() -> Device {
         name: device::device_name(),
         languages: autoreleasepool(|_| NSLocale::preferredLanguages().iter().map(|tag| tag.to_string()).collect()),
         time_zone: TimeZone::system(),
-        // SAFETY: 总是成功，没有别的作用。
-        uid: unsafe { libc::getuid() },
+        uid: uid(),
         local_addresses: Arc::new(device::local_addresses),
     }
 }
 
+/// 当前用户的编号。
+pub fn uid() -> u32 {
+    // SAFETY: 总是成功，没有别的作用。
+    unsafe { libc::getuid() }
+}
+
 /// 这个实例的偏好：以它的包标识命名的偏好域。早先的 Swift 应用用的是同一份。
-pub fn preferences(instance: &Instance, _: &NodePaths) -> Arc<dyn PreferenceStore> {
-    Arc::new(DefaultsPreferences::new(instance.bundle_identifier()))
+pub fn preferences(instance: &Instance, _: &NodePaths) -> Result<Arc<dyn PreferenceStore>, PreferenceError> {
+    Ok(Arc::new(DefaultsPreferences::new(instance.bundle_identifier())))
 }

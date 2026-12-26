@@ -86,6 +86,11 @@ impl WindowPrivacyPolicy {
         WindowDecision::Allowed
     }
 
+    /// 浏览器窗口的这段文字注明了它是无痕的，而无痕窗口要排除。
+    pub fn marks_private_browsing(&self, app_id: Option<&str>, text: &str) -> bool {
+        self.checks_private_browsing(app_id) && PrivateBrowsing::marks(&fold(text))
+    }
+
     /// 这个应用的窗口要不要按标题识别无痕浏览。
     pub fn checks_private_browsing(&self, app_id: Option<&str>) -> bool {
         self.excludes_private_browsing && app_id.is_some_and(PrivateBrowsing::is_browser)

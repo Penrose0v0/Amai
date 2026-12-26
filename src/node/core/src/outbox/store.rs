@@ -183,6 +183,7 @@ impl Outbox {
                 created
             }
         };
+        deferred::detach_orphans(&tx)?;
         tx.commit()?;
         Ok((connection, stream_id))
     }

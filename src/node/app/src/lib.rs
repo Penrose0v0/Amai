@@ -28,6 +28,7 @@ mod panics;
 #[cfg(windows)]
 mod placement;
 mod single_instance;
+mod startup;
 pub mod strings;
 #[cfg(windows)]
 mod system_window;
@@ -43,6 +44,7 @@ mod window_requests;
 pub use app::{Options, RunError, run};
 pub use core_node::CoreNode;
 pub use panics::record_only_where;
+pub use startup::explain;
 
 /// 配置、权限与随应用打包的页面。
 pub(crate) fn context<R: tauri::Runtime>() -> tauri::Context<R> {

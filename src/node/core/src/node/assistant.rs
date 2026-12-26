@@ -112,10 +112,8 @@ impl ScreenReader {
     /// `handed_over`：面板打开时交接过来的焦点（带着经复制读到的选区），代替现在的焦点交给 Hub。
     async fn context(&self, handed_over: Option<&FocusSnapshot>) -> hub::ScreenContext {
         let mut context = self.empty_context();
-        let (text, current) = tokio::join!(
-            self.live.screen_text(ScreenScope::FocusedWindow, SCREEN_MAX_AGE),
-            self.live.focus()
-        );
+        let (text, current) =
+            tokio::join!(self.live.screen_text(ScreenScope::FocusedWindow, SCREEN_MAX_AGE), self.live.focus());
         context.focus = Some(self.focus_message(handed_over.unwrap_or(&current))).into();
         match text {
             // 按现在的前台应用检查：屏幕文字是它的，交接过来的焦点可能是之前的另一个应用。
@@ -261,11 +259,8 @@ impl TurnState {
 
 impl Assistant {
     pub fn new(reader: ScreenReader, hub: Arc<dyn AssistantHub>, options: PanelOptions) -> Arc<Self> {
-        let panel = pb::PanelState {
-            pinned: options.pinned,
-            attach_screen: options.attach_screen,
-            ..Default::default()
-        };
+        let panel =
+            pb::PanelState { pinned: options.pinned, attach_screen: options.attach_screen, ..Default::default() };
         Arc::new(Self {
             reader,
             hub,
@@ -366,7 +361,8 @@ impl Assistant {
             turn.focus = Some(focus.clone());
             changed
         };
-        let title = focus.window_title.as_deref().map(|title| self.reader.gate.screened(title, &egress_context(&focus)));
+        let title =
+            focus.window_title.as_deref().map(|title| self.reader.gate.screened(title, &egress_context(&focus)));
         self.panel.send_if_modified(|panel| {
             let revision = panel.focus.as_option().map_or(0, |focus| focus.revision);
             let message = pb::PanelFocus {
@@ -523,9 +519,7 @@ pub(crate) mod testing {
     pub fn screenshot() -> Bytes {
         let mut jpeg = Vec::new();
         let image = PixelImage::filled(32, 32, [255, 255, 255]);
-        jpeg_encoder::Encoder::new(&mut jpeg, 90)
-            .encode(image.bytes(), 32, 32, jpeg_encoder::ColorType::Bgra)
-            .unwrap();
+        jpeg_encoder::Encoder::new(&mut jpeg, 90).encode(image.bytes(), 32, 32, jpeg_encoder::ColorType::Bgra).unwrap();
         jpeg.into()
     }
 
@@ -602,12 +596,7 @@ pub(crate) mod testing {
     }
 
     pub fn reader(live: Arc<FakeLive>, recognizer: Arc<FakeRecognizer>) -> ScreenReader {
-        ScreenReader {
-            live,
-            gate: EgressGate::default(),
-            recognizer,
-            clock: Arc::new(ManualClock::new(at())),
-        }
+        ScreenReader { live, gate: EgressGate::default(), recognizer, clock: Arc::new(ManualClock::new(at())) }
     }
 
     pub fn assistant(hub: Arc<FakeHub>) -> Arc<Assistant> {

@@ -444,7 +444,7 @@ fn ghost_functions() -> Option<&'static (MapWindow, MapWindow)> {
         .as_ref()
 }
 
-fn window_behind(ghost: HWND) -> Option<HWND> {
+pub(super) fn window_behind(ghost: HWND) -> Option<HWND> {
     // SAFETY: 句柄可以无效，返回空。
     let hwnd = unsafe { ghost_functions()?.0(ghost) };
     is_window(hwnd).then_some(hwnd)

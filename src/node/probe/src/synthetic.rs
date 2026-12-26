@@ -109,9 +109,7 @@ impl SyntheticCapture {
                     image_coverage: Some(frame),
                 }),
                 accessibility: AccessibilityExtraction::Skipped("budget".into()),
-                image: surface
-                    .image_seed
-                    .map(|seed| CapturedImage { jpeg: picture(seed), display_pixel_height: 800 }),
+                image: surface.image_seed.map(|seed| CapturedImage { jpeg: picture(seed), display_pixel_height: 800 }),
                 ..CapturedSurface::new(surface.id, SurfaceScope::Window)
             })
             .collect();
@@ -167,7 +165,10 @@ impl amai_node_core::platform::ImageEncoder for JpegEncoder {
         amai_node_core::sealed::ImageFormat::Jpeg
     }
 
-    fn encode(&self, image: &amai_node_core::image::PixelImage) -> Result<Bytes, amai_node_core::platform::EncodeError> {
+    fn encode(
+        &self,
+        image: &amai_node_core::image::PixelImage,
+    ) -> Result<Bytes, amai_node_core::platform::EncodeError> {
         let failed = |_| amai_node_core::platform::EncodeError("jpeg".into());
         let (width, height) = (u16::try_from(image.width()), u16::try_from(image.height()));
         let (width, height) = (width.map_err(|_| failed(()))?, height.map_err(|_| failed(()))?);

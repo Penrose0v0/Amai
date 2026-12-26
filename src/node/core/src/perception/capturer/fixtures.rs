@@ -13,6 +13,7 @@ use crate::capture::{AxCapture, AxNode, AxSnapshot, AxUnavailable};
 use crate::clock::Clock;
 use crate::geometry::{DisplayGeometry, Rect};
 use crate::image::PixelImage;
+use crate::perception::live::TargetApp;
 use crate::perception::spool::fixtures::PlainCodec;
 use crate::perception::windows::PixelRect;
 use crate::perception::windows::fixtures::{Color, DESKTOP, GREEN, MAIN, RED, SECRET, VAULT, fill, window};
@@ -161,13 +162,19 @@ struct Trace {
     trees: Vec<u32>,
 }
 
+type ActivationHandler = Arc<dyn Fn(FrontmostApp) + Send + Sync>;
+
 #[derive(Clone)]
 pub(crate) struct Desk {
     scene: Arc<Mutex<Scene>>,
     trace: Arc<Mutex<Trace>>,
+    activations: Arc<Mutex<Vec<ActivationHandler>>>,
 }
 
 impl Desk {
+    /// Amai 自己的进程。
+    pub const OWN_PID: u32 = 1;
+
     /// 主屏上一个编辑器窗口，它在前台。
     pub fn new() -> Self {
         let mut scene = Scene {
@@ -184,7 +191,7 @@ impl Desk {
             tree_titles: HashMap::new(),
         };
         scene.focus(100);
-        Self { scene: Arc::new(Mutex::new(scene)), trace: Arc::default() }
+        Self { scene: Arc::new(Mutex::new(scene)), trace: Arc::default(), activations: Arc::default() }
     }
 
     pub fn sources(&self, recognizer: Arc<dyn TextRecognizer>, clock: Arc<dyn Clock>) -> CaptureSources {
@@ -196,12 +203,23 @@ impl Desk {
             idle: Arc::new(self.clone()),
             secure_input: Arc::new(self.clone()),
             frontmost: Arc::new(self.clone()),
+            target: Arc::new(TargetApp::follow(self, Self::OWN_PID)),
             clock,
         }
     }
 
     pub fn change<T>(&self, change: impl FnOnce(&mut Scene) -> T) -> T {
         change(&mut self.scene.lock().unwrap())
+    }
+
+    /// 用户切换到这个进程（或它的另一个窗口），系统随之通知。
+    pub fn activate(&self, pid: u32) {
+        let app = self.change(|scene| {
+            scene.focus(pid);
+            scene.frontmost.clone().unwrap()
+        });
+        let handlers = self.activations.lock().unwrap().clone();
+        handlers.iter().for_each(|handler| handler(app.clone()));
     }
 
     /// 从现在起第 `nth` 次走到 `step` 时先执行 `action`，只执行一次。
@@ -355,8 +373,10 @@ impl FrontmostAppSource for Desk {
         self.change(|scene| scene.frontmost.clone())
     }
 
-    fn on_activation(&self, _: Arc<dyn Fn(FrontmostApp) + Send + Sync>) -> Subscription {
-        Subscription::new(|| {})
+    fn on_activation(&self, handler: ActivationHandler) -> Subscription {
+        self.activations.lock().unwrap().push(handler.clone());
+        let activations = self.activations.clone();
+        Subscription::new(move || activations.lock().unwrap().retain(|other| !Arc::ptr_eq(other, &handler)))
     }
 }
 

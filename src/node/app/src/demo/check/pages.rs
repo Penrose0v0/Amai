@@ -1,0 +1,261 @@
+//! 窗口里的页面：桥、页面做不到的事、窗口本身、网页进程崩溃之后。
+
+use std::time::Duration;
+
+use amai_node_core::config::Language;
+use serde_json::{Value, json};
+use tauri::Manager;
+
+use super::{Check, Seen, pause, system};
+use crate::bridge::{Bridge, Page};
+use crate::node::Node;
+use crate::strings::Strings;
+
+pub(super) async fn bridge(check: &mut Check) {
+    check.node.show_main();
+    let shown = check.shown(Page::Main).await;
+    check.expect("the main window opens and its page loads", shown.is_some(), shown);
+
+    let version = "const { 1: status } = await demo.call(`${demo.NODE}/GetStatus`)
+        return demo.text(demo.nested(status)[9])";
+    let version = check.script(Page::Main, version).await;
+    check.expect("a unary call returns the node's answer", version == Ok(env!("CARGO_PKG_VERSION").into()), version);
+
+    let stream = "const at = []
+        let answer = ''
+        const started = performance.now()
+        await demo.stream(`${demo.ASSISTANT}/Ask`, [[2, '会议纪要🙂']], ({ 1: event }) => {
+          answer += demo.text(demo.nested(event)[2])
+          at.push(performance.now() - started)
+        })
+        return { answer, first: at[0], last: at.at(-1) }";
+    let stream = check.script(Page::Main, stream).await.unwrap_or_default();
+    check.expect("a stream arrives complete and in order", stream["answer"] == "会议纪要🙂".repeat(8), &stream);
+    let is_progressive = stream["first"].as_f64() < stream["last"].as_f64().map(|last| last / 4.0);
+    check.expect("a stream arrives piece by piece", is_progressive, "");
+
+    let cancel = "const stop = new AbortController()
+        let count = 0
+        const receive = () => { if (++count === 3) stop.abort() }
+        const outcome = await demo.stream(`${demo.ASSISTANT}/Ask`, [[2, 'abc']], receive, stop.signal).catch(String)
+        return [outcome, count]";
+    let cancelled = check.script(Page::Main, cancel).await;
+    check.expect("the page can cancel a stream", cancelled == Ok(json!(["Error: aborted", 3])), cancelled);
+    let ended = check.until(|check| !check.node.is_answering()).await;
+    check.expect("cancelling reaches the node", ended, "");
+
+    let large = "const bytes = new Uint8Array(8 << 20)
+        for (let at = 0; at < bytes.length; at += 1021) bytes[at] = at
+        const started = performance.now()
+        const { 1: back } = await demo.call('amai.v1.ObservationService/ListFrames', [[1, bytes]])
+        const milliseconds = Math.round(performance.now() - started)
+        return { same: back.length === bytes.length && back.every((byte, at) => byte === bytes[at]), milliseconds }";
+    let large = check.script(Page::Main, large).await.unwrap_or_default();
+    check.expect("8 MB go there and back unchanged", large["same"] == true, large);
+
+    let burst = "let pieces = 0
+        const answer = demo.stream(`${demo.ASSISTANT}/Ask`, [[2, 'abc']], () => { pieces++ })
+        const load = (id) => new Promise((resolve, reject) => {
+          const image = new Image()
+          image.onload = () => resolve(image.naturalWidth)
+          image.onerror = () => reject(new Error(id))
+          image.src = demo.imageUrl(id)
+        })
+        const thirty = Array.from({ length: 30 }, (_, index) => index)
+        const started = performance.now()
+        const [widths] = await Promise.all([
+          Promise.all(thirty.map((index) => load(`burst-${index}`))),
+          Promise.all(thirty.map(() => demo.call(`${demo.NODE}/GetStatus`))),
+        ])
+        const milliseconds = Math.round(performance.now() - started)
+        await answer
+        return { images: widths.filter((width) => width === 64).length, milliseconds, pieces }";
+    let burst = check.script(Page::Main, burst).await.unwrap_or_default();
+    let is_complete = burst["images"] == 30 && burst["pieces"] == 40;
+    check.expect("30 pictures and 30 calls load beside a stream", is_complete, burst);
+
+    let missing = "const response = await fetch(demo.imageUrl('missing'))
+        return [response.status, response.headers.get('x-amai-image-unavailable')]";
+    let missing = check.script(Page::Main, missing).await;
+    check.expect("a missing picture says why", missing == Ok(json!([404, "expired"])), missing);
+
+    let endless = "demo.stream(`${demo.ASSISTANT}/Ask`, [[2, 'abc']], () => {}).catch(() => {})";
+    let _ = check.script(Page::Main, endless).await;
+    let answering = check.until(|check| check.node.is_answering()).await;
+    let closed = check.close(Page::Main).await;
+    check.expect("closing the window destroys its web view", answering && closed, "");
+    let ended = check.until(|check| !check.node.is_answering()).await;
+    let active = check.app.state::<Bridge>().calls.active(Page::Main);
+    check.expect("closing the window cancels its calls", ended && active == 0, active);
+}
+
+pub(super) async fn confinement(check: &mut Check) {
+    check.node.show_main();
+    check.shown(Page::Main).await;
+
+    let commands = "const granted = []
+        for (const command of ['window|close', 'window|start_dragging', 'webview|create_webview_window', 'event|listen',
+          'app|version', 'path|resolve_directory', 'menu|new', 'tray|new', 'image|new', 'resources|close', 'updater|check']) {
+          const outcome = await demo.invoke(`plugin:${command}`, {}).then(() => 'worked', String)
+          if (!/not allowed|not found/.test(outcome)) granted.push([command, outcome])
+        }
+        return granted";
+    let granted = check.script(Page::Main, commands).await;
+    check.expect("no command of the framework is granted to pages", granted == Ok(json!([])), granted);
+
+    let denied = "return Promise.all(['amai.v1.SessionService/Login', 'amai.v1.IngestService/Submit', 'x/y']
+        .map((path) => demo.call(path).then(() => 'worked', () => 'refused')))";
+    let denied = check.script(Page::Main, denied).await;
+    check.expect("methods that are not for pages are refused", denied == Ok(["refused"; 3].as_slice().into()), denied);
+
+    // `example.invalid` 不存在，漏出去也到不了任何地方。
+    let outside = "const blocked = new Set()
+        document.addEventListener('securitypolicyviolation', (event) => blocked.add(event.effectiveDirective))
+        const url = 'https://example.invalid/'
+        const add = (name, attributes) => new Promise((resolve) => {
+          const element = Object.assign(document.createElement(name), attributes)
+          element.onload = () => resolve(name)
+          element.onerror = () => resolve(null)
+          document.head.append(element)
+          setTimeout(resolve, 1000, null)
+        })
+        window.injected = false
+        const reached = await Promise.all([
+          fetch(url).then(() => 'fetch', () => null),
+          add('img', { src: url }), add('script', { src: url }), add('iframe', { src: url }),
+          add('link', { rel: 'stylesheet', href: url }), add('script', { textContent: 'window.injected = true' }),
+        ])
+        try { new WebSocket('wss://example.invalid/') } catch {}
+        try { (0, eval)('window.injected = true') } catch {}
+        await new Promise((resolve) => setTimeout(resolve, 200))
+        return { reached: reached.filter((name) => name && name !== 'iframe'), injected: window.injected, blocked: [...blocked].sort() }";
+    let outside = check.script(Page::Main, outside).await.unwrap_or_default();
+    let blocked = |directive: &str| {
+        outside["blocked"].as_array().is_some_and(|blocked| blocked.iter().any(|name| name == directive))
+    };
+    let is_blocked = ["connect-src", "img-src", "script-src-elem", "style-src-elem", "frame-src"].map(blocked);
+    let is_confined = outside["reached"] == json!([]) && outside["injected"] == false && is_blocked == [true; 5];
+    check.expect("the page can load nothing from outside and run nothing injected", is_confined, outside);
+
+    let before = check.script(Page::Main, "return location.href").await;
+    let _ = check.script(Page::Main, "location.href = 'https://example.invalid/'").await;
+    pause(500).await;
+    let after = check.script(Page::Main, "return location.href").await;
+    check.expect("the page cannot navigate away", after.is_ok() && before == after, after);
+    let opened = "return ['https://example.invalid/', 'settings.html'].map((url) => window.open(url) === null)";
+    let opened = check.script(Page::Main, opened).await;
+    let windows = check.app.webview_windows().len();
+    check.expect("the page cannot open windows", opened == Ok(json!([true, true])) && windows == 1, (opened, windows));
+
+    let permissions = "const asked = [
+          'Notification' in window ? Notification.requestPermission() : 'absent',
+          new Promise((resolve) => navigator.geolocation?.getCurrentPosition(() => resolve('granted'), () => resolve('denied'))),
+        ]
+        const limit = new Promise((resolve) => setTimeout(resolve, 1500, 'no answer'))
+        return Promise.all(asked.map((answer) => Promise.race([answer, limit])))";
+    let permissions = check.script(Page::Main, permissions).await.unwrap_or_default();
+    let is_denied = permissions.as_array().is_some_and(|all| !all.is_empty() && all.iter().all(|one| one != "granted"));
+    check.expect("the page gets no browser permission", is_denied, permissions);
+}
+
+pub(super) async fn windows(check: &mut Check) {
+    let is_usable = check.on_main(|_| system::is_desktop_usable()).await;
+    let english = Strings::of(Language::En);
+    let sizes = "return [innerWidth, innerHeight]";
+
+    check.node.show_main();
+    let first = check.shown(Page::Main).await;
+    let size = check.script(Page::Main, sizes).await;
+    check.expect("the main window has its default size", size == Ok(json!([1100, 720])), size);
+    if is_usable {
+        let focused = check.until_focused(Page::Main).await;
+        check.expect("opening a window brings the app to the front and gives it the keyboard", focused, "");
+    }
+    let minimum = check.on_main(|app| system::minimum_size(app, Page::Main)).await;
+    check.expect("the main window cannot get smaller than its minimum", minimum == Some((760, 520)), minimum);
+    #[cfg(target_os = "macos")]
+    {
+        let lights = check.on_main(|app| system::traffic_lights(app, Page::Main)).await;
+        let is_aligned = lights.is_some_and(|(left, center, right)| left > 10.0 && center == 26.0 && right <= 78.0);
+        check.expect("the traffic lights are centred on the page's title bar", is_aligned, lights);
+        let has_dock_icon = check.on_main(|_| system::has_dock_icon()).await;
+        check.expect("the app stays out of the Dock", !has_dock_icon, "");
+    }
+
+    if let Some(first) = first {
+        let window = check.app.get_webview_window("main").expect("the main window is open");
+        let _ = window.set_size(tauri::LogicalSize::new(900.0, 640.0));
+        let _ = window.set_position(tauri::LogicalPosition::new(120.0, 160.0));
+        pause(300).await;
+        let moved = check.seen(Page::Main).await;
+        check.close(Page::Main).await;
+        check.node.show_main();
+        check.shown(Page::Main).await;
+        let again = check.seen(Page::Main).await;
+        let place = |seen: &Option<Seen>| seen.as_ref().map(|seen| (seen.x, seen.y, seen.width, seen.height));
+        let is_moved = place(&moved) != place(&Some(first));
+        check.expect(
+            "the main window comes back where it was",
+            is_moved && place(&moved) == place(&again),
+            (moved, again),
+        );
+    }
+
+    let expected = [
+        (Page::Settings, &english.window_settings, json!([620, 560])),
+        (Page::Onboarding, &english.window_onboarding, json!([600, 560])),
+        (Page::Join, &english.window_join, json!([440, 300])),
+    ];
+    for (page, title, size) in expected {
+        // 连着点几下只有一个窗口。
+        for _ in 0..3 {
+            check.parts().pages.open(&check.app, page);
+        }
+        let shown = check.shown(page).await;
+        let actual = check.script(page, sizes).await;
+        let has_title = shown.as_ref().is_some_and(|shown| shown.title == **title);
+        check.expect("a fixed window has its size and title", has_title && actual == Ok(size), (page, shown, actual));
+    }
+
+    check.node.set_language(Language::Ja);
+    let japanese = &Strings::of(Language::Ja).window_settings;
+    let renamed = check.within(Duration::from_secs(2), async || {
+        check.seen(Page::Settings).await.filter(|seen| seen.title == *japanese)
+    });
+    let renamed = renamed.await.is_some();
+    check.expect("window titles follow the interface language at once", renamed, japanese);
+    check.node.set_language(Language::En);
+
+    let _ = check.script(Page::Join, "window.close()").await;
+    let closed = check.until(|check| !check.exists(Page::Join)).await;
+    check.expect("a page can close its own window", closed, "");
+    check.close(Page::Onboarding).await;
+
+    check.node.change_status(|status| status.node.onboarding_required = true);
+    let opened = check.shown(Page::Onboarding).await.is_some();
+    check.expect("onboarding opens by itself when it is needed", opened, "");
+    let _ = check.script(Page::Onboarding, "document.querySelector('#finish').click()").await;
+    let closed = check.until(|check| !check.exists(Page::Onboarding)).await;
+    check.expect("onboarding closes when it is finished", closed, "");
+}
+
+pub(super) async fn crash(check: &mut Check) {
+    check.node.show_main();
+    check.shown(Page::Main).await;
+    for round in 1..=3 {
+        let _ = check.script(Page::Main, "window.isOld = true").await;
+        let crashed = check.on_main(|app| system::crash(app, Page::Main)).await;
+        let is_new = "return document.documentElement.dataset.ready === 'true' && !window.isOld";
+        let recovered = check.within(Duration::from_secs(20), async || {
+            (check.script(Page::Main, is_new).await == Ok(Value::Bool(true))).then_some(())
+        });
+        let recovered = recovered.await.is_some();
+        check.expect("a page whose process died loads again", crashed && recovered, round);
+    }
+    check.on_main(|app| system::crash(app, Page::Main)).await;
+    let gone = check.until(|check| !check.exists(Page::Main)).await;
+    check.expect("a page that keeps crashing is given up", gone, "");
+    check.node.show_main();
+    let again = check.shown(Page::Main).await.is_some();
+    check.expect("the window can be opened again after that", again, "");
+}

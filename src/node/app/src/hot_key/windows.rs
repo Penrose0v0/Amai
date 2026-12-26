@@ -46,6 +46,12 @@ impl HotKeys {
         Ok(())
     }
 
+    /// 检查用它扮演占着快捷键的应用：在 Windows 上登记本来就是独占的。
+    #[cfg(feature = "demo")]
+    pub fn hold(&mut self, combination: Combination) -> Result<(), HotKeyError> {
+        self.set(Some(combination))
+    }
+
     fn hwnd(&self) -> HWND {
         self.window.hwnd()
     }

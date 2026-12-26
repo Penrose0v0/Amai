@@ -13,6 +13,9 @@ use serde::Deserialize;
 #[serde(deny_unknown_fields)]
 pub struct Strings {
     pub startup_failed: String,
+    pub startup_failed_disk_full: String,
+    pub startup_failed_data: String,
+    pub startup_failed_other: String,
     pub recording: String,
     pub paused: String,
     pub permission_missing: String,

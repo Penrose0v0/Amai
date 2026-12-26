@@ -1,5 +1,5 @@
 /** 活动页：你做了什么。一天一页，搜索时换成全部日期里符合的活动。 */
-import { Ellipsis, SquarePen } from 'lucide-react'
+import { CircleEllipsis, SquarePen } from 'lucide-react'
 import { Activity, useState, type ReactNode } from 'react'
 import { ToolbarButton } from '@/components/toolbar'
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/components/ui/menu'
@@ -8,8 +8,9 @@ import type { ActivityRecord } from '@/gen/amai/v1/records_pb'
 import { parseDay } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { InspectorLayout, PageActions, useDestination, useMainWindow, usePage } from '../frame'
+import { useMemoryExport } from '../memories/export-dialog'
 import { activityItem, eraseRange, noteItem, useDay, useToday, type DayContent, type DayItem } from './day'
-import { DayView, rowOf } from './day-view'
+import { DayView } from './day-view'
 import { ActivityDetails, MissingDetails, NoteDetails } from './details'
 import { ActivityEditor, NoteEditor } from './editors'
 import { SearchResults } from './search-results'
@@ -24,13 +25,14 @@ interface Selection {
 type Editor = { activity: ActivityRecord } | { day: string; note?: NoteRecord }
 
 export default function ActivityPage() {
-  const { keywords } = usePage()
+  const { keywords, submission } = usePage()
   const { beginErase } = useMainWindow()
   const today = useToday()
   const [day, setDay] = useState(today)
   const [selection, setSelection] = useState<Selection>()
   const [notice, setNotice] = useState<string>()
   const [editor, setEditor] = useState<Editor>()
+  const memoryExport = useMemoryExport()
   const reading = useDay(day, today)
   const isSearching = keywords !== ''
 
@@ -50,11 +52,7 @@ export default function ActivityPage() {
 
   const content = reading.isLoading ? undefined : reading.content
   const found = selection && content && find(content, selection.item)
-  const closeDetails = () => {
-    // 焦点在详情里时，关掉之后还给列表里的那一行。
-    if (selection && document.activeElement?.closest('aside')) rowOf(selection.item)?.focus({ preventScroll: true })
-    select(undefined)
-  }
+  const closeDetails = () => select(undefined)
   const closeEditor = () => setEditor(undefined)
 
   let details: ReactNode = null
@@ -64,11 +62,7 @@ export default function ActivityPage() {
         <ActivityDetails
           key={selection.item}
           {...found}
-          onSelect={(item) => {
-            // 点的那个链接随着这一栏的内容换掉了：焦点放到列表里的那一行。
-            rowOf(item)?.focus({ preventScroll: true })
-            select(item)
-          }}
+          onSelect={select}
           onClose={closeDetails}
           onEdit={() => setEditor({ activity: found.activity })}
         />
@@ -85,11 +79,13 @@ export default function ActivityPage() {
         <ToolbarButton icon={SquarePen} label={t('新建笔记')} hint={t('为这一天写一条笔记')} disabled={isSearching} onClick={() => setEditor({ day })} />
         <Menu>
           <MenuTrigger asChild>
-            <ToolbarButton icon={Ellipsis} label={t('更多')} hint={t('更多操作')} menu />
+            <ToolbarButton icon={CircleEllipsis} label={t('更多')} hint={t('更多操作')} menu />
           </MenuTrigger>
           <MenuContent align="end">
             <MenuItem onSelect={() => beginErase(eraseRange(day))}>{t('删除时间段…')}</MenuItem>
             <MenuSeparator />
+            <MenuItem onSelect={() => memoryExport.start('markdown')}>{t('导出为 Markdown…')}</MenuItem>
+            <MenuItem onSelect={() => memoryExport.start('json')}>{t('导出为 JSON…')}</MenuItem>
           </MenuContent>
         </Menu>
       </PageActions>
@@ -108,7 +104,8 @@ export default function ActivityPage() {
           />
         </div>
       </Activity>
-      {isSearching ? <SearchResults keywords={keywords} /> : null}
+      {/* 每次提交都重新开始：从第一条看起；关键词没有改、上一次又没有读出来时，再搜一遍。 */}
+      {isSearching ? <SearchResults key={submission} keywords={keywords} /> : null}
       {editor && 'activity' in editor ? (
         <ActivityEditor
           activity={editor.activity}
@@ -131,6 +128,7 @@ export default function ActivityPage() {
           }}
         />
       ) : null}
+      {memoryExport.dialog}
     </InspectorLayout>
   )
 }

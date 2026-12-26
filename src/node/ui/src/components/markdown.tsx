@@ -16,7 +16,8 @@ const heading = (className: string) =>
     return <p className={cn('not-first:mt-3 mb-1 font-semibold', className)}>{children}</p>
   }
 
-const components: Components = {
+/** 各种内容的样子。要另外处理其中几种的（助手回答里的代码与公式）在它上面替换。 */
+export const markdownComponents = {
   h1: heading('text-title2'),
   h2: heading('text-title3'),
   h3: heading('text-headline'),
@@ -62,10 +63,10 @@ const components: Components = {
     ) : (
       <span>{children}</span>
     ),
-}
+} satisfies Components
 
 /** 链接只显示文字。 */
-const staticComponents: Components = { ...components, a: ({ children }) => <span>{children}</span> }
+const staticComponents: Components = { ...markdownComponents, a: ({ children }) => <span>{children}</span> }
 
 const plugins = [remarkGfm]
 const forbidden = ['img']
@@ -80,9 +81,16 @@ interface MarkdownProps {
 export function Markdown({ children, className, interactive = true }: MarkdownProps) {
   return (
     <div className={cn('text-body wrap-anywhere', interactive && 'select-text', className)}>
-      <ReactMarkdown remarkPlugins={plugins} components={interactive ? components : staticComponents} disallowedElements={forbidden} skipHtml>
-        {children}
-      </ReactMarkdown>
+      <MarkdownContent components={interactive ? markdownComponents : staticComponents}>{children}</MarkdownContent>
     </div>
+  )
+}
+
+/** 没有容器的内容：一篇切成几块各自渲染时，放在同一个容器里，块与块的间距才和一整篇一样。 */
+export function MarkdownContent({ children, components }: { children: string; components: Components }) {
+  return (
+    <ReactMarkdown remarkPlugins={plugins} components={components} disallowedElements={forbidden} skipHtml>
+      {children}
+    </ReactMarkdown>
   )
 }

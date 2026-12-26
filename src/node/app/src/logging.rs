@@ -12,7 +12,8 @@ use tracing_subscriber::EnvFilter;
 /// 改变详细程度的环境变量，写法同 `RUST_LOG`。
 const FILTER: &str = "AMAI_LOG";
 /// 依赖的日志只留警告：窗口与网页视图的库在 info 里会带上标题与地址。
-const DEFAULT_FILTER: &str = "warn,amai_node_core=info,amai_node_platform=info,amai_node_app=info,hub=info,perception=info";
+const DEFAULT_FILTER: &str =
+    "warn,amai_node_core=info,amai_node_platform=info,amai_node_app=info,hub=info,perception=info";
 
 /// 到这么大时换一个新的，只留上一个。
 const MAX_BYTES: u64 = 5 << 20;
@@ -20,7 +21,8 @@ const MAX_BYTES: u64 = 5 << 20;
 /// 从现在起写到 `directory`。写不进去时照常运行，只是没有日志。
 pub fn start(directory: &Path) -> io::Result<()> {
     let log = RotatingFile::open(directory.join("node.log"), MAX_BYTES)?;
-    let filter = std::env::var(FILTER).ok().and_then(|filter| EnvFilter::try_new(filter).ok());
+    let wanted = std::env::var(FILTER).ok().filter(|filter| !filter.is_empty());
+    let filter = wanted.and_then(|filter| EnvFilter::try_new(filter).ok());
     let filter = filter.unwrap_or_else(|| EnvFilter::new(DEFAULT_FILTER));
     let output = tracing_subscriber::fmt().with_ansi(false).with_env_filter(filter).with_writer(Mutex::new(log));
     output.try_init().map_err(io::Error::other)
