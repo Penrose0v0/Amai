@@ -42,10 +42,12 @@ test('scrolling through a thousand records keeps the page small', async ({ open 
   }
   await expect(end).toHaveText(/^已显示全部 1,\d{3} 条结果$/)
   expect(Math.max(...counts)).toBeLessThanOrEqual(60)
-  // 停下来之后，看得见的位置上都有内容。
+  // 停下来之后，看得见的位置上都有内容，画面也取到了。
   const viewport = (await list(page).boundingBox())!
   const last = (await records(page).last().boundingBox())!
   expect(last.y + last.height).toBeGreaterThan(viewport.y + viewport.height - 120)
+  const pictures = list(page).locator('img[decoding]')
+  await expect.poll(() => pictures.evaluateAll((images) => images.every((image) => (image as HTMLImageElement).naturalWidth > 0))).toBe(true)
 })
 
 test('opening a record keeps it where it was, though the columns change', async ({ open }) => {

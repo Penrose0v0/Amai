@@ -208,6 +208,20 @@ describe('long lists', () => {
     expect(recordIds().length).toBeLessThanOrEqual(48)
   })
 
+  test('pictures that fly past are not fetched; those where the list comes to rest are', async () => {
+    viewport(1100, 720)
+    await openWeek()
+    const height = listHeight()
+    scrollTo(height - 720)
+    await waitFor(() => expect(listHeight()).toBeGreaterThan(height))
+    const before = recordIds()
+    scrollTo(listHeight() - 720)
+    const arrived = () => recordIds().filter((id) => !before.includes(id)).map((id) => record(id)!.querySelector('img[decoding]')).filter((image) => image !== null)
+    expect(arrived()).not.toEqual([])
+    expect(arrived().some((image) => image.hasAttribute('src'))).toBe(false)
+    await waitFor(() => expect(arrived().every((image) => image.hasAttribute('src'))).toBe(true))
+  })
+
   test('a page that cannot be read leaves the others, and is read again on request', async () => {
     viewport(1100, 720)
     const { page, user } = await openWeek()
