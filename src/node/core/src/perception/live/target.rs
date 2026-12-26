@@ -11,6 +11,7 @@ use crate::platform::{FrontmostApp, FrontmostAppSource, Subscription};
 /// 助手面板或主窗口打开之后，系统报告的前台应用可能就是 Amai，而用户问的是之前那个：读焦点、读屏幕都以这里为准。
 /// 与后台采集是否开着无关，从启动起一直跟着。
 pub struct TargetApp {
+    own_pid: u32,
     current: watch::Sender<Option<FrontmostApp>>,
     _activations: Subscription,
 }
@@ -33,11 +34,16 @@ impl TargetApp {
                 is_first
             });
         }
-        Self { current, _activations: activations }
+        Self { own_pid, current, _activations: activations }
     }
 
     pub fn current(&self) -> Option<FrontmostApp> {
         self.current.borrow().clone()
+    }
+
+    /// 是不是 Amai 自己。
+    pub(super) fn is_own(&self, pid: u32) -> bool {
+        pid == self.own_pid
     }
 
     /// 每次激活都通知，包括同一个应用换了窗口（平台报告这种变化时）。

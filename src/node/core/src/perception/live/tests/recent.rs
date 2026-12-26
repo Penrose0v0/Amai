@@ -3,6 +3,7 @@
 use std::time::Duration;
 
 use super::super::RecentTextSource;
+use super::super::ScreenScope::Desktop;
 use super::super::fixtures::*;
 use crate::perception::windows::fixtures::{BLACK, DESKTOP, GREEN, RED};
 
@@ -54,6 +55,20 @@ async fn nothing_is_collected_while_background_capture_is_off() {
     assert_eq!(h.live.recent_states().await.len(), 1);
     h.live.forget();
     assert_eq!(h.live.recent_states().await, []);
+}
+
+/// 助手面板或主窗口在前台：画面上是它后面的窗口，不能把之前那个应用的一屏顶替成"Amai"的。
+#[tokio::test(start_paused = true)]
+async fn screens_behind_amai_itself_are_not_recent_screens() {
+    let h = Harness::plain();
+    h.background_capture(desktop(RED, DESKTOP), Some("Draft.md")).await;
+    h.pass(5).await;
+    h.frontmost.activate(app("Amai", OWN_PID));
+    h.background_capture(desktop(RED, GREEN), None).await;
+    let states = h.live.recent_states().await;
+    let apps: Vec<_> = states.iter().map(|state| state.app_name.as_deref()).collect();
+    assert_eq!(apps, [Some("Editor")]);
+    assert!(!h.read_screen(Desktop).await.unwrap().reused_background_frame);
 }
 
 #[tokio::test(start_paused = true)]
