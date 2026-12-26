@@ -2,6 +2,7 @@
 
 mod accessibility;
 mod apartment;
+mod apps;
 mod controls;
 mod d3d;
 pub mod device;
@@ -32,6 +33,7 @@ use amai_node_core::preferences::{JsonPreferences, PreferenceError, PreferenceSt
 use jiff::tz::TimeZone;
 
 pub use accessibility::SystemAccessibilityReader;
+pub use apps::SystemAppCatalog;
 pub use frontmost::SystemFrontmostAppSource;
 pub use input::{SystemEventCounterSource, SystemIdleTimeSource};
 pub use permissions::SystemPermissionSource;
