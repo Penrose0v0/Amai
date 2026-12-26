@@ -19,6 +19,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/Penrose0v0/Amai/src/hub/internal/localipc"
 )
 
 // stdio 入口：外部 Agent 以子进程启动 `amai-hub mcp`，经 stdin / stdout 交换 MCP 帧（每行一条 JSON-RPC 消息）。
@@ -39,7 +41,8 @@ const (
 
 // ForwardOptions 配置 stdio 转发。
 type ForwardOptions struct {
-	// URL 是 Hub 的对外 MCP 端点：`http://127.0.0.1:<端口>/mcp`，`unix:<套接字路径>`（路径为 EndpointPath），
+	// URL 是 Hub 的对外 MCP 端点：`http://127.0.0.1:<端口>/mcp`，本机通道（localipc.URL：`unix:<套接字路径>` 或
+	// `pipe:<管道名>`，HTTP 路径为 EndpointPath），
 	// 或另一台机器上的 Hub：`https://<地址>:<端口>/mcp`。
 	URL string
 	// Fingerprint 是 https 端点的证书指纹（DER 的 SHA-256，十六进制）：Hub 用自签证书，只认指纹。https 时必须给出。
@@ -48,7 +51,7 @@ type ForwardOptions struct {
 	Token string
 	// Stderr 收诊断信息（不含消息内容与令牌）；nil 时用 os.Stderr。
 	Stderr io.Writer
-	// Node 是发请求用的 HTTP 客户端；nil 时按 URL 构造（unix: 时经套接字连接）。
+	// Node 是发请求用的 HTTP 客户端；nil 时按 URL 构造。
 	Client *http.Client
 	// MaxInFlight 是同时转发的请求数上限；不大于零时为 16。
 	MaxInFlight int
@@ -181,15 +184,12 @@ func Forward(ctx context.Context, in io.Reader, out io.Writer, opts ForwardOptio
 func (f *forwarder) configure(url string) {
 	f.connMu.Lock()
 	defer f.connMu.Unlock()
-	if path, ok := strings.CutPrefix(url, "unix:"); ok {
-		path = strings.TrimPrefix(path, "//")
+	if address, ok := localipc.ParseURL(url); ok {
+		address = strings.TrimPrefix(address, "//")
 		f.endpoint = "http://localhost" + EndpointPath
 		if !f.custom {
 			f.client = &http.Client{Transport: &http.Transport{
-				DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-					var d net.Dialer
-					return d.DialContext(ctx, "unix", path)
-				},
+				DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) { return localipc.Dial(ctx, address) },
 			}}
 		}
 		return

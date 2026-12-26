@@ -196,9 +196,12 @@ impl DeferredRecognizer {
                 count(reason);
                 return self.give_up(&task, SealedTextState::Failed, reason);
             }
-            Err(_) => return self.failed(&task, tally),
+            Err(_) => return self.failed(&task, tally, "the frame could not be processed"),
         };
-        let Some(text) = self.recognize(crop.jpeg.clone()).await else { return self.failed(&task, tally) };
+        let text = match self.recognize(crop.jpeg.clone()).await {
+            Ok(text) => text,
+            Err(why) => return self.failed(&task, tally, &why),
+        };
 
         let (sealer, wanted) = (self.deps.sealer.clone(), task.clone());
         match spawn_blocking(move || crop.seal(&sealer, &wanted, text, is_excluded.as_ref())).await {
@@ -206,28 +209,30 @@ impl DeferredRecognizer {
                 count("recognized");
                 Outcome::Settled(completions)
             }
-            Err(_) => self.failed(&task, tally),
+            Err(_) => self.failed(&task, tally, "the result could not be sealed"),
         }
     }
 
-    /// 出错、超时都没有结果。
-    async fn recognize(&mut self, jpeg: Bytes) -> Option<OcrResult> {
+    /// 没有做成时给出原因，供日志使用。
+    async fn recognize(&mut self, jpeg: Bytes) -> Result<OcrResult, String> {
         let recognizer = self.deps.recognizer.clone();
         // 放在自己的任务里：到了时限不丢弃它，才知道它什么时候真的结束。
         let mut recognition: Recognition =
             AbortOnDropHandle::new(tokio::spawn(async move { recognizer.recognize(jpeg).await }));
         match timeout(RECOGNITION_TIMEOUT, &mut recognition).await {
-            Ok(result) => result.ok()?.ok(),
+            Ok(Ok(result)) => result.map_err(|error| error.to_string()),
+            // 崩溃的消息可能引用了正在处理的内容，不能带出来。
+            Ok(Err(_)) => Err("the recognizer crashed".into()),
             Err(_) => {
-                tracing::warn!(target: "seal.deferred", "a recognition is overdue; the next one waits for it to end");
                 self.overdue = Some(recognition);
-                None
+                Err("the recognizer is overdue".into())
             }
         }
     }
 
-    fn failed(&self, task: &DeferredRecognitionTask, tally: &mut Tally) -> Outcome {
+    fn failed(&self, task: &DeferredRecognitionTask, tally: &mut Tally, why: &str) -> Outcome {
         let attempts = task.attempts + 1;
+        tracing::warn!(target: "seal.deferred", why, attempts, "a postponed recognition failed");
         if attempts < MAX_ATTEMPTS {
             *tally.entry("retrying").or_default() += 1;
             return Outcome::Later { attempts, delay: RETRY_DELAY };

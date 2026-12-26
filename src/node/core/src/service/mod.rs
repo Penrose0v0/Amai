@@ -18,8 +18,11 @@ use http_body_util::combinators::UnsyncBoxBody;
 use tower::ServiceExt;
 
 pub mod assistant;
+pub mod devices;
 pub mod export;
 pub mod images;
+pub mod intercept;
+pub mod node;
 pub mod routes;
 
 use routes::Route;

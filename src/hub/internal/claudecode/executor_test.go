@@ -1,5 +1,3 @@
-//go:build unix
-
 package claudecode
 
 import (
@@ -21,8 +19,8 @@ import (
 
 func runFake(t *testing.T, scenario string, steps int, configure func(*ClaudeCodeExecutor, *toolloop.RunRequest)) (toolloop.Result, string) {
 	t.Helper()
-	script, dir := fakeClaudeScript(t, scenario)
-	executor := NewClaudeCodeExecutor(script, "test")
+	executable, dir := placeFakeClaude(t, scenario)
+	executor := NewClaudeCodeExecutor(executable, "test")
 	request := testRequest(testCatalog(t), steps)
 	if configure != nil {
 		configure(executor, &request)
@@ -143,11 +141,13 @@ func TestExecutor_ACompletedRunIsRecordedStepByStep(t *testing.T) {
 		t.Fatalf("the working directory was not removed: %v", err)
 	}
 	environment, _ := os.ReadFile(filepath.Join(dir, "env"))
+	allowed := map[string]bool{"PATH": true, "LANG": true, "PWD": true}
+	for _, name := range inheritedVariables {
+		allowed[strings.ToUpper(name)] = true
+	}
 	for _, line := range strings.Split(string(environment), "\n") {
-		name, _, _ := strings.Cut(line, "=")
-		switch name {
-		case "HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "PATH", fakeScenarioVariable, fakeDirectoryVariable, "PWD", "SHLVL", "_", "OLDPWD", "":
-		default:
+		// Windows 的环境里有以 "=" 开头的隐藏项（各个盘的当前目录）。
+		if name, _, _ := strings.Cut(line, "="); name != "" && !allowed[strings.ToUpper(name)] {
 			t.Errorf("unexpected environment variable %s", name)
 		}
 	}
@@ -259,7 +259,7 @@ func TestExecutor_AMissingExecutableFailsCleanly(t *testing.T) {
 
 // 子进程崩溃（非零退出、被信号结束）：没有 result 行，记为模型错误，时间线里有退出状态。
 func TestExecutor_ACrashedProcessIsAFailedRun(t *testing.T) {
-	for scenario, exited := range map[string]string{"crash": "status=3 reason=exit", "killed": "status=9 reason=signal"} {
+	for scenario, exited := range map[string]string{"crash": "status=3 reason=exit", "killed": killedDetail} {
 		result, _ := runFake(t, scenario, 5, nil)
 		if result.Status() != toolloop.StatusFailed || result.Record.Failure != toolloop.FailureModelError || result.Record.ErrorType != "NoResult" {
 			t.Fatalf("%s: status = %s / %s / %s", scenario, result.Status(), result.Record.Failure, result.Record.ErrorType)
@@ -302,9 +302,9 @@ func TestExecutor_TheResultSubtypeDecidesTheStatus(t *testing.T) {
 
 // 取消：子进程（连同它启动的进程）确实退出之后才返回。
 func TestExecutor_CancellingStopsTheProcessAndItsChildren(t *testing.T) {
-	for _, scenario := range []string{"hang", "hang-ignoring-sigterm"} {
-		script, dir := fakeClaudeScript(t, scenario)
-		executor := NewClaudeCodeExecutor(script, "test")
+	for _, scenario := range []string{"hang", "hang-ignoring-termination"} {
+		executable, dir := placeFakeClaude(t, scenario)
+		executor := NewClaudeCodeExecutor(executable, "test")
 		executor.TerminateGrace = 300 * time.Millisecond
 		ctx, cancel := context.WithCancel(context.Background())
 		done := make(chan toolloop.Result, 1)
@@ -336,13 +336,14 @@ func TestExecutor_CancellingStopsTheProcessAndItsChildren(t *testing.T) {
 		if detail, _ := traceDetail(result.Record, "process.terminate"); detail != "cancelled" {
 			t.Fatalf("%s: process.terminate = %q", scenario, detail)
 		}
-		if killed := contains(kinds, "process.kill"); killed != (scenario == "hang-ignoring-sigterm") {
+		ignored := terminationCanBeIgnored && scenario == "hang-ignoring-termination"
+		if killed := contains(kinds, "process.kill"); killed != ignored {
 			t.Fatalf("%s: process.kill recorded = %v", scenario, killed)
 		}
 		exited, _ := traceDetail(result.Record, "process.exited")
-		wanted := "status=15 reason=signal"
-		if scenario == "hang-ignoring-sigterm" {
-			wanted = "status=9 reason=signal"
+		wanted := terminatedDetail
+		if ignored {
+			wanted = killedDetail
 		}
 		if !strings.HasPrefix(exited, wanted) {
 			t.Fatalf("%s: process.exited = %q", scenario, exited)

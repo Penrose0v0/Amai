@@ -36,6 +36,7 @@ import (
 	"time"
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/files"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
@@ -144,7 +145,7 @@ func (e *UserCopyError) Error() string {
 // 文件系统操作经这几个变量进行，测试用它们注入故障。
 var (
 	writeTemporary = func(file *os.File, data []byte) error { _, err := file.Write(data); return err }
-	renameFile     = os.Rename
+	renameFile     = files.Replace
 )
 
 // writeAtomically 把 data 写到 path：先写同目录下的临时文件，再改名。中途失败不会留下写了一半的文件，

@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/files"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
@@ -38,7 +39,7 @@ const (
 var (
 	// ErrUnauthenticated：没有令牌、令牌无效或过期、挑战或签名不对、设备未知或已吊销。
 	ErrUnauthenticated = errors.New("auth: unauthenticated")
-	// ErrPermissionDenied：身份成立但不允许（配对码不对、本地令牌出现在 Unix socket 之外、角色不够）。
+	// ErrPermissionDenied：身份成立但不允许（配对码不对、本地令牌出现在本机通道之外、角色不够）。
 	ErrPermissionDenied = errors.New("auth: permission denied")
 	// ErrInvalidArgument：请求本身不合法（公钥格式、角色名）。
 	ErrInvalidArgument = errors.New("auth: invalid argument")
@@ -49,7 +50,7 @@ var (
 const (
 	// LocalTokenFileName 是数据目录里本地引导令牌的文件名（权限 0600）。
 	LocalTokenFileName = "local-token"
-	// localTokenPrefix 让本地令牌一眼可辨：它出现在 Unix socket 之外时明确拒绝，而不是当成一个未知的令牌。
+	// localTokenPrefix 让本地令牌一眼可辨：它出现在本机通道之外时明确拒绝，而不是当成一个未知的令牌。
 	localTokenPrefix = "amai-local."
 
 	// PublicKeyLength 是 X9.63 未压缩格式的 P-256 公钥的字节数。
@@ -78,7 +79,7 @@ type Device struct {
 	Name     string
 	Platform string
 	Roles    []string
-	// Local：同机自动登记的本机设备（经 Unix socket 与本地令牌认证）。
+	// Local：同机自动登记的本机设备（经本机通道与本地令牌认证）。
 	Local bool
 }
 
@@ -596,7 +597,7 @@ func (s *Service) Login(ctx context.Context, deviceID string, nonce, signature [
 
 // Authenticate 由请求出示的令牌与连接的对端信息得出调用方。
 //
-//   - 本地引导令牌：只在 Unix socket 上、且对端是同一用户时接受，得到本机设备（sensor + owner）。
+//   - 本地引导令牌：只在本机通道上、且对端是同一用户时接受，得到本机设备（sensor + owner）。
 //     它出现在任何其他连接上都拒绝（ErrPermissionDenied），即使值是对的。
 //   - 访问令牌：登录得到的短期令牌；过期、设备被吊销后立即失效。
 func (s *Service) Authenticate(bearer string, peer Peer) (Caller, error) {
@@ -757,7 +758,7 @@ func writeSecretFile(path string, data []byte) error {
 		_ = os.Remove(name)
 		return err
 	}
-	if err := os.Rename(name, path); err != nil {
+	if err := files.Replace(name, path); err != nil {
 		_ = os.Remove(name)
 		return err
 	}

@@ -1,6 +1,7 @@
 /** Hub 的管理面：授权与保留期限、设置与密钥、模型账号、配对与设备、运行状态。 */
 import { clone, create } from '@bufbuild/protobuf'
 import { Code, ConnectError, type ServiceImpl } from '@connectrpc/connect'
+import { Platform } from '@/gen/amai/node/v1/node_pb'
 import { PrivacyLevel } from '@/gen/amai/v1/common_pb'
 import type { ModelAccountService } from '@/gen/amai/v1/model_accounts_pb'
 import { type PairingService, PairingState } from '@/gen/amai/v1/pairing_pb'
@@ -47,7 +48,12 @@ export function hubServices(world: MockWorld) {
     initialBackfillHours: 24,
     cloudEngineImages: false,
     assistant: { model: { source: ModelSource.CHATGPT_PLAN, provider: ModelProvider.ANTHROPIC, chatgptModel: 'example-large' }, cloudAcknowledged: true, screenUserInput: true },
-    backup: { enabled: true, keep: 7, intervalHours: 24, directory: '' },
+    backup: {
+      enabled: true,
+      keep: 7,
+      intervalHours: 24,
+      directory: world.platform === Platform.WINDOWS ? 'C:\\Users\\demo\\AppData\\Local\\Amai\\backups' : '/Users/demo/Library/Application Support/Amai/backups',
+    },
     embedding: {},
   })
   const secrets = new Map<SecretName, string>()
@@ -178,16 +184,20 @@ export function hubServices(world: MockWorld) {
   const grant = (principal: string, scope: string, maxLevel: PrivacyLevel, sensitiveConfirmed = false, allowsImages = false) =>
     grants.set(`${principal}\n${scope}`, { principal, scope, maxLevel, sensitiveConfirmed, allowsImages })
   for (const scope of ['observation', 'activity', 'memory:general', 'memory:work', 'memory:goals', 'memory:social']) grant('assistant', scope, PrivacyLevel.L1)
-  for (const scope of ['activity', 'memory:general', 'memory:work']) grant('external:claude-code', scope, PrivacyLevel.L1)
-  grant('external:notes-sync', 'memory:work', PrivacyLevel.L2, true)
-  let textRetentionDays: number | undefined
+  if (world.options.scale !== 'empty') {
+    for (const scope of ['activity', 'memory:general', 'memory:work']) grant('external:claude-code', scope, PrivacyLevel.L1)
+    grant('external:mcp:claude-desktop', 'observation', PrivacyLevel.L1, false, true)
+    grant('external:mcp:claude-desktop', 'activity', PrivacyLevel.L0)
+    grant('external:notes-sync', 'memory:work', PrivacyLevel.L2, true)
+    grant('engine:chatgpt:example-large', 'engine', PrivacyLevel.L3)
+  }
 
   const privacyService: ServiceImpl<typeof PrivacyService> = {
     listGrants: () => ({ grants: [...grants.values()].sort((a, b) => (a.principal + a.scope < b.principal + b.scope ? -1 : 1)) }),
     setGrant({ principal, scope, maxLevel, sensitiveConfirmed, allowsImages }) {
       if (principal !== 'assistant' && !/^external:.+/.test(principal)) throw new ConnectError('unknown principal', Code.InvalidArgument)
       if (maxLevel < PrivacyLevel.L0 || maxLevel > PrivacyLevel.L2) throw new ConnectError('this level cannot be granted', Code.InvalidArgument)
-      if (maxLevel === PrivacyLevel.L2 && !sensitiveConfirmed) throw new ConnectError('granting L2 needs a confirmation', Code.FailedPrecondition)
+      if (maxLevel === PrivacyLevel.L2 && !sensitiveConfirmed) throw new ConnectError('granting L2 needs a confirmation', Code.InvalidArgument)
       grant(principal, scope, maxLevel, sensitiveConfirmed, allowsImages)
       store.changed([ChangeKind.GRANT, principal])
       return {}
@@ -233,10 +243,21 @@ export function hubServices(world: MockWorld) {
         unclassifiedMemories: unclassified('memory', store.memories.keys()),
       }
     },
-    getRetention: () => ({ ...(textRetentionDays === undefined ? {} : { textRetentionDays }), storesImages: true, imageRetentionDays: 10, settingsVersion: version }),
-    setRetention({ textRetentionDays: days, settingsVersion }) {
-      if (settingsVersion !== 0n && settingsVersion !== version) throw new ConnectError('settings changed since they were read', Code.Aborted)
-      textRetentionDays = days
+    // 与设置里的是同一份，只是换了个入口。
+    getRetention() {
+      const { textRetentionDays, storesImages, imageRetentionDays } = settings
+      return {
+        ...(textRetentionDays === undefined ? {} : { textRetentionDays }),
+        ...(imageRetentionDays === undefined ? {} : { imageRetentionDays }),
+        storesImages,
+        settingsVersion: version,
+      }
+    },
+    setRetention({ textRetentionDays, settingsVersion }) {
+      if (settingsVersion !== version) throw new ConnectError('settings changed since they were read', Code.Aborted)
+      settings = clone(HostSettingsSchema, settings)
+      if (textRetentionDays === undefined) delete settings.textRetentionDays
+      else settings.textRetentionDays = textRetentionDays
       settingsChanged()
       return { settingsVersion: version }
     },

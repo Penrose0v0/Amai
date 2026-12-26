@@ -7,6 +7,7 @@
 //!
 //! 核心不读系统目录：基准目录、用户编号与环境变量都由外壳给出。
 
+use std::ffi::OsStr;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
@@ -234,6 +235,10 @@ impl NodePaths {
         &self.root
     }
 
+    pub fn os(&self) -> Os {
+        self.os
+    }
+
     pub fn config(&self) -> PathBuf {
         self.root.join("config.json")
     }
@@ -278,13 +283,37 @@ impl NodePaths {
     }
 }
 
-/// 同一台设备上的程序怎样连接 Hub。
+/// 同一台设备上的程序怎样连接 Hub。只有当前用户能连接。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LocalEndpoint {
-    /// Unix socket，只有当前用户能连接。
+    /// Unix socket 的路径。
     Socket(PathBuf),
-    /// 回环地址上的 TLS。端口由系统分配，实际的地址与证书指纹在 Hub 写下的运行信息里。
-    Loopback,
+    /// Windows 的命名管道。
+    Pipe(String),
+}
+
+impl LocalEndpoint {
+    /// 数据目录在 `data_directory` 的 Hub 缺省的端点，与它自己推导出的相同。
+    pub fn in_directory(data_directory: &Path, os: Os) -> Self {
+        match os {
+            Os::MacOs => Self::Socket(data_directory.join(HubLayout::SOCKET)),
+            Os::Windows => Self::Pipe(pipe_name(&data_directory.to_string_lossy())),
+        }
+    }
+
+    /// 设置里写的端点：socket 的路径，或 `\\.\pipe\…`。
+    pub fn parse(text: &str, base: &BaseDirectories) -> Self {
+        let is_pipe = text.get(..PIPE_PREFIX.len()).is_some_and(|start| start.eq_ignore_ascii_case(PIPE_PREFIX));
+        if is_pipe { Self::Pipe(text.to_owned()) } else { Self::Socket(base.expand(text)) }
+    }
+
+    /// 交给 `amai-hub --socket` 的写法。
+    pub fn as_os_str(&self) -> &OsStr {
+        match self {
+            Self::Socket(path) => path.as_os_str(),
+            Self::Pipe(name) => name.as_ref(),
+        }
+    }
 }
 
 /// 由应用启动与监管的 Hub 的位置。应用与外部 MCP 的转发程序用同一套推导。
@@ -322,7 +351,7 @@ impl HubLayout {
                 let socket = short.as_ref().unwrap_or(&data_directory).join(Self::SOCKET);
                 (LocalEndpoint::Socket(socket), short)
             }
-            Os::Windows => (LocalEndpoint::Loopback, None),
+            Os::Windows => (LocalEndpoint::in_directory(&data_directory, Os::Windows), None),
         };
         Self {
             run_directory: paths.root.join("host-run"),
@@ -333,13 +362,9 @@ impl HubLayout {
         }
     }
 
-    /// 设备密钥在凭据存储里的账户名。端口每次启动都可能不同，不能用来当账户。
+    /// 设备密钥在凭据存储里的账户名。
     pub fn device_key_account(&self) -> String {
-        let path = match &self.endpoint {
-            LocalEndpoint::Socket(socket) => socket,
-            LocalEndpoint::Loopback => &self.data_directory,
-        };
-        path.to_string_lossy().into_owned()
+        self.endpoint.as_os_str().to_string_lossy().into_owned()
     }
 
     pub fn config_file(&self) -> PathBuf {
@@ -359,25 +384,21 @@ impl HubLayout {
         self.log_directory.join("host.log")
     }
 
-    /// 早先的推理服务留下的文件，只用来清理。
-    pub fn legacy_inference_files(&self) -> Vec<PathBuf> {
-        let sockets = self.short_socket_directory.as_ref().unwrap_or(&self.data_directory);
-        vec![
-            sockets.join(Self::LEGACY_INFERENCE_SOCKET),
-            self.run_directory.join("inference.token"),
-            self.log_directory.join("inference.log"),
-        ]
-    }
-
-    pub fn legacy_inference_pid_file(&self) -> PathBuf {
-        self.run_directory.join("inference.pid")
-    }
-
     fn fits(directory: &Path) -> bool {
         [Self::SOCKET, Self::MCP_SOCKET, Self::LEGACY_INFERENCE_SOCKET]
             .iter()
             .all(|name| directory.join(name).as_os_str().len() <= Self::SOCKET_PATH_LIMIT)
     }
+}
+
+const PIPE_PREFIX: &str = r"\\.\pipe\";
+
+/// 与 `amai-hub` 的缺省相同（src/hub/internal/localipc）：外部 MCP 的转发程序不经过应用也算得出来。
+/// 名字由数据目录得出，不同数据目录上的 Hub 可以同时运行；路径不分大小写。
+fn pipe_name(data_directory: &str) -> String {
+    // 逐个字符取简单映射，与 Go 的 `strings.ToLower` 一致。整个字符串一起转换时，个别字母（İ、词尾的 Σ）的结果不同。
+    let folded: String = data_directory.chars().map(|c| c.to_lowercase().next().unwrap_or(c)).collect();
+    format!("{PIPE_PREFIX}amai-hub-{}", hex::encode(&Sha256::digest(folded.as_bytes())[..8]))
 }
 
 /// 去掉路径里的 `.` 与 `..`，不访问文件系统。路径的写法要唯一：socket 的短目录由它的散列得出。
@@ -564,11 +585,6 @@ mod tests {
             assert_eq!(layout.supervisor_lock_file(), PathBuf::from(format!("{root}/host-run/supervisor.lock")));
             assert_eq!(layout.pid_file(), PathBuf::from(format!("{root}/host-run/host.pid")));
             assert_eq!(layout.log_file(), PathBuf::from(format!("{root}/logs/host.log")));
-            assert_eq!(
-                layout.legacy_inference_files(),
-                ["store/inference.sock", "host-run/inference.token", "logs/inference.log"]
-                    .map(|file| PathBuf::from(format!("{root}/{file}")))
-            );
         }
     }
 
@@ -599,11 +615,18 @@ mod tests {
     }
 
     #[test]
-    fn windows_listens_on_loopback_and_keeps_a_stable_key_account() {
+    fn windows_uses_the_pipe_the_hub_would_pick_by_itself() {
+        // 期望值由 Go 的同一算式给出（src/hub/internal/localipc 的 Default）。
+        for (directory, name) in [
+            (r"C:\Users\someone\AppData\Local\Amai\host", r"\\.\pipe\amai-hub-fbb68beac88c2cf4"),
+            (r"c:\users\SOMEONE\AppData\Local\Amai\host", r"\\.\pipe\amai-hub-fbb68beac88c2cf4"),
+            (r"C:\Users\İΣ\AppData\Local\Amai\host", r"\\.\pipe\amai-hub-8fcdfdded67c472d"),
+        ] {
+            assert_eq!(pipe_name(directory), name);
+        }
         let layout = HubLayout::new(&NodePaths::new("/local/Amai", Os::Windows), &Instance::official(), 0);
-        assert_eq!(layout.endpoint, LocalEndpoint::Loopback);
-        assert_eq!(layout.device_key_account(), "/local/Amai/host");
-        assert_eq!(layout.short_socket_directory, None);
+        let LocalEndpoint::Pipe(name) = &layout.endpoint else { panic!("{:?}", layout.endpoint) };
+        assert_eq!((layout.device_key_account(), layout.short_socket_directory), (name.clone(), None));
     }
 
     #[test]

@@ -5,7 +5,7 @@
  */
 import { useQuery } from '@tanstack/react-query'
 import { AlignLeft, Clock, EyeOff, TriangleAlert, type LucideIcon } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from '@/lib/i18n'
 import { imageIssue, observationImageUrl, useImageEpoch, type ImageIssue } from '@/lib/images'
 import { cn } from '@/lib/utils'
@@ -28,9 +28,10 @@ interface ObservationImageProps {
   alt: string
   /** `<img>` 的样式。读取期间先占住位置：外层给出宽高比与底色。 */
   className?: string
+  /** 图像外面的框（可以点开、读取时占住位置）。没有图像时不套：`fallback` 是另一种版式。 */
+  frame?: (image: ReactNode, loaded: boolean) => ReactNode
   /** 没有图像时显示什么。 */
   fallback: (issue: ImageIssue) => ReactNode
-  onLoad?: () => void
 }
 
 export function ObservationImage({ id, maxHeight, fallback, ...props }: ObservationImageProps) {
@@ -40,28 +41,39 @@ export function ObservationImage({ id, maxHeight, fallback, ...props }: Observat
   return <LoadingImage key={url} id={id} url={url} maxHeight={maxHeight} fallback={fallback} {...props} />
 }
 
-function LoadingImage({ id, url, maxHeight, alt, className, fallback, onLoad }: ObservationImageProps & { url: string }) {
+function LoadingImage({ id, url, maxHeight, alt, className, frame, fallback }: ObservationImageProps & { url: string }) {
   const [state, setState] = useState<'loading' | 'loaded' | 'failed'>('loading')
-  const issue = useQuery({
-    queryKey: ['observation-image-issue', url],
-    queryFn: ({ signal }) => imageIssue(id, maxHeight, signal),
-    enabled: state === 'failed',
-  })
-  if (state === 'failed') return issue.data ? fallback(issue.data) : null
-  return (
+  const image = useRef<HTMLImageElement>(null)
+  useEffect(() => {
+    const element = image.current
+    return () => {
+      // 很快滚过去的图像不必再取：排着队的话，要等它们都取完才轮到正在看的那几张。所在的页面只是暂时隐藏时（元素还在）保留。
+      if (element && !element.isConnected) element.removeAttribute('src')
+    }
+  }, [])
+  if (state === 'failed') return <MissingImage id={id} url={url} maxHeight={maxHeight} fallback={fallback} />
+  const loaded = state === 'loaded'
+  const picture = (
     <img
+      ref={image}
       src={url}
       alt={alt}
       draggable={false}
       decoding="async"
-      className={cn('transition-opacity duration-100', state === 'loading' && 'opacity-0', className)}
-      onLoad={() => {
-        setState('loaded')
-        onLoad?.()
-      }}
+      className={cn('transition-opacity duration-100', !loaded && 'opacity-0', className)}
+      onLoad={() => setState('loaded')}
       onError={() => setState('failed')}
     />
   )
+  return frame ? frame(picture, loaded) : picture
+}
+
+function MissingImage({ id, url, maxHeight, fallback }: Pick<ObservationImageProps, 'id' | 'maxHeight' | 'fallback'> & { url: string }) {
+  const issue = useQuery({
+    queryKey: ['observation-image-issue', id, url],
+    queryFn: ({ signal }) => imageIssue(id, maxHeight, signal),
+  })
+  return issue.data ? fallback(issue.data) : null
 }
 
 /** 缩略图的位置上：图标加一句短的。 */
@@ -71,6 +83,17 @@ export function ImageIssueTile({ issue }: { issue: ImageIssue }) {
     <span className="flex size-full flex-col items-center justify-center gap-1 text-sub text-muted-foreground">
       <Icon className="icon-14" aria-hidden />
       {label()}
+    </span>
+  )
+}
+
+/** 旁边另有内容时的一行小字。 */
+export function ImageIssueLabel({ issue, className }: { issue: ImageIssue; className?: string }) {
+  const { icon: Icon, label } = ISSUES[issue]
+  return (
+    <span className={cn('flex items-center gap-1 text-caption text-faint-foreground', className)}>
+      <Icon className="icon-12" aria-hidden />
+      <span className="truncate">{label()}</span>
     </span>
   )
 }
@@ -86,30 +109,29 @@ export function ImageIssueMessage({ issue }: { issue: ImageIssue }) {
   )
 }
 
-/** 详情里的大图：点开放大。 */
+/** 详情里的大图：点开放大。没有图像时只有一行说明，不留一个空框。 */
 export function Screenshot({ id, maxHeight, alt }: { id: string; maxHeight: number; alt: string }) {
-  const [state, setState] = useState<{ id: string; status: 'loading' | 'loaded' | 'failed' }>({ id, status: 'loading' })
   const [enlarged, setEnlarged] = useState(false)
-  const status = state.id === id ? state.status : 'loading'
   return (
     <>
-      <button
-        type="button"
-        disabled={status !== 'loaded'}
-        title={status === 'loaded' ? t('点击放大') : undefined}
-        aria-label={status === 'loaded' ? t('点击放大') : undefined}
-        className={cn('block w-full overflow-hidden rounded-control text-left', status === 'loading' && 'aspect-16/10 bg-muted', status === 'loaded' && 'ring-1 ring-border')}
-        onClick={() => setEnlarged(true)}
-      >
-        <ObservationImage
-          id={id}
-          maxHeight={maxHeight}
-          alt={alt}
-          className="w-full"
-          onLoad={() => setState({ id, status: 'loaded' })}
-          fallback={(issue) => <ImageIssueMessage issue={issue} />}
-        />
-      </button>
+      <ObservationImage
+        id={id}
+        maxHeight={maxHeight}
+        alt={alt}
+        className="w-full"
+        frame={(image, loaded) => (
+          <button
+            type="button"
+            disabled={!loaded}
+            {...(loaded ? { title: t('点击放大'), 'aria-label': t('点击放大') } : {})}
+            className={cn('block w-full overflow-hidden rounded-control', loaded ? 'ring-1 ring-border' : 'aspect-16/10 bg-muted')}
+            onClick={() => setEnlarged(true)}
+          >
+            {image}
+          </button>
+        )}
+        fallback={(issue) => <ImageIssueMessage issue={issue} />}
+      />
       <Dialog open={enlarged} onOpenChange={setEnlarged}>
         <DialogContent
           title={<span className="sr-only">{alt}</span>}

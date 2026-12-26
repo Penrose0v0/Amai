@@ -11,18 +11,21 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
-	"github.com/Penrose0v0/Amai/src/hub/internal/app"
+	"github.com/Penrose0v0/Amai/src/hub/internal/localipc"
 )
 
 // 启动配置（docs/host-client-architecture.md §7.7）：文件 + 环境变量 + 命令行，后者覆盖前者。启动时读一次。
 // 读不出来（文件语法错、不认识的键、取值不合法）时拒绝启动并说明原因：不回退默认值，也不重写文件。
 //
 // 文件是 TOML 的一个子集：顶层的 `键 = 值`，值是带引号的字符串、整数或布尔值；`#` 开头的是注释。
-// 没有表、数组与多行字符串——启动配置只有几项，不为它引入一个 TOML 库。
+// 没有表、数组与多行字符串——启动配置只有几项，不为它引入一个 TOML 库。双引号里的反斜杠是转义的开头，
+// 所以 Windows 的路径写在单引号里（原样，不处理转义），例如 data_dir = 'D:\Amai'。
 //
 //	data_dir  = "/path/to/data"      数据目录
-//	socket    = "/path/to/host.sock" Unix socket 的路径；"off" 表示不开；不写时是 <数据目录>/host.sock
+//	socket    = "/path/to/host.sock" 本机通道的端点（internal/localipc）：Unix socket 的路径，不写时是 <数据目录>/host.sock；Windows 上是
+//	                                 管道名，如 '\\.\pipe\amai-hub'（单引号里不处理转义），不写时由数据目录算出。"off" 表示不开
 //	listen    = "127.0.0.1:47800"    TLS 的监听地址；不写或 "off" 表示不开
 //	advertise = "hub.example:47800" 配对信息里给设备的地址（逗号分隔，可多个）；不写时用实际的监听地址
 //	log_level = "info"               debug | info | warn | error
@@ -30,7 +33,7 @@ import (
 //	secrets   = "keyring"            凭据（API Key）存在哪里：keyring（系统凭据存储，服务名前缀 com.amai.host）| file（<数据目录>/secrets，权限 0600）
 //	keyring_prefix = "com.amai.host" 系统凭据存储里的服务名前缀；由启动方给出（App 的开发变体传 com.amai.host.dev，见 docs/switch-to-host.md）
 //	inference、inference_token_file  已移除的内置本地推理服务（amai-inference）的地址与令牌：旧的配置文件里可能还有，读到时忽略
-//	mcp_listen = "unix:/path"        对外 MCP 的监听：unix:<路径> | 127.0.0.1:<端口> | off；不写时与本机 socket 放在一起
+//	mcp_listen = "unix:/path"        对外 MCP 的监听：unix:<路径>（Windows 上是 pipe:<管道名>）| 127.0.0.1:<端口> | off；不写时与本机通道放在一起
 //	backup_dir = "/path/to/backups"  备份的目录；不写时是 <数据目录>-backups；"off" 表示没有备份目录（定时与手动备份都不可用）。
 //	                                 定时备份的开关在 Hub 的设置表里（backup.enabled），没有选过时：这里显式写了目录（或
 //	                                 --backup-dir、AMAI_HUB_BACKUP_DIR）为开启，否则为关闭（docs §11.4）
@@ -120,6 +123,11 @@ func parseConfigFile(text string) (map[string]string, error) {
 		"secrets": true, "keyring_prefix": true, "inference": true, "inference_token_file": true, "mcp_listen": true,
 		"backup_dir": true, "backup_keep": true, "backup_interval_hours": true, "backup_after_erase": true,
 	}
+	// Windows 上的编辑器与 PowerShell 可能在开头加字节序标记，或者存成 UTF-16。
+	if strings.HasPrefix(text, "\xff\xfe") || strings.HasPrefix(text, "\xfe\xff") {
+		return nil, errors.New("the file is encoded in UTF-16; save it as UTF-8")
+	}
+	text = strings.TrimPrefix(text, "\ufeff")
 	values := map[string]string{}
 	for i, line := range strings.Split(text, "\n") {
 		number := i + 1
@@ -150,6 +158,10 @@ func parseConfigFile(text string) (map[string]string, error) {
 	return values, nil
 }
 
+// errEscape：双引号里的 Windows 路径要么读不出来（\U），要么悄悄变成别的字符（\n、\t）。没有一项配置需要控制字符，
+// 遇到就当成这种写错的路径，不去建一个名字奇怪的目录。
+var errEscape = errors.New(`the string is not valid: a backslash in double quotes starts an escape sequence (put Windows paths in single quotes, such as 'D:\Amai')`)
+
 func parseConfigValue(raw string) (string, error) {
 	if raw == "" {
 		return "", errors.New("the value is missing")
@@ -168,8 +180,8 @@ func parseConfigValue(raw string) (string, error) {
 					return "", errors.New("unexpected text after the string")
 				}
 				value, err := strconv.Unquote(raw[:i+1])
-				if err != nil {
-					return "", errors.New("the string is not valid")
+				if err != nil || strings.ContainsFunc(value, unicode.IsControl) {
+					return "", errEscape
 				}
 				return value, nil
 			}
@@ -224,7 +236,7 @@ type commonFlags struct {
 func (c *commonFlags) register(fs *flag.FlagSet, serve bool) {
 	fs.StringVar(&c.config, "config", "", "配置文件的路径（默认：<默认数据目录>/"+configFileName+"，存在才读）")
 	fs.StringVar(&c.dataDir, "data-dir", "", "数据目录")
-	fs.StringVar(&c.socket, "socket", "", "Unix socket 的路径；off 表示不开（默认：<数据目录>/"+app.DefaultSocketName+"）")
+	fs.StringVar(&c.socket, "socket", "", "本机通道的端点：Unix socket 的路径，Windows 上是管道名；off 表示不开（默认：<数据目录>/host.sock，或由数据目录算出的管道名）")
 	if serve {
 		fs.StringVar(&c.listen, "listen", "", "TLS 的监听地址，如 127.0.0.1:47800；off 表示不开（默认不开）")
 		fs.StringVar(&c.advertise, "advertise", "", "配对信息里给设备的地址，逗号分隔")
@@ -232,7 +244,7 @@ func (c *commonFlags) register(fs *flag.FlagSet, serve bool) {
 		fs.IntVar(&c.shutdownTimeout, "shutdown-timeout", 0, "优雅关闭的总时限（秒）")
 		fs.BoolVar(&c.adoptSwift, "adopt-swift-database", false,
 			"数据目录里是 Swift 应用的数据库时原地接管：先备份（数据库快照、图像、墓碑日志、记忆目录）、演练、核对，失败时恢复到接管前。要求 Swift 应用已退出；不带这个标志时拒绝启动")
-		fs.StringVar(&c.mcpListen, "mcp-listen", "", "对外 MCP 的监听：unix:<路径> | 127.0.0.1:<端口> | off")
+		fs.StringVar(&c.mcpListen, "mcp-listen", "", "对外 MCP 的监听：unix:<路径>（Windows 上是 pipe:<管道名>）| 127.0.0.1:<端口> | off")
 		fs.StringVar(&c.backupDir, "backup-dir", "", "备份目录；显式给出时定时备份缺省开启；off 表示没有备份目录（默认：<数据目录>-backups，定时备份缺省关闭）")
 	}
 }
@@ -292,10 +304,10 @@ func resolveSettings(flags commonFlags, getenv func(string) string) (settings, e
 
 	switch socket := pick(flags.socket, envSocket, "socket"); socket {
 	case "":
-		out.socket = filepath.Join(out.dataDir, app.DefaultSocketName)
+		out.socket = localipc.Default(out.dataDir)
 	case off:
 	default:
-		if out.socket, err = filepath.Abs(socket); err != nil {
+		if out.socket, err = localipc.Resolve(socket); err != nil {
 			return out, fmt.Errorf("socket: %w", err)
 		}
 	}

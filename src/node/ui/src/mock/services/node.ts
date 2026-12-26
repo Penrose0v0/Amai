@@ -1,9 +1,10 @@
 /** Node 自己的服务：状态、窗口跳转、偏好、权限、设备连接与导出。助手面板在 assistant.ts。 */
 import type { MessageInitShape } from '@bufbuild/protobuf'
-import type { ServiceImpl } from '@connectrpc/connect'
+import { Code, ConnectError, type ServiceImpl } from '@connectrpc/connect'
 import { type DeviceService, JoinError, type JoinState, type JoinStateSchema, JoinStep } from '@/gen/amai/node/v1/devices_pb'
-import type { ExportService } from '@/gen/amai/node/v1/export_pb'
+import { ExportConflictReason, type ExportService } from '@/gen/amai/node/v1/export_pb'
 import {
+  Folder,
   HubPhase,
   InterfaceLanguage,
   IssueAction,
@@ -33,31 +34,42 @@ export function nodeServices(world: MockWorld) {
   const mac = world.platform === Platform.MACOS
   const now = world.options.now.getTime()
 
-  const permissions = new Map([
-    [PermissionKind.SCREEN_RECORDING, mac ? PermissionState.GRANTED : PermissionState.NOT_REQUIRED],
-    [PermissionKind.ACCESSIBILITY, mac ? PermissionState.GRANTED : PermissionState.NOT_REQUIRED],
-  ])
-  const permissionList = () => [...permissions].map(([kind, state]) => ({ kind, state, needsRelaunch: false }))
+  // 第一次运行时还没有授权；屏幕录制刚授予时要重新启动才生效。
+  const granted = !world.node.value.onboardingRequired
+  const permissions = new Map(
+    [PermissionKind.SCREEN_RECORDING, PermissionKind.ACCESSIBILITY].map((kind) => [
+      kind,
+      { kind, state: !mac ? PermissionState.NOT_REQUIRED : granted ? PermissionState.GRANTED : PermissionState.NOT_GRANTED, needsRelaunch: false },
+    ]),
+  )
 
   const status = () => {
-    const { recording, hub, remote, onboardingRequired } = node.value
+    const { recording, hub, remote, onboardingRequired, reported } = node.value
     const issues = [
-      ...(hub === HubPhase.UNREACHABLE ? [{ kind: IssueKind.HUB_CONNECTION, actions: [IssueAction.OPEN_DEVICES] }] : []),
-      ...(permissions.get(PermissionKind.SCREEN_RECORDING) === PermissionState.NOT_GRANTED
-        ? [{ kind: IssueKind.SCREEN_RECORDING_PERMISSION, actions: [IssueAction.GRANT_SCREEN_RECORDING] }]
+      ...(hub !== HubPhase.UNREACHABLE
+        ? []
+        : remote
+          ? [{ kind: IssueKind.HUB_CONNECTION, actions: [IssueAction.OPEN_DEVICES] }]
+          : [{ kind: IssueKind.HUB_PROCESS, actions: [IssueAction.RELAUNCH] }]),
+      ...(permissions.get(PermissionKind.SCREEN_RECORDING)?.state === PermissionState.NOT_GRANTED && !onboardingRequired
+        ? [{ kind: IssueKind.SCREEN_RECORDING_PERMISSION, actions: [IssueAction.GRANT_SCREEN_RECORDING, IssueAction.RELAUNCH] }]
         : []),
     ]
     return {
       recording: { state: recording, systemBlocked: false },
       hub: { phase: hub, remote, name: remote ? 'Demo Hub' : '', address: remote ? '192.0.2.10:7419' : '', hubVersion: '0.5.0' },
       issues,
-      permissions: permissionList(),
-      outbox: { pending: hub === HubPhase.CONNECTED ? 0n : 37n, pendingBytes: hub === HubPhase.CONNECTED ? 0n : 1_834_512n, lastAcceptedTime: stamp(now - 4000), dropped: 0n },
+      permissions: [...permissions.values()],
+      outbox: {
+        lastAcceptedTime: stamp(now - 4000),
+        ...(hub === HubPhase.CONNECTED ? {} : { pending: 37n, pendingBytes: 1_834_512n, oldestPendingTime: stamp(now - 25 * 60_000) }),
+      },
       update: {},
       onboardingRequired,
       platform: world.platform,
       appVersion: '0.6.0',
       deviceId: 'mock-device',
+      ...reported,
     }
   }
 
@@ -76,15 +88,14 @@ export function nodeServices(world: MockWorld) {
       ]
   const hotKeyPresets = presets.map(([id = '', title = '']) => ({ id, title }))
   let language = LANGUAGES[world.options.locale]
-  let openAtLogin = OpenAtLogin.OFF
   let chatHotKey = hotKeyPresets[0]!
-  let lastExport: number | undefined
+  let lastExport = world.options.scale === 'empty' ? undefined : now - 7 * 60_000
   const preferences = () => {
     const chosen = Object.entries(LANGUAGES).find(([, value]) => value === language)?.[0]
     return {
       interfaceLanguage: language,
       locale: chosen ?? matchLocale(navigator.language),
-      openAtLogin,
+      openAtLogin: world.loginItem.state,
       chatHotKey,
       hotKeyPresets,
       hotKeyUnavailable: false,
@@ -94,10 +105,14 @@ export function nodeServices(world: MockWorld) {
     }
   }
 
-  let leftovers = [
-    { id: 'extracted', kind: LeftoverKind.EXTRACTED, bytes: 48_300_000n },
-    { id: 'backup', kind: LeftoverKind.BACKUP, bytes: 1_240_000_000n },
-  ]
+  // 全新的安装没有从旧版本留下的东西；Windows 上从来没有过。
+  let leftovers =
+    mac && world.options.scale !== 'empty'
+      ? [
+          { id: 'extracted', kind: LeftoverKind.EXTRACTED, bytes: 48_300_000n },
+          { id: 'backup', kind: LeftoverKind.BACKUP, bytes: 1_240_000_000n },
+        ]
+      : []
 
   const nodeService: ServiceImpl<typeof NodeService> = {
     getStatus: () => ({ status: status() }),
@@ -116,47 +131,66 @@ export function nodeServices(world: MockWorld) {
       node.set({ ...node.value, recording: recording ? RecordingState.RUNNING : RecordingState.PAUSED })
       return { recording: { state: node.value.recording, systemBlocked: false } }
     },
-    getCaptureMetrics: () => ({
-      metrics: {
-        captured: 1842n,
-        duplicates: 3120n,
-        skipped: 214n,
-        failures: 0n,
-        displays: 2,
-        lastCaptureTime: stamp(Date.now() - 6000),
-        focusChanges: 402n,
-        spoolBytes: 5_400_000n,
-        powerProfile: PowerProfile.BALANCED,
-        intervalSeconds: 10,
-        pendingRecognitions: 1,
-      },
-    }),
+    getCaptureMetrics() {
+      const paused = node.value.recording === RecordingState.PAUSED
+      return {
+        metrics: {
+          captured: 4962n,
+          duplicates: 3120n,
+          skipped: 214n,
+          failures: 0n,
+          displays: 2,
+          lastCaptureTime: stamp(Date.now() - 6000),
+          focusChanges: 402n,
+          spoolBytes: 5_400_000n,
+          powerProfile: paused ? PowerProfile.PAUSED : PowerProfile.BALANCED,
+          intervalSeconds: paused ? 0 : 10,
+          pendingRecognitions: 1,
+        },
+      }
+    },
     async retryHubConnection(_, { signal }) {
       node.set({ ...node.value, hub: HubPhase.CONNECTING })
       await pause(600, signal)
       world.setReachable(true)
       return {}
     },
+    // 系统的弹窗不等用户回答：先返回还没有授权，用户同意之后状态才变。
     requestPermission({ kind }) {
-      permissions.set(kind, PermissionState.GRANTED)
-      node.set({ ...node.value })
-      return { permission: { kind, state: PermissionState.GRANTED, needsRelaunch: false } }
+      setTimeout(() => {
+        permissions.set(kind, { kind, state: PermissionState.GRANTED, needsRelaunch: kind === PermissionKind.SCREEN_RECORDING })
+        node.set({ ...node.value })
+      }, 300)
+      return { permission: permissions.get(kind)! }
     },
-    openPermissionSettings: () => ({}),
+    openPermissionSettings({ kind }) {
+      world.opened.push(`permission:${PermissionKind[kind]}`)
+      return {}
+    },
     getPreferences: () => ({ preferences: preferences() }),
     updatePreferences(request) {
       language = request.interfaceLanguage ?? language
-      if (request.openAtLogin !== undefined) openAtLogin = request.openAtLogin ? OpenAtLogin.ON : OpenAtLogin.OFF
+      if (request.openAtLogin !== undefined) {
+        world.loginItem.state = !request.openAtLogin ? OpenAtLogin.OFF : world.loginItem.needsApproval ? OpenAtLogin.REQUIRES_APPROVAL : OpenAtLogin.ON
+      }
       chatHotKey = hotKeyPresets.find((preset) => preset.id === request.chatHotKey) ?? chatHotKey
       return { preferences: preferences() }
     },
-    getPerceptionSettings: () => ({ intervalSeconds: 10, spoolMaxAgeSeconds: 86_400, spoolMaxBytes: 536_870_912n, excludedApps: ['1Password', 'Bitwarden', ...(mac ? ['Keychain Access'] : [])] }),
+    getPerceptionSettings: () => ({
+      intervalSeconds: 10,
+      spoolMaxAgeSeconds: 259_200,
+      spoolMaxBytes: 2_147_483_648n,
+      excludedApps: ['1Password', 'Bitwarden', ...(mac ? ['Keychain Access', 'org.keepassxc.keepassxc', 'Passwords'] : ['KeePass.exe'])],
+    }),
     // 不认识的应用不在结果里：界面自己从标识里取一个名称。
     async getAppInfo({ appIds }) {
       const known = appIds.map(seedApp).filter((app) => app !== undefined)
       return { apps: await Promise.all(known.map(async (app) => ({ appId: app.bundle, name: app.name, iconPng: await renderIcon(app) }))) }
     },
-    revealFolder: () => ({}),
+    revealFolder({ folder }) {
+      world.opened.push(`folder:${Folder[folder]}`)
+      return {}
+    },
     openExternal({ target }) {
       world.opened.push(target.case === 'page' ? (KnownPage[target.value] ?? '') : (target.value ?? ''))
       return {}
@@ -164,20 +198,28 @@ export function nodeServices(world: MockWorld) {
     installUpdate: () => ({}),
     dismissUpdateFailure: () => ({}),
     finishOnboarding() {
-      node.set({ ...node.value, onboardingRequired: false })
-      return { relaunching: false }
+      const relaunching = [...permissions.values()].some((permission) => permission.needsRelaunch)
+      node.set({ ...node.value, onboardingRequired: false, recording: RecordingState.RUNNING })
+      return { relaunching }
     },
     reopenOnboarding() {
       node.set({ ...node.value, onboardingRequired: true })
       return {}
     },
-    relaunch: () => ({}),
+    relaunch() {
+      world.opened.push('relaunch')
+      return {}
+    },
     listLeftovers: () => ({ items: leftovers }),
     removeLeftovers({ ids }) {
-      leftovers = leftovers.filter((item) => !ids.includes(item.id))
-      return { failed: [] }
+      const failed = leftovers.filter((item) => ids.includes(item.id) && world.lockedLeftovers.has(item.id))
+      leftovers = leftovers.filter((item) => !ids.includes(item.id) || failed.includes(item))
+      return { failed }
     },
-    revealLeftovers: () => ({}),
+    revealLeftovers() {
+      world.opened.push('leftovers')
+      return {}
+    },
   }
 
   // 其他设备与其他 Hub
@@ -194,6 +236,7 @@ export function nodeServices(world: MockWorld) {
       return { access: network }
     },
     dismissPairingRequest: () => ({}),
+    locateAgent: ({ principal }) => ({ onAnotherDevice: principal.includes('laptop') }),
     async *watchJoin(_, { signal }) {
       for await (const state of join.watch(signal)) yield { state }
     },
@@ -243,20 +286,44 @@ export function nodeServices(world: MockWorld) {
 
   // 导出
 
-  const folder = { id: 'folder-1', path: mac ? '/Users/demo/Documents/Amai export' : 'C:\\Users\\demo\\Documents\\Amai export', reserved: false }
+  const { exports } = world
+  const folder = { id: 'folder-1', path: mac ? '/Users/demo/Documents/Amai export' : 'C:\\Users\\demo\\Documents\\Amai export' }
+  const EXPORTED_FILES = 9
+  let exportedBefore = false
   const exportCounts = () => ({ memories: store.memories.size, activities: store.activities.size, notes: store.notes.size })
+  const writing = async (signal: AbortSignal) => {
+    await pause(500, signal)
+    if (exports.choice === 'reserved') throw new ConnectError('the folder is used by the automatic export', Code.FailedPrecondition)
+    if (exports.failing) throw new ConnectError('the export could not be written: storage full', Code.Internal)
+  }
   const exportService: ServiceImpl<typeof ExportService> = {
-    chooseFolder: () => ({ folder }),
-    async exportMarkdown(_, { signal }) {
-      await pause(700, signal)
+    chooseFolder: () => (exports.choice === 'cancel' ? {} : { folder: { ...folder, reserved: exports.choice === 'reserved' } }),
+    async exportMarkdown({ replace }, { signal }) {
+      await writing(signal)
       lastExport = Date.now()
-      return { written: 9, unchanged: 0, ...exportCounts() }
+      // 读不出来的文件不会被替换：没有办法先另存它。
+      const agreed = exports.conflicts.filter(({ path, reason }) => replace.includes(path) && reason !== ExportConflictReason.UNREADABLE)
+      exports.conflicts = exports.conflicts.filter((conflict) => !agreed.includes(conflict))
+      const settled = EXPORTED_FILES - exports.conflicts.length
+      const written = exportedBefore ? agreed.length : settled
+      exportedBefore = true
+      return {
+        written,
+        unchanged: settled - written,
+        conflicts: exports.conflicts.map((conflict) => ({ ...conflict, pendingPath: `.conflicts/${conflict.path}` })),
+        replaced: agreed.map(({ path }) => ({ path, userCopyPath: `.conflicts/${path.replace(/^.*\//, '').replace('.md', '')}.user-20261204-180000.md` })),
+        suppressedBlocks: exports.suppressed,
+        ...exportCounts(),
+      }
     },
     async exportJson(_, { signal }) {
-      await pause(700, signal)
-      return { fileName: 'amai-export.json', bytes: 842_311n, ...exportCounts() }
+      await writing(signal)
+      return { fileName: 'amai-memory-20261204-180000.json', bytes: 842_311n, ...exportCounts() }
     },
-    revealExport: () => ({}),
+    revealExport({ path }) {
+      exports.revealed.push(path)
+      return {}
+    },
   }
 
   return { nodeService, deviceService, exportService }

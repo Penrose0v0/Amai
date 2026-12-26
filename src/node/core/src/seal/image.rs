@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use std::fmt;
 
 use bytes::Bytes;
-use sha2::{Digest, Sha256};
+use ring::digest::{SHA256, digest};
 use uuid::Uuid;
 
 use super::pixels::{self, PixelRect};
@@ -146,7 +146,7 @@ impl Picture<'_> {
             ImageWithheldReason::EncodingFailed
         })?;
         let redaction_state = if regions > 0 { ImageRedactionState::Masked } else { ImageRedactionState::NoneNeeded };
-        let sha256 = hex::encode(Sha256::digest(&data));
+        let sha256 = hex::encode(digest(&SHA256, &data));
         Ok(EncodedImage::already_redacted(
             data,
             ImageDescription {
@@ -154,7 +154,7 @@ impl Picture<'_> {
                 width: image.width(),
                 height: image.height(),
                 sha256,
-                pixel_digest: pixels::pixel_digest(&image).to_vec(),
+                pixel_digest: pixels::pixel_digest(&image),
                 redaction_state,
                 redaction_version: IMAGE_REDACTION_VERSION,
                 redaction_regions: regions,

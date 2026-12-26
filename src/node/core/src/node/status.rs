@@ -11,6 +11,14 @@ use crate::platform::{Permission, PermissionStatus};
 /// 连续失败这么多次才提示：偶尔一次会自己恢复。
 const GENERATION_FAILURE_THRESHOLD: i32 = 3;
 
+/// 给界面的状态，以及外壳自己还要用的部分。
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Status {
+    pub node: pb::NodeStatus,
+    /// Hub 上记忆生成的状态，菜单里的一行用它。还没连上时为 `None`。
+    pub generation: Option<hubpb::MemoryGenerationStatus>,
+}
+
 /// 算出状态所需的全部输入。
 #[derive(Clone, Debug, Default)]
 pub struct StatusInputs {

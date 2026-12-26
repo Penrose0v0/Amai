@@ -69,3 +69,36 @@ func TestNetworkAccess_ChangesWhileRunning(t *testing.T) {
 		t.Fatalf("on again: %d %+v", status, access)
 	}
 }
+
+// 要求 Hub 退出：同机的 owner 可以，重复要求没有影响；远程的 owner 与只能上报的本机设备不行。
+func TestShutdownEndpoint_OnlyForOwnersOnTheHubsMachine(t *testing.T) {
+	th := startHub(t, nil)
+	_, ownerToken := th.pairDevice(auth.RoleSensor, auth.RoleOwner)
+	_, sensorToken := th.pairDevice(auth.RoleSensor)
+	ask := func(on apptest.Endpoint, token string) int {
+		t.Helper()
+		status, _, err := on.Do(http.MethodPost, "/v1/admin/shutdown", token, "", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return status
+	}
+	if remote, sensor := ask(th.remote, ownerToken), ask(th.local, sensorToken); remote != http.StatusForbidden || sensor != http.StatusForbidden {
+		t.Fatalf("a remote owner got %d, a local sensor got %d", remote, sensor)
+	}
+	select {
+	case <-th.hub.StopRequested():
+		t.Fatal("a refused request stopped the hub")
+	default:
+	}
+	for range 2 {
+		if status := ask(th.local, th.localToken); status != http.StatusAccepted {
+			t.Fatalf("shutdown: %d", status)
+		}
+	}
+	select {
+	case <-th.hub.StopRequested():
+	default:
+		t.Fatal("the request was accepted but nothing was signalled")
+	}
+}

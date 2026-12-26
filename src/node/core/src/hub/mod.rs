@@ -13,6 +13,7 @@ mod connection;
 pub mod endpoint;
 pub mod errors;
 pub mod keys;
+pub mod location;
 pub mod mcp_tokens;
 pub mod monitor;
 pub mod pairing;
@@ -20,6 +21,7 @@ mod permits;
 pub mod ready_sync;
 pub mod remote;
 pub mod settings_mirror;
+pub mod supervisor;
 #[cfg(feature = "testing")]
 pub mod testing;
 

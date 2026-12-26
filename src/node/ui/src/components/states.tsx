@@ -77,7 +77,7 @@ export function InlineError({ error, onRetry, className }: { error: unknown; onR
 /** 一句不需要用户处理的说明。 */
 export function QuietNotice({ icon: Icon, children, className }: { icon: LucideIcon; children: ReactNode; className?: string }) {
   return (
-    <p className={cn('flex items-start gap-1.5 px-3 text-callout text-muted-foreground', className)}>
+    <p className={cn('flex items-start gap-1.5 px-1 text-callout text-muted-foreground', className)}>
       <Icon className="relative top-[1.5px] icon-13" aria-hidden />
       <span className="min-w-0">{children}</span>
     </p>

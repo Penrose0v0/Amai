@@ -5,7 +5,7 @@
 
 use bytes::Bytes;
 use connectrpc::ConnectError;
-use http::{HeaderValue, Method, Request, Response, StatusCode, header};
+use http::{HeaderName, HeaderValue, Method, Request, Response, StatusCode, header};
 
 use super::{Api, Body, full_body};
 use crate::hub::Priority;
@@ -13,6 +13,9 @@ use crate::hub::Priority;
 /// 界面用到的最大高度（检查器里看原图）之上留了余量。
 const MAX_HEIGHT: u32 = 4320;
 const DEFAULT_HEIGHT: u32 = 1080;
+
+/// Hub 说明为什么没有画面（过期、没有保存、脱敏没完成）的头，界面据此给出不同的提示。
+const UNAVAILABLE: HeaderName = HeaderName::from_static("x-amai-image-unavailable");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ImageRequest {
@@ -70,7 +73,11 @@ impl Api {
 fn image_response(response: Response<Body>) -> Response<Body> {
     let (parts, body) = response.into_parts();
     if parts.status != StatusCode::OK {
-        return empty(parts.status);
+        let mut reply = empty(parts.status);
+        if let Some(reason) = parts.headers.get(UNAVAILABLE) {
+            reply.headers_mut().insert(UNAVAILABLE, reason.clone());
+        }
+        return reply;
     }
     let mut reply = Response::new(body);
     let headers = reply.headers_mut();
@@ -100,6 +107,19 @@ fn empty(status: StatusCode) -> Response<Body> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_missing_picture_keeps_the_reason_and_nothing_else() {
+        let mut answer = Response::new(full_body(Bytes::from_static(b"not found")));
+        *answer.status_mut() = StatusCode::GONE;
+        answer.headers_mut().insert(UNAVAILABLE, HeaderValue::from_static("expired"));
+        answer.headers_mut().insert("x-amai-internal", HeaderValue::from_static("detail"));
+        let reply = image_response(answer);
+        assert_eq!(reply.status(), StatusCode::GONE);
+        assert_eq!(reply.headers()[UNAVAILABLE], "expired");
+        assert!(!reply.headers().contains_key("x-amai-internal"));
+        assert!(!reply.headers().contains_key(header::CONTENT_TYPE));
+    }
 
     #[test]
     fn only_plain_ids_and_sensible_sizes_are_accepted() {
