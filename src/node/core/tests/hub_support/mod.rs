@@ -5,7 +5,8 @@ use std::collections::HashMap;
 use std::io::Write;
 use std::sync::{Arc, Mutex};
 
-use amai_node_core::platform::{SecretStore, SecretStoreError};
+use amai_node_core::hub::remote::PreferenceStore;
+use amai_node_core::platform::{SecretStore, SecretStoreError, Subscription, SystemEvent, SystemEventSource};
 use tracing_subscriber::fmt::MakeWriter;
 
 /// 只在内存里的凭据存储。
@@ -33,6 +34,44 @@ impl SecretStore for MemorySecrets {
     fn delete(&self, service: &str, account: &str) -> Result<(), SecretStoreError> {
         self.0.lock().unwrap().remove(&(service.into(), account.into()));
         Ok(())
+    }
+}
+
+#[derive(Clone, Default)]
+pub struct MemoryPreferences(Arc<Mutex<HashMap<String, String>>>);
+
+impl PreferenceStore for MemoryPreferences {
+    fn string(&self, key: &str) -> Option<String> {
+        self.0.lock().unwrap().get(key).cloned()
+    }
+
+    fn set_string(&self, key: &str, value: Option<&str>) {
+        let mut values = self.0.lock().unwrap();
+        match value {
+            Some(value) => values.insert(key.into(), value.into()),
+            None => values.remove(key),
+        };
+    }
+}
+
+type Handler = Arc<dyn Fn(SystemEvent) + Send + Sync>;
+
+/// 由测试发出的系统事件。
+#[derive(Clone, Default)]
+pub struct SystemEvents(Arc<Mutex<Vec<Handler>>>);
+
+impl SystemEvents {
+    pub fn send(&self, event: SystemEvent) {
+        let handlers = self.0.lock().unwrap().clone();
+        handlers.iter().for_each(|handler| handler(event));
+    }
+}
+
+impl SystemEventSource for SystemEvents {
+    fn subscribe(&self, handler: Handler) -> Subscription {
+        self.0.lock().unwrap().push(handler);
+        let handlers = self.0.clone();
+        Subscription::new(move || handlers.lock().unwrap().clear())
     }
 }
 
