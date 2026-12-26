@@ -277,7 +277,7 @@ async fn call_streaming(
 /// 桥要用到的两样东西，放在 Tauri 的状态里。
 pub struct Bridge {
     node: Arc<dyn Node>,
-    calls: Calls,
+    pub(crate) calls: Calls,
 }
 
 impl Bridge {

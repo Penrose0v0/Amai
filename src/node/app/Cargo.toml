@@ -17,7 +17,11 @@ path = "src/bin/amai-shell-demo.rs"
 required-features = ["demo"]
 
 [features]
-demo = ["dep:jpeg-encoder", "dep:tokio-stream"]
+demo = [
+  "dep:jpeg-encoder", "dep:tokio-stream", "dep:tracing-subscriber",
+  "windows/Win32_System_Diagnostics_ToolHelp", "windows/Win32_System_ProcessStatus",
+  "windows/Win32_System_StationsAndDesktops",
+]
 
 [build-dependencies]
 serde_json.workspace = true
@@ -44,6 +48,7 @@ tokio.workspace = true
 tokio-stream = { workspace = true, optional = true }
 tokio-util.workspace = true
 tracing.workspace = true
+tracing-subscriber = { workspace = true, optional = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 amai-node-platform.workspace = true

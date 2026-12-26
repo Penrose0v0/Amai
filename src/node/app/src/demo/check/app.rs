@@ -1,0 +1,105 @@
+//! 应用本身：菜单栏（托盘）、同一个数据目录只有一个、系统注销、内存。
+
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+use amai_node_core::config::Language;
+use tauri::Manager;
+
+use super::{Check, pause, system};
+use crate::app::IN_BACKGROUND;
+use crate::bridge::Page;
+use crate::node::Node;
+
+pub(super) async fn tray(check: &mut Check) {
+    let place = check.on_main(|app| app.tray_by_id("amai").and_then(|tray| tray.rect().ok().flatten())).await;
+    check.expect("the icon is in the menu bar or the tray", place.is_some(), place);
+
+    if !check.on_main(|_| system::is_desktop_usable()).await {
+        check.note("skipping the menu: the screen is locked", "");
+        return;
+    }
+    // 菜单开着的时候状态变了：开着的菜单不能消失，关掉之后换成新的。
+    for language in [Language::En, Language::ZhHans, Language::Ja] {
+        check.node.set_language(language);
+        pause(300).await;
+        let name = format!("menu-{}", language.tag());
+        let menu = system::menu_while(check, &name, async |check: &Check| {
+            check.node.change_status(|status| status.node.onboarding_required = false);
+            check.node.set_language(Language::En);
+            pause(300).await;
+        });
+        let stayed = menu.await;
+        check.expect("an open menu survives a change", stayed, language.tag());
+    }
+    pause(800).await;
+}
+
+pub(super) async fn single_instance(check: &mut Check) {
+    let state_directory = check.state_directory.clone();
+    let start = |arguments: &[&str]| {
+        let program = std::env::current_exe().expect("this program has a path");
+        let started = Instant::now();
+        let status =
+            Command::new(program).arg("--state").arg(&state_directory).args(arguments).stderr(Stdio::null()).status();
+        (status.is_ok_and(|status| status.success()), started.elapsed().as_millis())
+    };
+    let quiet = start(&[IN_BACKGROUND]);
+    pause(1000).await;
+    let is_quiet = quiet.0 && !check.exists(Page::Main);
+    check.expect("a second copy started at login leaves at once", is_quiet, quiet);
+
+    let left = start(&[]);
+    let shown = check.shown(Page::Main).await.is_some();
+    // 直接运行的程序（不在应用包里）系统叫不醒。
+    let can_be_woken = check.on_main(|_| system::can_be_woken()).await;
+    check.expect(
+        "a second copy brings up the first one's window",
+        left.0 && shown == can_be_woken,
+        (left, can_be_woken),
+    );
+}
+
+/// 各个状态下全部进程占用的内存。每一步等几秒，让系统把不用的收回去。
+pub(super) async fn memory(check: &mut Check) {
+    let measure = async |check: &Check, what: &str| {
+        let processes = check.on_main(system::processes).await;
+        let total: f64 = processes.iter().map(|(_, megabytes)| megabytes).sum();
+        println!("      {what:<44} {total:>6.1} MB  {processes:?}");
+    };
+    pause(3000).await;
+    measure(check, "no window").await;
+    for round in 1..=2 {
+        check.node.show_main();
+        check.shown(Page::Main).await;
+        pause(5000).await;
+        measure(check, &format!("the main window is open ({round})")).await;
+        check.close(Page::Main).await;
+        pause(10_000).await;
+        measure(check, &format!("10 s after it closed ({round})")).await;
+    }
+    check.on_main(|app| app.state::<crate::app::Parts>().panel.toggle(app)).await;
+    check.shown(Page::Assistant).await;
+    pause(3000).await;
+    measure(check, "the assistant is open").await;
+    check.parts().panel.close(&check.app);
+    pause(5000).await;
+    measure(check, "5 s after it closed, its page is kept").await;
+    let kept = check.exists(Page::Assistant);
+    let started = Instant::now();
+    let gone = check.within(Duration::from_secs(200), async || (!check.exists(Page::Assistant)).then_some(())).await;
+    let after = started.elapsed().as_secs() + 5;
+    check.expect("a hidden assistant is let go after three minutes", kept && gone.is_some() && after >= 175, after);
+    pause(10_000).await;
+    measure(check, "10 s after that").await;
+}
+
+#[cfg(windows)]
+pub(super) async fn session(check: &mut Check) {
+    let from = check.node.events().len();
+    let started = Instant::now();
+    let answered = system::end_session(&check.state_directory);
+    let took = started.elapsed().as_millis();
+    let stopped = check.has_event(from, "stopped");
+    check.expect("the node stops before the session ends", answered && stopped, took);
+}

@@ -61,6 +61,14 @@ impl HotKeys {
         Ok(())
     }
 
+    /// 独占一个组合：别的应用再登记会失败。检查用它扮演占着快捷键的应用。
+    #[cfg(feature = "demo")]
+    pub fn hold(&mut self, combination: Combination) -> Result<(), HotKeyError> {
+        self.unregister();
+        self.registered = Some(register(combination, HOT_KEY_EXCLUSIVE)?);
+        Ok(())
+    }
+
     fn unregister(&mut self) {
         if let Some(registered) = self.registered.take() {
             // SAFETY: 由 `RegisterEventHotKey` 给出，只取消一次。
