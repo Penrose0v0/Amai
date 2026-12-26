@@ -2,4 +2,5 @@
 
 pub mod fingerprint;
 pub mod privacy;
+pub mod spool;
 pub mod windows;
