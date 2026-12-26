@@ -204,7 +204,7 @@ func (s *Store) ObservationImage(
 	if err != nil {
 		return &ObservationImage{Status: ImageUnavailable, Unavailable: ImageUnavailableFileMissing}, nil
 	}
-	rendered, err := images.codec.Render(ctx, data, blob.Format(format), boxes, opts.MaxHeight)
+	rendered, err := images.codec.Render(ctx, data, blob.Format(format), boxes, blob.RenderOptions{MaxHeight: opts.MaxHeight, Accepts: opts.Accepts})
 	switch {
 	case err == nil:
 	case errors.Is(err, blob.ErrMaskingFailed):

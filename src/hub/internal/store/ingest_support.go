@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -308,8 +307,7 @@ func InspectLineage(ctx context.Context, dir string) (Lineage, error) {
 	if err != nil {
 		return LineageUnknown, err
 	}
-	u := url.URL{Scheme: "file", Path: abs}
-	db, err := sql.Open("sqlite", u.String()+"?mode=ro&_pragma=query_only(ON)&_pragma=busy_timeout(2000)")
+	db, err := sql.Open("sqlite", FileURI(abs)+"?mode=ro&_pragma=query_only(ON)&_pragma=busy_timeout(2000)")
 	if err != nil {
 		return LineageUnknown, nil
 	}

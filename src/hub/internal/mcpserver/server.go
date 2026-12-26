@@ -18,6 +18,7 @@ import (
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/assistant"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/localipc"
 	"github.com/Penrose0v0/Amai/src/hub/internal/privacy"
 	"github.com/Penrose0v0/Amai/src/hub/internal/retrieval"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
@@ -292,7 +293,7 @@ func (s *Server) Serve(ctx context.Context, listener net.Listener) error {
 }
 
 func listenerHosts(addr net.Addr) []string {
-	if addr.Network() == "unix" {
+	if addr.Network() == localipc.Network {
 		return []string{"localhost"}
 	}
 	hosts := []string{addr.String()}

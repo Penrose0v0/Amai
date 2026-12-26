@@ -59,7 +59,7 @@ func TestScriptedAssistantModelIsOnlyUsedWhenSelected(t *testing.T) {
 func TestScriptedAssistantModelThroughTheAssistantService(t *testing.T) {
 	t.Setenv(EnvAssistantModel, "scripted")
 	f := start(t)
-	client := amaiv1connect.NewAssistantServiceClient(f.http, apptest.UnixBaseURL, connect.WithInterceptors(streamHeaders{f.token}))
+	client := amaiv1connect.NewAssistantServiceClient(f.http, apptest.LocalBaseURL, connect.WithInterceptors(streamHeaders{f.token}))
 	ctx := context.Background()
 	// 助手没有默认模型：脚本模型只在选了助手模型之后取代它。
 	if early, err := client.Ask(ctx, connect.NewRequest(&amaiv1.AskRequest{SessionId: "s0", Question: "在吗"})); err == nil {

@@ -12,6 +12,7 @@
 
 - 代码：`src/node/macos/Sources/AmaiBenchmark`（逻辑）、`src/node/macos/Sources/AmaiBenchmarkCLI`（入口 `amai-bench`）、`src/node/macos/Tests/AmaiBenchmarkTests`（评分逻辑的测试）。
 - 2026-12-15（Host–Client 重构阶段 1）：评测对产品的取数与驱动改为经被测系统接口进行（§7.4），内嵌的数据集导出为带摘要的 JSON（§4.4），新增按进程分列的资源指标与包含重试的模型用量指标（§7.3）。评分没有改动，§7.5 说明这一点是怎样证明的。
+- 2026-12-27：感知一侧可以换成另一个进程里的 Rust Node，用同样的场景与评分和 Swift Node 对照（`--node rust`，§7.13）。评分与 Swift 的运行方式没有改动。
 - 数据与结果：`eval/benchmark/`。
 - 本文是设计与使用说明；当前基线的数字见 §10。
 
@@ -41,6 +42,7 @@
 src/node/macos/Sources/AmaiBenchmark/
 ├── Common/            指标契约与目录、场景格式、评测装置、管线运行、信息漏斗、压力实验、运行器、报告、对比
 ├── SUT/               被测系统的驱动接口与 Hub 驱动（§7.4）
+├── NodeProcess/       由另一个进程承担感知与封装：协议、进程、场景的推进（§7.13）
 ├── Completeness/      Capture · Retention · Accessibility · Memory
 ├── Correctness/       Recognition · Attribution · Factuality · Consistency · Privacy
 ├── Efficiency/        Compute · Energy · Storage · Latency · Model（一个文件，共用一批资源读数）
@@ -213,7 +215,7 @@ eval/benchmark/
 
 ## 5. 怎样驱动正式实现
 
-评测分两侧。感知一侧（模拟的系统源、正式的采集器、Apple Vision，属于 Node）在评测进程里运行；批次从采集器出来之后交给**被测系统**，之后的入库、读取、记忆生成、问答都经被测系统的驱动接口（§7.4）。被测系统是 Hub 驱动起的独立 Go 进程（`amai-hub` 的测试构建，§7.4）。
+评测分两侧。感知一侧（模拟的系统源、正式的采集器、Apple Vision，属于 Node）在评测进程里运行（评价 Rust Node 时，采集器、识别与封装在另一个进程里，§7.13）；批次从采集器出来之后交给**被测系统**，之后的入库、读取、记忆生成、问答都经被测系统的驱动接口（§7.4）。被测系统是 Hub 驱动起的独立 Go 进程（`amai-hub` 的测试构建，§7.4）。
 
 > 2026-12-20 之前缺省的是进程内驱动：被测系统是评测进程里的 Swift 产品代码。下面 5.1–5.4 里的 Swift 类型名（`ObservationBridge`、`MemoryGenerationTask`、`AssistantSession` 等）是当时的写法，它们随 Swift 后端删除；Hub 上对应的实现见 §7.4 的对照表。
 
@@ -830,6 +832,72 @@ ADR-0024 决定一需要分类器判断每个条目涉及哪些类别。门槛�
 **派生数据并发定级的前后对照（2026-12-25）。** 不属于 Benchmark，是任务改动的一次性测量：90 条合成的旧记忆分在 17 个小节（与 v0.4.0 日常实例那次读取相近），真实的 Claude Code `sonnet`，两种顺序各一次。
 逐批定级 42.2、36.6 秒，同时 3 批 14.3、13.3 秒，约快 2.8 倍；两边都是 17 批、90 条全部定级。
 
+### 7.13 评价另一个进程里的 Node（2026-12-27）
+
+跨平台的 Rust Node（`src/node/core`、`src/node/platform`）要能用同一套场景与评分和 Swift Node 直接对照。被测的仍是正式代码，模拟的仍只有操作系统一侧；
+差别是这份代码在一个子进程里（`amai-node-probe bench-node`），由评测进程经标准输入输出**逐步驱动**：
+
+```text
+评测进程（Swift）                                                  Node 进程（Rust）
+场景 ──▶ ScenarioDriver ──▶ ScenarioWorld
+              │ 一拍：到了哪一毫秒 · 系统的样子 · 发生了什么 ──────▶ 拨动时钟 → 触发循环 → 采集器
+              │ ◀────────────── 要屏幕画面 / 要某个窗口的控件树 ──          （用到时才来要）
+              │ ── BGRA 像素 / 控件树的节点 ──────────────────────▶ 变化检测 → 文字识别 → 规则与封装
+              │ ◀── 一批：评分要的记录 · amai.v1.SealedBatch · 图像 · 封装的计数
+              ▼
+   SystemUnderTest.submitSealed ──▶ Hub                          存好（或没有存进去）之后才继续
+```
+
+> **现状（2026-12-27）**：协议、评测一侧与 Rust 一侧的适配（系统、时钟、交批次）已经接通，用 `bench-node --fake` 的假感知测试。正式的触发循环、
+> 采集器、规则与封装还没有装配进 `bench-node`：在那之前 `--node rust` 会立刻报错，不会给出结果。
+
+**与 Swift 共用的、换掉的。**
+
+| | Swift Node | Rust Node |
+|---|---|---|
+| 推进：什么时候通知应用切换、焦点窗口变化、暂停；锁屏时直接到下一个事件；暂停期间按采集间隔写占位；一次采集连同识别、入库结束才往下走 | `ScenarioDriver` | 同一份 |
+| 系统：画面、窗口清单、输入计数、空闲、控件树、锁屏、安全输入、前台应用 | `ScenarioWorld` | 同一份，经管道给出 |
+| 时钟 | `ScenarioWorld` | 虚拟时钟（`tokio` 暂停的时钟与注入的 `Clock`），每一拍拨到评测给出的毫秒；识别花了多久不影响场景里的时刻 |
+| 触发、采集、识别、脱敏与封装 | `AmaiPerception`、`AmaiSealing` | `src/node/core`，识别用 `src/node/platform` 的 Vision 适配 |
+| 图像上传与 `Submit` | `HubSUT.submitBatch` 封装之后 | `HubSUT.submitSealed`，之后是同一段代码 |
+| 评分 | `PerceptionTrace` 与 Hub 里存下的内容 | 同一份 |
+
+不经过采集的几处也换成被评价的 Node：按构造入库（`mode = direct`，含压力实验）的封装、误脱敏率用的规则（Privacy）、渲染样本的识别（Recognition）。
+Hub 一侧的评价项（检索、概览、记忆生成、问答）不受影响。
+
+**用法。**
+
+```sh
+(cd src/node && cargo build --release -p amai-node-probe)
+$B run --node rust --node-binary src/node/target/release/amai-node-probe --hub-binary .build/bench/amai-hub-test --label node-rust
+$B run --hub-binary .build/bench/amai-hub-test --label node-swift
+$B compare eval/benchmark/results/<node-swift> eval/benchmark/results/<node-rust>
+```
+
+- `probe` 同样接受 `--node` 与 `--node-binary`。`--node` 缺省是 `swift`；结果的 `options.node` 只在 `rust` 时写，Swift 的结果、基线与 `check` 都不变，评测方法的版本也不变。
+- Hub 与 Node 要用同一份源码构建。批次里带着脱敏规则的版本，Hub 遇到比自己新的会要求先升级（`host_upgrade_required`）：表现为每个有内容的批次都没有存进去。
+- 两边都用 release 构建。Rust 的 debug 构建也能跑，结果的说明里会写明它的耗时与资源读数没有意义。
+
+**资源与耗时怎样比。**
+
+- 采集与入库阶段（`perception+bridge+store`）的 CPU、内存、能耗，以及按进程分列的 `进程=Client`，改读 Node 进程（`proc_pid_rusage`）。画合成画面在评测进程里，不在其中；
+  从管道收下画面的开销在其中，它的墙钟时间作为上界写在 CPU 时间的备注里，与 Swift 一样给出"扣除后"的数。别的进程的 GPU 时间读不到，标 N/A。其余阶段照旧。
+- Swift 的同名读数是整个评测进程的（含画画面的开销与评测装置的内存）。条件不同，条件字符串里写明"感知在独立的 Node 进程"，`compare` 因此把资源类指标判为**不可比**；
+  要看差距时比"扣除后"的 CPU 时间；内存没有办法扣除，Swift 一侧的读数只能当作上界。其余指标的条件没有变，可以直接比。
+- 识别耗时在 Node 进程里用真实时钟量，与 Swift 的 `TimedRecognizer` 是同一段。入库耗时是 Node 报告的封装耗时加上评测量到的上传与 `Submit`，也是同一段，不含经过管道的时间。
+- 按构造入库时，封装在 Node 进程里，它的消耗没有计入 `bridge+store`。
+- 每个场景起一个新的 Node 进程，识别器的预热在开始计量之前。
+
+**没有覆盖的**：与 §5.1 相同（真实的截图与控件树、音频、识别积压），另外还有监视系统状态与电源的代码（两边都是直接给出结果）和事后补做识别。
+
+**协议。** 消息的定义在 `AmaiBenchmark/NodeProcess/NodeProtocol.swift` 与 `src/node/probe/src/bench/protocol.rs`，两边一起改；改了就把两边的版本号加一，版本不同时启动即报错。
+一帧是 `JSON 头的字节数 u32 | 二进制的字节数 u32 | JSON 头 | 二进制`（小端）；像素、protobuf 与图像在二进制里。命令一条一条地发，执行途中 Node 可以同时有几个请求在等答复。
+窗口清单没有变化时不重发。两边各有一个只管读的线程，两个方向同时写几十 MB 也不会互相堵死。
+
+**出错时**不会卡住，也不会得到一份看上去正常、其实缺了一截的结果：找不到可执行文件、版本不同、Node 报告的错误、崩溃或提前退出（带退出状态与日志的末尾）、读不懂的输出、
+180 秒没有任何消息，都会结束那个进程并记为运行错误（结果不完整）。一批没有存进 Hub 时与 Swift 相同：记一次入库失败，场景继续。评测进程退出或被结束时，Node 读到输入结束，随即退出。
+这些由 `NodeProcessTests` 与 probe 的 `bench` 测试检查；前者需要 `amai-node-probe`（`AMAI_NODE_PROBE_BIN`，或 `src/node/target` 下构建好的），没有时跳过。
+
 ## 8. 运行
 
 在仓库根目录运行（`amai-bench` 从当前目录找 `eval/benchmark/datasets`）：
@@ -845,6 +913,8 @@ $B run --label offline --hub-binary .build/bench/amai-hub-test
 $B run --engine claude --engine-model sonnet --qa-model sonnet --judge-model opus --classifier-model sonnet --label full
                         # 完整运行：记忆生成、问答与隐私分类经本机的 Claude Code，把合成数据发给 Anthropic（先征得用户同意，AGENTS.md §8.1）
 
+$B run --node rust --node-binary src/node/target/release/amai-node-probe --label node-rust
+                        # 感知与封装换成 Rust Node（§7.13）；先在 src/node 下 cargo build --release -p amai-node-probe
 $B run --dimension correctness                 # 只跑一个维度
 $B run --item capture,privacy                  # 只跑指定的评价项
 $B run --scenario workday,crowding             # 只跑指定的场景 / 压力实验

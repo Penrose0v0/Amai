@@ -11,6 +11,7 @@ import (
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/adopt"
 	"github.com/Penrose0v0/Amai/src/hub/internal/backup"
+	"github.com/Penrose0v0/Amai/src/hub/internal/files"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
@@ -34,7 +35,7 @@ func Restore(ctx context.Context, cfg RestoreConfig) (backup.RestoreReport, erro
 	if cfg.DataDir == "" || cfg.From == "" {
 		return backup.RestoreReport{}, errors.New("app: restore needs a data directory and a backup")
 	}
-	if err := os.MkdirAll(cfg.DataDir, 0o700); err != nil {
+	if err := files.EnsurePrivateDirectory(cfg.DataDir); err != nil {
 		return backup.RestoreReport{}, err
 	}
 	unlock, err := lockDataDir(filepath.Join(cfg.DataDir, lockFileName))
@@ -46,7 +47,7 @@ func Restore(ctx context.Context, cfg RestoreConfig) (backup.RestoreReport, erro
 		return backup.RestoreReport{}, ErrAdoptionPending
 	}
 	// 上一次运行留下的运行信息与本地令牌不再有效。
-	_ = os.Remove(filepath.Join(cfg.DataDir, RuntimeFileName))
+	_ = files.Remove(filepath.Join(cfg.DataDir, RuntimeFileName))
 	return backup.Restore(ctx, cfg.From, cfg.DataDir, backup.RestoreOptions{
 		Now: cfg.Now, Logger: cfg.Logger, FailPoint: cfg.FailPoint,
 		StoreOptions: store.Options{Logger: cfg.Logger, Now: cfg.Now},

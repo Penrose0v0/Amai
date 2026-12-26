@@ -238,10 +238,12 @@ Hub（Go）                                                                     
 - **封装（Node）**：采集器把窗口批次（`CaptureBatch`，未脱敏，只在内存里）推给 `AmaiHubIngest.OutboxBatchIngest`，先交给 `AmaiSealing.Sealer` 封装（标题、识别文字、AX 文字逐段凭据脱敏，AX 逐节点与整段两遍；逐块与标题做 L4 规则判定；存储上限与截断），得到不含任何未脱敏内容的 `SealedBatch`（AmaiCore；字段与 `src/proto/amai/v1/ingest.proto` 一一对应，编解码在 `AmaiSealing`）。画面在有界队列里由 `ImageSealing` 封装（放上与窗口对齐的画布 → 按未脱敏的识别原文与密码框永久脱敏 → HEIC 编码，做不成就是 withheld）。未脱敏的内容到此为止。
 - **发件箱与上传（Node）**：已封装的批次与图像写进设备上的发件箱（`outbox/`：`outbox.sqlite` + `blobs/`，只存已封装的内容；有容量上限，超出时裁剪并声明缺口），`OutboxUploader` 先补做待执行的删除，再上传图像（`HEAD` / `PUT /v1/blobs/{sha256}`）与批次（`IngestService.Submit`），按逐条结论与连续确认水位清理。当场没识别的窗口由 `DeferredRecognizer`（`AmaiSealing`，设备侧）在允许做重活时从原始缓冲补做识别，同样先封装（`Sealer.sealRecognition`、`ImageSealing`），再经 `RecognitionCompletionSink`（发件箱的实现是 `OutboxRecognitionSink`）作为记录上传；等待事后识别的任务也在发件箱里。只在采集设备上有意义的两项（原始缓冲的位置、事后识别的裁剪范围）留在设备上，不进入契约。
 - **摄入（Hub，`internal/ingest`）**：复检（L4 规则版本、脱敏版本）、墓碑、幂等、按内容去重、一个事务；批次没有声明 L4 规则版本时全部按 L4 保存；离线期间的数据补传后照常参与记忆生成，已删除的数据不因重传而重新出现（ADR-0021）。删除有两个入口：用户删除一个时间段是 `ObservationService.EraseRange`（全部设备，只给 owner）；设备删除自己上报的是 `IngestService.EraseDeviceRange`（sensor 即可，墓碑只对它生效，ADR-0025）。
-- **主数据库（Hub，`internal/store`）**：`store/amai.sqlite`，不可重建，版本化迁移：基线是 v0.3 的 Swift schema（`v7-p6-recheck-l0`，分类标准 p6 的数据迁移，见 ADR-0018；`0001_baseline_v7_grdb.sql`），Hub 追加 `0002`–`0007`（设备与同步、设备密钥与内容引用、MCP 令牌、变更与设置、同一信息的等级、墓碑的设备范围），记在 `host_migration` 表。
+  - **L4 规则**（现为 `rules-3`）是各平台共用的一张应用名单（macOS 与 Windows 的密码管理器，应用标识不分大小写比较）加凭据字样。先升级 Hub、再升级 Node：Hub 不接受比自己新的规则，较早版本的 Node 上报的照常复检。Hub 启动时回扫由较早的规则检测过的数据：只增加了应用的升级只重新检测那些应用里的内容，凭据字样变了才全部重来（`store/privacy.go`）。
+  - **控件的角色**：Node 上报平台自己的角色（`platform_role`，如 `AXTextArea`），另外可以给出平台无关的可编辑角色（`role`、`focus_editable_role`：`text_field`、`text_area`、`combo_box`、`search_field`），概览据此区分输入框里的文字。保存的是平台的角色；只有平台无关的角色说明控件可以编辑时保存后者。不给出时按 macOS 的 `AX*` 角色判断。
+- **主数据库（Hub，`internal/store`）**：`store/amai.sqlite`，不可重建，版本化迁移：基线是 v0.3 的 Swift schema（`v7-p6-recheck-l0`，分类标准 p6 的数据迁移，见 ADR-0018；`0001_baseline_v7_grdb.sql`），Hub 追加 `0002`–`0008`（设备与同步、设备密钥与内容引用、MCP 令牌、变更与设置、同一信息的等级、墓碑的设备范围、MCP 令牌签发给哪台设备），记在 `host_migration` 表。
   - 感知数据：`capture`、`observation`（显示器、窗口或应用级的面）、`context`、内容块 `block`（文字识别的行与 AX 节点，按"上下文 + 文字 + 位置"去重）。文本默认永久保留，可在「隐私」里改成只保留一段时间。
   - 派生数据：活动 `activity`、长期记忆 `memory`（含历史版本）、笔记 `note`、人物（`person` 等）、来源关联 `link`、Agent 运行与写入审计；记忆迁移的台账（文件版式、对应关系、导出哈希）。
-  - 图像：单张 HEIC（`blob` + `store/blobs/`，`internal/blob`），只接受 Node 封装好的、经过永久脱敏的图像；读取时按访问主体动态遮挡（`GET /v1/observations/{id}/image`）；默认保留 30 天（Hub 设置 `imageRetentionDays`），到期清理、用户删除、孤儿清扫都是 Hub 的后台任务。
+  - 图像：单张 HEIC（`blob` + `store/blobs/`，`internal/blob`），只接受 Node 封装好的、经过永久脱敏的图像；读取时按访问主体动态遮挡（`GET /v1/observations/{id}/image`），显示不了 HEIC 的读取方用 `Accept: image/jpeg` 要求转成 JPEG（各平台的 Hub 都能解码 HEIC，格式与开销见 [契约说明](../src/proto/README.md)）；默认保留 30 天（Hub 设置 `imageRetentionDays`），到期清理、用户删除、孤儿清扫都是 Hub 的后台任务。
   - **隐私等级标在内容块、元数据字段与每条派生数据上**。L4 由本地规则在入库前检测（Node 判定，Hub 复检）；L0–L3 由记忆模型给出（只能首次分类与升级，存储层强制）或用户调整；含义按分类标准 p6，即合理可预见的伤害及其发生概率（ADR-0018）。每个读取接口都要求访问主体：用户本人读全部；Amai 自己的引擎读 L4 之外的全部，含未分类；下游 Agent 必须有授权记录，只读已分类且不超过上限的内容。
   - **类别授权覆盖长期记忆、活动记录与屏幕历史**（ADR-0024，`store/topics.go`）：内容块、应用名、标题、活动与每天的笔记各有一个类别集合，涉及的每个类别都开放才可读；没有判定的按涉及全部六个类别处理。判定由记忆模型在下游读到之前按需完成（`privacy/topics.go`：两种问法取并集）。活动能按句拆开时只交付已开放的句子。设计与准确率见 [permission-categories-design.md](permission-categories-design.md)。
   - **同一信息取最高的等级**（ADR-0024）：同一条感知数据的识别文字与 AX 文字按文字、数字与位置对应起来，同一窗口里换了位置的同一句话也算；`block.privacy_level` 是对外生效的等级，由 `own_level`（这个块自己得到的）与对应的块算出（`block_levels.go`）。派生数据整条引用感知数据时，只有所写内容能逐词定位才按相关的行继承（`evidence_scope.go`）。`privacy_floor_unclassified = 1` 的活动与记忆等级已作废，等待重新分类。
@@ -432,7 +434,7 @@ macOS Node 是一个 Swift Package，依赖方向在包层面强制（`src/node/
 | `AmaiBenchmark` / `AmaiBenchmarkCLI` | 统一 Benchmark 与 `amai-bench`（§2.6） | Core、Perception、Sealing、Models、Protocol、HubClient | 否，仅开发工具 |
 | `AmaiImageTesting` | 测试之间共用的图像比较 | Core | 否，只给测试 target |
 
-- 包只面向 macOS 15。iOS 原型（`src/node/ios-poc`，屏幕感知 PoC，见 `references/ios-screen-capture.md`）是独立的 Xcode 工程，不链接这个包；其他平台的 Node 技术栈尚未决定。
+- 包只面向 macOS 15。iOS 原型（`src/node/ios-poc`，屏幕感知 PoC，见 `references/ios-screen-capture.md`）是独立的 Xcode 工程，不链接这个包。跨平台的新 Node（Rust 核心与共享的网页界面，macOS 与 Windows，ADR-0029）在独立的分支上开发，架构见 [node-architecture.md](node-architecture.md)；能完整替代之前，`main` 上仍是这个 Swift 包。
 - 构建：`swift build --package-path src/node/macos --scratch-path .build`（构建产物在仓库根目录的 `.build/`）；Hub 用 `scripts/build-hub.sh`。`scripts/bundle.sh` 组装 `.app`（缺省是开发变体 "Amai Dev"，`AMAI_VARIANT=official` 是正式身份，见 `docs/switch-to-host.md`；`Contents/MacOS` 里是 `Amai`、`amai-hub`、`amai-mcp`，加 Swift 运行库与签名）。测试统一用 `scripts/test.sh`（AGENTS.md §8.1）。
 - 分发：`scripts/release.sh` 以 Release 配置组装到 `.build/dist/Amai.app`、用 `scripts/verify-bundle.sh` 检查后打包，经 GitHub Releases 与 Homebrew Cask（`Penrose0v0/tap/amai`，`scripts/packaging/homebrew`）分发；版本号唯一来源是 `src/node/macos/Resources/Info.plist`。安装与升级用 `scripts/verify-instance.sh` 在隔离环境里验证，接管用 `scripts/verify-hub-adoption.sh`。见 `docs/release.md`。
 - 日志：Node 统一用 `os.Logger`，subsystem `com.amai.app`（开发变体 `com.amai.app.dev`），category 为模块名；Hub 用 `log/slog`，输出到 `logs/host.log`。内容字段一律不记录。
@@ -474,7 +476,7 @@ Amai.app（Swift Node）── 子进程监管（AmaiHubSupervisor）──▶ a
 
 - **监管**：App 启动时清理上次遗留的子进程（包括上一版本的推理服务与改名之前的 `amai-host`）→ `amai-hub adoption run`（已接管时立即返回）→ `serve` → 轮询 `SessionService.Hello` 直到协议版本兼容；
   意外退出按 1、2、5、10、30、60 秒退避重启；App 退出时 SIGTERM（宽限 25 秒），Hub 随之停止。不用 LaunchAgent（理由见 host-client-architecture §8.8）。
-- **互斥**：同一个数据目录同一时刻只有一个 Hub（`<数据目录>/host.lock` 的 flock，拿不到时退出码 3）。按需起的 Hub 不运行记忆生成，App 启动时先让它退出再起自己的。
+- **互斥**：同一个数据目录同一时刻只有一个 Hub（锁住 `<数据目录>/host.lock`，进程死亡时由系统放开；拿不到时退出码 3）。按需起的 Hub 不运行记忆生成，App 启动时先让它退出再起自己的。
 - **位置**（`ManagedHubLayout`）：Hub 的数据目录就是 `~/Library/Application Support/Amai/store`；socket 在数据目录里，路径超过 `sun_path` 时改放 `/tmp/amai-<uid>-<哈希>/`；
   Hub 的日志 `logs/host.log`；启动配置与运行信息在 `host-run/`。数据目录的其余内容见 §4。发件箱在 `~/Library/Application Support/Amai/outbox/`。
 - **环境变量**：App 经 `AMAI_HUB_*` 告诉 Hub 凭据的存放方式与钥匙串前缀；App 与 `amai-mcp` 读 Hub 位置的变量是 `AMAI_HUB_DATA_DIR`、`AMAI_HUB_SOCKET`、`AMAI_HUB_AUTH`、`AMAI_HUB_LAUNCH`（改名之前的 `AMAI_HOST_*` 照样接受，新名优先）。
@@ -483,13 +485,45 @@ Amai.app（Swift Node）── 子进程监管（AmaiHubSupervisor）──▶ a
   没有界面、单独常驻的 Hub 还不是产品形态。记忆生成不区分设备。
 - **授权**（ADR-0026）：Hub 是账户与授权中心，Node 只代表用户发起管理请求；设备与 Agent 各自授权、各自吊销，没有连带与继承。App 默认同时有 `sensor` 与 `owner`，不区分本机与远程。
 
+#### 本机通道：连接、发现与停止
+
+同一台机器上、同一个用户的进程经本机通道连接 Hub（`internal/localipc`）。通道上是明文的 HTTP/1.1 或 h2c，服务与 TLS 端口上的相同；双方是同一个用户由系统保证：
+
+| | macOS、Linux | Windows |
+|---|---|---|
+| 端点（没有另外指定时） | Unix socket `<数据目录>/host.sock` | 命名管道 `\\.\pipe\amai-hub-<数据目录路径的散列>` |
+| Hub 只接受同一个用户 | socket 的权限是 0600，对端的用户由内核给出 | 管道的访问控制表只有当前用户，也拒绝经网络来的连接 |
+| 客户端确认对方 | socket 在用户自己的目录里，别人放不进去 | 连上之后先核对管道的属主，不是当前用户时什么都不发送：管道名全机可见，别的用户可以抢先建一个同名的 |
+| 数据目录的锁 | `flock` | `LockFileEx`，锁住整个文件 |
+
+Windows 上没有用回环 TCP：任何用户的进程都能连接它，也能在 Hub 没有运行时占用那个端口，骗走客户端发来的令牌。
+
+- **监听**：`serve --socket <端点>`（启动配置的 `socket`、`AMAI_HUB_SOCKET`），`off` 表示不开。对外 MCP 的端点缺省由它加后缀得到（`host-mcp.sock`、`…-mcp`），也可以用 `mcp_listen` 指定。
+- **发现**：Hub 可以服务之后把实际的端点写进 `<数据目录>/host.json`（`pid`、`version`、`socket`、`tcp`、`fingerprint`、`mcp`、`started_at`、`on_demand`），退出时删掉。不是由自己启动 Hub 的客户端从那里取端点。`mcp` 的写法是 `unix:<路径>`、`pipe:<管道名>` 或 `http://127.0.0.1:<端口>/mcp`。升级数据库期间还没有端点，进度在 `host-startup.json`。
+- **认证**：`<数据目录>/local-token` 是一行文字的引导令牌，只有当前用户可读，每次启动重新生成，退出时删掉。客户端把它放在 `Authorization: Bearer` 里；它在本机通道之外无效。Node 用它完成本机配对，之后用自己的设备密钥登录。
+- **停止**：下面几种办法都在 `shutdown_timeout_seconds` 之内有序地关闭；`host.lock` 放开了才说明数据库已经关好。
+  - SIGTERM、SIGINT（macOS、Linux）。App 停止自己监管的 Hub 用它。
+  - `serve --exit-with-parent`：父进程关掉给 Hub 的标准输入（管道），或者父进程不在了。Windows 上没有 SIGTERM，监管 Hub 的进程用它，父进程崩溃时 Hub 也不会留下。标准输入不是管道时只看父进程还在不在。
+  - `amai-hub stop`（`POST /v1/admin/shutdown`，只接受本机通道上的 owner），等到锁放开才返回。用于不是自己启动的 Hub，例如按需起的。
+
+#### Windows 上的 Hub
+
+同一套代码交叉编译（`GOOS=windows`，纯 Go）。除本机通道以外的差别：
+
+- **只有当前用户能访问数据**：文件的访问控制继承自目录，所以 Hub 建立数据目录时只给当前用户、系统与管理员；已有的目录对别人开放时收紧它，做不到（目录属于别人，或者所在的卷没有访问控制，如 exFAT）就拒绝启动。
+- **替换与删除文件**时别的进程可能正打开着它（界面在读、杀毒软件在扫描）：等一小会儿再试，至多 2 秒（`internal/files`）。
+- **凭据**在 Credential Manager，超过单条上限 2560 字节的分成几条。它只在用户登录的桌面会话里可用；不可用时退回 `<数据目录>/secrets` 里的文件，与其他平台相同。
+- **Claude Code** 与它启动的进程放在同一个 Job Object 里，停止一次运行、Hub 退出或崩溃时一起结束。
+- **时区数据**编译在程序里（系统没有 IANA 时区库），随 Go 的版本更新。
+- 图形程序启动 `amai-hub.exe` 时要带 `CREATE_NO_WINDOW`，否则会出现控制台窗口。
+
 ### 11.2 Hub 的包划分（`src/hub`，Go 模块）
 
 | 包 | 职责 |
 |---|---|
-| `cmd/amai-hub` | 命令：`serve`、`pair`、`devices`（列出与吊销设备）、`doctor`、`settings`、`mcp-token`、`mcp`、`backup`、`restore`、`adoption`、`version`；启动配置 |
+| `cmd/amai-hub` | 命令：`serve`、`stop`、`pair`、`devices`（列出与吊销设备）、`doctor`、`settings`、`mcp-token`、`mcp`、`backup`、`restore`、`adoption`、`version`；启动配置 |
 | `internal/app` | 装配、启动顺序、后台任务清单、管理端点、记忆生成的接线、检索索引与向量服务的接线、按需模式 |
-| `internal/transport`、`internal/auth` | Unix socket 与 TLS 1.3 监听、拦截器、图像上传端点；Hub 身份、设备配对、P-256 挑战登录、短期令牌、吊销（令牌、登录、未用的配对码与正在处理的请求一起失效）、同机对端校验 |
+| `internal/transport`、`internal/auth` | 本机通道与 TLS 1.3 监听、拦截器、图像上传端点；Hub 身份、设备配对、P-256 挑战登录、短期令牌、吊销（令牌、登录、未用的配对码与正在处理的请求一起失效）、同机对端校验 |
 | `internal/ingest` | `IngestService`：复检（L4 规则版本、脱敏版本）、幂等、墓碑、连续确认水位、缺口（ADR-0021）、设备删除自己的一段时间（ADR-0025） |
 | `internal/store`、`internal/blob` | 唯一可以导入 SQLite 驱动的包；全部表、访问过滤、等级继承、生命周期、人物、全文检索、墓碑日志、设备与流、设置；图像目录、解码与按主体遮挡 |
 | `internal/domain`、`internal/textrules` | 隐私等级、访问主体与范围、错误类别、服务地址的本机判定（`IsOnDeviceURL`）；与 Node 必须一致的确定性规则（凭据、L4、分词），由 `src/proto/conformance` 的向量保证 |
@@ -498,7 +532,8 @@ Amai.app（Swift Node）── 子进程监管（AmaiHubSupervisor）──▶ a
 | `internal/llm`、`internal/secrets` | 模型调用的唯一出口（`anthropic`、`openaicompat`（对话与向量）、`chatgptplan`、`modelconfig`）与外发闸门；凭据存储（钥匙串或文件） |
 | `internal/query`、`internal/assistantrpc`、`internal/assistant`、`internal/retrieval` | 面向界面的查询与管理服务；`AssistantService`；助手的记忆检索与上下文组装；混合检索、外部向量服务（`ServiceEmbedder`）与删除后的索引清理 |
 | `internal/mcpserver`、`internal/export` | 对外只读 MCP（无状态 Streamable HTTP，每客户端一个令牌）与 stdio 转发；Markdown 与 JSON 导出（与 v0.3 的 Swift 实现逐字节相同） |
-| `internal/jobs`、`internal/backup`、`internal/adopt`、`internal/dirlock` | 后台任务调度；备份与恢复（恢复时重放当前的墓碑日志）；接管 v0.3.x 的主数据库与两种回滚；数据目录锁（Windows 上是占位） |
+| `internal/jobs`、`internal/backup`、`internal/adopt`、`internal/dirlock` | 后台任务调度；备份与恢复（恢复时重放当前的墓碑日志）；接管 v0.3.x 的主数据库与两种回滚；数据目录锁 |
+| `internal/localipc`、`internal/files`、`internal/diskspace` | 平台差别集中的地方：本机通道（Unix socket、命名管道）；文件的替换、删除、落盘与访问控制；卷的剩余空间 |
 | `internal/testcontrol` | 只在 `amai_testcontrol` 构建标签下编译的测试控制服务（Benchmark 用），正式二进制里没有它的符号 |
 
 ### 11.3 Node（Swift）
@@ -536,7 +571,7 @@ Host / Client 改称 Hub / Node 时（ADR-0022），代码标识符、Swift targ
 
 | 名称 | 位置 | 说明 |
 |---|---|---|
-| `host.json`、`host.lock`、`host-adoption.json`、`host.sock`、`host-mcp.sock` | Hub 的数据目录（一体形态是 `Amai/store/`） | 运行信息、数据目录锁、接管日志、socket；`/tmp` 退路目录 `/tmp/amai-<uid>-<哈希>/` 同样 |
+| `host.json`、`host.lock`、`host-adoption.json`、`host.sock`、`host-mcp.sock` | Hub 的数据目录（一体形态是 `Amai/store/`） | 运行信息、数据目录锁、接管日志、socket（Windows 上是命名管道 `amai-hub-<散列>`，不在数据目录里）；`/tmp` 退路目录 `/tmp/amai-<uid>-<哈希>/` 同样 |
 | `host-run/`（`host.toml`、`host.pid`、`supervisor.lock`）、`logs/host.log` | App 的数据根目录 | 一体形态下 Hub 的启动配置、进程号与日志 |
 | `store-adoption-backups/`、`store-backups/` | App 的数据根目录 | 接管的备份、定时备份（`<数据目录>-adoption-backups`、`<数据目录>-backups`） |
 | `Amai-Host`、`Amai-Dev-Host`（Linux `amai-host`） | Application Support | 独立运行的 Hub 与外部 Hub 的缺省数据目录 |

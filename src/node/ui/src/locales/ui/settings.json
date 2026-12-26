@@ -1,0 +1,52 @@
+{
+  "（{0}）": { "en": " ({0})", "ja": "（{0}）" },
+  "Amai 遇到了问题": { "en": "Amai ran into a problem", "ja": "Amai で問題が発生しました" },
+  "配置文件里有不能用的值，已使用默认值：{0}": {
+    "en": "The configuration file has a value that can't be used; using the default: {0}",
+    "ja": "設定ファイルに使えない値があるため、デフォルト値を使っています：{0}"
+  },
+  "配置文件读不出来，全部使用了默认值。": { "en": "The configuration file can't be read, so every setting uses its default.", "ja": "設定ファイルを読み込めないため、すべての設定でデフォルト値を使っています。" },
+  "原文件没有改动。": { "en": "The file itself was not changed.", "ja": "元のファイルは変更していません。" },
+  "其余的设置照常使用，原文件没有改动。": { "en": "The other settings still apply, and the file itself was not changed.", "ja": "ほかの設定はそのまま使われます。元のファイルは変更していません。" },
+  "不记录的内容没有完整读出来，所以 Amai 不会自动开始记录。请改好配置文件后重新启动；或者先在「感知」里核对不记录的内容，再自己点「继续」。": {
+    "en": "The list of what isn't recorded couldn't be read in full, so Amai won't start recording on its own. Fix the configuration file and restart, or check what isn't recorded in Perception and then click Resume yourself.",
+    "ja": "記録しない内容をすべては読み込めなかったため、Amai は自動では記録を始めません。設定ファイルを直して再起動するか、「キャプチャ」で記録しない内容を確認してから、自分で「再開」をクリックしてください。"
+  },
+  "现在按默认的名单排除：你在配置文件里另外排除的应用与窗口仍然会被记录。": {
+    "en": "Only the default exclusions apply right now: apps and windows you excluded in the configuration file are still being recorded.",
+    "ja": "いまはデフォルトの除外だけが有効です。設定ファイルで除外したアプリやウインドウも記録されます。"
+  },
+  "这份 Amai 不能登记为登录项：请先把它移到「应用程序」文件夹，再从那里打开。": {
+    "en": "This copy of Amai can't be opened at login. Move it to the Applications folder first, then open it from there.",
+    "ja": "この場所にある Amai はログイン時に開けません。先に「アプリケーション」フォルダへ移動し、そこから開いてください。"
+  },
+  "记忆语言保存在「{0}」上，对连接它的所有设备生效。": {
+    "en": "The memory language is stored on “{0}” and applies to every device connected to it.",
+    "ja": "記憶の言語は「{0}」に保存され、接続しているすべてのデバイスに適用されます。"
+  },
+  "每秒": { "en": "Every second", "ja": "1 秒ごと" },
+  "最多 {0} 分钟 · {1}": { "en": "up to {0} minutes · {1}", "ja": "最大 {0} 分 · {1}" },
+  "已授权，重新启动后生效": { "en": "Allowed; takes effect after restart", "ja": "許可済み（再起動後に有効）" },
+  "无痕窗口": { "en": "Private browsing windows", "ja": "プライベートブラウズのウインドウ" },
+  "默认不记录": { "en": "Not recorded by default", "ja": "デフォルトでは記録しない" },
+  "按窗口标题识别浏览器的无痕窗口，可能认不出来：不想被记录时，请先暂停记录。可以在配置文件里关闭这一项。": {
+    "en": "Private, Incognito and InPrivate windows are recognized by their window title, so some may be missed: pause recording first when something must not be recorded. You can turn this off in the configuration file.",
+    "ja": "プライベートブラウズのウインドウはタイトルから判別するため、見落とすことがあります。記録されたくないときは、先に記録を一時停止してください。この項目は設定ファイルでオフにできます。"
+  },
+  "有一项没能删除，可以在访达中手动处理。": { "en": "One item couldn't be deleted; you can deal with it manually in Finder.", "ja": "1 項目を削除できませんでした。Finder で手動で対応できます。" },
+  "连接": { "en": "Connection", "ja": "接続" },
+  "版本": { "en": "Version", "ja": "バージョン" },
+  "正在接管现有的数据…": { "en": "Taking over your existing data…", "ja": "既存のデータを引き継いでいます…" },
+  "正在升级数据库…": { "en": "Upgrading the database…", "ja": "データベースをアップグレードしています…" },
+  "正在重新启动…": { "en": "Restarting…", "ja": "再起動しています…" },
+  "没有运行": { "en": "Not running", "ja": "動作していません" },
+  "等待识别文字": { "en": "Waiting for text recognition", "ja": "文字認識待ち" },
+  "等待保存的记录": { "en": "Records waiting to be saved", "ja": "保存待ちの記録" },
+  "最早的一条：{0}": { "en": "Oldest: {0}", "ja": "最も古い記録：{0}" },
+  "上次保存": { "en": "Last saved", "ja": "最後に保存" },
+  "没有保存的记录": { "en": "Records not saved", "ja": "保存されなかった記録" },
+  "超过了缓冲的容量或期限，已经删除，没有交给 Amai Hub。": {
+    "en": "Deleted without reaching Amai Hub, because the buffer was full or they were too old.",
+    "ja": "バッファの容量または期限を超えたため、Amai Hub に渡さずに削除しました。"
+  }
+}

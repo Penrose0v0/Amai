@@ -1,3 +1,160 @@
-//! 没有界面的 Node。
+//! 没有界面的 Node：用正式的封装、发件箱、上传、认证与 TLS，只有界面不在。
+//!
+//! 合成采集的一组命令与 Swift 版的验证工具（`src/node/macos/Sources/AmaiNodeProbe`）相同，
+//! `eval/experiments/E23-remote-node` 的脚本对两个版本都能用，也能一台用一个版本：
+//!
+//! ```text
+//! amai-hub pair --roles sensor --json | amai-node-probe pair --dir D [--address 主机:端口] [--name 名称]
+//! amai-node-probe run    --dir D --tag A --base <unix 秒> --through N [--images-every 5] [--interval-ms 20]
+//!                        [--no-wait] [--call-timeout 30] [--timeout 300]
+//! amai-node-probe erase  --dir D --from <unix 秒> --to <unix 秒>
+//! amai-node-probe status --dir D
+//! amai-node-probe expect --tag A --base <unix 秒> --through N [--images-every 5]
+//! ```
+//!
+//! `hub-check` 只检查到 Hub 的连接（[`hub_check`]）：
+//!
+//! ```text
+//! amai-node-probe hub-check --hub-bin <amai-hub 程序> [--json]
+//! amai-hub pair --json | amai-node-probe hub-check --hub <主机:端口> [--json]
+//! amai-node-probe hub-check --hub <socket 路径> --data-dir <Hub 的数据目录> [--json]
+//! ```
+//!
+//! `bench-node` 由评测程序逐步驱动（[`bench`]）。
+//!
+//! 开发工具，不随应用打包。
 
-fn main() {}
+mod bench;
+mod capture;
+mod hub_check;
+mod node;
+mod options;
+mod serve;
+mod synthetic;
+
+use std::io::{Read, Write};
+use std::process::ExitCode;
+use std::time::Duration;
+
+use jiff::Timestamp;
+use serde_json::{Value, json};
+use tracing_subscriber::EnvFilter;
+
+use crate::node::Node;
+use crate::options::Options;
+use crate::synthetic::SyntheticCapture;
+
+#[derive(Debug, thiserror::Error)]
+#[error("{0}")]
+pub struct ProbeError(String);
+
+impl ProbeError {
+    pub fn new(message: impl Into<String>) -> Self {
+        Self(message.into())
+    }
+}
+
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
+
+const USAGE: &str = "usage: amai-node-probe pair | run | erase | status | expect | hub-check | bench-node …";
+
+fn main() -> ExitCode {
+    let mut arguments = std::env::args().skip(1);
+    let command = arguments.next();
+    // 它有自己的运行时（拨动场景时钟）与日志。
+    if command.as_deref() == Some("bench-node") {
+        return bench::run(arguments);
+    }
+    main_with_runtime(command, arguments)
+}
+
+#[tokio::main]
+async fn main_with_runtime(command: Option<String>, arguments: impl Iterator<Item = String>) -> ExitCode {
+    // 日志只写标准错误，缺省只有错误；要看过程时设置 RUST_LOG。
+    tracing_subscriber::fmt().with_env_filter(EnvFilter::from_default_env()).with_writer(std::io::stderr).init();
+    match run(command, arguments).await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("amai-node-probe: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+async fn run(command: Option<String>, arguments: impl Iterator<Item = String>) -> Result<()> {
+    let options = Options::parse(arguments, &["no-wait", "json"])?;
+    match command.as_deref() {
+        Some("pair") => pair(&options).await,
+        Some("run") => capture::run(&options).await,
+        Some("erase") => capture::erase(&options).await,
+        Some("status") => capture::status(&options).await,
+        Some("expect") => expect(&options),
+        Some("hub-check") => hub_check::run(&options).await,
+        Some(unknown) => Err(ProbeError::new(format!("unknown command {unknown}")).into()),
+        None => Err(ProbeError::new(USAGE).into()),
+    }
+}
+
+async fn pair(options: &Options) -> Result<()> {
+    let node = Node::open(options.path("dir")?)?;
+    let mut invitation = Vec::new();
+    std::io::stdin().read_to_end(&mut invitation)?;
+    let name = options.text("name").unwrap_or("probe");
+    emit(&node.pair(&invitation, options.text("address"), name, call_timeout(options)?).await?)
+}
+
+fn call_timeout(options: &Options) -> Result<Duration> {
+    Ok(Duration::try_from_secs_f64(options.number_or("call-timeout", 30.0)?)?)
+}
+
+/// 每批一行，供核对的一方独立算出 Hub 上应有的内容。
+fn expect(options: &Options) -> Result<()> {
+    let capture = synthetic_capture(options)?;
+    for n in 1..=options.number("through")? {
+        let surfaces: Vec<Value> = capture
+            .surfaces(n)
+            .into_iter()
+            .map(|surface| {
+                json!({
+                    "id": upper(surface.id), "title": surface.title, "lines": surface.lines,
+                    "image": surface.image_seed.is_some(), "shared": surface.shared,
+                })
+            })
+            .collect();
+        emit(&json!({
+            "batch": upper(capture.batch_id(n)), "wall_time": unix_seconds(capture.wall_time(n)), "surfaces": surfaces,
+        }))?;
+    }
+    Ok(())
+}
+
+fn synthetic_capture(options: &Options) -> Result<SyntheticCapture> {
+    let base: f64 = options.number("base")?;
+    Ok(SyntheticCapture {
+        tag: options.required("tag")?.to_owned(),
+        base: timestamp(base)?,
+        images_every: options.number_or("images-every", 5)?,
+    })
+}
+
+fn timestamp(unix_seconds: f64) -> Result<Timestamp> {
+    #[expect(clippy::cast_possible_truncation, reason = "超出范围的在下一步被拒绝")]
+    Ok(Timestamp::from_microsecond((unix_seconds * 1e6).round() as i64)?)
+}
+
+#[expect(clippy::cast_precision_loss, reason = "微秒数在 2^53 以内")]
+fn unix_seconds(at: Timestamp) -> f64 {
+    at.as_microsecond() as f64 / 1e6
+}
+
+/// Swift 的 `uuidString` 是大写；核对脚本按它比对。
+fn upper(id: uuid::Uuid) -> String {
+    id.hyphenated().encode_upper(&mut uuid::Uuid::encode_buffer()).to_owned()
+}
+
+fn emit(object: &Value) -> Result<()> {
+    let mut out = std::io::stdout().lock();
+    writeln!(out, "{object}")?;
+    out.flush()?;
+    Ok(())
+}

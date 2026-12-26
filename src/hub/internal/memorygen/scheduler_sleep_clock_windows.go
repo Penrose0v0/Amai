@@ -11,7 +11,6 @@ import (
 
 // awakeClock 是不含系统睡眠时间的单调钟。Windows 上 Go 运行时的单调钟读的是含睡眠的中断时间，不能用；
 // 改读 QueryUnbiasedInterruptTime（单位 100 纳秒，不含睡眠与休眠）。依据见 scheduler_sleep.go。
-// **没有在 Windows 设备上运行过**，只做了交叉编译检查。
 //
 // 取不到这个函数（或调用失败）时退回 Go 的单调钟：睡眠检测失效，其余不受影响。
 func awakeClock() func() time.Duration {

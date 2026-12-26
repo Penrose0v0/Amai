@@ -41,6 +41,9 @@ pub struct Platform {
     pub selection: Arc<dyn SelectionSource>,
     pub secrets: Arc<dyn SecretStore>,
     pub apps: Arc<dyn AppCatalog>,
+    /// 没有 Unix socket，同机的 Hub 在命名管道上。
+    #[cfg(windows)]
+    pub pipes: Arc<dyn PipeConnector>,
 }
 
 /// 订阅的凭据：释放时取消订阅。
@@ -167,6 +170,12 @@ pub enum ScreenCaptureError {
 }
 
 pub trait ScreenSource: Send + Sync {
+    /// `excluded_app_ids` 里的应用是否由系统在合成时去掉（macOS）：它们所有层上的窗口都不会出现在画面里。
+    /// 为 `false` 时，核心把这些应用的浮动窗口（不在普通层上的）也算进 `exclusions` 并涂黑。
+    fn removes_excluded_apps(&self) -> bool {
+        false
+    }
+
     /// 截取当前连接的所有显示器。部分失败时返回其余的画面；全部失败才报错。
     fn capture_displays(
         &self,
@@ -435,6 +444,10 @@ impl std::fmt::Debug for FocusReading {
 
 /// 读前台应用的窗口标题与选中的文字。阻塞调用，只在用户主动发起时使用。
 pub trait SelectionSource: Send + Sync {
+    /// 每次有应用来到前台时调用，让它开始提供网页内容的控件树：浏览器与 Electron 应用平时不提供，打开之后要过一会儿
+    /// 才读得到，等用户发起时就晚了。**会改变目标应用的状态**，对核心不允许读取的应用不要调用。同样是阻塞调用。
+    fn prepare(&self, _app: &FrontmostApp) {}
+
     /// 密码框里的选区不返回。
     ///
     /// `may_copy`：控件树给不出选区时，允许用目标应用自己的"复制"读取并还原剪贴板；只在能确认有选区时才做。
@@ -462,6 +475,20 @@ pub struct AppInfo {
 }
 
 pub trait AppCatalog: Send + Sync {
-    /// 这台设备上装着这个应用时，它的显示名与图标。`icon_size` 是边长（像素）。
+    /// 这台设备上装着这个应用时，它的显示名与图标。`icon_size` 是边长（像素），为 0 时只查名字。
     fn info(&self, app_id: &str, icon_size: u32) -> Option<AppInfo>;
+}
+
+// MARK: 同机的 Hub
+
+/// 连接 Windows 的命名管道。
+#[cfg(windows)]
+pub trait PipeConnector: Send + Sync {
+    /// 管道的实例都被占用时等到有空的为止。
+    ///
+    /// 只交出当前用户自己建的管道，否则是 `PermissionDenied`：名字可能被别的用户抢先占用，而随后要把引导令牌交给它。
+    fn connect<'a>(
+        &'a self,
+        name: &'a str,
+    ) -> BoxFuture<'a, std::io::Result<tokio::net::windows::named_pipe::NamedPipeClient>>;
 }

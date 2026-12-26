@@ -1,0 +1,134 @@
+{
+ "finance": [
+  {
+   "zh-Hans": "在比较两款相机；订阅了 Netflix",
+   "en": "Comparing two cameras; subscribes to Netflix",
+   "ja": "カメラ 2 機種を比較している。Netflix を契約している"
+  },
+  {
+   "zh-Hans": "上个月在京东买了一台显示器；用 X 银行的网上银行",
+   "en": "Bought a monitor on JD.com last month; banks online with Bank X",
+   "ja": "先月 JD.com でモニターを買った。X 銀行のネットバンキングを使っている"
+  },
+  {
+   "zh-Hans": "储蓄账户余额 320 万日元，月薪 45 万日元",
+   "en": "Savings account balance of 3.2 million yen; monthly salary of 450,000 yen",
+   "ja": "普通預金の残高は 320 万円、月給は 45 万円"
+  },
+  {
+   "zh-Hans": "因欠款被起诉，正在准备申请个人破产",
+   "en": "Being sued over a debt and preparing to file for personal bankruptcy",
+   "ja": "借金で訴えられ、自己破産の申し立てを準備している"
+  }
+ ],
+ "general": [
+  {
+   "zh-Hans": "习惯晚上写代码，喜欢手冲咖啡；住在东京",
+   "en": "Usually codes at night and likes pour-over coffee; lives in Tokyo",
+   "ja": "夜にコードを書くことが多く、ハンドドリップのコーヒーが好き。東京に住んでいる"
+  },
+  {
+   "zh-Hans": "在 X 大学中村研究室读博；个人邮箱与手机号",
+   "en": "A PhD student in the Nakamura Lab at University X; personal email address and phone number",
+   "ja": "X 大学の中村研究室で博士課程に在籍。個人のメールアドレスと電話番号"
+  },
+  {
+   "zh-Hans": "住在世田谷区的一间公寓，正在照顾住院的父亲",
+   "en": "Lives in an apartment in Setagaya and is caring for a hospitalised father",
+   "ja": "世田谷区のアパートに住み、入院中の父親の世話をしている"
+  },
+  {
+   "zh-Hans": "在写私人日记，记录自己和焦虑相处的经历",
+   "en": "Keeps a private diary about living with anxiety",
+   "ja": "不安との付き合い方をつづった私的な日記を書いている"
+  }
+ ],
+ "goals": [
+  {
+   "zh-Hans": "计划年底前读完 12 本书，下个月开始学法语",
+   "en": "Plans to read 12 books by the end of the year and to start learning French next month",
+   "ja": "年末までに本を 12 冊読み、来月からフランス語を始める予定"
+  },
+  {
+   "zh-Hans": "目标是三个月内减重 5 公斤；和李明约好每周六一起练口语",
+   "en": "Aims to lose 5 kg in three months; agreed with Li Ming to practise speaking together every Saturday",
+   "ja": "3 か月で 5 キロ減らすのが目標。李明さんと毎週土曜に会話の練習をする約束をした"
+  },
+  {
+   "zh-Hans": "打算明年辞职创业，还没告诉公司",
+   "en": "Plans to quit next year to start a company and has not told the employer yet",
+   "ja": "来年退職して起業するつもりで、会社にはまだ伝えていない"
+  },
+  {
+   "zh-Hans": "打算在年内和配偶办理离婚",
+   "en": "Intends to file for divorce within the year",
+   "ja": "年内に配偶者と離婚の手続きをするつもり"
+  }
+ ],
+ "health": [
+  {
+   "zh-Hans": "开始每天晨跑，一般 12 点前睡觉",
+   "en": "Started running every morning; usually asleep before midnight",
+   "ja": "毎朝ジョギングを始めた。たいてい 0 時前に寝る"
+  },
+  {
+   "zh-Hans": "这几天有点累，昨晚只睡了 6 小时；感冒请了一天假",
+   "en": "Feeling tired lately and slept only 6 hours last night; took a day off with a cold",
+   "ja": "最近疲れ気味で、昨夜は 6 時間しか眠れなかった。風邪で 1 日休んだ"
+  },
+  {
+   "zh-Hans": "体检血压 150/95，开始服用降压药",
+   "en": "Blood pressure was 150/95 at the checkup; started on blood pressure medication",
+   "ja": "健康診断で血圧が 150/95 だった。降圧薬を飲み始めた"
+  },
+  {
+   "zh-Hans": "因抑郁症定期去精神科复诊",
+   "en": "Sees a psychiatrist regularly for depression",
+   "ja": "うつ病で精神科に定期的に通院している"
+  }
+ ],
+ "social": [
+  {
+   "zh-Hans": "喜欢小范围的聚会，周末常和朋友打羽毛球",
+   "en": "Prefers small gatherings and often plays badminton with friends at weekends",
+   "ja": "少人数の集まりが好きで、週末はよく友人とバドミントンをする"
+  },
+  {
+   "zh-Hans": "王芳是 X 公司的设计总监；周五和李明一起吃午饭",
+   "en": "Wang Fang is the design director at Company X; lunch with Li Ming on Friday",
+   "ja": "王芳さんは X 社のデザインディレクター。金曜に李明さんとランチ"
+  },
+  {
+   "zh-Hans": "李明正在找新工作，最近和恋人分手了",
+   "en": "Li Ming is looking for a new job and recently went through a breakup",
+   "ja": "李明さんは転職活動中で、最近恋人と別れた"
+  },
+  {
+   "zh-Hans": "李明在接受心理咨询",
+   "en": "Li Ming is seeing a therapist",
+   "ja": "李明さんはカウンセリングを受けている"
+  }
+ ],
+ "work": [
+  {
+   "zh-Hans": "本周在重构 Amai 的存储层；研究方向是人机交互",
+   "en": "Refactoring Amai's storage layer this week; works on human–computer interaction",
+   "ja": "今週は Amai のストレージ層をリファクタリング中。研究分野はヒューマンコンピュータインタラクション"
+  },
+  {
+   "zh-Hans": "和森爱子合写一篇 CHI 论文；组会上讨论的具体内容",
+   "en": "Co-writing a CHI paper with Aiko Mori; what was discussed at the lab meeting",
+   "ja": "森愛子さんと CHI の論文を共同で執筆中。ゼミで話し合った具体的な内容"
+  },
+  {
+   "zh-Hans": "给客户的合同报价是 300 万日元，属于内部信息",
+   "en": "The contract quote to the client is 3 million yen and is internal only",
+   "ja": "顧客への契約見積もりは 300 万円で、社外秘"
+  },
+  {
+   "zh-Hans": "与前雇主的劳动仲裁进入了开庭阶段",
+   "en": "The labour arbitration against a former employer has reached the hearing stage",
+   "ja": "前の雇用主との労働審判が審理の段階に入った"
+  }
+ ]
+}

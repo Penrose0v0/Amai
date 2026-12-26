@@ -1,0 +1,105 @@
+@import 'tailwindcss' source('..');
+@import './theme.css';
+
+/* 生成的代码、译文与模拟数据里没有类名：扫描它们只会慢，还会从文字里误认出类名。 */
+@source not '../gen';
+@source not '../locales';
+@source not '../mock';
+
+/* 只在 Windows 上生效的样式：`windows:flex-row-reverse`。能用变量表达的差异放在 theme.css，不用它。 */
+@custom-variant windows (&:where([data-platform='windows'] *));
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  /* 页面是一个应用窗口，不是文档：不整体滚动、不选中界面文字、指针不变成手形。内容用 select-text 放开。 */
+  body {
+    overflow: hidden;
+    overscroll-behavior: none;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-interface);
+    font-size: var(--size-body);
+    line-height: var(--line-body);
+    -webkit-font-smoothing: antialiased;
+    -webkit-user-select: none;
+    user-select: none;
+    cursor: default;
+  }
+
+  button,
+  [role='button'],
+  summary,
+  label,
+  select {
+    cursor: default;
+  }
+
+  input,
+  textarea,
+  [contenteditable='true'] {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  img {
+    -webkit-user-drag: none;
+  }
+
+  /* 只在用键盘时显示焦点。各组件不要去掉它，形状不合适时只改 outline-offset。 */
+  :focus {
+    outline: none;
+  }
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 1px;
+  }
+
+  ::selection {
+    background: light-dark(rgb(0 113 227 / 0.24), rgb(64 156 255 / 0.4));
+  }
+
+  ::placeholder {
+    color: var(--faint-foreground);
+    opacity: 1;
+  }
+
+  /* 关键词的命中处 */
+  mark {
+    background: none;
+    color: var(--link);
+    font-weight: 600;
+  }
+
+  /* Windows 的网页滚动条缺省又宽又一直显示；macOS 用系统的浮动滚动条，不改。 */
+  :root[data-platform='windows'] * {
+    scrollbar-width: thin;
+    scrollbar-color: light-dark(rgb(0 0 0 / 0.3), rgb(255 255 255 / 0.32)) transparent;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* 图标的边长（像素）：`<Search className="icon-14" />`。在弹性布局里不被压扁。 */
+@utility icon-* {
+  width: calc(--value(integer) * 1px);
+  height: calc(--value(integer) * 1px);
+  flex-shrink: 0;
+}

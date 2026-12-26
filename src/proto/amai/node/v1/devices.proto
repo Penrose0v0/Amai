@@ -12,6 +12,8 @@ service DeviceService {
   rpc SetNetworkAccess(SetNetworkAccessRequest) returns (SetNetworkAccessResponse);
   // 关掉配对确认的窗口、没有回答：这个请求不再弹出，让它自己过期。
   rpc DismissPairingRequest(DismissPairingRequestRequest) returns (DismissPairingRequestResponse);
+  // 一个外部 Agent 是不是只在别的设备上：它的令牌都签发给了别的设备，给它的授权对那里的 Agent 生效。
+  rpc LocateAgent(LocateAgentRequest) returns (LocateAgentResponse);
 
   // 连接到另一台设备上的 Hub。先发一次当前的步骤，之后每一步发一次。
   rpc WatchJoin(WatchJoinRequest) returns (stream WatchJoinResponse);
@@ -64,6 +66,14 @@ message DismissPairingRequestRequest {
   string request_id = 1;
 }
 message DismissPairingRequestResponse {}
+
+message LocateAgentRequest {
+  // 授权的主体，例如 external:mcp:<名称>。
+  string principal = 1;
+}
+message LocateAgentResponse {
+  bool on_another_device = 1;
+}
 
 enum JoinStep {
   // 没有在进行：输入地址。

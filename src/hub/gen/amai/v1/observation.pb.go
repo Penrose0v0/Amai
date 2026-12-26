@@ -482,7 +482,8 @@ type ObservationBlock struct {
 	Confidence   *float32       `protobuf:"fixed32,5,opt,name=confidence,proto3,oneof" json:"confidence,omitempty"`
 	PrivacyLevel PrivacyLevel   `protobuf:"varint,6,opt,name=privacy_level,json=privacyLevel,proto3,enum=amai.v1.PrivacyLevel" json:"privacy_level,omitempty"`
 	PrivacyBasis string         `protobuf:"bytes,7,opt,name=privacy_basis,json=privacyBasis,proto3" json:"privacy_basis,omitempty"`
-	// 辅助功能角色（AXTextField 等）。
+	// 辅助功能角色：平台的角色名（AXTextField、UIA.Button 等），或平台无关的可编辑角色（text_field 等，见 AccessibilityBlock.role）。
+	// 是否可编辑只看 editable，不要从这个名字推断。
 	Role *string `protobuf:"bytes,8,opt,name=role,proto3,oneof" json:"role,omitempty"`
 	// 可编辑的输入框（由角色得出）。
 	Editable      bool `protobuf:"varint,9,opt,name=editable,proto3" json:"editable,omitempty"`
