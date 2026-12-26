@@ -76,6 +76,9 @@ private struct GeneralSettingsView: View {
                 Text("暂停期间不记录屏幕；已经记录的内容照常整理成记忆。")
             }
 
+            // 预览版与正式版是同一个包标识符：在预览里登记会改到正式安装的登录项。
+            OpenAtLoginSection(model: model.openAtLogin, isDisabled: model.isMemoryPreview)
+
             Section {
                 Picker("界面语言", selection: Binding(
                     get: { model.interfaceLanguage },

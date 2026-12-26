@@ -1358,6 +1358,22 @@
     "You're using your ChatGPT plan": {
       "shouldTranslate": false
     },
+    "macOS 还没有允许：请在系统设置的「登录项」里打开 Amai。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS has not allowed it yet: turn on Amai under Login Items in System Settings."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS でまだ許可されていません。システム設定の「ログイン項目」で Amai をオンにしてください。"
+          }
+        }
+      }
+    },
     "……以及另外 %lld 项": {
       "localizations": {
         "en": {
@@ -5024,6 +5040,22 @@
         }
       }
     },
+    "启动": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Startup"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "起動"
+          }
+        }
+      }
+    },
     "回到人物列表": {
       "localizations": {
         "en": {
@@ -7850,6 +7882,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "モデル設定を開く…"
+          }
+        }
+      }
+    },
+    "打开系统设置": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open System Settings"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "システム設定を開く"
           }
         }
       }
@@ -11740,6 +11788,22 @@
         }
       }
     },
+    "没有改成功：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not change it: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更できませんでした：%@"
+          }
+        }
+      }
+    },
     "没有移除「%@」，请稍后再试。": {
       "localizations": {
         "en": {
@@ -12536,6 +12600,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "ログインに失敗しました：%@"
+          }
+        }
+      }
+    },
+    "登录时自动打开 Amai": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Amai at login"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ログイン時に Amai を開く"
+          }
+        }
+      }
+    },
+    "登录这台 Mac 之后在菜单栏里打开，并恢复上次的记录状态：之前在记录就继续记录，之前暂停着就保持暂停。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens in the menu bar after you log in to this Mac and picks up where you left off: it keeps recording if it was recording, and stays paused if it was paused."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この Mac にログインするとメニューバーで開き、前回の記録状態に戻ります。記録中だった場合は記録を続け、一時停止中だった場合は停止したままです。"
           }
         }
       }

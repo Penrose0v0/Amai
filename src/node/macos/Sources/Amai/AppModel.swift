@@ -114,6 +114,7 @@ final class AppModel {
     @ObservationIgnored private var hubReadySync: HubReadySync?
     /// 设备、配对与到远程 Hub 的连接（设置的「设备」页、配对确认窗口）。
     let devices: DevicesModel
+    let openAtLogin = OpenAtLogin()
     /// Hub 在另一台机器上时：监视连接，连上了才同步、补传。
     @ObservationIgnored private var connectionMonitor: HubConnectionMonitor?
     @ObservationIgnored private var pairingApproval: PairingApprovalController?
