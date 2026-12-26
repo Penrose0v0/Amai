@@ -73,6 +73,7 @@ type PrivacyServiceClient interface {
 	// 整体替换内置助手（assistant）的授权，使授权表与助手设置一致：给出的范围逐个写成给出的上限，授权表里有、这里没给出的
 	// 范围撤销；同一个事务里完成（不会出现一半新一半旧）。L2 记为已额外确认（助手设置页确认过）；不授予图像。
 	// 范围不认识、等级是 UNSPECIFIED / L3 / L4 时 INVALID_ARGUMENT。对应 AmaiDatabase.syncAssistantGrants。
+	// 内置助手已由 Amai Agent 取代（ADR-0030），没有主体再以它的身份读取；它的授权只是给 Agent 授权时的建议值。
 	SyncAssistantGrants(context.Context, *connect.Request[v1.SyncAssistantGrantsRequest]) (*connect.Response[v1.SyncAssistantGrantsResponse], error)
 }
 
@@ -196,6 +197,7 @@ type PrivacyServiceHandler interface {
 	// 整体替换内置助手（assistant）的授权，使授权表与助手设置一致：给出的范围逐个写成给出的上限，授权表里有、这里没给出的
 	// 范围撤销；同一个事务里完成（不会出现一半新一半旧）。L2 记为已额外确认（助手设置页确认过）；不授予图像。
 	// 范围不认识、等级是 UNSPECIFIED / L3 / L4 时 INVALID_ARGUMENT。对应 AmaiDatabase.syncAssistantGrants。
+	// 内置助手已由 Amai Agent 取代（ADR-0030），没有主体再以它的身份读取；它的授权只是给 Agent 授权时的建议值。
 	SyncAssistantGrants(context.Context, *connect.Request[v1.SyncAssistantGrantsRequest]) (*connect.Response[v1.SyncAssistantGrantsResponse], error)
 }
 

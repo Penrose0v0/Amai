@@ -3,7 +3,7 @@
 //   - Endpoint：内部 MCP 入口。把一次运行的工具目录经 Streamable HTTP 暴露在回环地址上，只在这次运行期间存在；
 //     每次工具调用都经过同一个 agent.RunHost（预算、访问主体、校验、封装、审计都在那里）。
 //   - ClaudeCodeExecutor：agent.Executor 的实现。启动 `claude` 子进程，让它经内部入口回调工具，解析 stream-json 输出。
-//   - ClaudeCodeClient / OneShotModel：把 `claude -p` 当作单次对话模型（llm.Model），供隐私分类与助手使用；
+//   - ClaudeCodeClient / OneShotModel：把 `claude -p` 当作单次对话模型（llm.Model），供隐私分类使用（测试构建里的旧助手也用它）；
 //     以及 CLI 的定位、版本与登录状态查询。
 //
 // 对应 Swift 的 Sources/AmaiAgentMCP（ClaudeCodeExecutor、InternalMCPEndpoint、SerializedTransport）与

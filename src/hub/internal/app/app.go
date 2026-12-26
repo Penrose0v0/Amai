@@ -1,12 +1,12 @@
-// Package app 装配 Hub：数据目录的检查与加锁、存储、Hub 身份、认证、摄入、按需分类、检索与助手、导出、对外 MCP、
-// 查询服务与助手 RPC、后台任务、记忆生成的接线点，以及它们的启动顺序与优雅关闭
+// Package app 装配 Hub：数据目录的检查与加锁、存储、Hub 身份、认证、摄入、按需分类、检索、导出、对外 MCP、
+// 查询服务与旧对话记录的 RPC、后台任务、记忆生成的接线点，以及它们的启动顺序与优雅关闭
 // （docs/host-client-architecture.md §7.2、§7.5、§11）。cmd/amai-hub 与端到端测试都从这里启动一个完整的 Hub。
 //
 // 启动顺序（任何一步失败都按相反的顺序关掉已经启动的部分）：
 //
 //	数据目录的检查与加锁 → 打开存储（失败时原文件原样保留）→ 墓碑日志的重放检查（Open 已经补完缺的删除）→
-//	Hub 身份与认证 → 摄入 → 按需分类（Hub 里唯一的 privacy.Service）→ 检索索引、对话记录与助手 →
-//	导出（按需构造）→ 设备操控 → 对外 MCP（同机 Unix socket 或回环地址）→ 查询服务与助手 RPC 注册到传输层并开始监听 →
+//	Hub 身份与认证 → 摄入 → 按需分类（Hub 里唯一的 privacy.Service）→ 检索索引与旧对话记录 →
+//	导出（按需构造）→ 设备操控 → 对外 MCP（同机 Unix socket 或回环地址）→ 查询服务与旧对话记录的 RPC 注册到传输层并开始监听 →
 //	后台任务（启动时必须先完成的：中断运行的收尾）→ 记忆生成
 //
 // 关闭顺序与之相反，有总时限（Shutdown 的 ctx；没有期限时 20 秒）。
@@ -46,7 +46,6 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/memorygen"
 	"github.com/Penrose0v0/Amai/src/hub/internal/privacy"
 	"github.com/Penrose0v0/Amai/src/hub/internal/query"
-	"github.com/Penrose0v0/Amai/src/hub/internal/retrieval"
 	"github.com/Penrose0v0/Amai/src/hub/internal/secrets"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 	"github.com/Penrose0v0/Amai/src/hub/internal/textrules"
@@ -65,7 +64,7 @@ const (
 	DefaultSocketName = "host.sock"
 	// DefaultMCPSocketName 是没有本机 socket 时，数据目录里对外 MCP 的 Unix socket 的默认文件名。
 	DefaultMCPSocketName = "mcp.sock"
-	// indexDirectory：数据目录里助手的对话记录与检索索引所在的目录（与 Swift 的 index/ 相同）。
+	// indexDirectory：数据目录里检索索引与旧对话记录（0.5.0 及之前内置助手的）所在的目录（与 Swift 的 index/ 相同）。
 	indexDirectory = "index"
 	chatFileName   = "assistant.sqlite"
 	// defaultShutdownTimeout：Shutdown 的 ctx 没有期限时的总时限。
@@ -76,7 +75,7 @@ const (
 var Capabilities = []string{
 	"ingest.batches", "ingest.recognition_completion", "ingest.gaps", "ingest.content_refs",
 	"blobs", "image/heic", "image/jpeg", "image/png",
-	"query", "assistant", "mcp", "runtime_hints", "device_control",
+	"query", "mcp", "runtime_hints", "device_control",
 }
 
 // ErrSwiftDatabase：数据目录里是 Swift 应用的数据库，而启动时没有要求接管。
@@ -170,10 +169,6 @@ type Config struct {
 	// 本机 socket 与对外 MCP 上没有任何连接、持续这么久之后 IdleExpired 关闭，serve 随之优雅退出。运行信息里记为 on_demand，
 	// App 的监管者据此在启动自己的 Hub 之前让它退出。
 	ExitWhenIdle time.Duration
-	// AssistantModel 只供测试：助手设置通过了"选了模型、云端已确认"的检查之后，取代按设置构造的模型
-	// （不经 modelconfig，不发起任何网络调用）。
-	AssistantModel func(settings store.HubSettings) (llm.Model, error)
-
 	// backupAfterSnapshot 只供本包的测试：备份在快照生成之后、复制图像之前调用它。
 	backupAfterSnapshot func()
 
@@ -199,15 +194,14 @@ type Hub struct {
 	Jobs      *jobs.Scheduler
 
 	secrets secrets.Store
-	// chatgpt 是 Hub 里唯一的 ChatGPT 会话（令牌在凭据存储里）：记忆生成、助手、按需分类与登录界面共用。
-	chatgpt     *chatgptplan.Session
-	chat        *store.ChatSessions
-	recalls     *recallIndexes
-	recallIndex *retrieval.Index
-	mcpRecall   *mcpRecall
-	assistant   *assistantHolder
-	memgen      MemoryGeneration
-	memgenReal  bool
+	// chatgpt 是 Hub 里唯一的 ChatGPT 会话（令牌在凭据存储里）：记忆生成、按需分类与登录界面共用。
+	chatgpt *chatgptplan.Session
+	// chat 是 0.5.0 及之前内置助手的对话记录：只读取与删除。
+	chat       *store.ChatSessions
+	recalls    *recallIndexes
+	mcpRecall  *mcpRecall
+	memgen     MemoryGeneration
+	memgenReal bool
 
 	mcpListener net.Listener
 	mcpAddress  string
@@ -379,28 +373,25 @@ func Start(ctx context.Context, cfg Config) (*Hub, error) {
 	h.Ingest = ingest.New(ingestStore, ingest.Options{Logger: h.log, Now: cfg.Now})
 
 	// 4. 凭据、按需分类。
-	h.assistant = &assistantHolder{h: h}
+	h.mcpRecall = &mcpRecall{h: h}
 	base := cfg.Secrets
 	if base == nil {
 		base = secrets.NewMemory()
 	}
-	h.secrets = notifyingSecrets{Store: base, changed: h.assistant.invalidate}
-	// 会话直接用底层的凭据存储：令牌刷新时的写入不必让助手重建（客户端每次调用时向会话取令牌）。
+	h.secrets = notifyingSecrets{Store: base, changed: func() { h.mcpRecall.secrets.Add(1) }}
+	// 会话直接用底层的凭据存储：令牌刷新时的写入与检索来源无关（客户端每次调用时向会话取令牌）。
 	h.chatgpt = chatgptplan.NewSession(chatgptplan.DefaultConfiguration(), base)
 	privacyOptions := privacy.DefaultServiceOptions()
 	privacyOptions.Logger, privacyOptions.Now = h.log, cfg.Now
 	h.Privacy = privacy.NewService(h.Store, privacy.StoreDerived(h.Store), h.classifierAvailability, privacyOptions)
 
-	// 5. 检索索引与对话记录。检索索引是可重建的缓存：打不开时删掉重建；对话记录不可重建：打不开时不删，助手照常可用但不保存记录。
+	// 5. 检索索引与旧对话记录。检索索引是可重建的缓存：打不开时删掉重建；对话记录不可重建：打不开时不删，按没有记录处理。
 	indexDir := filepath.Join(cfg.DataDir, indexDirectory)
 	if h.chat, err = store.OpenChatSessions(ctx, filepath.Join(indexDir, chatFileName)); err != nil {
 		h.log.Error("chat history unavailable; the file was left as it is", "error_type", errorType(err))
 		h.chat = nil
 	}
-	// 每个访问主体一个检索索引：助手的，加上对外 MCP 各个客户端的（recall.go）。
 	h.recalls = openRecallIndexes(ctx, indexDir, h.log)
-	h.recallIndex = h.recalls.assistantIndex()
-	h.mcpRecall = &mcpRecall{h: h}
 
 	// 6. 记忆生成（只构造，最后才启动）。缺省是 memorygen 的调度器；开关在设置表里（memoryGenerationEnabled）。
 	factory := cfg.MemoryGeneration
@@ -448,7 +439,7 @@ func Start(ctx context.Context, cfg Config) (*Hub, error) {
 		}
 	}
 
-	// 8. 传输层：内置的会话、摄入、图像上传与管理端点，加上查询服务、助手 RPC 与这里的管理端点。
+	// 8. 传输层：内置的会话、摄入、图像上传与管理端点，加上查询服务、旧对话记录与这里的管理端点。
 	h.Jobs = jobs.New(jobs.Options{Logger: h.log, Now: cfg.Now})
 	h.Transport, err = transport.New(transport.Config{
 		SocketPath:          cfg.SocketPath,
@@ -543,8 +534,7 @@ func (h *Hub) register(mux *http.ServeMux, s *transport.Server, options connect.
 		ModelDependencies: func() modelconfig.Dependencies {
 			return modelconfig.Dependencies{Secrets: h.secrets, ChatGPT: h.chatgpt}
 		},
-		AssistantStatus: h.assistant.status,
-		Backup:          query.BackupDefaults{Directory: h.cfg.Backup.Dir, Policy: h.backupFallback()},
+		Backup: query.BackupDefaults{Directory: h.cfg.Backup.Dir, Policy: h.backupFallback()},
 	}
 	if h.memgenReal {
 		deps.IdentifyPeople = h.memgen.IdentifyPeople
@@ -577,9 +567,9 @@ func (h *Hub) register(mux *http.ServeMux, s *transport.Server, options connect.
 	}
 	mux.Handle("GET "+query.ImagePathPrefix+"{id}/image", s.Authenticated("GET /v1/observations/image", sub))
 
-	// 助手 RPC。
+	// 旧对话记录（0.5.0 及之前内置助手的）。
 	handler, err := assistantrpc.New(assistantrpc.Options{
-		Assistant: h.assistant.get, Chat: h.chat, Logger: h.log,
+		Chat: h.chat, Logger: h.log,
 		Caller: func(ctx context.Context) (assistantrpc.Caller, bool) {
 			caller, ok := auth.CallerFrom(ctx)
 			if !ok {
@@ -587,7 +577,6 @@ func (h *Hub) register(mux *http.ServeMux, s *transport.Server, options connect.
 			}
 			return assistantrpc.Caller{DeviceID: caller.Device.ID, Owner: caller.Device.HasRole(auth.RoleOwner)}, true
 		},
-		OnTurn: h.memgen.AssistantTurn,
 	})
 	if err != nil {
 		return err
@@ -612,8 +601,8 @@ type TestBuildHooks struct {
 	QueryInterceptors []connect.Interceptor
 	// Register 在正式的服务之后再挂测试构建自己的服务。options 是传输层统一的处理器选项。
 	Register func(h *Hub, mux *http.ServeMux, options connect.HandlerOption) error
-	// MCPNow 是对外 MCP 的"现在"（`today` / `yesterday` 的解析与检索的时间衰减）。评测在合成场景的时间上让外部 Agent 提问，
-	// 与助手问答的固定时钟相同（docs/benchmark.md §7.8）。nil 时用 Config.Now。
+	// MCPNow 是对外 MCP 的"现在"（`today` / `yesterday` 的解析与检索的时间衰减）。评测在合成场景的时间上让外部 Agent 提问
+	// （docs/benchmark.md §7.8）。nil 时用 Config.Now。
 	MCPNow func() time.Time
 	// WrapClassifierModel 包住正式的按需分类用的模型（数调用次数）。
 	WrapClassifierModel func(llm.Model) llm.Model
@@ -665,9 +654,8 @@ func (j jobStatusHeader) WrapStreamingHandler(next connect.StreamingHandlerFunc)
 }
 
 // settingsChanged 在设置保存之后调用（查询服务的 UpdateSettings / SetRetention 等，以及管理端点）：
-// 保留期限、导出目录、定时备份立即生效（触发对应的任务），助手按新的模型与语言重建，记忆生成得到通知。MCP 的总开关每次调用都读设置表，不需要通知。
+// 保留期限、导出目录、定时备份立即生效（触发对应的任务），记忆生成得到通知。MCP 的总开关与检索来源每次调用都读设置表，不需要通知。
 func (h *Hub) settingsChanged(snapshot store.SettingsSnapshot) {
-	h.assistant.invalidate()
 	backupChanged := h.refreshBackupPolicy(snapshot)
 	if h.Jobs != nil {
 		for _, name := range []string{jobTextRetention, jobImageRetention, jobMarkdownExport} {
@@ -823,7 +811,7 @@ func ReadRuntimeInfo(dataDir string) (RuntimeInfo, error) {
 func (h *Hub) Wait() error { return h.Transport.Wait() }
 
 // Shutdown 优雅关闭，按启动的相反顺序：记忆生成 → 后台任务 → 传输层（停止接收、等在途的请求）→ 对外 MCP →
-// 助手 → 按需分类 → 检索索引与对话记录 → 存储 → 放开数据目录。整个过程以 ctx 的期限为总时限（没有期限时 20 秒）；
+// 按需分类 → 检索索引与对话记录 → 存储 → 放开数据目录。整个过程以 ctx 的期限为总时限（没有期限时 20 秒）；
 // 到期时剩下的步骤仍然执行，只是不再等待。
 func (h *Hub) Shutdown(ctx context.Context) error {
 	if _, ok := ctx.Deadline(); !ok {
@@ -879,9 +867,6 @@ func (h *Hub) stop(ctx context.Context) error {
 		}
 		h.mcpCancel = nil
 	}
-	if h.assistant != nil {
-		h.assistant.close()
-	}
 	if classification := h.Privacy; classification != nil {
 		done := make(chan struct{})
 		go func() {
@@ -897,7 +882,7 @@ func (h *Hub) stop(ctx context.Context) error {
 	}
 	if h.recalls != nil {
 		h.recalls.close()
-		h.recalls, h.recallIndex = nil, nil
+		h.recalls = nil
 	}
 	if h.chat != nil {
 		_ = h.chat.Close()

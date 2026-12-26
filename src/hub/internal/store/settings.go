@@ -51,7 +51,7 @@ type HubSettings struct {
 	// MemoryExportDirectory：Hub 本机定时导出 Markdown 的目录（绝对路径）；为空表示不在 Hub 本机导出
 	// （Node 经 ExportService 取走后自己落盘）。契约里还没有这一项：现在经 Hub 的管理端点修改。
 	MemoryExportDirectory string `json:"memoryExportDirectory,omitempty"`
-	// Assistant：助手的模型、云端确认与用户输入的检测开关（Swift config.json 的 assistant 段里的同名三项）。
+	// Assistant：用户输入的检测开关，以及已经移除的内置助手的模型与云端确认（Swift config.json 的 assistant 段里的同名三项）。
 	Assistant AssistantSettings `json:"assistant"`
 	// Backup：定时备份的开关、份数与间隔（2026-12-17 追加）。Swift 的 config.json 里没有这一段（v0.3.x 没有定时备份）。
 	Backup BackupSettings `json:"backup"`
@@ -141,11 +141,10 @@ func (b BackupSettings) Resolve(fallback BackupPolicy) BackupPolicy {
 // AssistantSettings 是助手的设置。键与 Swift 的 AssistantConfiguration 相同（agent、cloudAcknowledged、screenUserInput），
 // 访问授权（memoryAccess）在授权表里、快捷键在设备上，都不在这里。
 type AssistantSettings struct {
-	// Agent：助手模型的选择（AssistantModelChoice 的 JSON：{"source": <模型配置>, "localModelTag": "..."}）。
-	// 为空表示还没有选，助手不可用（没有默认值）。存储层不解析它（与 MemoryModel 相同）。
-	Agent json.RawMessage `json:"agent,omitempty"`
-	// CloudAcknowledged：用户确认过云端助手的发送范围。与记忆引擎的确认（ConfirmedCloudEngine）分开。
-	CloudAcknowledged bool `json:"cloudAcknowledged"`
+	// Agent、CloudAcknowledged：0.5.0 及之前的内置助手用的模型与云端确认。助手改由 Amai Agent 执行（ADR-0030）之后没有人读，
+	// 只是不丢掉用户原来的选择。
+	Agent             json.RawMessage `json:"agent,omitempty"`
+	CloudAcknowledged bool            `json:"cloudAcknowledged"`
 	// ScreenUserInput：用户亲手输入的内容是否也经过 L4 检测。缺省 true（2026-11-27 确认）。
 	ScreenUserInput bool `json:"screenUserInput"`
 }

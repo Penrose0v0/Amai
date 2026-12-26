@@ -1,5 +1,5 @@
 // Package e2e 是 Hub 的整体端到端测试：以子进程方式启动真实的 `amai-hub serve`（临时数据目录、Unix socket 与 TLS），
-// 用 Node 一侧的协议走完配对、上报、查询、设置与变更、助手、对外 MCP、导出、删除、备份与恢复、kill -9 后的重启。
+// 用 Node 一侧的协议走完配对、上报、查询、设置与变更、对外 MCP、导出、删除、备份与恢复、kill -9 后的重启。
 package e2e
 
 import (
@@ -33,13 +33,12 @@ import (
 var bg = context.Background()
 
 const (
-	canaryKeep    = "CANARY-E2E-KEEP-5821"
-	canaryErase   = "CANARY-E2E-ERASE-7702"
-	canaryMemory  = "CANARY-E2E-MEMORY-3390"
-	canaryWindow  = "CANARY-E2E-WINDOW-1187"
-	canaryLater   = "CANARY-E2E-LATER-6640"
-	canaryKilled  = "CANARY-E2E-KILLED-4096"
-	canaryContext = "CANARY-E2E-SCREEN-2233"
+	canaryKeep   = "CANARY-E2E-KEEP-5821"
+	canaryErase  = "CANARY-E2E-ERASE-7702"
+	canaryMemory = "CANARY-E2E-MEMORY-3390"
+	canaryWindow = "CANARY-E2E-WINDOW-1187"
+	canaryLater  = "CANARY-E2E-LATER-6640"
+	canaryKilled = "CANARY-E2E-KILLED-4096"
 )
 
 // client 是一台已配对、已登录的 owner + sensor 设备，经按指纹固定的 TLS 连接。
@@ -64,9 +63,6 @@ func (c client) status() amaiv1connect.StatusServiceClient {
 }
 func (c client) privacy() amaiv1connect.PrivacyServiceClient {
 	return amaiv1connect.NewPrivacyServiceClient(c.endpoint.HTTP, c.endpoint.BaseURL, c.opts)
-}
-func (c client) assistant() amaiv1connect.AssistantServiceClient {
-	return amaiv1connect.NewAssistantServiceClient(c.endpoint.HTTP, c.endpoint.BaseURL, c.opts)
 }
 func (c client) ingest() amaiv1connect.IngestServiceClient {
 	return amaiv1connect.NewIngestServiceClient(c.endpoint.HTTP, c.endpoint.BaseURL, c.opts)
@@ -188,24 +184,19 @@ func TestEndToEnd_TheWholeHub(t *testing.T) {
 	updated, err := c.settings().UpdateSettings(bg, connect.NewRequest(&amaiv1.UpdateSettingsRequest{
 		Settings: &amaiv1.HostSettings{
 			MemoryModel: fake.model(),
-			// 助手用自己的模型（没有默认值）：同一个假服务上的模型。
-			Assistant: &amaiv1.AssistantSettings{
-				Model: fake.model(), ScreenUserInput: true,
-			},
 			// 向量也来自同一个本机服务：检索是混合检索。
 			Embedding: &amaiv1.EmbeddingSettings{BaseUrl: fake.URL, Model: "e2e-embedder"},
 		},
-		UpdateMask:      &fieldmaskpb.FieldMask{Paths: []string{"memory_model", "assistant", "embedding"}},
+		UpdateMask:      &fieldmaskpb.FieldMask{Paths: []string{"memory_model", "embedding"}},
 		ExpectedVersion: settings.Msg.GetVersion(),
 	}))
 	if err != nil || updated.Msg.GetSettings().GetMemoryModel().GetOpenaiBaseUrl() != fake.URL ||
-		updated.Msg.GetEmbeddingStatus().GetReadiness() != amaiv1.EmbeddingReadiness_EMBEDDING_READINESS_READY ||
-		updated.Msg.GetAssistantStatus().GetReadiness() != amaiv1.AssistantReadiness_ASSISTANT_READINESS_READY {
+		updated.Msg.GetEmbeddingStatus().GetReadiness() != amaiv1.EmbeddingReadiness_EMBEDDING_READINESS_READY {
 		t.Fatalf("update settings: %+v %v", updated, err)
 	}
 	waitForChange(t, changes, amaiv1.ChangeKind_CHANGE_KIND_SETTINGS)
 
-	// 5. 助手：一条 L1 的工作记忆，助手有 work 的授权；Prepare → Ask（假模型服务的流式回答）→ 来源。
+	// 5. 一条 L1 的工作记忆，外部 Agent 有 work 的授权。
 	created, err := c.memory().CreateMemory(bg, connect.NewRequest(&amaiv1.CreateMemoryRequest{
 		Category: "work", Section: ptr("Lumen"), Text: canaryMemory + " Lumen 决定放弃 CloudKit", PrivacyLevel: amaiv1.PrivacyLevel_PRIVACY_LEVEL_L1,
 	}))
@@ -213,47 +204,10 @@ func TestEndToEnd_TheWholeHub(t *testing.T) {
 		t.Fatalf("create memory: %v", err)
 	}
 	waitForChange(t, changes, amaiv1.ChangeKind_CHANGE_KIND_MEMORY)
-	for _, principal := range []string{"assistant", "external:mcp:e2e-agent"} {
-		if _, err := c.privacy().SetGrant(bg, connect.NewRequest(&amaiv1.SetGrantRequest{
-			Principal: principal, Scope: "memory:work", MaxLevel: amaiv1.PrivacyLevel_PRIVACY_LEVEL_L1,
-		})); err != nil {
-			t.Fatalf("grant %s: %v", principal, err)
-		}
-	}
-	appName := "Xcode"
-	screenText := canaryContext + " func merge()"
-	prepared, err := c.assistant().PrepareTurn(bg, connect.NewRequest(&amaiv1.PrepareTurnRequest{SessionId: "e2e-session", Context: &amaiv1.ScreenContext{
-		TimeZone: "UTC", Focus: &amaiv1.AssistantFocus{AppName: &appName}, ScreenText: &screenText,
-	}}))
-	if err != nil || prepared.Msg.GetSummary().GetAppName() != "Xcode" {
-		t.Fatalf("prepare: %+v %v", prepared, err)
-	}
-	stream, err := c.assistant().Ask(bg, connect.NewRequest(&amaiv1.AskRequest{
-		SessionId: "e2e-session", Question: "为什么放弃 CloudKit？", IncludeLiveContext: true, IncludeMemory: true,
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var deltas []string
-	var finished *amaiv1.AskFinished
-	for stream.Receive() {
-		switch {
-		case stream.Msg().GetTextDelta() != "":
-			deltas = append(deltas, stream.Msg().GetTextDelta())
-		case stream.Msg().GetFinished() != nil:
-			finished = stream.Msg().GetFinished()
-		}
-	}
-	if err := stream.Err(); err != nil {
-		t.Fatalf("ask: %v", err)
-	}
-	if strings.Join(deltas, "|") != fakeAnswerOne+"|"+fakeAnswerTwo || finished == nil || finished.GetText() != fakeAnswerOne+fakeAnswerTwo ||
-		len(finished.GetSources()) != 1 || finished.GetSources()[0].GetFile() != "work.md" || fake.chatCount() == 0 {
-		t.Fatalf("answer %v finished %+v", deltas, finished)
-	}
-	// 问题与记忆都算了向量；本机服务不要 Key，请求里没有 Authorization。
-	if fake.embedCount() == 0 || fake.sentAuthorization() {
-		t.Fatalf("embeddings %d, authorization sent %v", fake.embedCount(), fake.sentAuthorization())
+	if _, err := c.privacy().SetGrant(bg, connect.NewRequest(&amaiv1.SetGrantRequest{
+		Principal: "external:mcp:e2e-agent", Scope: "memory:work", MaxLevel: amaiv1.PrivacyLevel_PRIVACY_LEVEL_L1,
+	})); err != nil {
+		t.Fatalf("grant: %v", err)
 	}
 
 	// 6. 对外 MCP：总开关与令牌经命令行（管理端点）；外部 Agent 以子进程启动 `amai-hub mcp`，官方 SDK 客户端经它调用。
@@ -272,6 +226,10 @@ func TestEndToEnd_TheWholeHub(t *testing.T) {
 	result, err := session.CallTool(bg, &mcp.CallToolParams{Name: "search_memory", Arguments: map[string]any{"query": "CloudKit"}})
 	if err != nil || result.IsError || !strings.Contains(toolText(result), canaryMemory) {
 		t.Fatalf("search_memory: %+v %v", result, err)
+	}
+	// 问题算了向量；本机服务不要 Key，请求里没有 Authorization。
+	if fake.embedCount() == 0 || fake.sentAuthorization() {
+		t.Fatalf("embeddings %d, authorization sent %v", fake.embedCount(), fake.sentAuthorization())
 	}
 	// 关掉总开关：立即生效，全部工具拒绝。
 	if code, _, _ := e.cli("settings", "--mcp", "off"); code != 0 {
@@ -396,9 +354,9 @@ func TestEndToEnd_TheWholeHub(t *testing.T) {
 	}
 	p.stop()
 
-	// 日志里没有内容（标题、文字、记忆、屏幕上下文、回答）与令牌。
+	// 日志里没有内容（标题、文字、记忆、模型的回答）与令牌。
 	logs := e.logs.String()
-	for _, canary := range []string{canaryKeep, canaryErase, canaryMemory, canaryWindow, canaryLater, canaryKilled, canaryContext, fakeAnswerOne, c.token} {
+	for _, canary := range []string{canaryKeep, canaryErase, canaryMemory, canaryWindow, canaryLater, canaryKilled, fakeAnswer, c.token} {
 		if strings.Contains(logs, canary) {
 			t.Fatalf("%q leaked into the hub log", canary)
 		}

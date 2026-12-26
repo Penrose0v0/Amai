@@ -73,10 +73,6 @@ func (h *Hub) ImportDeviceSecrets(items []SecretImport) (SecretImportResult, err
 			}
 		}
 	}
-	if len(result.Imported) > 0 {
-		// 助手与记忆生成按新的凭据重新选模型。
-		h.assistant.invalidate()
-	}
 	return result, nil
 }
 

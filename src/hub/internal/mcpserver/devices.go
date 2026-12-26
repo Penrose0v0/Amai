@@ -341,7 +341,7 @@ func text(result object) *mcp.CallToolResult {
 	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: encodeSwiftJSON(result)}}}
 }
 
-// deviceResult 把设备交回的结果写成工具的返回。文字已在设备上经过外发闸门，这里再过一遍（幂等，与助手的提示词相同）。
+// deviceResult 把设备交回的结果写成工具的返回。文字已在设备上经过外发闸门，这里再过一遍（幂等）。
 func deviceResult(device control.Device, result *amaiv1.CompleteRequest) *mcp.CallToolResult {
 	switch outcome := result.GetOutcome().(type) {
 	case *amaiv1.CompleteRequest_Failure:

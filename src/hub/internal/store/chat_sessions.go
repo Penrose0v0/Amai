@@ -12,7 +12,8 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
-// 助手的对话记录（Swift 的 `index/assistant.sqlite`：Sources/AmaiAssistant/ChatSessionStore.swift）。
+// 内置助手的对话记录（来自 Swift 的 `index/assistant.sqlite`：Sources/AmaiAssistant/ChatSessionStore.swift）。
+// 助手改由 Amai Agent 执行（ADR-0030）之后产品只读取与删除它；写入只剩测试构建里的旧助手。
 //
 // 只保存界面上看到的内容：用户的问题、助手的回答和回答引用的记忆来源（JSON）。当时附带的屏幕上下文、截图不保存。
 // 它不是记忆的一部分，记忆生成不读取它；**它不可重建**，所以打不开时返回错误、原文件原样保留，不删除重建。

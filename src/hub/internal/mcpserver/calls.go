@@ -429,7 +429,7 @@ func (s *Server) anyMemoryGrant(ctx context.Context, principal domain.Principal)
 	return false, nil
 }
 
-// searchDatabase 是 search_memory 的检索：有检索来源时用与助手共用的混合检索（searchRecall），否则用主数据库上的关键词检索
+// searchDatabase 是 search_memory 的检索：有检索来源时用混合检索（searchRecall），否则用主数据库上的关键词检索
 // （searchKeywords）。两者的结果字段相同。
 func (s *Server) searchDatabase(ctx context.Context, principal domain.Principal, query string, limit int) ([]object, error) {
 	if s.recall != nil {

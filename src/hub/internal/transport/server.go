@@ -80,7 +80,7 @@ type Config struct {
 	Hello  HelloInfo
 	// Status 返回不含内容的诊断状态（doctor 用）；为 nil 时管理端点报告不可用。
 	Status func(ctx context.Context) (any, error)
-	// Register 在内置的处理器之外再挂上别的服务（查询服务、助手 RPC、更多的管理端点）。options 带着与内置服务
+	// Register 在内置的处理器之外再挂上别的服务（查询服务、旧对话记录、更多的管理端点）。options 带着与内置服务
 	// 相同的拦截器（认证、协议版本、并发上限、日志）与上限；普通 HTTP 端点用 Server.Authenticated 或 Server.Admin
 	// 套上同样的门槛。为 nil 时不挂。
 	Register func(mux *http.ServeMux, s *Server, options connect.HandlerOption) error

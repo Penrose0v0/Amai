@@ -21,7 +21,7 @@ import (
 const MaxSearchLimit = 50
 
 // ChunkHit 是混合检索的一条结果。对应 MemoryChunkHit，但**不带正文与标题**：索引里的文字是缓存，
-// 其中有助手主体读不到的未分类候选；调用方按 Ref 回主数据库、以访问主体重新读取。
+// 其中有访问主体读不到的未分类候选；调用方按 Ref 回主数据库、以访问主体重新读取。
 type ChunkHit struct {
 	ID int64
 	// Ref 是记录的标识（MemoryRef / ActivityRef）。

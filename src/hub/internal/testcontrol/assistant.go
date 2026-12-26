@@ -23,19 +23,18 @@ import (
 	tcv1 "github.com/Penrose0v0/Amai/src/hub/internal/testcontrol/gen/amai/v1"
 )
 
-// 助手问答的测试入口。与进程内驱动（InProcessSUT.assistant / ask，AssistantSessionResponder）同样的装配：
+// 助手问答（QA）的测试入口：0.5.0 及之前内置助手的对话循环。产品里的助手已经由 Amai Agent 执行（ADR-0030），
+// 它只为 Benchmark 的 QA 留在测试构建里，分数因此仍能与之前的版本比较；产品的路径由 Agent QA 测量。
+// 与进程内驱动（InProcessSUT.assistant / ask，AssistantSessionResponder）同样的装配：
 //
 //	进程内驱动                                                         这里
 //	AssistantSession（作答模型、记忆来源、ContextBuilder、固定的时钟）   assistant.Service（Hub 的助手后端，AssistantSession 的移植）
 //	DatabaseMemorySource(principal: .assistant, 默认授权的分区,         assistant.NewDatabaseSource(助手主体, RecallCategories(DefaultAssistantAccess), 屏幕历史, 没有向量)
 //	  screenHistory: true, embedder: nil)
 //	MemoryIndex（评测的临时目录）                                       store.OpenRecallIndex（请求给的工作目录）
-//	ClaudeCodeClient(claude, 模型, answer-cwd)                          claudecode.NewClaudeCodeClient（Hub 的助手选 Claude 订阅时用的同一个客户端）
+//	ClaudeCodeClient(claude, 模型, answer-cwd)                          claudecode.NewClaudeCodeClient
 //	两个会话（提供 / 不提供 Amai 上下文），共用一个作答模型               两个 Service，共用一个模型
 //	prepare → send → lastTimings / transcript                           Prepare → Ask → LastTimings / Transcript
-//
-// 不经 AssistantService（正式的 RPC）：它按 Hub 的设置选模型、用真实时钟，也不返回发给模型的消息原文。正式的 RPC 由
-// internal/assistantrpc 与 Swift 一侧的 HubAssistantTests 覆盖。
 //
 // 作答模型只接受 `claude-code:<模型>`（内置的本机模型已移除），其他的返回 FAILED_PRECONDITION。
 // 测试构建设了 EnvAssistantModel=scripted 时用 ScriptedAssistantModel，不管请求的模型。
@@ -109,7 +108,7 @@ func (s *service) sessions(ctx context.Context, m *tcv1.AskAssistantRequest) (*a
 		return nil, connect.NewError(connect.CodeInternal, errors.New("cannot open the recall index"))
 	}
 	clock := func() time.Time { return now }
-	// 与产品相同：助手读到没有定级、没有判定类别的内容时，由记忆模型先分类。
+	// 助手读到没有定级、没有判定类别的内容时，由记忆模型先分类。
 	var classification assistant.Classification
 	s.generation.mu.Lock()
 	reader := s.generation.latest

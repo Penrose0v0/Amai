@@ -60,7 +60,7 @@ type Options struct {
 	Settings Settings
 	// Classifier 是按需分类；为 nil 时不分类（未分类的内容照旧不交付）。
 	Classifier Classifier
-	// Recall 给出调用方的检索来源：与助手共用的混合检索（关键词 + 向量），按调用方的访问主体同步与读取
+	// Recall 给出调用方的检索来源：混合检索（关键词 + 向量），按调用方的访问主体同步与读取
 	// （docs/project-structure-plan.md §5）。为 nil、或给不出时 search_memory 退回主数据库上的关键词检索。
 	Recall func(ctx context.Context, principal domain.Principal) (RecallSource, error)
 	// Devices 是设备操控（ADR-0031）。为 nil 时没有设备工具。

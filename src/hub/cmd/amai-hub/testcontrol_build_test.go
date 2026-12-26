@@ -21,7 +21,8 @@ func TestProductionBinaryHasNoTestControl(t *testing.T) {
 		t.Skip("the go tool is not on PATH")
 	}
 	dir := t.TempDir()
-	const marker = "internal/testcontrol"
+	// 测试控制服务，以及只为 Benchmark 留在测试构建里的旧助手的对话循环（ADR-0030）。
+	markers := []string{"internal/testcontrol", "TestControlService", "internal/assistant.(*Service)"}
 
 	symbols := func(tags ...string) string {
 		t.Helper()
@@ -45,13 +46,17 @@ func TestProductionBinaryHasNoTestControl(t *testing.T) {
 
 	production := symbols()
 	for _, line := range strings.Split(production, "\n") {
-		if strings.Contains(line, marker) || strings.Contains(line, "TestControlService") {
-			t.Fatalf("the production binary links test control code: %s", strings.TrimSpace(line))
+		for _, marker := range markers {
+			if strings.Contains(line, marker) {
+				t.Fatalf("the production binary links test-only code: %s", strings.TrimSpace(line))
+			}
 		}
 	}
 	// 反过来核对检查本身有效：测试构建里确实有这些符号。
 	test := symbols("amai_testcontrol")
-	if !strings.Contains(test, marker) || !strings.Contains(test, "TestControlService") {
-		t.Fatal("the test build has no test control symbols; the check above proves nothing")
+	for _, marker := range markers {
+		if !strings.Contains(test, marker) {
+			t.Fatalf("the test build has no %s symbols; the check above proves nothing", marker)
+		}
 	}
 }

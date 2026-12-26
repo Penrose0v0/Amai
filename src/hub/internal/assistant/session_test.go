@@ -1,3 +1,5 @@
+//go:build amai_testcontrol
+
 package assistant
 
 import (

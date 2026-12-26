@@ -25,9 +25,8 @@ import (
 //
 //   - **电源档位**与**助手最近在用**：由同机的 Node 上报的"运行时提示"（RuntimeHints）。Hub 与 Node 不在同一台
 //     机器上时，Node 的电源状态与 Hub 做不做重活无关，不上报即可。
-//   - **Hub 自己的助手最近在用**：AssistantActive（Hub 的助手在回答或刚答完）。原来还向内置的本地推理服务查询
-//     "最近有没有交互式请求"；内置推理移除之后（docs/project-structure-plan.md §5）不再有这个信号，
-//     外部模型服务的资源争用由它自己管理。
+//   - 原来还向内置的本地推理服务查询"最近有没有交互式请求"；内置推理移除之后（docs/project-structure-plan.md §5）
+//     不再有这个信号，外部模型服务的资源争用由它自己管理。
 //
 // 判断顺序与 Swift 相同（先看交互，再看电源）。差别只有一条，而且是有意的：**信号缺失时按允许处理**——
 // 没有提示、提示过期、提示里某一项未知，都不推迟运行。Swift 里信号总是读得到。
@@ -97,8 +96,6 @@ type HeavyWorkGate struct {
 	Hints RuntimeHints
 	// HintTTL：提示的有效期；不为正时用 DefaultHintTTL。
 	HintTTL time.Duration
-	// AssistantActive：Hub 自己的助手是否正在回答或刚答完；nil 表示没有这个信号。
-	AssistantActive func(ctx context.Context) bool
 	// Now：时钟；nil 按 time.Now。
 	Now func() time.Time
 }
@@ -109,10 +106,6 @@ func (g HeavyWorkGate) Allowed(ctx context.Context) bool {
 		return true
 	}
 	hint, hinted := g.freshHint(ctx)
-	// 用户正在用助手时后台任务整批推迟：Swift 里是进程内的同一个信号，这里是 Hub 的助手与 Node 各报各的。
-	if g.AssistantActive != nil && g.AssistantActive(ctx) {
-		return false
-	}
 	if hinted && hint.AssistantRecentlyActive != nil && *hint.AssistantRecentlyActive {
 		return false
 	}

@@ -21,7 +21,7 @@ import (
 
 // modelAccountService 是记忆模型来源的账户与检测（ModelAccountService）。全部方法只有 owner 能调用。
 //
-// 这些都在 Hub 所在的机器上进行：ChatGPT 的令牌在 Hub 的凭据存储里（与记忆生成、助手、按需分类共用的唯一会话），
+// 这些都在 Hub 所在的机器上进行：ChatGPT 的令牌在 Hub 的凭据存储里（与记忆生成、按需分类共用的唯一会话），
 // Claude Code 在 Hub 所在机器上查找，测试连接从 Hub 发出。日志只有方法名与错误类别。
 type modelAccountService struct{ *server }
 

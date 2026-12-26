@@ -1,3 +1,5 @@
+//go:build amai_testcontrol
+
 package assistant
 
 import (
@@ -29,40 +31,6 @@ type RecallSource interface {
 	Timeline(ctx context.Context, date string) (DayTimeline, error)
 	// Observations 返回屏幕上出现过、与问题相关的文字（感知数据）。没有感知数据的来源返回空。
 	Observations(ctx context.Context, query string, days *DayRange, limit int) []RecalledObservation
-}
-
-// DayRange 是一段时间（含两端）。
-type DayRange struct {
-	From time.Time
-	To   time.Time
-}
-
-// RecallHitKind 是检索结果的种类。
-type RecallHitKind string
-
-const (
-	HitMemory   RecallHitKind = "memory"
-	HitActivity RecallHitKind = "activity"
-)
-
-// RecallHit 是一条检索结果。对应 RecallHit。
-type RecallHit struct {
-	Kind RecallHitKind
-	// ID 是主数据库里的标识。
-	ID       string
-	Category retrieval.Category
-	// File 是记忆目录布局下对应的路径（界面据此打开来源），例如 `work.md`、`daily/2026-11-28.md`。
-	File    string
-	Section string
-	Content string
-	// Date 是内容对应的日期（YYYY-MM-DD）：活动为当天，长期记忆为最近的来源日期；没有时为空。
-	Date    string
-	Sources []string
-	Score   float64
-	// PrivacyLevel 是隐私等级（L0–L3）；未分类时为 nil。
-	PrivacyLevel *domain.PrivacyLevel
-	// Evidence 是这条记忆的依据（来源关联）：依据的活动的日期、时间与标题，最多几条。
-	Evidence []string
 }
 
 // RecalledObservation 是屏幕上出现过的一段文字（感知数据的摘录）。对应 RecalledObservation。

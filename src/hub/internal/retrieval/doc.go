@@ -1,4 +1,4 @@
-// Package retrieval 是助手的检索索引与混合检索：把主数据库里的长期记忆与活动同步成可检索的小块，
+// Package retrieval 是个人记忆的检索索引与混合检索：把主数据库里的长期记忆与活动同步成可检索的小块，
 // 关键词（BM25）与向量两路检索、加权融合、时间衰减与去重（MMR），以及用户删除之后对索引的清理。
 //
 // 对应 Swift 的 Sources/AmaiMemory/MemoryIndex.swift（数据库来源用到的部分：syncRecords、removeRecords、
