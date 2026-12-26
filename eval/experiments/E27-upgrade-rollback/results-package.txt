@@ -1,0 +1,24 @@
+✓ v0.4.0 接管合成库
+✓ v0.4.0 的 App 启动  {'bundle': 'com.amai.app.verify.e27', 'version': '0.4.0', 'startupError': 'none', 'hub': 'running', 'legacyData': 'false', 'showsOnboarding': 'false', 'mainWindowReady': 'true', 'capture': 'stopped', 'screenRecordingGranted': 'true', 'generation': 'unknown', 'memoryModel': 'none', 'issues': '', 'windows': ''}
+== 升级
+✓ upgrade-preflight
+✓ upgrade
+✓ 装上的包与原包相同，签名有效
+✓ 旧包原样留在备份里
+✓ 备份的校验和
+✓ 备份里的库停在升级前
+✓ 0.5.0 的 App 启动并迁移  {'bundle': 'com.amai.app.verify.e27', 'version': '0.5.0', 'startupError': 'none', 'hub': 'running', 'legacyData': 'false', 'showsOnboarding': 'false', 'mainWindowReady': 'true', 'capture': 'stopped', 'screenRecordingGranted': 'true', 'generation': 'unknown', 'memoryModel': 'none', 'issues': '', 'windows': ''}
+✓ 数量不变  5
+== 回滚
+✓ upgrade-rollback --no-launch
+✓ 只换回旧包：Hub 起不来（App 几秒后还在重试），不动数据库  restarting
+✓ 撤回迁移
+✓ v0.4.0 的 App 启动  {'bundle': 'com.amai.app.verify.e27', 'version': '0.4.0', 'startupError': 'none', 'hub': 'running', 'legacyData': 'false', 'showsOnboarding': 'false', 'mainWindowReady': 'true', 'capture': 'stopped', 'screenRecordingGranted': 'true', 'generation': 'unknown', 'memoryModel': 'none', 'issues': '', 'windows': ''}
+✓ 升级后写的在，删掉的没有回来  5 → 3
+== 再次升级
+✓ upgrade
+✓ 0.5.0 的 App 启动  running
+✓ 数量不变
+✓ 完整性
+
+19/19

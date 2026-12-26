@@ -9,6 +9,7 @@ import argparse, contextlib, gzip, json, os, shutil, signal, sqlite3, subprocess
 from pathlib import Path
 
 TRUTH = "INSERT INTO cursor (name, position, updated_at) VALUES ('memory.truth.database', 1797465600, 1797465600) ON CONFLICT(name) DO NOTHING"
+CARRY = Path(__file__).resolve().parents[3] / "scripts/switch/carry-restrictions.py"
 REVERSE = (Path(__file__).parent / "reverse-0008.sql").read_text()  # 就地撤回迁移 0007、0008
 checks = []
 
@@ -128,7 +129,17 @@ def main(a):
             check("v0.4.0 启动", h.ready)
             before_count = h.observations()
             h.call("MemoryService/CreateMemory", {"category": "work", "text": "Orchard note from the old version", "privacyLevel": "PRIVACY_LEVEL_L1"})
-            h.cli("mcp-token", "issue", "--client", "old-agent", "--data-dir", str(old.store), "--socket", str(h.sock))
+            for client in ("old-agent", "revoked-agent"):
+                h.cli("mcp-token", "issue", "--client", client, "--data-dir", str(old.store), "--socket", str(h.sock))
+            # 备用回滚用（"回滚 D"）：升级之后要删、改、调高、收回的东西。
+            remember = lambda text: h.call("MemoryService/CreateMemory", {"category": "work", "text": text, "privacyLevel": "PRIVACY_LEVEL_L1"})
+            for text in ("Quarry memory to delete", "Lantern memory to edit", "Meadow memory to raise"):
+                remember(text)
+            for name in ("Juniper Tester", "Rowan Tester"):
+                h.call("PeopleService/CreatePerson", {"displayName": name, "privacyLevel": "PRIVACY_LEVEL_L1"})
+            h.call("NoteService/CreateNote", {"scope": {"category": "work"}, "body": "Pebble note to delete", "privacyLevel": "PRIVACY_LEVEL_L1"})
+            for scope in ("memory:work", "activity"):
+                h.call("PrivacyService/SetGrant", {"principal": "external:mcp:old-agent", "scope": scope, "maxLevel": "PRIVACY_LEVEL_L1"})
         check("迁移到 0006", migrations(old.db) == [1, 2, 3, 4, 5, 6], migrations(old.db))
         base, base_schema = contents(old.db, VOLATILE), schema(old.db)
         print(f"  {before_count} 条感知数据，{sum(map(len, base.values()))} 行")
@@ -218,6 +229,83 @@ def main(a):
         check("完整性", query(old.db, "PRAGMA integrity_check") == [("ok",)] and not query(old.db, "PRAGMA foreign_key_check"))
         with new as h:
             check("之后还能再升级", h.ready and h.observations() == after_erase and migrations(new.db)[-1] == 8)
+
+        print("== 回滚 D（备用）：数据库坏了，换回升级前的库；其余文件用升级后的；再补上升级后的删除与限制")
+        reset(backup)
+        one = lambda db, sql: query(db, sql)[0][0]
+        ident = {k: one(new.db, f"SELECT id FROM memory WHERE text LIKE '{k}%'") for k in ("Quarry", "Lantern", "Meadow")}
+        person, note = one(new.db, "SELECT id FROM person WHERE display_name = 'Juniper Tester'"), one(new.db, "SELECT id FROM note WHERE body LIKE 'Pebble%'")
+        gone_activity, raised_activity = (r[0] for r in query(new.db, "SELECT id FROM activity WHERE privacy_level IS NULL OR privacy_level < 3 ORDER BY id LIMIT 2"))
+        with new as h:
+            h.call("MemoryService/DeleteMemory", {"id": ident["Quarry"]})
+            h.call("MemoryService/UpdateMemory", {"id": ident["Lantern"], "text": "Lantern memory, corrected"})
+            h.call("MemoryService/SetMemoryPrivacy", {"id": ident["Meadow"], "level": "PRIVACY_LEVEL_L3"})
+            h.call("ActivityService/DeleteActivity", {"id": gone_activity})
+            h.call("ActivityService/SetActivityPrivacy", {"id": raised_activity, "level": "PRIVACY_LEVEL_L3"})
+            h.call("PeopleService/DeletePerson", {"id": person})
+            h.call("NoteService/DeleteNote", {"id": note})
+            h.call("PrivacyService/RemoveGrant", {"principal": "external:mcp:old-agent", "scope": "activity"})
+            token = one(new.db, "SELECT id FROM mcp_token WHERE client = 'revoked-agent'")
+            check("吊销令牌", h.cli("mcp-token", "revoke", "--data-dir", str(new.store), "--socket", str(h.sock), token).returncode == 0)
+            h.call("MemoryService/CreateMemory", {"category": "work", "text": "Harbor note written after the upgrade", "privacyLevel": "PRIVACY_LEVEL_L1"})
+        shutil.rmtree(used)
+        shutil.copytree(new.store, used, ignore=shutil.ignore_patterns("*.sock"))
+
+        def spare():
+            reset(used)
+            for f in old.store.glob("amai.sqlite*"):
+                f.unlink()
+            shutil.copy(backup / "amai.sqlite", old.db)
+            shutil.rmtree(old.store / "blobs", ignore_errors=True)
+            if (backup / "blobs").exists():
+                shutil.copytree(backup / "blobs", old.store / "blobs")
+
+        def restrictions():
+            return {
+                "删掉的记忆": not query(old.db, f"SELECT 1 FROM memory WHERE id = '{ident['Quarry']}'"),
+                "删掉的活动": not query(old.db, f"SELECT 1 FROM activity WHERE id = '{gone_activity}'"),
+                "删掉的人物": not query(old.db, f"SELECT 1 FROM person WHERE id = '{person}'"),
+                "人物的删除记录": bool(query(old.db, "SELECT 1 FROM person_tombstone")),
+                "删掉的笔记": not query(old.db, f"SELECT 1 FROM note WHERE id = '{note}'"),
+                "改过的记忆": one(old.db, f"SELECT text FROM memory WHERE id = '{ident['Lantern']}'") == "Lantern memory, corrected",
+                "调高的记忆": one(old.db, f"SELECT privacy_level FROM memory WHERE id = '{ident['Meadow']}'") == 3,
+                "调高的活动": one(old.db, f"SELECT privacy_level FROM activity WHERE id = '{raised_activity}'") == 3,
+                "收回的授权": not query(old.db, "SELECT 1 FROM access_grant WHERE principal = 'external:mcp:old-agent' AND scope = 'activity'"),
+                "吊销的令牌": one(old.db, "SELECT revoked_at IS NOT NULL FROM mcp_token WHERE client = 'revoked-agent'") == 1,
+            }
+
+        def carry(newer, *flags):
+            return subprocess.run([sys.executable, str(CARRY), "--newer", str(newer), "--restored", str(old.db), *flags], capture_output=True, text=True)
+
+        saved = (used / "amai.sqlite").read_bytes()
+        spare()
+        lost = [k for k, ok in restrictions().items() if not ok]
+        check("【不补的话】这些全部失效", len(lost) == 10, "、".join(lost))
+        before = contents(old.db)
+        r = carry(used / "amai.sqlite")
+        check("只比较时不写入", r.returncode == 0 and not different(before, contents(old.db)), r.stderr[-300:])
+        r = carry(used / "amai.sqlite", "--apply")
+        print("\n".join("    " + l.strip() for l in r.stdout.splitlines()))
+        lost = [k for k, ok in restrictions().items() if not ok]
+        check("补上之后全部保持", r.returncode == 0 and not lost, "、".join(lost) + r.stderr[-300:])
+        touched = different(before, contents(old.db))
+        kept = {"observation", "capture", "block", "content", "blob", "agent_run", "memory_revision"} & set(touched)
+        check("感知数据没有改动", not kept, sorted(kept))
+        check("另存的库没有改动", (used / "amai.sqlite").read_bytes() == saved)
+        with old as h:
+            check("v0.4.0 启动", h.ready)
+            found = [h.call("MemoryService/SearchMemories", {"keywords": word}) for word in ("Quarry", "Meadow")]
+            check("搜不到删掉的，其余照常", "Quarry" not in json.dumps(found[0]) and "Meadow" in json.dumps(found[1]))
+        check("启动之后仍然保持", all(restrictions().values()), [k for k, ok in restrictions().items() if not ok])
+        check("完整性", query(old.db, "PRAGMA integrity_check") == [("ok",)] and not query(old.db, "PRAGMA foreign_key_check"))
+        r = carry(used / "amai.sqlite")
+        check("再比较一次：没有要补的", r.returncode == 0 and all(l.rstrip().endswith("：0") for l in r.stdout.splitlines() if l.startswith("  ")), "" if r.returncode == 0 else r.stdout)
+
+        spare()
+        broken = work / "broken.sqlite"
+        broken.write_bytes(b"not a database" * 1000)
+        r = carry(broken, "--apply")
+        check("另存的库读不出来：说明没有核对，并关掉外部访问", r.returncode == 3 and not query(old.db, "SELECT 1 FROM access_grant WHERE principal LIKE 'external:%'"), r.returncode)
     finally:
         if a.keep:
             print("kept", work)
