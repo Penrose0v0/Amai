@@ -1,6 +1,6 @@
 /**
- * 笔记、助手的回答里的 Markdown。内容来自模型与用户，按不可信处理：不渲染 HTML，不加载图片（会向外发出请求），
- * 链接交给系统浏览器。
+ * 笔记、助手的回答里的 Markdown。内容来自模型与用户，按不可信处理：不渲染 HTML，不加载图片（会向外发出请求）、
+ * 只写出它的说明，链接交给系统浏览器。
  */
 import type { ComponentProps } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
@@ -64,13 +64,13 @@ export const markdownComponents = {
     ) : (
       <span>{children}</span>
     ),
+  img: ({ alt }) => <>{alt}</>,
 } satisfies Components
 
 /** 链接只显示文字。 */
 const staticComponents: Components = { ...markdownComponents, a: ({ children }) => <span>{children}</span> }
 
 const plugins = [remarkGfm]
-const forbidden = ['img']
 
 interface MarkdownProps {
   children: string
@@ -90,7 +90,7 @@ export function Markdown({ children, className, interactive = true }: MarkdownPr
 /** 没有容器的内容：一篇切成几块各自渲染时，放在同一个容器里，块与块的间距才和一整篇一样。 */
 export function MarkdownContent({ children, components }: { children: string; components: Components }) {
   return (
-    <ReactMarkdown remarkPlugins={plugins} components={components} disallowedElements={forbidden} skipHtml>
+    <ReactMarkdown remarkPlugins={plugins} components={components} skipHtml>
       {children}
     </ReactMarkdown>
   )
