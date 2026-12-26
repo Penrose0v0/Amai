@@ -10,7 +10,7 @@ import { t } from '@/lib/i18n'
 import { InspectorLayout, PageActions, useDestination, useMainWindow, usePage } from '../frame'
 import { useMemoryExport } from '../memories/export-dialog'
 import { activityItem, eraseRange, noteItem, useDay, useToday, type DayContent, type DayItem } from './day'
-import { DayView, rowOf } from './day-view'
+import { DayView } from './day-view'
 import { ActivityDetails, MissingDetails, NoteDetails } from './details'
 import { ActivityEditor, NoteEditor } from './editors'
 import { SearchResults } from './search-results'
@@ -52,11 +52,7 @@ export default function ActivityPage() {
 
   const content = reading.isLoading ? undefined : reading.content
   const found = selection && content && find(content, selection.item)
-  const closeDetails = () => {
-    // 焦点在详情里时，关掉之后还给列表里的那一行。
-    if (selection && document.activeElement?.closest('aside')) rowOf(selection.item)?.focus({ preventScroll: true })
-    select(undefined)
-  }
+  const closeDetails = () => select(undefined)
   const closeEditor = () => setEditor(undefined)
 
   let details: ReactNode = null
@@ -66,11 +62,7 @@ export default function ActivityPage() {
         <ActivityDetails
           key={selection.item}
           {...found}
-          onSelect={(item) => {
-            // 点的那个链接随着这一栏的内容换掉了：焦点放到列表里的那一行。
-            rowOf(item)?.focus({ preventScroll: true })
-            select(item)
-          }}
+          onSelect={select}
           onClose={closeDetails}
           onEdit={() => setEditor({ activity: found.activity })}
         />
