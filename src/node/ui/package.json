@@ -13,7 +13,7 @@
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "lint": "eslint .",
-    "test": "vitest run",
+    "test": "npm run --silent strings -- --check && vitest run",
     "e2e": "playwright test",
     "strings": "node ../../../scripts/export-ui-strings.mjs"
   },

@@ -44,8 +44,9 @@ export const nodeFetch: typeof fetch = async (input, init) => {
     'x-amai-id': id,
   }
   const body = new Uint8Array(await new Response(init?.body).arrayBuffer())
-  const streaming = requestHeaders['content-type']?.startsWith('application/connect+') ?? false
-  const call = streaming ? callStream(id, headers, body) : callUnary(headers, body)
+  signal?.throwIfAborted()
+  if (requestHeaders['content-type']?.startsWith('application/connect+')) return callStream(id, headers, body, signal)
+  const call = callUnary(headers, body)
   if (!signal) return call
 
   // 取消之后不再等 Node 的答复：界面已经不要这个结果了。
@@ -55,7 +56,6 @@ export const nodeFetch: typeof fetch = async (input, init) => {
       reject(signal.reason as Error)
     }
     signal.addEventListener('abort', abort, { once: true })
-    // 流式调用收到头之后，取消由 Connect 关闭响应体触发（见 callStream）。
     call.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort))
   })
 }
@@ -66,13 +66,20 @@ async function callUnary(headers: Record<string, string>, body: Uint8Array): Pro
   return new Response(rest, head)
 }
 
-function callStream(id: string, headers: Record<string, string>, body: Uint8Array): Promise<Response> {
+function callStream(id: string, headers: Record<string, string>, body: Uint8Array, signal: AbortSignal | undefined): Promise<Response> {
   return new Promise((resolve, reject) => {
     let controller: ReadableStreamDefaultController<Uint8Array> | undefined
     let finished = false
+    // 与 fetch 相同：取消既结束等待，也让正在读的响应体出错。
+    const abort = () => {
+      cancel(id)
+      finish(signal?.reason as Error)
+    }
+    signal?.addEventListener('abort', abort, { once: true })
     const finish = (error?: Error) => {
       if (finished) return
       finished = true
+      signal?.removeEventListener('abort', abort)
       if (!controller) reject(error ?? new Error('the call ended without a response'))
       else if (error) controller.error(error)
       else controller.close()
@@ -92,9 +99,9 @@ function callStream(id: string, headers: Record<string, string>, body: Uint8Arra
           start: (started) => {
             controller = started
           },
-          // 页面离开、组件卸载、Connect 收到取消信号时都会走到这里。
           cancel: () => {
             finished = true
+            signal?.removeEventListener('abort', abort)
             cancel(id)
           },
         })
