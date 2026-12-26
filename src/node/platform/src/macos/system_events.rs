@@ -28,7 +28,7 @@ pub struct SystemNotificationSource;
 
 impl SystemEventSource for SystemNotificationSource {
     fn subscribe(&self, handler: Arc<dyn Fn(SystemEvent) + Send + Sync>) -> Subscription {
-        main_loop::expect_running("sleep and lock");
+        main_loop::expect_running();
         let delivery = Arc::new(Delivery { order: Mutex::new(()), handler });
 
         // 先订阅、再查现状：反过来会漏掉两步之间的变化。
