@@ -43,7 +43,10 @@ function searchLabel(page: MainPage): string {
 interface Search {
   text: string
   submitted: string
+  submission: number
 }
+
+const NO_SEARCH: Search = { text: '', submitted: '', submission: 0 }
 
 type Arrival = { value: unknown; sequence: number }
 
@@ -72,7 +75,7 @@ export function MainWindow() {
     const arrival = { value: destination, sequence: sequence.current }
     setArrivals((current) => ({ ...current, [next]: arrival }))
     // 跳到一个位置就是在浏览：留着上一次的关键词，要看的那一条可能不在结果里。
-    setSearch((current) => ({ ...current, [next]: { text: '', submitted: '' } }))
+    setSearch((current) => ({ ...current, [next]: NO_SEARCH }))
   }, [])
   const reportInspector = useCallback((of: MainPage, isOpen: boolean) => setInspectors((current) => ({ ...current, [of]: isOpen })), [])
   const mainWindow = useMemo(() => ({ page, open, beginErase: setErase }), [page, open])
@@ -94,7 +97,7 @@ export function MainWindow() {
   useCommandKey('3', () => open('screen'))
   useCommandKey('f', () => searchField.current?.select())
 
-  const current = search[page] ?? { text: '', submitted: '' }
+  const current = search[page] ?? NO_SEARCH
   const inspectorOpen = inspectors[page] ?? false
   const drag = platform() === 'macos' ? { 'data-tauri-drag-region': true } : {}
   return (
@@ -126,7 +129,7 @@ export function MainWindow() {
                 label={searchLabel(page)}
                 value={current.text}
                 onValueChange={(text) => setSearch((all) => ({ ...all, [page]: { ...current, text } }))}
-                onSubmit={(text) => setSearch((all) => ({ ...all, [page]: { text, submitted: text.trim() } }))}
+                onSubmit={(text) => setSearch((all) => ({ ...all, [page]: { text, submitted: text.trim(), submission: current.submission + 1 } }))}
               />
             </div>
           </div>
@@ -140,6 +143,7 @@ export function MainWindow() {
                   value={{
                     page: of,
                     keywords: search[of]?.submitted ?? '',
+                    submission: search[of]?.submission ?? 0,
                     active: of === page,
                     actions: slots[of] ?? null,
                     destination: arrivals[of],
