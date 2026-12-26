@@ -67,6 +67,8 @@ export default defineConfig(({ mode }) => {
       environment: 'jsdom',
       include: ['src/**/*.test.{ts,tsx}'],
       setupFiles: ['src/test/setup.ts'],
+      // 整个窗口的测试要一两秒，机器忙的时候会慢好几倍。
+      testTimeout: 20_000,
       restoreMocks: true,
       env: { TZ: 'Asia/Tokyo' },
     },
