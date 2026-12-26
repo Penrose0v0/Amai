@@ -211,14 +211,28 @@ impl<'a> Element<'a> {
     }
 
     /// 取回的值是控件时，得到它的句柄。
-    pub(super) fn related(&self, value: Value) -> Option<Self> {
+    pub(super) fn wrap(&self, value: Value) -> Option<Self> {
         Some(Self { server: self.server, handle: value.downcast::<AXUIElement>().ok()? })
     }
 
     /// 取回的值是一组控件时，得到它们的句柄。数组里不是控件的项跳过。
-    pub(super) fn all_related(&self, value: &CFType) -> Option<Vec<Self>> {
+    pub(super) fn wrap_all(&self, value: &CFType) -> Option<Vec<Self>> {
         let array = value.downcast_ref::<CFArray>()?;
-        Some(objects(array).into_iter().filter_map(|item| self.related(item)).collect())
+        Some(objects(array).into_iter().filter_map(|item| self.wrap(item)).collect())
+    }
+
+    // 下面几个按类型取一个属性。没有这个属性、类型不符时为 `None`（或空），只有没有回应才是错误。
+
+    pub(super) fn text(&self, attribute: &'static str) -> AxResult<Option<String>> {
+        Ok(optional(self.get(attribute))?.and_then(|value| text(&value)))
+    }
+
+    pub(super) fn element(&self, attribute: &'static str) -> AxResult<Option<Self>> {
+        Ok(optional(self.get(attribute))?.and_then(|value| self.wrap(value)))
+    }
+
+    pub(super) fn elements(&self, attribute: &'static str) -> AxResult<Vec<Self>> {
+        Ok(optional(self.get(attribute))?.and_then(|value| self.wrap_all(&value)).unwrap_or_default())
     }
 }
 

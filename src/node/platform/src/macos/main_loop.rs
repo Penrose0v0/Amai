@@ -8,8 +8,8 @@
 //! - 没有界面的进程（probe、测试）：在 `main` 里用 [`block_on`] 代替运行时自己的 `block_on`。
 
 use std::panic::resume_unwind;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::time::Duration;
 
 use dispatch2::{DispatchQoS, DispatchQueue, DispatchTime, GlobalQueueIdentifier};
@@ -63,6 +63,41 @@ impl Drop for FinishSignal {
     }
 }
 
+/// 在主线程上执行并等到结果。主线程在 `limit` 之内没有轮到它时放弃，之后也不再执行；已经开始的，等它做完。
+pub(super) fn run<R: Send + 'static>(
+    limit: Duration,
+    work: impl FnOnce(MainThreadMarker) -> R + Send + 'static,
+) -> Option<R> {
+    if let Some(main) = MainThreadMarker::new() {
+        return Some(work(main));
+    }
+    // SAFETY: 主队列里的任务只在主线程上执行。
+    run_on(DispatchQueue::main(), limit, move || work(unsafe { MainThreadMarker::new_unchecked() }))
+}
+
+fn run_on<R: Send + 'static>(
+    queue: &DispatchQueue,
+    limit: Duration,
+    work: impl FnOnce() -> R + Send + 'static,
+) -> Option<R> {
+    // 谁先取走 `work` 谁说了算：队列取走就一定做完，等的一方取走就不会再执行。
+    let slot = Arc::new(Mutex::new(Some(work)));
+    let (sender, receiver) = mpsc::sync_channel(1);
+    let queued = slot.clone();
+    queue.exec_async(move || {
+        let work = queued.lock().unwrap_or_else(PoisonError::into_inner).take();
+        if let Some(work) = work {
+            // 等的一方不会先走：它只在拿到 `work` 之后才放弃。
+            let _ = sender.send(work());
+        }
+    });
+    if let Ok(result) = receiver.recv_timeout(limit) {
+        return Some(result);
+    }
+    let was_waiting = slot.lock().unwrap_or_else(PoisonError::into_inner).take().is_some();
+    if was_waiting { None } else { receiver.recv().ok() }
+}
+
 /// 主循环一直没有跑起来时记一条错误。少了它，通知不会到达，也不会有任何别的迹象：锁屏之后会继续采集。
 pub(super) fn expect_running(purpose: &'static str) {
     /// 宿主通常先创建各个对象、再进入主循环。
@@ -79,4 +114,45 @@ pub(super) fn expect_running(purpose: &'static str) {
     let queue = DispatchQueue::global_queue(GlobalQueueIdentifier::QualityOfService(DispatchQoS::Utility));
     let scheduled = DispatchTime::try_from(GRACE).is_ok_and(|when| queue.after(when, check).is_ok());
     debug_assert!(scheduled, "a delay of {GRACE:?} always fits");
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::AtomicU32;
+
+    use super::*;
+
+    #[test]
+    fn work_that_did_not_start_in_time_never_runs() {
+        let queue = DispatchQueue::new("com.amai.node-test.mac-system.run-on", None);
+        assert_eq!(run_on(&queue, Duration::from_secs(60), || 7), Some(7));
+
+        let (release, blocked) = mpsc::channel::<()>();
+        queue.exec_async(move || blocked.recv().unwrap());
+        let runs = Arc::new(AtomicU32::new(0));
+        let count = runs.clone();
+        assert_eq!(run_on(&queue, Duration::from_millis(20), move || count.fetch_add(1, Ordering::SeqCst)), None);
+        release.send(()).unwrap();
+        // 队列按顺序执行：轮到这一个时，前面放弃的那个已经被跳过。
+        assert_eq!(run_on(&queue, Duration::from_secs(60), || ()), Some(()));
+        assert_eq!(runs.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn work_that_started_is_waited_for() {
+        let queue = DispatchQueue::new("com.amai.node-test.mac-system.run-on", None);
+        let (started, has_started) = mpsc::channel::<()>();
+        let finish = std::thread::spawn({
+            let queue = queue.clone();
+            move || {
+                run_on(&queue, Duration::from_millis(500), move || {
+                    started.send(()).unwrap();
+                    std::thread::sleep(Duration::from_millis(800));
+                    "done"
+                })
+            }
+        });
+        has_started.recv().unwrap();
+        assert_eq!(finish.join().unwrap(), Some("done"));
+    }
 }
