@@ -91,10 +91,11 @@ export function nodeServices(world: MockWorld) {
   let chatHotKey = hotKeyPresets[0]!
   let lastExport = world.options.scale === 'empty' ? undefined : now - 7 * 60_000
   const preferences = () => {
-    const chosen = Object.entries(LANGUAGES).find(([, value]) => value === language)?.[0]
+    const locale = Object.entries(LANGUAGES).find(([, value]) => value === language)?.[0] ?? matchLocale(navigator.language)
     return {
       interfaceLanguage: language,
-      locale: chosen ?? matchLocale(navigator.language),
+      locale,
+      formatLocale: world.options.region ? `${locale}-${world.options.region}` : locale,
       openAtLogin: world.loginItem.state,
       chatHotKey,
       hotKeyPresets,

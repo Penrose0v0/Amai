@@ -19,6 +19,7 @@ use tokio::time::{sleep, timeout};
 use super::shell::{NoShell, Reveal, ShellError};
 use super::*;
 use crate::clock::SystemClock;
+use crate::config::RegionalFormat;
 use crate::geometry::Rect;
 use crate::hub::testing::{HUB_BINARY, IsolatedHub, MemorySecrets, local_endpoint};
 use crate::image::PixelImage;
@@ -180,6 +181,7 @@ impl Installation {
             device: Device {
                 name: "Test Device".into(),
                 languages: vec!["en".into()],
+                regional_format: RegionalFormat::default(),
                 time_zone: TimeZone::UTC,
                 uid: 501,
                 local_addresses: Arc::new(Vec::new),

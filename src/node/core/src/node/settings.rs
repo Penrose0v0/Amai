@@ -12,7 +12,7 @@ use jiff::Timestamp;
 use tokio::sync::watch;
 
 use super::shell::Shell;
-use crate::config::{ConfigFile, Configuration, HotKey, Language};
+use crate::config::{ConfigFile, Configuration, HotKey, Language, RegionalFormat};
 use crate::instance::Os;
 use crate::platform::AppCatalog;
 use crate::preferences::{self, PreferenceStore};
@@ -45,6 +45,7 @@ pub struct DeviceSettingsOptions {
     pub apps: Arc<dyn AppCatalog>,
     /// 系统的首选语言，从最想要的开始。
     pub system_languages: Vec<String>,
+    pub regional_format: RegionalFormat,
 }
 
 #[derive(Clone, Copy)]
@@ -133,11 +134,13 @@ impl DeviceSettings {
 
     /// 要扫一遍导出的文件夹，在阻塞线程上调用。
     pub fn preferences(&self) -> pb::Preferences {
-        let DeviceSettingsOptions { os, folders, shell, .. } = &self.options;
+        let DeviceSettingsOptions { os, folders, shell, regional_format, .. } = &self.options;
         let state = *self.state.lock().unwrap();
+        let language = self.effective(state.language);
         pb::Preferences {
             interface_language: language_message(state.language).into(),
-            locale: self.effective(state.language).tag().to_owned(),
+            locale: language.tag().to_owned(),
+            format_locale: regional_format.tag(language),
             open_at_login: shell.open_at_login().into(),
             chat_hot_key: Some(state.hot_key.to_message(*os)).into(),
             hot_key_presets: HotKey::presets(*os).iter().map(|preset| preset.to_message(*os)).collect(),
@@ -297,6 +300,7 @@ mod tests {
             shell: Arc::new(RecordingShell::default()),
             apps: Arc::new(Apps),
             system_languages: vec!["fr-FR".into(), "ja-JP".into()],
+            regional_format: RegionalFormat::new("GB", "HH:mm"),
         };
         (DeviceSettings::new(options), preferences)
     }
@@ -320,6 +324,10 @@ mod tests {
         let shown = settings.preferences();
         assert_eq!(shown.interface_language.as_known(), Some(pb::InterfaceLanguage::System));
         assert_eq!(shown.locale, "ja");
+        assert_eq!(
+            shown.format_locale, "ja-GB-u-ca-gregory-hc-h23",
+            "the language of the interface, the rest as in the system"
+        );
         assert_eq!(preferences::interface_language(&*preferences), None);
         assert!(settings.update(&language(pb::InterfaceLanguage::Unspecified)).is_err());
     }

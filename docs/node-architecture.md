@@ -139,6 +139,8 @@ Hub 对每台设备限制同时进行的请求数，转发在 Node 里排队：�
 
 译文的唯一来源仍是 `src/node/macos/Resources/Localizable.xcstrings`（共存期间）。脚本导出每种语言一份 JSON 给网页，另导出一份给外壳（菜单、系统通知、权限说明）。契约里只有状态与取值，没有写好的句子。
 
+日期、时刻与数字用界面的语言，按系统的地区与 12/24 小时制写：Node 读出系统的设置，拼成一个 BCP 47 标签（`Preferences.format_locale`，例如 `en-GB-u-ca-gregory-hc-h23`），页面交给 `Intl`。
+
 ## 5. 外壳
 
 两个平台都用 Tauri v2。系统交互按平台原生实现：

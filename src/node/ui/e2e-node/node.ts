@@ -21,6 +21,8 @@ export interface NodeOptions {
   record?: boolean
   /** 设备的名称。 */
   name?: string
+  /** 系统的地区与写时刻的格式（`GB`、`HH:mm`）。缺省是没有设置，不随运行测试的电脑变。 */
+  region?: [code: string, timeFormat: string]
   /** 第一次打开之前就在偏好文件里的内容。 */
   preferences?: Record<string, unknown>
   /** 另外给 Hub 的参数，以空格分开。 */
@@ -60,8 +62,9 @@ export class RunningNode {
   }
 
   async start(): Promise<void> {
-    const { record, name, hubArguments, pace } = this.options
-    const given = Object.entries({ name, 'hub-arguments': hubArguments, pace }).filter(([, value]) => value !== undefined)
+    const { record, name, region, hubArguments, pace } = this.options
+    const options = { name, region: region?.[0], 'time-format': region?.[1], 'hub-arguments': hubArguments, pace }
+    const given = Object.entries(options).filter(([, value]) => value !== undefined)
     const switches = [...(record ? ['--record'] : []), ...given.flatMap(([option, value]) => [`--${option}`, String(value)])]
     this.process = spawn(program('AMAI_NODE_PROBE'), ['serve', '--dir', this.directory, '--hub-bin', program('AMAI_HUB_BIN'), '--assets', PAGES, ...switches], {
       env: { ...process.env, AMAI_HUB_TEST_ASSISTANT_MODEL: 'scripted' },

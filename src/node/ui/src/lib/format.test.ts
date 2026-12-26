@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   addDays,
   dayString,
+  firstDayOfWeek,
   formatBytes,
   formatDate,
   formatDateTime,
@@ -24,7 +25,7 @@ import {
   relativeDayName,
   startOfDay,
 } from './format'
-import { setLocale, type Locale } from './i18n'
+import { setLocale, t, type Locale } from './i18n'
 
 /** Intl 用窄的不换行空格与细空格，显示上与普通空格没有差别。 */
 const plain = (text: string) => text.replace(/[\u202f\u2009\u00a0]/g, ' ')
@@ -95,6 +96,28 @@ test.each(Object.entries(DATES) as [Locale, Record<string, string>][])('dates an
     sameDay: plain(formatDateTimeRange(moment, at('2026-12-04T16:02:00'))),
     acrossDays: loose(formatDateTimeRange(moment, at('2026-12-06T09:05:00'))),
   }).toEqual(expected)
+})
+
+test.each([
+  ['en', 'en-GB-u-ca-gregory-hc-h23', '4 Dec 2026 at 15:48', '1,234,567'],
+  ['en', 'en-JP-u-ca-gregory-hc-h23', 'Dec 4, 2026 at 15:48', '1,234,567'],
+  ['en', 'en-US-u-ca-gregory-hc-h23', 'Dec 4, 2026 at 15:48', '1,234,567'],
+  // 较新的语言数据里是 "4. Dec 2026"，macOS 也是。
+  ['en', 'en-DE-u-ca-gregory-hc-h23', '4 Dec 2026 at 15:48', '1.234.567'],
+  ['zh-Hans', 'zh-Hans-US-u-ca-gregory-hc-h12', '2026年12月4日 下午3:48', '1,234,567'],
+  ['ja', 'ja-JP-u-ca-gregory-hc-h11', '2026年12月4日 午後3:48', '1,234,567'],
+] as const)('%s follows the region and the clock of %s', async (language, region, dateTime, number) => {
+  await setLocale(language, region)
+  expect(plain(formatDateTime(moment))).toBe(dateTime)
+  expect(formatNumber(1_234_567)).toBe(number)
+  expect(t('{0} 条', 1_234_567)).toContain(number)
+})
+
+test('a week starts where the region says', async () => {
+  await setLocale('en', 'en-GB-u-ca-gregory-hc-h23')
+  expect(firstDayOfWeek()).toBe(1)
+  await setLocale('en', 'en-US-u-ca-gregory-hc-h12')
+  expect(firstDayOfWeek()).toBe(0)
 })
 
 describe('relative times', () => {
