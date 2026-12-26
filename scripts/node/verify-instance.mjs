@@ -146,8 +146,12 @@ async function verify() {
 
   step('restarting itself')
   const replaced = installed.running()
+  await app.open('settings')
+  await shown('settings')
+  // 「高级」里的最后一组：第一个按钮是「重新启动」。
+  await app.press('settings', '[role=tab]:last-of-type')
+  await settles(() => app.press('settings', '[role=tabpanel][data-state=active] section:last-of-type button').then(() => true, () => false), 'the button in the settings was pressed')
   const asked = Date.now()
-  await node.relaunch({})
   const isReplaced = () => {
     const now = installed.running()
     return now.length === replaced.length && !now.some((pid) => replaced.includes(pid))
