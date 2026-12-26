@@ -538,7 +538,5 @@ fn the_interface_sees_every_phase() {
         (Phase::Stopped, HubConnection::default()),
     ] {
         assert_eq!(phase.contract(), expected, "{phase:?}");
-        // 只有这一种情况采到的内容没有去处。
-        assert_eq!(phase.stops_capture(), phase == Phase::Failed(Failure::LegacyData));
     }
 }

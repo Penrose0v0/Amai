@@ -109,11 +109,6 @@ pub enum HubProcessFailure {
 }
 
 impl HubProcessPhase {
-    /// 采集也要停：用户先用 v0.3 完成迁移，Hub 才会启动，采到的内容没有去处。其余的失败不影响采集，恢复之后补传。
-    pub fn stops_capture(&self) -> bool {
-        *self == Self::Failed(HubProcessFailure::LegacyData)
-    }
-
     /// 给界面的状态。
     pub fn contract(&self) -> HubConnection {
         let mut connection = HubConnection::default();
