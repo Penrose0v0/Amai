@@ -76,6 +76,8 @@ export function TabStrip<Value extends string>({ items, value, onValueChange, cl
           role="radiogroup"
           tabIndex={-1}
           className={cn('flex items-center', density === 'full' && 'gap-1')}
+          // 用鼠标切换不拿走焦点（WebKit 本来如此，Chromium 会拿）：换了范围或分类之后，方向键归下面的内容。
+          onMouseDown={(event) => event.preventDefault()}
           onKeyDown={(event) => {
             const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
             const next = items[items.findIndex((item) => item.value === value) + step]

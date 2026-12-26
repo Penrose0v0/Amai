@@ -197,7 +197,10 @@ test('tabs move with the arrow keys and stop at the ends', async () => {
     )
   }
   const { user } = await renderWithMock(<Tabs />)
+  // 用鼠标选不拿走焦点：方向键留给下面的内容。
   await user.click(screen.getByRole('radio', { name: '甲' }))
+  expect(document.body).toHaveFocus()
+  screen.getByRole('radio', { name: '甲' }).focus()
   await user.keyboard('{ArrowRight}')
   expect(screen.getByRole('radio', { name: '乙' })).toBeChecked()
   expect(screen.getByRole('radio', { name: '乙' })).toHaveFocus()
