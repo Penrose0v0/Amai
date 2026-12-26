@@ -504,6 +504,16 @@ describe('searching', () => {
     expect(await view.page.findByText(/^找到 \d 条活动$/)).toBeVisible()
   })
 
+  test('pressing Return again repeats a search that failed', async () => {
+    const view = await openActivities()
+    view.world.fail(ActivityService.method.searchActivities, BROKEN)
+    await search(view, 'orbit')
+    expect(await view.page.findByText('无法检索活动')).toBeVisible()
+    view.world.recover(ActivityService.method.searchActivities)
+    await view.user.keyboard('{Enter}')
+    expect(await view.page.findByText(/^找到 \d 条活动$/)).toBeVisible()
+  })
+
   test('loads the rest on demand', async () => {
     const view = await openActivities({ scale: 'large' })
     await search(view, '占位')
