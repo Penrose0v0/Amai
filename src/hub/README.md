@@ -43,7 +43,7 @@ amai-hub version
   已移除的内置推理服务的 `inference` / `inference_token_file`（与环境变量 `AMAI_HUB_INFERENCE`、`AMAI_HUB_INFERENCE_TOKEN_FILE`）仍然认得：读到时忽略，
   启动时记一条警告（旧的配置不报错）。模型都是外部服务，由 Hub 按设置直接调用（见下面的"模型"）。
 - 其他设备要连接时设置 `listen`（TLS 1.3，自签证书，Node 按指纹固定），或在运行中用 `PUT /v1/admin/network {"listen": "<地址>:<端口>"}` 打开、改换与关闭（空字符串；
-  只接受本机 socket 上的 owner；地址打不开是 409，不影响正在用的本机 socket；不保存，重启后回到启动配置）。App 用的是后一种。同机的 Node 经本机通道与数据目录里的本地令牌连接，不需要配对。
+  只接受本机通道上的 owner；地址打不开是 409，不影响正在用的本机通道；不保存，重启后回到启动配置）。App 用的是后一种。同机的 Node 经本机通道与数据目录里的本地令牌连接，不需要配对。
 - 数据目录里是 v0.3.x（Swift 应用）的数据库时拒绝启动，除非带 `--adopt-swift-database`：它走与 `adoption run` 相同的完整流程（`internal/adopt`，
   docs/host-client-architecture.md §8.8）。有一次没有完成的接管时 serve 以退出码 2 拒绝启动。只有 v0.2.x 的旧数据（Markdown 记忆、旧的抽取结果）而没有数据库，
   或 Swift 的库还没有"数据库是记忆的真相"的标记而有旧数据时，`adoption run` 以**退出码 4** 拒绝（`adopt.ErrLegacyData`），不建库、不动旧数据：要先用 v0.3.x 完成迁移。
@@ -122,10 +122,10 @@ amai-hub version
   - 引擎每次运行前按设置现取（`memorygen.EngineFactory`：API Key 与外部模型服务、ChatGPT 订阅走原生循环，一律经外发闸门；Claude 订阅走
     `claudecode.ClaudeCodeExecutor`），会发出本机的引擎没有确认发送范围、或没有选模型时跑兜底时间线。读后分类接 Hub 唯一的 `privacy.Service`（分类器可用时）；
     入库水位是各设备的确认状态（`StoreIngestWatermark`）；"一天"按设置的主时区（没有设置时是进程的本地时区）；初次回填的小时数在启动时读一次。
-  - 同机资源避让：同机的 Node 经 `SessionService.ReportRuntimeHints` 上报电源档位与"用户是否在用助手"（只接受本机 socket 上
+  - 同机资源避让：同机的 Node 经 `SessionService.ReportRuntimeHints` 上报电源档位与"用户是否在用助手"（只接受本机通道上
     同一用户的连接，提示 2 分钟内有效）；Hub 自己的助手正在回答（及结束后 30 秒内）时同样推迟。
     兜底时间线与用户发起的"识别人物"不受限制。
-  - `POST /v1/admin/memory-generation/run`（owner，本机 socket）立即查看一次，返回不含内容的结局（诊断、测试）。
+  - `POST /v1/admin/memory-generation/run`（owner，本机通道）立即查看一次，返回不含内容的结局（诊断、测试）。
 - 端到端测试在 `internal/app`（进程内）与 `e2e`（子进程启动真实的 `amai-hub serve`，模型是回环地址上的假 OpenAI 兼容服务：对话与向量），进程级的崩溃测试在 `cmd/amai-hub`。
   Swift 互操作测试默认跳过：`AMAI_TEST_SWIFT_INTEROP=1 go test -run TestSwiftInterop ./internal/app/`（需要 `swiftc`）。
 - **Windows**：`GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./cmd/amai-hub`，与其他平台的差别见 `docs/architecture.md` §11.1。
