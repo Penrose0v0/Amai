@@ -923,7 +923,7 @@ $B compare eval/benchmark/results/<node-swift> eval/benchmark/results/<node-rust
   只有辅助功能的标题写明的，由 `core` 的单元测试检查，没有做成场景。
 - **只改了几个数字的画面，Rust 少漏几次。** 两边都把窗口缩成 128×128 的灰度网格判断内容变没变，Rust 精确平均每一格，Swift 由 CoreGraphics 缩小，落在阈值边上的变化判得不一样。
   `background` 的编辑器里 29 次改动 Swift 漏掉 9 次，Rust 漏掉 5 次；没有 Swift 认出而 Rust 漏掉的，共享场景里两边都没有漏。
-- **检索的 Hit@1、Recall@1 不能用来区分两个 Node。** 同分的结果按随机的标识排先后：同一个 Swift Node 跑两遍，单个场景就会差一题。三次运行里 Hit@5 都是 63 / 72。
+- **检索的 Hit@1、Recall@1 不能用来区分两个 Node。** 同分的结果按随机的标识排先后：同一个 Swift Node 跑两遍，单个场景就会差一题。71 题里 Hit@1 是 55 与 52，Hit@5 与 Hit@10 两边都是 63 与 70。
 
 这次没有做的：耗时与资源的对照（要在空闲的机器上做）；`switching` 与 `transient` 只比较了汇总的曲线，没有逐批核对。
 
