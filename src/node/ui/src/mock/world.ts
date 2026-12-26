@@ -6,6 +6,7 @@ import type { MessageInitShape } from '@bufbuild/protobuf'
 import { HubPhase, Platform, RecordingState, type WatchNavigationResponseSchema, type Window } from '@/gen/amai/node/v1/node_pb'
 import type { Locale } from '@/lib/i18n'
 import { platform } from '@/lib/platform'
+import { MockAssistant } from './assistant'
 import { Cell } from './cell'
 import { seedStore, type Scale } from './seed'
 import { Store } from './store'
@@ -34,10 +35,12 @@ export class MockWorld {
   /** 交给系统浏览器打开的地址与页面：只记下来，不真的打开。 */
   readonly opened: string[] = []
   readonly options: MockOptions
+  readonly assistant: MockAssistant
 
   constructor(options: MockOptions) {
     this.options = options
     seedStore(this.store, options)
+    this.assistant = new MockAssistant(options)
   }
 
   get platform(): Platform {

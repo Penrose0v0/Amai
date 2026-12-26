@@ -1,7 +1,6 @@
-/** Node 自己的服务：状态、窗口跳转、偏好、权限、设备连接、导出与助手面板。 */
-import { create, type MessageInitShape } from '@bufbuild/protobuf'
-import { Code, ConnectError, type ServiceImpl } from '@connectrpc/connect'
-import { type AssistantService as NodeAssistantService, type PanelState, PanelStateSchema } from '@/gen/amai/node/v1/assistant_pb'
+/** Node 自己的服务：状态、窗口跳转、偏好、权限、设备连接与导出。助手面板在 assistant.ts。 */
+import type { MessageInitShape } from '@bufbuild/protobuf'
+import type { ServiceImpl } from '@connectrpc/connect'
 import { type DeviceService, JoinError, type JoinState, type JoinStateSchema, JoinStep } from '@/gen/amai/node/v1/devices_pb'
 import type { ExportService } from '@/gen/amai/node/v1/export_pb'
 import {
@@ -19,7 +18,6 @@ import {
   PowerProfile,
   RecordingState,
 } from '@/gen/amai/node/v1/node_pb'
-import type { AssistantService } from '@/gen/amai/v1/assistant_pb'
 import { matchLocale, type Locale } from '@/lib/i18n'
 import { Cell } from '../cell'
 import { stamp } from '../records'
@@ -261,79 +259,5 @@ export function nodeServices(world: MockWorld) {
     revealExport: () => ({}),
   }
 
-  // 助手
-
-  const panel = new Cell<PanelState>(
-    create(PanelStateSchema, {
-      visible: true,
-      shownCount: 1n,
-      focus: { appId: 'com.apple.dt.Xcode', appName: 'Xcode', windowTitle: 'SyncEngine.swift — Lumen', hasSelection: false },
-    }),
-  )
-  const updatePanel = (change: Partial<PanelState>) => panel.set({ ...panel.value, ...change })
-  const summary = { appName: 'Xcode', windowTitle: 'SyncEngine.swift — Lumen', includesScreenText: true, recentStateCount: 3, memorySourceCount: 4 }
-  interface Message {
-    id: string
-    role: 'user' | 'assistant'
-    text: string
-    at: number
-  }
-  const sessions = new Map<string, { title: string; updatedAt: number; messages: Message[] }>()
-
-  const nodeAssistantService: ServiceImpl<typeof NodeAssistantService> = {
-    prepareTurn: () => ({ summary }),
-    async *ask({ sessionId, question, regenerate }, { signal }) {
-      const session = sessions.get(sessionId) ?? { title: question.slice(0, 40), updatedAt: Date.now(), messages: [] }
-      sessions.set(sessionId, session)
-      if (regenerate) session.messages.pop()
-      else session.messages.push({ id: store.nextId('message'), role: 'user', text: question, at: Date.now() })
-      yield { event: { event: { case: 'context', value: summary } } }
-      const answer = `**${session.title}**\n\n- SyncEngine.swift\n- \`HybridLogicalClock\`\n`
-      for (const part of answer.match(/.{1,6}/gs) ?? []) {
-        await pause(40, signal)
-        yield { event: { event: { case: 'textDelta', value: part } } }
-      }
-      const id = store.nextId('message')
-      session.messages.push({ id, role: 'assistant', text: answer, at: Date.now() })
-      session.updatedAt = Date.now()
-      yield { event: { event: { case: 'finished', value: { text: answer, sources: [{ category: 'work', file: 'work.md', section: 'Lumen' }], messageId: id } } } }
-    },
-    async *watchPanel(_, { signal }) {
-      for await (const state of panel.watch(signal)) yield { state }
-    },
-    setPanelOptions({ pinned, attachScreen }) {
-      updatePanel({ ...(pinned === undefined ? {} : { pinned }), ...(attachScreen === undefined ? {} : { attachScreen }) })
-      return { state: panel.value }
-    },
-    closePanel() {
-      updatePanel({ visible: false })
-      return {}
-    },
-    openSource: () => ({}),
-    openAssistantSettings: () => ({}),
-  }
-
-  const assistantService: Partial<ServiceImpl<typeof AssistantService>> = {
-    listAssistantSessions: ({ limit }) => ({
-      sessions: [...sessions]
-        .sort(([, a], [, b]) => b.updatedAt - a.updatedAt)
-        .slice(0, limit || 50)
-        .map(([id, session]) => ({ id, title: session.title, updateTime: stamp(session.updatedAt) })),
-    }),
-    getAssistantTranscript({ sessionId }) {
-      const session = sessions.get(sessionId)
-      if (!session) throw new ConnectError('session not found', Code.NotFound)
-      return { messages: session.messages.map(({ id, role, text, at }) => ({ id, role, text, createTime: stamp(at) })) }
-    },
-    deleteAssistantSession({ sessionId }) {
-      sessions.delete(sessionId)
-      return {}
-    },
-    deleteAssistantMessage({ messageId }) {
-      for (const session of sessions.values()) session.messages = session.messages.filter((message) => message.id !== messageId)
-      return {}
-    },
-  }
-
-  return { nodeService, deviceService, exportService, nodeAssistantService, assistantService, panel }
+  return { nodeService, deviceService, exportService }
 }
