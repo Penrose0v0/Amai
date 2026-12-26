@@ -591,11 +591,9 @@ impl Process {
             return Some(AppIdentity { app_id, app_name });
         }
         let path = self.executable()?;
-        let full = path.to_string_lossy();
-        let file = full.rsplit('\\').next().filter(|file| !file.is_empty())?;
-        let stem = file.strip_suffix(".exe").or_else(|| file.strip_suffix(".EXE")).unwrap_or(file);
-        let app_name = file_description(&path).unwrap_or_else(|| stem.to_owned());
-        Some(AppIdentity { app_id: file.to_owned(), app_name: Some(app_name) })
+        let file = file_name(&path)?;
+        super::apps::remember(&file, &path);
+        Some(AppIdentity { app_id: file, app_name: program_name(&path) })
     }
 
     /// 打包应用的 AUMID。普通程序没有。
@@ -634,8 +632,22 @@ impl Drop for Process {
     }
 }
 
+fn file_name(path: &HSTRING) -> Option<String> {
+    let path = path.to_string_lossy();
+    path.rsplit('\\').next().filter(|file| !file.is_empty()).map(str::to_owned)
+}
+
+/// 不是打包应用的程序的显示名：版本信息里的说明，没有时是文件名。
+pub(super) fn program_name(path: &HSTRING) -> Option<String> {
+    file_description(path).or_else(|| {
+        let file = file_name(path)?;
+        let stem = file.strip_suffix(".exe").or_else(|| file.strip_suffix(".EXE")).unwrap_or(&file);
+        Some(stem.to_owned())
+    })
+}
+
 /// 打包应用在开始菜单里的名字。
-fn package_display_name(app_id: &str) -> Option<String> {
+pub(super) fn package_display_name(app_id: &str) -> Option<String> {
     super::apartment::join_multithreaded();
     let path = HSTRING::from(format!("shell:AppsFolder\\{app_id}"));
     // SAFETY: 返回的字符串由调用者释放，复制之后立即释放。

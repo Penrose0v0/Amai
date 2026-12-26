@@ -6,7 +6,7 @@ import { Card } from '@/components/card'
 import { PrivacyLevelMenu } from '@/components/privacy'
 import { InlineError } from '@/components/states'
 import { Button } from '@/components/ui/button'
-import { Spinner } from '@/components/ui/feedback'
+import { Spinner, Tooltip } from '@/components/ui/feedback'
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/components/ui/menu'
 import { PeopleService } from '@/gen/amai/v1/people_pb'
 import type { PersonRecord } from '@/gen/amai/v1/records_pb'
@@ -42,12 +42,14 @@ export function PersonHeader({ person, memoryCount, onDeleted }: PersonHeaderPro
           <Button onClick={() => setTask('edit')}>{t('编辑')}</Button>
           <PrivacyLevelMenu level={person.privacyLevel} disabled={setLevel.isPending} onSelect={(level) => setLevel.mutate({ id: person.id, level })} />
           <Menu>
-            <MenuTrigger asChild>
-              <Button aria-label={t('更多操作')}>
-                {t('更多')}
-                <ChevronDown className="icon-12" aria-hidden />
-              </Button>
-            </MenuTrigger>
+            <Tooltip content={t('更多操作')}>
+              <MenuTrigger asChild>
+                <Button aria-label={t('更多操作')}>
+                  {t('更多')}
+                  <ChevronDown className="icon-12" aria-hidden />
+                </Button>
+              </MenuTrigger>
+            </Tooltip>
             <MenuContent align="end">
               <MenuItem onSelect={() => setTask('merge')}>{t('合并其他人物…')}</MenuItem>
               <MenuSeparator />

@@ -12,11 +12,11 @@ use std::time::{Duration, Instant};
 use amai_node_core::capture::{AxSnapshot, AxUnavailable, EditableRole};
 use amai_node_core::platform::{
     AccessibilityReader, AxReadLimits, EventCounterSource, FrontmostApp, FrontmostAppSource, IdleTimeSource,
-    SecureInput, SecureInputDetector, Subscription,
+    PowerSource, SecureInput, SecureInputDetector, Subscription, SystemEventSource,
 };
 use amai_node_platform::windows::{
     SystemAccessibilityReader, SystemEventCounterSource, SystemFrontmostAppSource, SystemIdleTimeSource,
-    SystemSecureInputDetector,
+    SystemNotificationSource, SystemPowerSource, SystemSecureInputDetector,
 };
 use win_system_fixture::{Fixture, SECRET, Turn, bring_to_front, click, hold, point_in, press, pump, serve, wheel};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
@@ -312,6 +312,28 @@ fn the_shell_never_becomes_the_frontmost_app() {
         activations.expect_nothing();
     });
     activations.expect(first.id(), first.pid());
+}
+
+// MARK: 系统状态
+
+#[test]
+#[ignore = "needs a signed-in desktop"]
+fn an_open_session_has_nothing_to_report() {
+    let (send, events) = channel();
+    let send = Mutex::new(send);
+    let started = Instant::now();
+    let subscription = SystemNotificationSource.subscribe(Arc::new(move |event| {
+        let _ = send.lock().unwrap().send(event);
+    }));
+    println!("subscribed in {:?}", started.elapsed());
+    // 含一次定时的查看。
+    assert_eq!(events.recv_timeout(Duration::from_secs(7)).ok(), None);
+    drop(subscription);
+
+    SystemPowerSource.snapshot();
+    let started = Instant::now();
+    let power = SystemPowerSource.snapshot();
+    println!("{power:?} in {:?}", started.elapsed());
 }
 
 fn front_class() -> String {

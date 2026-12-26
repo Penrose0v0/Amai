@@ -2,6 +2,7 @@
 
 mod accessibility;
 mod apartment;
+mod apps;
 mod controls;
 mod d3d;
 pub mod device;
@@ -11,10 +12,14 @@ pub mod images;
 mod input;
 mod messages;
 pub mod ocr;
+mod permissions;
 mod pipe;
+mod power;
 mod process;
 pub mod screen;
+mod secrets;
 mod secure_input;
+mod system_events;
 mod uia;
 #[expect(clippy::module_inception, reason = "这里的 windows 是屏幕上的窗口")]
 pub mod windows;
@@ -28,10 +33,15 @@ use amai_node_core::preferences::{JsonPreferences, PreferenceError, PreferenceSt
 use jiff::tz::TimeZone;
 
 pub use accessibility::SystemAccessibilityReader;
+pub use apps::SystemAppCatalog;
 pub use frontmost::SystemFrontmostAppSource;
 pub use input::{SystemEventCounterSource, SystemIdleTimeSource};
+pub use permissions::SystemPermissionSource;
 pub use pipe::SystemPipeConnector;
+pub use power::SystemPowerSource;
+pub use secrets::CredentialSecretStore;
 pub use secure_input::SystemSecureInputDetector;
+pub use system_events::SystemNotificationSource;
 
 /// 这个程序属于哪个实例。Windows 的程序没有应用包可以写明身份：打包时用 `AMAI_VARIANT` 编译进来。
 pub fn instance(environment: Environment) -> Instance {

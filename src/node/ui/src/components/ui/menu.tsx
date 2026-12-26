@@ -10,8 +10,8 @@ const item =
 const indicator = 'absolute left-1.5 flex items-center'
 
 /**
- * 收起时焦点已经去了别处（选中的一项打开了对话框），就不还给打开菜单的按钮：对话框会把被要走的焦点拉回输入框并选中里面的文字，
- * 用户刚打的几个字随之被下一个键盖掉。
+ * 收起时焦点已经去了别处（选中的一项打开了对话框，或用户马上去了下一个输入框），就不还给打开菜单的按钮：对话框会把被要走的焦点
+ * 拉回输入框并选中里面的文字，用户刚打的几个字随之被下一个键盖掉。
  */
 function leaveFocusElsewhere(event: Event): void {
   if (document.activeElement !== document.body) event.preventDefault()
@@ -165,6 +165,7 @@ export function Select<Value extends string>({ value, onValueChange, options, cl
           sideOffset={4}
           collisionPadding={8}
           className={cn(surface, 'max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width)')}
+          onCloseAutoFocus={leaveFocusElsewhere}
         >
           <SelectPrimitive.Viewport className="p-1">
             {options.map((option) => (

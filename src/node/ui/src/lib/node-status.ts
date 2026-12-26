@@ -27,6 +27,15 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
+/** 不在组件里时这样跟着：已经有的状态马上给一次，之后每变一次给一次。返回停止跟随的函数。 */
+export function followNodeStatus(listener: (status: NodeStatus) => void): () => void {
+  const report = () => {
+    if (status) listener(status)
+  }
+  report()
+  return subscribe(report)
+}
+
 /** 还没有收到第一条时为 undefined。 */
 export function useNodeStatus(): NodeStatus | undefined {
   return useSyncExternalStore(subscribe, () => status)

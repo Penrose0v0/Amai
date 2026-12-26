@@ -138,7 +138,7 @@ function ExclusionsSection({ settings }: { settings: GetPerceptionSettingsRespon
         {t('默认不记录')}
       </FormRow>
       {settings?.excludedApps.map((name) => (
-        <FormRow key={name} label={<span className="break-all">{name}</span>}>
+        <FormRow key={name} label={name}>
           {t('不记录')}
         </FormRow>
       ))}

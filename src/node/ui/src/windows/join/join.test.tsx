@@ -2,7 +2,7 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import type { UserEvent } from '@testing-library/user-event'
 import { useState } from 'react'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { DeviceService } from '@/gen/amai/node/v1/devices_pb'
 import { NodeService } from '@/gen/amai/node/v1/node_pb'
 import { PAIRING_CODE } from '@/mock/services/hub'
@@ -10,6 +10,12 @@ import { renderWithMock } from '@/test/render'
 import { fill } from '@/windows/settings/shared/testing'
 import { JoinHubDialog } from './join-dialog'
 import { JoinWindow } from './join-window'
+
+/** 代替真的关闭：jsdom 会拆掉整个窗口。 */
+let closeWindow: MockInstance<typeof window.close>
+beforeEach(() => {
+  closeWindow = vi.spyOn(window, 'close').mockImplementation(() => undefined)
+})
 
 const button = (name: string) => screen.getByRole('button', { name })
 const codeField = () => screen.findByRole('textbox', { name: '验证码' })
@@ -35,8 +41,6 @@ describe('joining the hub on another device', () => {
     const address = await screen.findByRole('textbox', { name: '地址' })
     expect(address).toHaveFocus()
     expect(button('下一步')).toBeDisabled()
-    // 没有在进行：没有什么可取消，窗口由用户自己关。
-    expect(screen.queryByRole('button', { name: '取消' })).not.toBeInTheDocument()
 
     await request(user, '192.168.1.5')
     expect(await screen.findByText('正在连接…')).toBeVisible()
@@ -65,8 +69,12 @@ describe('joining the hub on another device', () => {
     expect(await screen.findByText('已与「Demo Hub」配对')).toBeVisible()
     expect(screen.queryByRole('button', { name: '取消' })).not.toBeInTheDocument()
     expect(button('重新启动 Amai')).toHaveFocus()
+    // 已经配对了，Esc 不能把它作废。
+    await user.keyboard('{Escape}')
+    expect(closeWindow).not.toHaveBeenCalled()
     await user.keyboard('{Enter}')
-    await waitFor(() => expect(world.opened).toEqual(['relaunch']))
+    await waitFor(() => expect(closeWindow).toHaveBeenCalledOnce())
+    expect(world.opened).toEqual(['relaunch'])
   })
 
   it.each([
@@ -124,16 +132,35 @@ describe('joining the hub on another device', () => {
     expect(await screen.findByText('已与「Demo Hub」配对')).toBeVisible()
   })
 
-  it('goes back to the address when it is cancelled on the way', async () => {
-    const { user } = await renderWithMock(<JoinWindow />)
+  it.each([
+    ['the button', (user: UserEvent) => user.click(button('取消'))],
+    ['Escape', (user: UserEvent) => user.keyboard('{Escape}')],
+  ])('is given up with %s, and only then closes its window', async (_, give) => {
+    const { user, world } = await renderWithMock(<JoinWindow />)
     await request(user, '192.168.1.5')
     await screen.findByText('正在等待确认…')
-    await user.click(button('取消'))
-    expect(await screen.findByRole('textbox', { name: '地址' })).toHaveValue('192.168.1.5')
-    expect(screen.queryByRole('button', { name: '取消' })).not.toBeInTheDocument()
+    world.fail(DeviceService.method.cancelJoin, new ConnectError('', Code.Internal))
+    await give(user)
+    // 没有送到也关：请求会自己过期。
+    await waitFor(() => expect(closeWindow).toHaveBeenCalledOnce())
+    world.recover(DeviceService.method.cancelJoin)
+    await give(user)
+    await waitFor(() => expect(closeWindow).toHaveBeenCalledTimes(2))
+    expect(screen.getByRole('textbox', { name: '地址' })).toHaveValue('192.168.1.5')
     // 放弃的那一次之后得到什么结果都不再显示。
     await new Promise((resolve) => setTimeout(resolve, 200))
     expect(screen.queryByRole('textbox', { name: '验证码' })).not.toBeInTheDocument()
+  })
+
+  it('cannot be given up while the code is checked', async () => {
+    const { user } = await renderWithMock(<JoinWindow />)
+    await request(user, '192.168.1.5')
+    await user.type(await codeField(), `${PAIRING_CODE}{Enter}`)
+    await screen.findByText('正在核对…')
+    expect(button('取消')).toBeDisabled()
+    await user.keyboard('{Escape}')
+    expect(await screen.findByText('已与「Demo Hub」配对')).toBeVisible()
+    expect(closeWindow).not.toHaveBeenCalled()
   })
 
   it('is still at the same step when the window is opened again', async () => {

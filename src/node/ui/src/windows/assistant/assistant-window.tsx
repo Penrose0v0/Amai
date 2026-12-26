@@ -31,14 +31,15 @@ export function AssistantWindow() {
   const input = useRef<HTMLTextAreaElement>(null)
   const focusInput = () => input.current?.focus()
 
-  const { panel, setOptions } = usePanel((summoned, isFirst) => {
+  const { panel, setOptions } = usePanel((summoned, page) => {
     setHistoryOpen(false)
-    if (summoned.startNewSession) {
+    // 页面不是一直都在时，之前的对话要接回来。应用启动之后第一次唤出的除外：那是上次运行时的对话。
+    if (page === 'reloaded' || (page === 'loaded' && !summoned.startNewSession && summoned.shownCount > 1n)) {
+      void conversation.restore()
+    } else if (summoned.startNewSession) {
       // 还没有开始的对话里写到一半的问题留着。
       if (conversation.snapshot().turns.length > 0) setDraft('')
       conversation.reset()
-    } else if (isFirst && summoned.shownCount > 1n) {
-      void conversation.restore()
     } else {
       void conversation.verify()
     }
