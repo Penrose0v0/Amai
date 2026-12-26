@@ -120,7 +120,9 @@ enum VerifyControl {
         case "settings": model.requestSettings(tab: SettingsTab(rawValue: text("tab")) ?? .general)
         // 真实采集（eval/experiments/E26-remote-capture）：排除规则由脚本事先写进隔离实例的配置，只剩显示合成内容的窗口。
         case "permission": model.requestScreenRecording()
-        case "record": number("on") > 0 ? model.start() : model.pause()
+        case "record":
+            // 暂停会跨重启保留，这时要「继续」而不是「开始」，与菜单一致。
+            if number("on") == 0 { model.pause() } else if model.status?.state == .paused { model.resume() } else { model.start() }
         case "quit": model.quit()
         default: throw Unknown()
         }

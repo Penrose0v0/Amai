@@ -9,7 +9,7 @@
 真实采集只录舞台窗口：那台 Mac 上其余的应用全部写进隔离实例的排除名单，开始前回读确认，结束后在 Hub 上核对出现过的应用；
 有别的就停止采集并把两边的数据全部删掉。Hub 这台从不开始采集。
 """
-import argparse, importlib.util, json, plistlib, shlex, shutil, sqlite3, subprocess, sys, time
+import argparse, importlib.util, json, plistlib, re, shlex, shutil, sqlite3, subprocess, sys, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -17,6 +17,7 @@ spec = importlib.util.spec_from_file_location("e24", HERE.parent / "E24-remote-a
 e24 = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(e24)
 STAGE_ID = "com.amai.verify.stage"
+PAGE = 12  # 每页秒数：比采集间隔（10 秒）长，每一页才都应当被录到
 SUPPORT = "Library/Application Support/Amai"
 
 
@@ -61,12 +62,14 @@ class Session:
 
     def captured(self, since=0):
         """[(墙钟, 收到的时间, 设备, 应用, 标题, 文字, 有没有图)]，只看不是本机的。"""
-        return self.query("""
+        rows = self.query("""
             select c.wall_time, c.received_at, c.device_id, x.bundle_id, x.window_title,
                    (select group_concat(b.text, ' ') from content_block cb join block b on b.id = cb.block_id
                      where cb.content_id in (o.text_content_id, o.ax_content_id)), o.image_blob_id is not null
             from capture c join observation o on o.capture_id = c.id join context x on x.id = o.context_id
             where c.device_id != 'local' and c.wall_time > ? order by c.wall_time""", since)
+        # lan 与 before-reboot 写入的合成样例借用了「备忘录」的标识，不是录到的
+        return [r for r in rows if not (r[3] == "com.apple.Notes" and re.fullmatch(r"Verify (lan|boot) \d+", r[4] or ""))]
 
     def only_stage(self):
         seen = {r[3] for r in self.captured()}
@@ -78,15 +81,15 @@ class Session:
     # MARK: 那台 Mac
 
     def start_stage(self, seconds):
-        log = f"{self.node.root}/stage.log"
+        log = f"{self.node.root}/stage-{int(time.time())}.log"  # 每次一个：舞台从头写文件
         self.node.sh(f"touch {log}; pkill -f {self.stage}/ ; /usr/bin/open -n {self.stage} --args {seconds} {log}", check=False)
 
     def stop_stage(self):
         self.node.sh(f"pkill -f {self.stage}/Contents/MacOS/Stage; true", check=False)
 
     def pages(self, since):
-        rows = [line.split() for line in self.node.sh(f"cat {self.node.root}/stage.log").splitlines()]
-        return [(float(a), int(b)) for a, b in rows if float(a) >= since]
+        rows = [line.split() for line in self.node.sh(f"cat {self.node.root}/stage-*.log").splitlines()]
+        return sorted((float(a), int(b)) for a, b in rows if float(a) >= since)
 
     def exclusions_in_place(self):
         config = json.loads(self.node.sh(f"cat {shlex.quote(f'{self.node.home}/{SUPPORT}/config.json')}"))
@@ -156,15 +159,23 @@ class Session:
         """舞台翻过的每一页（显示时间落在 [since, until]）都应当在 Hub 上，文字与页号一致。"""
         self.only_stage()
         rows = [r for r in self.captured(since) if r[0] <= until + 1]
-        shown = {n for t, n in self.pages(since) if t <= until}
-        got, wrong = {}, 0
+        blank = [r for r in rows if not r[4]]  # 每次采集另有一行代表整屏，不含标题与文字
+        rows = [r for r in rows if r[4]]
+        turns = self.pages(0)
+        # 只要求完整显示在区间里的页
+        shown = {n for (t, n), (end, _) in zip(turns, turns[1:]) if t >= since and end <= until}
+        got, wrong, stale = {}, 0, 0
         for wall, received, device, _, title, text, image in rows:
             n = int(title.rsplit(" ", 1)[1])
             got.setdefault(n, []).append((wall, received, image))
-            wrong += f"page {n}" not in (text or "") or f"{n * 137 + 1000}" not in (text or "")
+            wrong += f"page{n}" not in (text or "").replace(" ", "") or f"{n * 137 + 1000}" not in (text or "")
+            # 录到的必须是那一刻显示的页（翻页前后两秒内两页都算对）
+            stale += n not in {p for (t, p), (end, _) in zip(turns, [*turns[1:], (wall + 99, 0)]) if t - 2 <= wall <= end + 2}
         delay = sorted(r[1] - r[0] for r in rows)
         self.check(f"{what}：舞台的每一页都在 Hub 上", shown <= set(got), f"{len(shown & set(got))}/{len(shown)} 页，{len(rows)} 条")
         self.check(f"{what}：文字与页号一致", rows and wrong == 0, f"{len(rows) - wrong}/{len(rows)}")
+        self.check(f"{what}：录到的是那一刻显示的页", rows and stale == 0, f"{len(rows) - stale}/{len(rows)}")
+        self.check(f"{what}：整屏那一行不含文字", not any(r[5] for r in blank), len(blank))
         self.check(f"{what}：设备标识都是远程 Node", {r[2] for r in rows} == {self.node.status()["remote"]["device"]})
         if delay:
             self.note(f"{what} 到达延迟 中位/最大（秒）", [round(delay[len(delay) // 2], 1), round(delay[-1], 1)])
@@ -176,7 +187,7 @@ class Session:
         self.check("屏幕录制权限已授予", s["screen_recording"])
         if not s["screen_recording"]:
             return
-        self.start_stage(8)
+        self.start_stage(PAGE)
         self.node.sh("nohup caffeinate -d -t 180 >/dev/null 2>&1 </dev/null &")
         time.sleep(3)
         self.record()
@@ -209,7 +220,7 @@ class Session:
 
     def sleep(self, args):
         """睡眠前一直在录；睡下去、由人唤醒解锁之后，应当自己恢复录制与上传。"""
-        self.start_stage(8)
+        self.start_stage(PAGE)
         self.node.sh("nohup caffeinate -d -t 60 >/dev/null 2>&1 </dev/null &")
         self.record()
         time.sleep(30)
@@ -243,7 +254,7 @@ class Session:
         """重启前：打开「登录时自动打开」，正在录制，并且有没传完的数据（先关掉 Hub 的监听）。"""
         login = self.node.do("login-item", on=1)
         self.check("「登录时自动打开」登记成功", login["state"] == "on", login)
-        self.start_stage(8)
+        self.start_stage(PAGE)
         self.node.sh("nohup caffeinate -d -t 120 >/dev/null 2>&1 </dev/null &")
         self.hub.do("network", on=0, host="")
         self.node.wait(lambda s: s["remote"].get("phase") == "unreachable", "the hub to be unreachable", 60)
@@ -264,10 +275,10 @@ class Session:
         self.check("登录之后 App 自动打开，只有一个", running == "1", running)
         if running != "0":
             age = self.node.sh(f"ps -o etime= -p $(pgrep -f {self.node.root}/Amai.app/Contents/MacOS/Amai | head -1)")
-            self.note("App 已运行 / 系统已启动", f"{age.strip()} / {self.node.sh('uptime | sed s/,.*//')}")
+            self.note("App 已运行 / 系统已启动", f"{age.strip()} / {self.node.sh('uptime').split(',')[0].strip()}")
         self.hub.do("network", on=1, host="")
         self.hub.wait(lambda s: s["listen"], "listening")
-        self.start_stage(8)
+        self.start_stage(PAGE)
         self.node.sh("nohup caffeinate -d -t 120 >/dev/null 2>&1 </dev/null &")
         opened = time.time()
         if running == "0":
@@ -275,7 +286,7 @@ class Session:
                 raise SystemExit("exclusions missing: not launching")
             self.node.launch()
         self.node.wait(lambda s: s["remote"].get("phase") == "connected" and s["outbox"]["records"] == 0, "the backlog", 90)
-        self.note("打开 App 到补齐（秒）", round(time.time() - opened, 1))
+        self.note("Hub 恢复监听之后补齐（秒，约）", round(time.time() - opened, 1))
         s = self.node.wait(lambda s: s["capture"].get("state") == "running", "recording to resume")
         self.check("打开之后自动恢复录制与连接，不用再配对或授权", s["screen_recording"])
         self.check("重启前存在发件箱里的合成数据补齐，不重不漏", self.hub.titles("walrusboot") == sorted(f"Verify boot {n}" for n in range(1, 21)))

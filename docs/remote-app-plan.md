@@ -1,6 +1,6 @@
 # macOS App 连接远程 Hub：范围、做法与限制
 
-- 状态：**第一版已实现**（2026-12-26，分支 `feat/remote-node-poc`，未合并）。双机功能验收见 [E24](../eval/experiments/E24-remote-app/README.md)。
+- 状态：**第一版已实现**（2026-12-26，分支 `feat/remote-node-poc`，未合并）。双机功能验收见 [E24](../eval/experiments/E24-remote-app/README.md)，真实采集、局域网、睡眠唤醒与重启恢复见 [E26](../eval/experiments/E26-remote-capture/README.md)。
 - 前提：[ADR-0026](decisions/0026-hub-as-authorization-center.md)（Hub 是授权中心）、[ADR-0027](decisions/0027-pairing-confirmed-on-a-paired-device.md)（配对与远程 MCP）。
 - 不包括：自动发现、长期记忆的多设备算法、独立常驻的 Hub、数据迁移与合并、移动端。
 

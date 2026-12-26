@@ -36,20 +36,23 @@ enum VerifyRun {
     }
 
     /// 登录时由 macOS 打开的隔离实例没有任何环境变量：不处理的话它会用真实的主目录，也就是正式安装的数据。
-    /// 验证用的包（`com.amai.app.verify…`）因此把替身主目录另记在自己的偏好 `verifyHome` 里：启动时没有带上它，就带上它重新执行自己
-    ///（进程不变）；偏好里也没有时不继续启动。必须在读写任何数据之前调用。
+    /// 验证用的包（`com.amai.app.verify…`）因此把替身主目录另记在自己的偏好 `verifyHome` 里：启动时没有带上它，就让系统带上它
+    /// 重新打开一个、自己退出；偏好里也没有时不继续启动。必须在读写任何数据之前调用。
+    /// 不能用 `execv` 换掉自己：进程号不变而系统记的进程版本变了，菜单栏服务会拒绝它（没有图标）。
     nonisolated static func useVerificationHome() {
         guard Bundle.main.bundleIdentifier?.hasPrefix("com.amai.app.verify") == true,
-              ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] == nil, let executable = Bundle.main.executablePath
+              ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] == nil
         else { return }
         guard let home = UserDefaults.standard.string(forKey: "verifyHome"), FileManager.default.fileExists(atPath: home) else {
             FileHandle.standardError.write(Data("verification build without its own home: not starting\n".utf8))
             exit(78)
         }
-        setenv("CFFIXED_USER_HOME", home, 1)
-        var arguments: [UnsafeMutablePointer<CChar>?] = CommandLine.arguments.map { strdup($0) } + [nil]
-        execv(executable, &arguments)
-        exit(78)
+        let open = Process()
+        open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        open.arguments = ["-n", "--env", "CFFIXED_USER_HOME=\(home)", Bundle.main.bundlePath, "--args"] + CommandLine.arguments.dropFirst()
+        try? open.run()
+        open.waitUntilExit()
+        exit(open.terminationStatus)
     }
 
     static func runIfRequested(model: AppModel) {
