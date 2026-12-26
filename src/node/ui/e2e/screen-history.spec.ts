@@ -126,6 +126,14 @@ test('the inspector is resized by dragging, within its limits, and remembers its
   await showScreenHistory(page)
   await records(page).first().click()
   expect(await width()).toBe(560)
+  // 拖到最右边就是收起，与点关闭按钮一样。
+  const right = page.viewportSize()!.width
+  await page.mouse.move(right - 560, 400)
+  await page.mouse.down()
+  await page.mouse.move(right - 20, 400, { steps: 5 })
+  await page.mouse.up()
+  await expect(inspector(page)).toBeHidden()
+  await expect(page.locator('[data-record][aria-pressed="true"]')).toHaveCount(0)
 })
 
 test('erasing the last hour takes its records off the page', async ({ open }) => {

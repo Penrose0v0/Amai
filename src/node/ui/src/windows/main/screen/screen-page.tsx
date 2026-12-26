@@ -30,6 +30,7 @@ export default function ScreenPage() {
   useDestination('screen', records.arrive)
 
   const { selection } = records
+  const closeInspector = () => records.select(undefined)
   const selectedHit = records.hits.find((hit) => hit.id === selection)
   const erase = () => {
     const detail = selection === undefined ? undefined : client.getQueryData(rpcQuery(ObservationService.method.getObservation, { id: selection }).queryKey)
@@ -37,7 +38,8 @@ export default function ScreenPage() {
   }
   return (
     <InspectorLayout
-      panel={selection === undefined ? null : <RecordInspector id={selection} hit={selectedHit} onClose={() => records.select(undefined)} onErase={erase} />}
+      panel={selection === undefined ? null : <RecordInspector id={selection} hit={selectedHit} onClose={closeInspector} onErase={erase} />}
+      onCollapse={closeInspector}
     >
       <PageActions>
         <ToolbarButton icon={RotateCw} label={t('刷新')} hint={t('重新读取这段时间的屏幕记录')} onClick={records.refresh} />
