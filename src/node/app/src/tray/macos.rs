@@ -28,8 +28,7 @@ pub(super) fn is_menu_open() -> bool {
     false
 }
 
-pub(super) fn set_icon(tray: &TrayIcon, look: super::Look, status: &str) -> tauri::Result<()> {
-    let description = format!("Amai — {status}");
+pub(super) fn set_icon(tray: &TrayIcon, look: super::Look, description: String) -> tauri::Result<()> {
     tray.with_inner_tray_icon(move |tray| {
         let main = MainThreadMarker::new().expect("the tray icon lives on the main thread");
         let Some(button) = tray.ns_status_item().and_then(|item| item.button(main)) else { return };

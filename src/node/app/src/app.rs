@@ -211,7 +211,7 @@ fn set_up(
     #[cfg(windows)]
     let installer = SystemInstaller::new(app.clone(), &state_directory, &version);
     app.manage(Parts {
-        tray: Tray::new(app, badge, perform)?,
+        tray: Tray::new(app, name.clone(), badge, perform)?,
         pages: Pages::new(calls, name.clone(), state_directory.clone(), !instance.is_official()),
         panel: Panel::default(),
         commands: Commands::default(),
