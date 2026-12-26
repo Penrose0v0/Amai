@@ -6,7 +6,7 @@
 #   scripts/test.sh swift [过滤]   Swift：给过滤（`swift test --filter` 的正则，如 AmaiSealingTests、HubReadySync）只跑相关的测试
 #   scripts/test.sh go [包 …]      Go：给包（如 ./internal/toolloop/...）只跑这些包，不给是全部包
 #   scripts/test.sh rust [参数 …]  跨平台 Node 的 Rust：契约描述符是否过期、clippy、测试；参数原样给 cargo test（如 -p amai-node-core rules::）
-#   scripts/test.sh ui             跨平台 Node 的界面：类型检查、lint、单元测试
+#   scripts/test.sh ui             跨平台 Node 的界面：类型检查、lint、单元测试，界面与外壳的译文是否过期
 #
 # 跨平台 Node（src/node/{contract,core,platform,app,ui}）替代 Swift 版之前，rust 与 ui 不在全量里，改动它们时单独跑。
 #
@@ -85,8 +85,11 @@ rust_tests() {
         export AMAI_HUB_BIN="${ROOT}/.build/amai-hub-for-node-tests"
     fi
     cd "${ROOT}/src/node"
+    # 外壳不在缺省的成员里，要明确带上；它的 demo 是在真机上检查窗口、托盘与面板的程序，这里只编译。
     echo "→ cargo clippy"
-    cargo clippy --all-targets -- -D warnings
+    cargo clippy --workspace --all-targets -- -D warnings
+    cargo clippy -p amai-node-app --all-targets --features demo -- -D warnings
+    [ $# -eq 0 ] && set -- --workspace
     echo "→ cargo test $*"
     cargo test "$@"
     cd "${ROOT}"
@@ -100,6 +103,8 @@ ui_tests() {
     npm run lint
     npm test
     cd "${ROOT}"
+    echo "→ export-shell-strings.mjs --check"
+    node scripts/node/export-shell-strings.mjs --check
 }
 
 case "${1:-all}" in
