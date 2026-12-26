@@ -42,7 +42,17 @@ test('a new user records, finds, and erases what was on the screen', async ({ no
     await expect(records(page).first()).toContainText('网站的首页', { timeout: 1000 })
   }).toPass({ timeout: 60_000 })
   await records(page).first().click()
-  await expect(inspector(page).getByText('网站的首页下周三之前改完').first()).toBeVisible()
+  const line = inspector(page).getByRole('listitem').filter({ hasText: '网站的首页下周三之前改完' }).first()
+  await expect(line).toBeVisible()
+  // 等级写进 Hub 之后重新读出来才显示：先改这一行，再改整条。
+  await line.getByRole('button').click()
+  await page.getByRole('menuitemradio', { name: 'L4 受保护' }).click()
+  await expect(line).toContainText('L4 受保护')
+  await expect(line).toContainText('用户设定')
+  await button(inspector(page), '整条设为').click()
+  await page.getByRole('menuitemradio', { name: 'L3 极高' }).click()
+  await expect(line).toContainText('L3 极高')
+  await expect(button(inspector(page), '窗口标题: L3 极高')).toBeVisible()
   // 被排除的应用一直露着一角，它的内容哪里都没有。
   await search(page, 'NEVER-CAPTURED')
   await expect(page.getByText('没有找到符合条件的屏幕记录')).toBeVisible()
