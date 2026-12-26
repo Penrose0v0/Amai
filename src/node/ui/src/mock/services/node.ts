@@ -19,6 +19,7 @@ import {
   PowerProfile,
   RecordingState,
 } from '@/gen/amai/node/v1/node_pb'
+import { HUB_UNREACHABLE } from '@/lib/errors'
 import { matchLocale, type Locale } from '@/lib/i18n'
 import { Cell } from '../cell'
 import { stamp } from '../records'
@@ -294,6 +295,8 @@ export function nodeServices(world: MockWorld) {
   const writing = async (signal: AbortSignal) => {
     await pause(500, signal)
     if (exports.choice === 'reserved') throw new ConnectError('the folder is used by the automatic export', Code.FailedPrecondition)
+    // 选文件夹、写文件在这台设备上，内容要从 Hub 读：Node 把读不到的原因原样交给界面。
+    if (!world.reachable) throw new ConnectError(HUB_UNREACHABLE, Code.Unavailable)
     if (exports.failing) throw new ConnectError('the export could not be written: storage full', Code.Internal)
   }
   const exportService: ServiceImpl<typeof ExportService> = {
