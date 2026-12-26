@@ -72,6 +72,31 @@ test('memories, people and notes are written, changed, erased and exported', asy
   expect(readFileSync(join(node.documents, 'goals.md'), 'utf8')).toContain('春天去九州徒步一周')
 })
 
+test('a memory is confirmed, classified and retired', async ({ node }) => {
+  let page = await node.open('index.html')
+  await showCategory(page, '健康')
+  await write(page, '每天走一万步')
+  await button(inspector(page), '确认').click()
+  await expect(inspector(page).getByText('受你的保护（你写的、你确认过）')).toBeVisible()
+  await inspector(page).getByRole('button', { name: /^隐私等级: L1/ }).click()
+  await page.getByRole('menuitemradio', { name: /^L3/ }).click()
+  await expect(memory(page, '每天走一万步')).toContainText('L3 极高')
+  await button(inspector(page), '更多').click()
+  await page.getByRole('menuitem', { name: '撤下' }).click()
+  await expect(inspector(page).getByText('已撤下', { exact: true })).toBeVisible()
+
+  await node.quit()
+  await node.start()
+  page = await node.open('index.html')
+  await showCategory(page, '健康')
+  await button(list(page), '历史 · 已撤下 1 条').click()
+  await memory(page, '每天走一万步').click()
+  // 改隐私等级也算用户改过。
+  await expect(inspector(page).getByText('受你的保护（你写的、你改过、你确认过）')).toBeVisible()
+  await expect(inspector(page).getByRole('button', { name: /^隐私等级: L3/ })).toBeVisible()
+  await expect(button(inspector(page), '确认')).toBeDisabled()
+})
+
 // 活动由记忆生成写下，这里没有模型：先写好一条，再像用户那样修改。
 test('an activity is changed, classified and deleted', async ({ node }) => {
   let page = await node.open('index.html')
