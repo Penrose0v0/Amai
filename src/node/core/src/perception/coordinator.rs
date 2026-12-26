@@ -8,6 +8,8 @@
 //! - 暂停期间按截图间隔留下"用户暂停"的占位：时间线据此知道这一段是用户关掉的，不是缺了数据。
 
 #[cfg(test)]
+pub(crate) mod fixtures;
+#[cfg(test)]
 mod tests;
 
 use std::panic::AssertUnwindSafe;

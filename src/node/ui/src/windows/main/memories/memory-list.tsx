@@ -67,7 +67,8 @@ function CategoryContent({ category, width, onCreate, onCreatePerson }: Omit<Mem
   }, [incomplete, isFetchingNextPage, isFetchNextPageError, fetchNextPage])
 
   return (
-    <Loaded queries={[active.query, retired, notes, people]} incomplete={incomplete}>
+    // 人物在别的分类里不读，但详情会读同一份：它在读取、读不出来，都与这里无关。
+    <Loaded queries={[active.query, retired, notes, ...(social ? [people] : [])]} incomplete={incomplete}>
       {() => {
         const [history, written, known] = [retired.data?.memories ?? [], notes.data?.notes ?? [], people.data?.people ?? []]
         if (active.memories.length === 0 && history.length === 0 && written.length === 0 && known.length === 0) {

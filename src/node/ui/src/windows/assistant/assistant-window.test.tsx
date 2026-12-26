@@ -354,24 +354,53 @@ describe('the panel', () => {
     expect(input()).toHaveValue('写到一半')
   })
 
-  test('picks up the conversation when its page was reloaded in between', async () => {
-    const { user, assistant } = await openPanel({}, <ReloadablePage />)
-    await ready()
-    assistant.next({ text: '第一个回答' })
-    await user.type(input(), '问题{Enter}')
-    await screen.findByText('第一个回答')
+  describe('when its page is loaded again', () => {
+    const askOnce = async ({ user, assistant }: Awaited<ReturnType<typeof openPanel>>, question: string, answer: string) => {
+      assistant.next({ text: answer })
+      await user.type(input(), `${question}{Enter}`)
+      await screen.findByText(answer)
+    }
+    const reload = async ({ user }: Awaited<ReturnType<typeof openPanel>>) => {
+      const before = input()
+      await user.click(button('重新载入页面'))
+      expect(before).not.toBeInTheDocument()
+    }
 
-    act(() => assistant.hide())
-    act(() => assistant.summon())
-    await user.click(button('重新载入页面'))
-    expect(await screen.findByText('第一个回答')).toBeInTheDocument()
+    test('because it crashed, the conversation is still there', async () => {
+      const panel = await openPanel({}, <ReloadablePage />)
+      await ready()
+      await askOnce(panel, '第一个问题', '第一个回答')
+      await reload(panel)
+      expect(await screen.findByText('第一个回答')).toBeInTheDocument()
 
-    // 关上了三分钟以上再打开的，仍然是新的对话。
-    act(() => assistant.hide())
-    act(() => assistant.summon({ newSession: true }))
-    await user.click(button('重新载入页面'))
-    await ready()
-    expect(screen.queryByText('第一个回答')).not.toBeInTheDocument()
+      // 这一次唤出开始了新的对话：崩溃之后接回来的是新的这一段。
+      act(() => panel.assistant.hide())
+      act(() => panel.assistant.summon({ newSession: true }))
+      await ready()
+      await askOnce(panel, '第二个问题', '第二个回答')
+      await reload(panel)
+      expect(await screen.findByText('第二个回答')).toBeInTheDocument()
+      expect(screen.queryByText('第一个回答')).not.toBeInTheDocument()
+    })
+
+    test('because the hidden panel had dropped it, the same rules apply as without', async () => {
+      const panel = await openPanel({}, <ReloadablePage />)
+      const dropPage = async () => {
+        act(() => panel.assistant.hide())
+        sessionStorage.clear()
+        await reload(panel)
+      }
+      await ready()
+      await askOnce(panel, '第一个问题', '第一个回答')
+      await dropPage()
+      act(() => panel.assistant.summon())
+      expect(await screen.findByText('第一个回答')).toBeInTheDocument()
+
+      await dropPage()
+      act(() => panel.assistant.summon({ newSession: true }))
+      await ready()
+      expect(screen.queryByText('第一个回答')).not.toBeInTheDocument()
+    })
   })
 
   test('a new conversation can be started with the keyboard', async () => {
@@ -509,7 +538,7 @@ describe('earlier conversations', () => {
     expect((await openHistory(user)).getByRole('button', { name: /^混合逻辑时钟/, current: true })).toBeInTheDocument()
   })
 
-  test('are walked through with the arrow keys', async () => {
+  test('are walked through, opened and deleted with the keyboard', async () => {
     const { user } = await openPanel({ scale: 'normal' })
     await ready()
     const history = await openHistory(user)
@@ -519,6 +548,13 @@ describe('earlier conversations', () => {
     expect(rows[1]).toHaveFocus()
     await user.keyboard('{ArrowUp}')
     expect(rows[0]).toHaveFocus()
+
+    await user.keyboard('{Backspace}')
+    expect(await screen.findByRole('alertdialog', { name: '删除这个对话？' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(rows[0]).toHaveFocus())
+    await user.keyboard('{Enter}')
+    expect(await screen.findByText('那两台设备同时改了同一段呢')).toBeInTheDocument()
   })
 
   test('are deleted after asking; the one being read makes room for a new conversation', async () => {

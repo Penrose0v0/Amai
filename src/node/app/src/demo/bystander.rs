@@ -21,6 +21,9 @@ use serde::{Deserialize, Serialize};
 use crate::hot_key::{Combination, HotKeys};
 
 pub(super) const TITLE: &str = "Amai shell check: another app";
+/// 占满屏幕时重复写的一行。
+const FILLER: &str =
+    "The quick brown fox jumps over the lazy dog. 敏捷的棕色狐狸跳过懒狗。素早い茶色の狐。 0123456789  ";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct Seen {
@@ -53,6 +56,8 @@ struct Bystander {
 enum Act {
     Activate,
     Clear,
+    /// 占满屏幕，写满合成的文字：看面板的材质与候选窗口时垫在下面。
+    Cover,
     Leave,
 }
 
@@ -63,6 +68,7 @@ impl Bystander {
             match self.commands.try_recv().as_deref() {
                 Ok("activate") => act(Act::Activate),
                 Ok("clear") => act(Act::Clear),
+                Ok("cover") => act(Act::Cover),
                 Ok(command) => {
                     if let Some(combination) = command.strip_prefix("hold ").and_then(Combination::parse) {
                         let mut hot_keys = HotKeys::new(|| {}).expect("hot keys are available");

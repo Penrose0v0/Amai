@@ -93,7 +93,12 @@ struct Desk(Arc<Mutex<VecDeque<Fault>>>);
 impl Desk {
     /// 轮到这种错了。
     fn hits(&self, fault: Fault) -> bool {
-        self.0.lock().unwrap().pop_front_if(|next| *next == fault).is_some()
+        let mut faults = self.0.lock().unwrap();
+        let is_next = faults.front() == Some(&fault);
+        if is_next {
+            faults.pop_front();
+        }
+        is_next
     }
 
     /// 轮到时崩溃：消息里带着正在处理的内容，这是最坏的情况。

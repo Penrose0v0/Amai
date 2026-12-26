@@ -2,23 +2,30 @@
 import { useRef, useState } from 'react'
 import { AssistantService, type PanelState } from '@/gen/amai/node/v1/assistant_pb'
 import type { AssistantMemorySource } from '@/gen/amai/v1/assistant_pb'
+import { platform } from '@/lib/platform'
 import { call } from '@/lib/rpc'
 import { useWatch } from '@/lib/streams'
 
-/**
- * `onSummoned` 在每次唤出时调用一次，先于新的状态画出来：换成新的对话要赶在为它做准备之前。
- * `isFirst` 是这个页面第一次被唤出——页面可能刚被外壳重新加载，之前的对话要接回来。
- */
-export function usePanel(onSummoned: (panel: PanelState, isFirst: boolean) => void) {
+/** 唤出时这个页面的情况：一直都在、刚刚加载好，或者在这一次唤出期间重新加载过（网页的进程崩溃时外壳会这样做）。 */
+export type PageArrival = 'running' | 'loaded' | 'reloaded'
+
+/** 页面处理过的最近一次唤出，靠它认出重新加载。只是一个序号；页面被外壳丢掉时随之消失。 */
+const HANDLED = 'amai.assistant.summoned'
+
+/** `onSummoned` 在每次唤出时调用一次，先于新的状态画出来：换成新的对话要赶在为它做准备之前。 */
+export function usePanel(onSummoned: (panel: PanelState, page: PageArrival) => void) {
   const [panel, setPanel] = useState<PanelState>()
-  const seen = useRef<bigint>(undefined)
+  const handled = useRef<string>(undefined)
 
   useWatch(AssistantService.method.watchPanel, {}, ({ state }) => {
     if (!state) return
-    if (state.visible && state.shownCount !== seen.current) {
-      const isFirst = seen.current === undefined
-      seen.current = state.shownCount
-      onSummoned(state, isFirst)
+    const summon = String(state.shownCount)
+    if (state.visible && summon !== handled.current) {
+      const isRunning = handled.current !== undefined
+      const isReloaded = sessionStorage.getItem(HANDLED) === summon
+      handled.current = summon
+      sessionStorage.setItem(HANDLED, summon)
+      onSummoned(state, isRunning ? 'running' : isReloaded ? 'reloaded' : 'loaded')
     }
     setPanel(state)
   })
@@ -29,6 +36,14 @@ export function usePanel(onSummoned: (panel: PanelState, isFirst: boolean) => vo
       if (state) setPanel(state)
     })
   return { panel, setOptions }
+}
+
+/**
+ * 放在哪个元素上，按住它自己露出来的地方就能拖动面板：macOS 上浮动的面板从空白处都拖得动，Windows 上只有标题栏（header.tsx）。
+ * 不能放在会滚动的那一层：按住滚动条时动的会是窗口。
+ */
+export function dragsPanel() {
+  return platform() === 'macos' ? { 'data-tauri-drag-region': true } : {}
 }
 
 /** 收起面板。Esc、关闭按钮都走这里，固定的时候也一样：由 Node 记下面板关上了，再按快捷键就能唤出来。 */

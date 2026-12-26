@@ -58,7 +58,8 @@ export function useJoin() {
       if (step === JoinStep.CODE) submitCode.mutate({ code })
       else start.mutate({ address })
     },
-    cancel: () => cancel.mutate({}),
+    /** 放弃这一次。`afterwards` 在 Node 收到之后调用。 */
+    cancel: (afterwards?: () => void) => cancel.mutate({}, { onSettled: afterwards }),
     relaunch,
     /** Node 自己没有接受这次操作，与配对的结果无关。 */
     failure: relaunch.error ?? submitCode.error ?? start.error,
@@ -160,27 +161,30 @@ export function isJoinLocked({ state }: Join): boolean {
   return state?.step === JoinStep.CHECKING || state?.step === JoinStep.DONE
 }
 
-/**
- * 先取消、后主要操作。`onLeave` 是放弃并关掉对话框；单独的窗口由用户自己关掉，没有它，"取消"只在进行中时出现，回到输入地址。
- */
-export function JoinActions({ join, onLeave }: { join: Join; onLeave?: () => void }) {
+interface JoinActionsProps {
+  join: Join
+  onCancel: () => void
+  /** Amai 开始重新启动了。 */
+  onDone: () => void
+}
+
+/** 先取消、后主要操作。 */
+export function JoinActions({ join, onCancel, onDone }: JoinActionsProps) {
   const step = join.state?.step ?? JoinStep.UNSPECIFIED
   if (step === JoinStep.DONE) {
     const { isPending, mutate } = join.relaunch
     // 有 key 才会是一个新的按钮，焦点才会放上去；没有时 React 沿用"取消"的那一个。
     return (
-      <Button key="relaunch" autoFocus variant="primary" size="medium" disabled={isPending} onClick={() => mutate({}, { onSuccess: onLeave })}>
+      <Button key="relaunch" autoFocus variant="primary" size="medium" disabled={isPending} onClick={() => mutate({}, { onSuccess: onDone })}>
         {t('重新启动 Amai')}
       </Button>
     )
   }
   return (
     <>
-      {onLeave || step !== JoinStep.UNSPECIFIED ? (
-        <Button size="medium" disabled={isJoinLocked(join)} onClick={onLeave ?? join.cancel}>
-          {t('取消')}
-        </Button>
-      ) : null}
+      <Button size="medium" disabled={isJoinLocked(join)} onClick={onCancel}>
+        {t('取消')}
+      </Button>
       <Button type="submit" form={join.formId} variant="primary" size="medium" disabled={!join.canContinue}>
         {step === JoinStep.CODE || step === JoinStep.CHECKING ? t('配对') : t('下一步')}
       </Button>
