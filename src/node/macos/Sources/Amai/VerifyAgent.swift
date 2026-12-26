@@ -4,6 +4,7 @@ import AmaiHubClient
 import AmaiModels
 import AppKit
 import Foundation
+import SwiftUI
 
 /// `VerifyControl` 里助手与 Amai Agent 的部分（eval/experiments/E30-agent-assistant）：按钮由脚本来按，其余都是真的。
 extension VerifyControl {
@@ -46,7 +47,9 @@ extension VerifyControl {
             }
             await access.apply(new)
             return access.problem ?? ""
-        case "panel": if on { assistant.showChat() } else { NSApp.windows.first(where: isPanel)?.orderOut(nil) }
+        case "panel":
+            let isVisible = NSApp.windows.contains { isPanel($0) && $0.isVisible }
+            if on { assistant.showChat() } else if isVisible { assistant.toggleChat() }
         case "hot-key": assistant.toggleChat()
         case "ask":
             chat.input = text("text")
@@ -75,13 +78,34 @@ extension VerifyControl {
             if let step = OnboardingState.Step(rawValue: (command["step"] as? NSNumber)?.intValue ?? -1) { model.onboarding.step = step }
         case "capture":
             // 只截本应用自己的窗口。
-            let wanted = text("window")
-            guard let window = NSApp.windows.first(where: { $0.isVisible && (wanted == "panel" ? isPanel($0) : wanted == "sheet" ? $0.sheetParent != nil
-                : $0.identifier?.rawValue.localizedCaseInsensitiveContains(wanted) == true) })
-            else { return "no window: " + NSApp.windows.filter(\.isVisible).map { $0.identifier?.rawValue ?? "\(type(of: $0))" }.joined(separator: ", ") }
-            return await MemoryPreviewTour.captureScrolling(window, name: text("name"), output: URL(fileURLWithPath: text("to"), isDirectory: true))
+            let wanted = text("window"), output = URL(fileURLWithPath: text("to"), isDirectory: true)
+            if wanted == "panel" { return await drawPanel(chat, to: output.appendingPathComponent(text("name") + ".png")) }
+            guard let window = NSApp.windows.first(where: {
+                $0.isVisible && (wanted == "sheet" ? $0.sheetParent != nil : $0.identifier?.rawValue.localizedCaseInsensitiveContains(wanted) == true)
+            }) else { return "no window: " + NSApp.windows.filter(\.isVisible).map { $0.identifier?.rawValue ?? "\(type(of: $0))" }.joined(separator: ", ") }
+            return await MemoryPreviewTour.captureScrolling(window, name: text("name"), output: output)
         default: return nil
         }
+        return "ok"
+    }
+
+    /// 锁着屏幕时系统不给截窗口，玻璃上的文字也画不出来：把同一个视图放在不透明的窗口里画。
+    private static func drawPanel(_ chat: ChatViewModel, to file: URL) async -> String {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 580), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: .darkAqua)
+        let view = NSHostingView(rootView: ChatView(viewModel: chat).background(Color(white: 0.13)).followsInterfaceLanguage())
+        view.sizingOptions = []
+        window.contentView = view
+        window.orderBack(nil)
+        defer { window.close() }
+        try? await Task.sleep(for: .milliseconds(900))
+        guard let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return "失败" }
+        view.effectiveAppearance.performAsCurrentDrawingAppearance { view.cacheDisplay(in: view.bounds, to: image) }
+        do {
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try image.representation(using: .png, properties: [:])?.write(to: file)
+        } catch { return "失败：\(error)" }
         return "ok"
     }
 
@@ -103,7 +127,8 @@ extension VerifyControl {
             "access": ["link": String(describing: assistant.access.link), "problem": assistant.access.problem ?? "", "working": assistant.access.isWorking,
                        "scopes": Dictionary(uniqueKeysWithValues: (granted?.ceilings ?? [:]).map { ($0.key.storageValue, $0.value.rawValue) })] as [String: Any],
             "chat": [
-                "visible": NSApp.windows.contains { isPanel($0) && $0.isVisible }, "setup": chat.setup.map { String(describing: $0) } ?? "",
+                "visible": NSApp.windows.contains { isPanel($0) && $0.isVisible },
+                "size": NSApp.windows.first(where: isPanel).map { "\(Int($0.frame.width))×\(Int($0.frame.height))" } ?? "", "setup": chat.setup.map { String(describing: $0) } ?? "",
                 "busy": chat.isStreaming, "banner": chat.errorBanner ?? "", "focus": chat.focus?.appName ?? "", "blocked": chat.isScreenBlocked,
                 "messages": chat.messages.map { item in
                     [

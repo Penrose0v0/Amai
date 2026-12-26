@@ -145,13 +145,19 @@ enum MemoryPreviewTour {
     /// 截下窗口；窗口里有能滚动的区域时从顶部开始逐屏滚动截图（`<name>-p1.png`、`-p2.png`……，相邻两屏有少量重叠）。
     /// 返回每一屏的结果。
     static func captureScrolling(_ window: NSWindow, name: String, output: URL) async -> String {
+        try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         func shot(_ file: String) -> String {
             let p = Process()
             p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
             p.arguments = ["-x", "-o", "-l\(window.windowNumber)", output.appendingPathComponent(file).path]
             try? p.run()
             p.waitUntilExit()
-            return p.terminationStatus == 0 ? "ok" : "截图失败 \(p.terminationStatus)"
+            if p.terminationStatus == 0 { return "ok" }
+            // 锁着屏幕时系统不给截窗口：让视图自己画一遍（没有毛玻璃与窗口边框），足够检查排版。
+            guard let view = window.contentView, let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return "截图失败" }
+            view.effectiveAppearance.performAsCurrentDrawingAppearance { view.cacheDisplay(in: view.bounds, to: image) }
+            do { try image.representation(using: .png, properties: [:])?.write(to: output.appendingPathComponent(file)) } catch { return "截图失败" }
+            return "ok"
         }
         func scrollViews(_ view: NSView) -> [NSScrollView] {
             if let scroll = view as? NSScrollView { return [scroll] }

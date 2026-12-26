@@ -162,8 +162,8 @@ struct ApprovalCards: View {
                     .help(String(localized: "到时间没有回答，按拒绝处理"))
             }
             .font(.system(size: 12))
-            if !card.detail.isEmpty { detail(card.detail) }
-            if let note = card.note { caption(note) }
+            if !card.detail.isEmpty { ApprovalDetail(text: card.detail) }
+            if let note = card.note { ApprovalCaption(text: note) }
             HStack(spacing: 8) {
                 Button("拒绝") { decide(card, .deny) }
                 Spacer()
@@ -174,8 +174,8 @@ struct ApprovalCards: View {
             }
             .controlSize(.regular)
             .disabled(!isArmed)
-            if let longer = card.longer { caption(String(localized: "「\(longer.title)」：\(longer.meaning)")) }
-            if approvals.count > 1 { caption(String(localized: "还有 \(approvals.count - 1) 项等待批准")) }
+            if let longer = card.longer { ApprovalCaption(text: String(localized: "「\(longer.title)」：\(longer.meaning)")) }
+            if approvals.count > 1 { ApprovalCaption(text: String(localized: "还有 \(approvals.count - 1) 项等待批准")) }
         }
         .padding(12)
         .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -184,27 +184,38 @@ struct ApprovalCards: View {
         .padding(.top, 8)
     }
 
-    private func caption(_ text: String) -> some View {
+}
+
+private struct ApprovalCaption: View {
+    let text: String
+
+    var body: some View {
         Text(verbatim: text).font(.system(size: 10.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     }
+}
 
-    /// 内容放不下时可以滚动，并且说明还有。
-    private func detail(_ text: String) -> some View {
-        let content = Text(verbatim: text)
-            .font(.system(size: 11.5, design: .monospaced))
-            .textSelection(.enabled)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(8)
-        return ViewThatFits(in: .vertical) {
-            content
-            VStack(alignment: .leading, spacing: 4) {
-                ScrollView { content }.scrollIndicators(.visible)
-                caption(String(localized: "内容较长，请滚动看完再决定。")).padding([.horizontal, .bottom], 8)
+/// 操作的全部内容。放不下时可以滚动，并且说明还有。
+private struct ApprovalDetail: View {
+    let text: String
+    @State private var height: CGFloat = 0
+
+    private static let limit: CGFloat = 150
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ScrollView {
+                Text(verbatim: text)
+                    .font(.system(size: 11.5, design: .monospaced))
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(8)
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
             }
+            .scrollIndicators(.visible)
+            .frame(height: min(height, Self.limit))
+            .background(Color.black.opacity(0.3), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            if height > Self.limit { ApprovalCaption(text: String(localized: "内容较长，请滚动看完再决定。")) }
         }
-        .frame(maxHeight: 170)
-        .fixedSize(horizontal: false, vertical: true)
-        .background(Color.black.opacity(0.3), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 }
 

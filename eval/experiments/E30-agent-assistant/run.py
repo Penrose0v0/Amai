@@ -1,0 +1,455 @@
+#!/usr/bin/env python3
+"""E30：真实的 App 包、Hub 与 Amai Agent，助手由 Agent 驱动的整个流程（README.md）。
+
+  AMAI_AGENT_SOURCE=<amai-agent 的检出> python3 run.py --app .build/preview/Amai.app [--shots <目录>] [--only 步骤,步骤] [--out results.json]
+
+先打包：AMAI_AGENT_SOURCE=… AMAI_VARIANT=official AMAI_APP_DIR=.build/preview/Amai.app AMAI_SWIFT_FLAGS="--build-system native" ./scripts/bundle.sh
+（amai-agent 里要先跑过一次 make e2e：执行层用它装好的 ACPX，加上它的模拟 Agent，不调用模型。）
+
+三条流程同时进行：Agent 装在这台 Mac 上时的对话与批准（conversation）、设备操控与生命周期（control），以及 Agent 在"另一台机器"上
+（remote：这台上的另一个，经 TLS 与配对）。各用一个 App 的副本，换成隔离的标识符 `com.amai.app.verify.e30-…`：自己的偏好、替身主目录、自己的 Hub。按钮由 `VerifyControl` 来按，数据全部是合成的。
+结束时退出 App，停掉 Agent，删掉这次的一切。
+"""
+import argparse, json, os, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time, urllib.request
+from pathlib import Path
+
+
+def sh(*command, check=True, **options):
+    done = subprocess.run([str(c) for c in command], capture_output=True, text=True, timeout=120, **options)
+    if check and done.returncode != 0:
+        raise RuntimeError(f"{Path(str(command[0])).name}: exited {done.returncode}: {(done.stderr or done.stdout)[-400:]}")
+    return done.stdout.strip()
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+class Agent:
+    """一个 Agent 的数据目录，执行层是模拟的。"""
+
+    def __init__(self, home, program, mock, runtime, remote=False):
+        self.home, self.program, self.port, self.process = home, program, free_port(), None
+        self.remote = free_port() if remote else None
+        home.mkdir(parents=True)
+        # 复制而不是链接：launchd 运行的程序读「桌面」「文稿」里的文件时，macOS 要先问用户，问的时候它就停在那里。
+        sh("cp", "-Rc", runtime, home / "runtime")
+        listen = f'listen = "127.0.0.1:{self.port}"\n' + (f'remote = "127.0.0.1:{self.remote}"\n' if remote else "")
+        (home / "config.toml").write_text(
+            f'default_backend = "one"\nwarm_ttl = "5s"\n[server]\n{listen}'
+            + "".join(f'[backends.{n}]\nargv = ["{mock}", "{n}"]\nenv = {{ MOCK_ACP_DIR = "{home}/mock" }}\n' for n in ("one", "two")))
+
+    def start(self):
+        self.process = subprocess.Popen([self.program, "--home", self.home, "serve"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def stop(self):
+        if self.process:
+            self.process.send_signal(signal.SIGTERM)
+            self.process.wait(30)
+            self.process = None
+
+    def api(self, path):
+        token = (self.home / "credentials/api-token").read_text().strip()
+        request = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", headers={"Authorization": f"Bearer {token}"})
+        with urllib.request.urlopen(request, timeout=10) as reply:
+            return json.load(reply)
+
+    def cli(self, *arguments, check=True):
+        return sh(self.program, "--home", self.home, *arguments, check=check)
+
+
+class App:
+    def __init__(self, source, root, bundle):
+        self.root, self.serial, self.bundle = root, 0, bundle
+        self.home, self.control, self.app = root / "home", root / "control", root / "Amai.app"
+        for directory in (self.home, self.control):
+            directory.mkdir()
+        sh("ditto", source, self.app)
+        sh("/usr/libexec/PlistBuddy", "-c", f"Set :CFBundleIdentifier {bundle}", self.app / "Contents/Info.plist")
+        sh("codesign", "--force", "--sign", "-", self.app)
+        sh("defaults", "delete", bundle, check=False)
+        sh("defaults", "write", bundle, "verifyControl", self.control)
+        sh("defaults", "write", bundle, "verifyHome", self.home)
+        sh("defaults", "write", bundle, "amai.onboardingCompleted", "-bool", "true")
+
+    def tool(self, name):
+        return self.app / "Contents/MacOS" / name
+
+    def launch(self, *arguments):
+        (self.control / "status.json").unlink(missing_ok=True)
+        sh("/usr/bin/open", "-n", "--env", f"CFFIXED_USER_HOME={self.home}", self.app, "--args", *arguments)
+
+    def status(self):
+        try:
+            return json.loads((self.control / "status.json").read_text())
+        except (FileNotFoundError, json.JSONDecodeError):
+            return {}
+
+    def do(self, what, timeout=60, **arguments):
+        self.serial += 1
+        reply = self.control / "reply.json"
+        reply.unlink(missing_ok=True)
+        fresh = self.control / "c.tmp"
+        fresh.write_text(json.dumps({"id": self.serial, "do": what, **arguments}))
+        fresh.rename(self.control / "command.json")
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            if reply.exists():
+                answer = json.loads(reply.read_text())
+                if answer.get("id") != self.serial or "error" in answer:
+                    raise RuntimeError(f"{what}: {answer}")
+                return answer["result"]
+            time.sleep(0.05)
+        raise RuntimeError(f"{what}: no reply")
+
+    def wait(self, test, what, timeout=30):
+        deadline, last = time.time() + timeout, {}
+        while time.time() < deadline:
+            last = self.status()
+            if last and test(last):
+                return last
+            time.sleep(0.2)
+        shown = {k: last.get(k) for k in ("hub", "issues", "agent", "access", "chat", "device_control")}
+        raise RuntimeError(f"timed out waiting for {what}: {json.dumps(shown, ensure_ascii=False)[:3000]}")
+
+    def quit(self):
+        pid = self.status().get("pid")
+        if not pid:
+            return
+        try:
+            self.do("quit", timeout=10)
+        except RuntimeError:
+            pass
+        for _ in range(120):
+            if not str(self.root) in sh("ps", "-p", pid, "-o", "comm=", check=False):
+                return
+            time.sleep(0.25)
+        raise RuntimeError("the app did not quit")
+
+
+class Run:
+    STEPS = {
+        "conversation": ["start", "install", "chat", "stopping", "approvals", "memories"],
+        "control": ["start", "install", "device", "restarts", "disabling", "removing"],
+        "remote": ["start", "pairing", "remote", "revoked"],
+    }
+
+    SCOPES = {f"memory:{topic}": 1 for topic in ("general", "work", "goals", "social", "health", "finance")} | {"activity": 1, "observation": 1}
+
+    def __init__(self, args, flow):
+        source = Path(os.environ["AMAI_AGENT_SOURCE"])
+        runtime = Path(os.environ.get("AMAI_E2E_RUNTIME", source / ".amai-agent/e2e/runtime"))
+        assert runtime.exists(), "run `make e2e` in amai-agent first"
+        self.args, self.flow, self.checks, self.timings, self.started = args, flow, [], {}, time.time()
+        self.shots = Path(args.shots).resolve() / flow if args.shots else None
+        # 写成 /tmp：App 交给 Agent 的路径是这种写法，服务的名称由它决定。
+        self.root = Path(tempfile.mkdtemp(prefix="amai-e30.", dir="/tmp"))
+        mock = self.root / "mock-acp"
+        sh("go", "build", "-o", mock, "./cmd/mock-acp", cwd=source)
+        self.app = App(args.app, self.root, f"com.amai.app.verify.e30-{flow}")
+        self.here = Agent(self.app.home / ".amai-agent", self.app.tool("amai-agent"), mock, runtime)
+        self.there = Agent(self.root / "there", self.app.tool("amai-agent"), mock, runtime, remote=True)
+
+    # MARK: 工具
+
+    def check(self, name, ok, detail=""):
+        self.checks.append({"flow": self.flow, "check": name, "ok": bool(ok), **({"detail": str(detail)[:1500]} if detail and not ok else {})})
+        self.say(("✓ " if ok else "✗ ") + name + (f"  {detail}" if detail and not ok else ""))
+
+    def say(self, line):
+        print(f"[{self.flow}] {line}", flush=True)
+
+    def shoot(self, name, window="panel"):
+        if self.shots:
+            self.shots.mkdir(parents=True, exist_ok=True)
+            result = self.app.do("capture", window=window, name=name, to=str(self.shots))
+            if "失败" in result or "no window" in result:
+                self.say(f"  {name}: {result}")
+
+    def fresh(self):
+        self.app.do("new-session")
+        self.app.wait(lambda s: not s["chat"]["messages"], "the new conversation")
+
+    def ask(self, text, until=lambda s: True, timeout=40):
+        """在面板里问一句，等回答完（或满足条件）。"""
+        before = len(self.app.status()["chat"]["messages"])
+        self.app.do("ask", text=text)
+        return self.app.wait(lambda s: len(s["chat"]["messages"]) >= before + 2 and until(s), f"the answer to {text!r}", timeout)
+
+    def answer(self, text, timeout=40):
+        s = self.ask(text, lambda s: not s["chat"]["busy"] and s["chat"]["messages"][-1]["role"] == "assistant", timeout)
+        return s["chat"]["messages"][-1]
+
+    def asked(self, text, choice):
+        """问一句会引出一次批准的，按选择回答；返回批准卡片与最后的回答。"""
+        s = self.ask(text, lambda s: s["chat"]["approvals"])
+        card = s["chat"]["approvals"][0]
+        self.app.do("answer", choice=choice)
+        s = self.app.wait(lambda s: not s["chat"]["busy"] and not s["chat"]["approvals"], "the turn to end")
+        return card, s["chat"]["messages"][-1]
+
+    def connected(self, s):
+        return s["agent"]["status"] == "connected"
+
+    def pid(self, agent):
+        found = re.search(r"pid = (\d+)", sh("launchctl", "print", f"gui/{os.getuid()}/{self.label}", check=False))
+        return int(found[1]) if found else None
+
+    # MARK: 场景
+
+    def start(self):
+        self.app.launch()
+        s = self.app.wait(lambda s: s["hub"] == "running" and s["devices"], "the hub")
+        self.mac = next(d["id"] for d in s["devices"] if d["caller"])
+        self.mac_name = next(d["name"] for d in s["devices"] if d["caller"])
+        self.check("没有启用 Agent：App 照常工作，面板说明怎样启用", s["chat"]["setup"] == "notSetUp" and set(s["issues"]) <= {"model"}, s["chat"])
+        self.app.do("panel", on=1)
+        self.shoot("panel-not-set-up")
+        now = int(time.time())
+        self.app.do("sample", tag="e30", **{"from": 1}, to=5, base=now - 600)
+        self.app.wait(lambda s: s["outbox"]["records"] == 0 and s["outbox"]["stored"] >= 5, "the records")
+        hits = self.app.do("search", text="walruse30")
+        self.check("记录与检索不依赖 Agent", len(hits) == 5, hits)
+        for hit in hits:
+            self.app.do("privacy", observation=hit["id"], level=1)
+
+    def install(self):
+        problem = self.app.do("agent-install", timeout=100)
+        s = self.app.wait(self.connected, "the local agent")
+        self.check("安装在这台 Mac 上：后台服务启动，App 连上", problem == "" and s["chat"]["setup"] == "", s["agent"])
+        out = self.here.cli("service", "status")
+        self.label = re.search(r"com\.amai\.agent\S*", out)[0]
+        self.check("由 launchd 运行，不是 App 的子进程", self.pid(self.here), out)
+
+    def chat(self):
+        got = self.answer("你好")
+        self.check("提问得到回答", got["text"] == "echo: 你好" and not got["note"], got)
+        got = self.answer("SEEN zebra")
+        self.check("没有说过的，Agent 不知道", got["text"] == "no", got)
+        got = self.answer("SEEN 你好")
+        self.check("接着问：是同一段对话", got["text"] == "yes", got)
+        got = self.answer(f"SEEN Device: {self.mac_name}")
+        self.check("实时上下文随问题一起交出", got["text"] == "yes", got)
+        self.shoot("panel-chat")
+        self.fresh()
+        self.answer("第二段对话")
+        titles = self.app.do("sessions")
+        self.check("历史里有两段对话，最近的在前", titles[:2] == ["第二段对话", "你好"], titles)
+        self.app.do("open-session", title="你好")
+        s = self.app.wait(lambda s: len(s["chat"]["messages"]) == 8, "the first conversation")
+        self.check("切换回第一段：内容都在", s["chat"]["messages"][0]["text"] == "你好" and s["chat"]["messages"][1]["text"] == "echo: 你好", s["chat"]["messages"])
+        got = self.answer("SEEN 你好")
+        self.check("恢复的对话接着用", got["text"] == "yes", got)
+
+    def stopping(self):
+        self.ask("SLEEP", lambda s: s["chat"]["busy"] and s["chat"]["messages"][-1]["activity"] == "正在思考…")
+        self.shoot("panel-running")
+        self.app.do("stop-turn")
+        s = self.app.wait(lambda s: not s["chat"]["busy"], "the interruption")
+        self.check("中断任务", s["chat"]["messages"][-1]["note"] == "已停止。", s["chat"]["messages"][-1])
+
+    def approvals(self):
+        self.app.do("panel", on=0)
+        s = self.ask("RUN touch report.txt", lambda s: s["chat"]["approvals"] and s["chat"]["visible"])
+        card = s["chat"]["approvals"][0]
+        self.check("要批准时面板自己出现，说明在哪台机器上做什么", "touch report.txt" in card["detail"] and "运行命令" in card["title"] and card["longer"], card)
+        self.shoot("panel-approval-command")
+        self.check("内容多了，面板的大小不变", s["chat"]["size"] == "460×580", s["chat"]["size"])
+        self.app.do("answer", choice="deny")
+        s = self.app.wait(lambda s: not s["chat"]["busy"], "the refusal")
+        self.check("拒绝：没有执行", s["chat"]["messages"][-1]["text"] == "run refused", s["chat"]["messages"][-1])
+        card, got = self.asked("RUN touch report.txt", "once")
+        self.check("允许一次：执行", got["text"] == "run allowed", got)
+        card, got = self.asked("RUN touch report.txt", "longer")
+        self.check("只允许过一次的，下次再问；这次选本次对话都允许", got["text"] == "run allowed", got)
+        got = self.answer("RUN touch report.txt")
+        self.check("本次对话里不再询问一模一样的命令", got["text"] == "run allowed", got)
+        card, got = self.asked("RUN touch other.txt", "deny")
+        self.check("别的命令仍然询问", got["text"] == "run refused", got)
+
+    def memories(self):
+        problem = self.app.do("access", scopes=self.SCOPES)
+        s = self.app.wait(lambda s: s["access"]["link"].startswith("connected"), "the agent to reach the hub")
+        self.check("授权之后 Agent 连上 Amai", problem == "" and s["access"]["scopes"] == self.SCOPES and s["agent"]["hub"] == "amai-mcp", s["access"])
+        got = self.answer('CALL amai/search_observations {"query": "walruse30"}')
+        self.check("读到 Amai 的个人记录", "Verify e30" in got["text"], got)
+        got = self.answer('CALL memory_write {"text": "E30 的发布日是星期五", "kind": "fact"}')
+        self.check("写进 Agent 自己的记忆", "Remembered" in got["text"], got)
+        self.fresh()
+        got = self.answer('CALL memory_search {"query": "发布日"}')
+        self.check("另一段对话里找得到 Agent 自己的记忆", "星期五" in got["text"], got)
+        self.app.do("access", scopes={name: -1 for name in self.SCOPES})
+        got = self.answer('CALL amai/search_observations {"query": "walruse30"}')
+        self.check("收回授权：马上读不到", "Verify e30" not in got["text"], got)
+        self.app.do("access", scopes=self.SCOPES)
+
+    def device(self):
+        self.app.do("access", scopes={"memory:general": 1})
+        self.app.wait(lambda s: s["access"]["link"].startswith("connected"), "the agent to reach the hub")
+        got = self.answer("CALL amai/list_devices {}")
+        self.check("没有允许操作时，设备列表里看不出能做什么", '"allowed"' not in got["text"] or "run_command" not in got["text"], got)
+        self.app.do("device-control", on=1)
+        s = self.app.wait(lambda s: s["device_control"]["node"] == "attached" and self.mac in s["device_control"]["attached"], "this Mac to be attached")
+        self.check("打开「允许操作这台 Mac」：经 Hub 可以操作", "command" in s["device_control"]["attached"][self.mac], s["device_control"])
+        command = json.dumps({"device": self.mac_name, "command": "echo from-$(uname)"}, ensure_ascii=False)
+        got = self.answer(f"CALL amai/run_command {command}")
+        self.check("没有授权的操作：不问，直接拒绝", "from-Darwin" not in got["text"], got)
+        self.app.do("device-grant", capability="command", mode="ask", device=self.mac)
+        s = self.ask(f"CALL amai/run_command {command}", lambda s: s["chat"]["approvals"])
+        card = s["chat"]["approvals"][0]
+        self.check("授权为先问我：面板显示哪台设备、什么命令，命令不能长期允许",
+                   self.mac_name in card["title"] and card["detail"] == "echo from-$(uname)" and not card["longer"], card)
+        self.shoot("panel-approval-device")
+        self.app.do("answer", choice="deny")
+        s = self.app.wait(lambda s: not s["chat"]["busy"], "the refusal")
+        self.check("拒绝：没有执行", "from-Darwin" not in s["chat"]["messages"][-1]["text"], s["chat"]["messages"][-1])
+        card, got = self.asked(f"CALL amai/run_command {command}", "once")
+        self.check("允许一次：在这台设备上执行，结果回到对话里", "from-Darwin" in got["text"], got)
+        self.app.do("device-grant", capability="view", mode="allow", device=self.mac)
+        got = self.answer("CALL amai/get_current_context " + json.dumps({"device": self.mac_name}, ensure_ascii=False))
+        self.check("直接允许的不问：Agent 主动读到实时上下文", "tool" not in got["text"][:12] and not got["note"], got)
+        self.app.do("device-control", on=0)
+        self.app.wait(lambda s: s["device_control"]["node"] == "stopped" and not s["device_control"]["attached"], "this Mac to be detached")
+        got = self.answer(f"CALL amai/run_command {command}")
+        self.check("关上「允许操作这台 Mac」：授权还在，但不能操作", "from-Darwin" not in got["text"], got)
+
+    def restarts(self):
+        self.ask("SLEEP", lambda s: s["chat"]["busy"] and s["chat"]["messages"][-1]["activity"] == "正在思考…")
+        os.kill(self.pid(self.here), signal.SIGKILL)
+        began = time.time()
+        s = self.app.wait(lambda s: self.connected(s) and not s["chat"]["busy"], "the agent to come back", 60)
+        self.timings["reconnect_after_crash_s"] = round(time.time() - began, 1)
+        self.check("Agent 崩溃后由 launchd 重新启动，界面自动恢复，中断的一轮说明了结果", s["chat"]["messages"][-1]["note"] != "", s["chat"]["messages"][-1])
+        got = self.answer("还在吗")
+        self.check("恢复之后接着用", got["text"] == "echo: 还在吗", got)
+        self.app.quit()
+        self.check("退出 App：Agent 照常运行", self.pid(self.here))
+        self.app.launch()
+        s = self.app.wait(lambda s: s["hub"] == "running" and self.connected(s), "the relaunched app", 60)
+        titles = self.app.do("sessions")
+        self.check("重新打开 App：自动连上，对话都在", "CALL amai/list_devices {}" in titles, titles)
+        self.app.do("panel", on=1)
+
+    def disabling(self):
+        self.app.do("agent-enable", on=0)
+        s = self.app.wait(lambda s: s["agent"]["status"] == "disabled", "the agent to be disabled")
+        self.check("停用：后台服务停下，面板说明", self.pid(self.here) is None and s["chat"]["setup"] == "disabled", s["chat"]["setup"])
+        self.shoot("panel-disabled")
+        self.app.do("sample", tag="off", **{"from": 1}, to=3, base=int(time.time()) - 300)
+        self.app.wait(lambda s: s["outbox"]["records"] == 0, "the records")
+        self.check("停用时记录与检索照常", len(self.app.do("search", text="walrusoff")) == 3)
+        self.app.do("agent-enable", on=1, timeout=100)
+        self.app.wait(self.connected, "the agent to be enabled")
+        got = self.answer("又启用了")
+        self.check("重新启用：接着用", got["text"] == "echo: 又启用了", got)
+
+    def removing(self):
+        self.app.do("agent-forget", timeout=60)
+        s = self.app.wait(lambda s: s["agent"]["status"] == "notSetUp", "the agent to be removed")
+        self.check("移除：服务停下，读取记忆与操作设备的授权都收回",
+                   self.pid(self.here) is None and s["access"]["scopes"] == {} and s["device_control"]["grants"] == [], (s["access"], s["device_control"]))
+        self.check("它的数据留在原处", (self.here.home / "state").exists())
+
+    def pairing(self):
+        address = f"127.0.0.1:{self.there.remote}"
+        self.app.do("agent-pair", address=address)
+        s = self.app.wait(lambda s: s["agent"]["pairing_problem"], "the unreachable message")
+        self.check("另一台机器上的 Agent 没有运行：说明连不上", s["agent"]["pairing"] == "address", s["agent"])
+        self.there.start()
+        time.sleep(1)
+        self.app.do("agent-pair", address=address)
+        self.app.wait(lambda s: s["agent"]["pairing"] == "code", "the code field")
+        code = self.there.api("/v1/pairing")[0]["code"]
+        self.app.do("agent-code", code="0000-0000")
+        s = self.app.status()
+        self.check("验证码不对：可以再试", s["agent"]["pairing"] == "code" and "2" in self.app.wait(lambda s: s["agent"]["pairing_problem"], "the message")["agent"]["pairing_problem"], s["agent"])
+        self.app.do("agent-code", code=code.lower())
+        s = self.app.wait(self.connected, "the remote agent")
+        self.check("输入验证码：配对完成，连上另一台机器上的 Agent", s["agent"]["place"] and s["chat"]["setup"] == "", s["agent"])
+        got = self.answer("远程的你好")
+        self.check("经 TLS 对话", got["text"] == "echo: 远程的你好", got)
+
+    def remote(self):
+        problem = self.app.do("access", scopes=self.SCOPES)
+        s = self.app.wait(lambda s: s["access"]["link"].startswith("connected"), "the remote agent to reach the hub")
+        self.check("授权之后 Hub 开始接受网络连接，远程的 Agent 经 TLS 连上", problem == "" and s["agent"]["hub"].startswith("https://127.0.0.1:") and s["listen"], (s["access"], s["agent"], s["listen"]))
+        got = self.answer('CALL amai/search_observations {"query": "walruse30"}')
+        self.check("远程的 Agent 读到 Amai 的个人记录", "Verify e30" in got["text"], got)
+        self.ask("SLEEP", lambda s: s["chat"]["busy"] and s["chat"]["messages"][-1]["activity"] == "正在思考…")
+        self.there.stop()
+        s = self.app.wait(lambda s: s["agent"]["status"].startswith("offline"), "the agent to be offline")
+        self.shoot("panel-offline")
+        self.check("Agent 离线：说明连不上，会一直重试", "Amai Agent" in s["agent"]["status"], s["agent"])
+        self.there.start()
+        began = time.time()
+        s = self.app.wait(lambda s: self.connected(s) and not s["chat"]["busy"], "the agent to come back", 60)
+        self.timings["reconnect_after_offline_s"] = round(time.time() - began, 1)
+        got = self.answer("回来了")
+        self.check("重新上线：自动恢复，接着用", got["text"] == "echo: 回来了", got)
+
+    def revoked(self):
+        self.there.cli("clients", "rm", self.there.api("/v1/clients")[0]["id"])
+        s = self.app.wait(lambda s: s["agent"]["status"].startswith("needsPairing"), "the revocation", 60)
+        self.check("在 Agent 那边移除这台 Mac：说明需要重新配对", True)
+        self.shoot("panel-needs-pairing")
+        self.app.do("agent-forget")
+        self.app.wait(lambda s: s["agent"]["status"] == "notSetUp", "the agent to be removed")
+
+    def run(self):
+        steps = [s for s in self.STEPS[self.flow] if s == "start" or not self.args.only or s in self.args.only.split(",")]
+        step = ""
+        try:
+            for step in steps:
+                began = time.time()
+                self.say(f"— {step}")
+                getattr(self, step)()
+                self.timings[f"step_{step}_s"] = round(time.time() - began, 1)
+        except Exception as error:  # 记下来，照样收尾
+            self.check(f"{step} 完成", False, f"{type(error).__name__}: {error}")
+        finally:
+            if self.args.keep:
+                self.say(f"kept: {self.root}")
+            else:
+                self.cleanup()
+
+    def cleanup(self):
+        socket_path = self.app.home / "Library/Application Support/Amai/store/host.sock"
+        for step in (
+            self.app.quit, lambda: self.here.cli("service", "uninstall", check=False), self.there.stop,
+            lambda: sh("security", "delete-generic-password", "-s", "Amai Host Client", "-a", socket_path, check=False),
+            # 没有正常退出的：只按这次运行自己的目录找。
+            lambda: sh("pkill", "-f", f"{self.root}/", check=False), lambda: time.sleep(1),
+            lambda: sh("defaults", "delete", self.app.bundle, check=False), lambda: shutil.rmtree(self.root),
+        ):
+            try:
+                step()
+            except Exception as error:
+                self.say(f"cleanup: {error}")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--app", required=True)
+    parser.add_argument("--shots")
+    parser.add_argument("--only")
+    parser.add_argument("--keep", action="store_true")
+    parser.add_argument("--out")
+    parser.add_argument("--flow", choices=Run.STEPS)
+    arguments = parser.parse_args()
+    started = time.time()
+    runs = [Run(arguments, flow) for flow in Run.STEPS if arguments.flow in (None, flow)]
+    threads = [threading.Thread(target=run.run) for run in runs]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    checks = [check for run in runs for check in run.checks]
+    passed = sum(check["ok"] for check in checks)
+    print(f"{passed}/{len(checks)}，{time.time() - started:.0f} 秒")
+    if arguments.out:
+        Path(arguments.out).write_text(json.dumps(
+            {"passed": passed, "total": len(checks), "seconds": round(time.time() - started), "timings": {run.flow: run.timings for run in runs}, "checks": checks},
+            ensure_ascii=False, indent=2) + "\n")
+    sys.exit(0 if passed == len(checks) else 1)

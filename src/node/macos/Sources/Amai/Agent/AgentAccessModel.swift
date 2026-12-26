@@ -158,7 +158,7 @@ final class AgentAccessModel {
     private func route() async throws -> AgentSettingsChange.Amai {
         if env.agent.isLocal {
             guard let forwarder = Bundle.main.url(forAuxiliaryExecutable: "amai-mcp") else { throw Failure.noForwarder }
-            return .init(enabled: true, command: [forwarder.path, "--client", Self.client])
+            return .init(enabled: true, command: VerifyRun.helperPrefix + [forwarder.path, "--client", Self.client])
         }
         let token = try String(contentsOf: env.tokens.file(for: Self.client), encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
         if let hub = env.devices.remote {

@@ -29,10 +29,17 @@ enum VerifyRun {
     /// 变体包重新启动自己时要带上的 `open` 参数。`open` 不传环境：不带上替身主目录的话，隔离实例重新启动之后就会用真实的主目录，
     /// 也就是正式安装的数据。正式的包永远是空的。
     static var relaunchOptions: String {
-        guard isVariantBundle else { return "" }
+        isolation.map { "--env '\($0.replacingOccurrences(of: "'", with: "'\\''"))'" }.joined(separator: " ")
+    }
+
+    /// 变体包让别的程序（Amai Agent）启动自己的 `amai-mcp` 时，放在命令前面：同样要带上替身主目录。正式的包永远是空的。
+    static var helperPrefix: [String] { isolation.isEmpty ? [] : ["/usr/bin/env"] + isolation }
+
+    private static var isolation: [String] {
+        guard isVariantBundle else { return [] }
         return ["CFFIXED_USER_HOME", "AMAI_SUPPORT_DIR"].compactMap { name in
-            ProcessInfo.processInfo.environment[name].map { "--env '\(name)=\($0.replacingOccurrences(of: "'", with: "'\\''"))'" }
-        }.joined(separator: " ")
+            ProcessInfo.processInfo.environment[name].map { "\(name)=\($0)" }
+        }
     }
 
     /// 登录时由 macOS 打开的隔离实例没有任何环境变量：不处理的话它会用真实的主目录，也就是正式安装的数据。

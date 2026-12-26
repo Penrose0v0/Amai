@@ -163,6 +163,8 @@ final class ChatWindowController {
             )
             .followsInterfaceLanguage()
         )
+        // 面板的大小由用户决定，内容不能把它撑大。
+        hub.sizingOptions = []
         let content: NSView
         if #available(macOS 26.0, *) {
             content = PanelGlass.glassCard(hub)

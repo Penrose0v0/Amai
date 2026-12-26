@@ -339,12 +339,15 @@ struct ChatView: View {
                 .padding(.vertical, 14)
             }
             .scrollContentBackground(.hidden)
+            .defaultScrollAnchor(.bottom, for: .initialOffset)
             .mask(scrollFadeMask)
             .onChange(of: messages.last, initial: true) { _, last in
                 guard let last else { return }
                 withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(last.id, anchor: .bottom) }
             }
         }
+        // 换到另一段对话时从它的末尾看起。
+        .id(viewModel.currentSessionId)
     }
 
     private var scrollFadeMask: some View {
