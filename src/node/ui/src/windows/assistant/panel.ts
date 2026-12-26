@@ -2,6 +2,7 @@
 import { useRef, useState } from 'react'
 import { AssistantService, type PanelState } from '@/gen/amai/node/v1/assistant_pb'
 import type { AssistantMemorySource } from '@/gen/amai/v1/assistant_pb'
+import { platform } from '@/lib/platform'
 import { call } from '@/lib/rpc'
 import { useWatch } from '@/lib/streams'
 
@@ -35,6 +36,14 @@ export function usePanel(onSummoned: (panel: PanelState, page: PageArrival) => v
       if (state) setPanel(state)
     })
   return { panel, setOptions }
+}
+
+/**
+ * 放在哪个元素上，按住它自己露出来的地方就能拖动面板：macOS 上浮动的面板从空白处都拖得动，Windows 上只有标题栏（header.tsx）。
+ * 不能放在会滚动的那一层：按住滚动条时动的会是窗口。
+ */
+export function dragsPanel() {
+  return platform() === 'macos' ? { 'data-tauri-drag-region': true } : {}
 }
 
 /** 收起面板。Esc、关闭按钮都走这里，固定的时候也一样：由 Node 记下面板关上了，再按快捷键就能唤出来。 */

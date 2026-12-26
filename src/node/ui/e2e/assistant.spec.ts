@@ -91,19 +91,24 @@ test.describe('an answer that is being written', () => {
 
   test('does not pull the reader back down, and follows again when asked', async ({ open }) => {
     const { page, mock } = await openAssistant(open)
-    await mock.evaluate((assistant, text) => {
-      assistant.pace = { searching: 0, thinking: 0, writing: 8 }
-      assistant.next({ text })
-    }, paragraphs(60))
+    const begun = paragraphs(20)
+    await mock.evaluate(
+      (assistant, { text, holdAt }) => {
+        assistant.pace = { searching: 0, thinking: 0, writing: 8 }
+        assistant.next({ text, holdAt })
+      },
+      { text: paragraphs(60), holdAt: begun.length },
+    )
     await ask(page, '写得很长')
-    await expect(page.getByText('第 12 段')).toBeVisible()
+    await expect(answer(page)).toContainText(begun.split('\n\n').at(-1)!)
     expect((await position(page)).left).toBeLessThanOrEqual(1)
 
+    // 翻上去停稳了才接着写，不和写的速度赛跑。
     await answer(page).hover()
     await page.mouse.wheel(0, -40)
     const top = await settledTop(page)
-    const written = await answer(page).evaluate((log) => log.textContent.length)
-    await expect.poll(() => answer(page).evaluate((log) => log.textContent.length)).toBeGreaterThan(written + 300)
+    await mock.evaluate((assistant) => assistant.release())
+    await expect.poll(() => answer(page).evaluate((log) => log.textContent.length)).toBeGreaterThan(begun.length + 300)
     expect((await position(page)).top).toBe(top)
 
     await page.getByRole('button', { name: '回到最新' }).click()
@@ -175,24 +180,33 @@ test.describe('typing', () => {
 
   test('goes on in the input after using a button, but leaves selected text alone', async ({ open }) => {
     const { page, mock } = await openAssistant(open)
-    await mock.evaluate((assistant) => assistant.next({ text: '一段可以选中的回答。' }))
+    await mock.evaluate((assistant) => assistant.next({ text: '一段可以选中的回答。\n\n```sh\nls\n```' }))
     await ask(page, '问题')
     await expect(page.getByRole('button', { name: '重新生成' })).toBeVisible()
     await page.getByRole('button', { name: '固定面板' }).click()
-    await page.keyboard.type('接着写')
-    await expect(input(page)).toHaveValue('接着写')
-
+    await page.keyboard.type('a')
+    // 夹在回答里的按钮也一样。不碰系统的剪贴板。
+    await page.evaluate(() => (navigator.clipboard.writeText = () => Promise.resolve()))
+    await page.getByText('ls', { exact: true }).hover()
+    await page.getByRole('button', { name: '复制代码' }).click()
+    await page.keyboard.type('b')
     const text = page.getByText('一段可以选中的回答。')
     await text.click()
-    await page.keyboard.type('，再写')
-    await expect(input(page)).toHaveValue('接着写，再写')
+    await page.keyboard.type('c')
+    await expect(input(page)).toHaveValue('abc')
 
+    // 选中一段文字，在文字外面松开。
     const { x, y, width, height } = (await text.boundingBox())!
     await page.mouse.move(x + 1, y + height / 2)
     await page.mouse.down()
-    await page.mouse.move(x + width / 3, y + height / 2, { steps: 5 })
+    await page.mouse.move(x + 60, y - 10, { steps: 5 })
     await page.mouse.up()
     expect(await page.evaluate(() => getSelection()?.toString().length)).toBeGreaterThan(2)
+    await expect(input(page)).not.toBeFocused()
+    // 之后按别处就回到输入框。
+    await page.mouse.click(x + width - 5, y - 10)
+    await page.keyboard.type('d')
+    await expect(input(page)).toHaveValue('abcd')
   })
 })
 

@@ -6,6 +6,7 @@ import type { PanelFocus } from '@/gen/amai/node/v1/assistant_pb'
 import { NodeService, PermissionKind } from '@/gen/amai/node/v1/node_pb'
 import { t } from '@/lib/i18n'
 import { call } from '@/lib/rpc'
+import { dragsPanel } from './panel'
 
 interface Suggestion {
   icon: LucideIcon
@@ -43,13 +44,13 @@ function forScreen(): Suggestion[] {
 /** 还没有开始的对话。 */
 export function Welcome({ focus, onAsk }: { focus: PanelFocus | undefined; onAsk: Ask }) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-6 py-3">
-      {/* 上下的留白可以缩到没有：窗口很矮时内容从顶上开始滚动，不会被切掉一截。 */}
-      <div className="my-auto flex w-full max-w-[400px] flex-col items-center">
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      {/* 居中靠的是最小高度：窗口很矮时内容从顶上开始滚动，不会被切掉一截。 */}
+      <div {...dragsPanel()} className="flex min-h-full flex-col items-center justify-center px-6 py-3">
         <Sparkles className="icon-26 text-link [@media(max-height:470px)]:hidden" strokeWidth={1.4} aria-hidden />
         <p className="mt-4 text-title3 font-medium [@media(max-height:470px)]:mt-0">{t('有什么想问的？')}</p>
         <p className="mt-1 text-center text-callout text-balance text-muted-foreground">{t('选一个开始，或直接打字提问。')}</p>
-        <ul className="mt-5 flex w-full flex-col gap-2 [@media(max-height:470px)]:mt-3 [@media(max-height:470px)]:gap-1.5">
+        <ul className="mt-5 flex w-full max-w-[400px] flex-col gap-2 [@media(max-height:470px)]:mt-3 [@media(max-height:470px)]:gap-1.5">
           {(focus?.hasSelection ? forSelection() : forScreen()).map(({ icon: Icon, label, prompt, usesMemory = true }) => (
             <li key={prompt}>
               <button

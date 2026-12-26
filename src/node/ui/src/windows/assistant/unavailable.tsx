@@ -7,7 +7,7 @@ import { KnownPage, NodeService } from '@/gen/amai/node/v1/node_pb'
 import { t } from '@/lib/i18n'
 import { call } from '@/lib/rpc'
 import type { Availability, Remedy } from './availability'
-import { openAssistantSettings } from './panel'
+import { dragsPanel, openAssistantSettings } from './panel'
 
 type Unusable = Extract<Availability, { state: 'disconnected' | 'setup' }>
 
@@ -16,11 +16,11 @@ export function Unavailable({ availability }: { availability: Unusable }) {
   const connecting = availability.state === 'disconnected' && availability.waiting
   const Icon = availability.state === 'setup' ? Sparkles : Unplug
   return (
-    <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-8 py-3 text-center">
-      <div role="status" className="my-auto flex w-full max-w-[340px] flex-col items-center">
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      <div role="status" {...dragsPanel()} className="flex min-h-full flex-col items-center justify-center px-8 py-3 text-center">
         {connecting ? <Spinner className="icon-22" /> : <Icon className="icon-26 text-muted-foreground" strokeWidth={1.4} aria-hidden />}
         {connecting ? null : <p className="mt-3.5 text-title3 font-medium">{availability.state === 'setup' ? availability.title : t('助手暂时不能用')}</p>}
-        <p className="mt-1.5 text-callout text-balance text-muted-foreground">{availability.reason}</p>
+        <p className="mt-1.5 max-w-[340px] text-callout text-balance text-muted-foreground">{availability.reason}</p>
         <div className="mt-4 flex flex-wrap justify-center gap-2 empty:hidden">
           <Remedies availability={availability} size="medium" />
         </div>
