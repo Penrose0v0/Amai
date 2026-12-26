@@ -452,10 +452,15 @@ impl Contents {
         stored
     }
 
-    pub async fn has_image(&self, id: Uuid) -> bool {
-        let path = format!("/v1/observations/{}/image?max_height=200", id_text(id));
+    /// 用户看到的画面，JPEG，至多 `max_height` 高。没有保存时为 `None`。
+    pub async fn image(&self, id: Uuid, max_height: u32) -> Option<Bytes> {
+        let path = format!("/v1/observations/{}/image?max_height={max_height}", id_text(id));
         let reply = self.0.http(Method::GET, &path, HeaderMap::new(), Bytes::new(), None).await.unwrap();
-        reply.status() == StatusCode::OK && !reply.body().is_empty()
+        (reply.status() == StatusCode::OK && !reply.body().is_empty()).then(|| reply.into_body())
+    }
+
+    pub async fn has_image(&self, id: Uuid) -> bool {
+        self.image(id, 200).await.is_some()
     }
 
     /// 批次与面的个数。

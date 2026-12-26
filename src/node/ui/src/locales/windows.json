@@ -344,6 +344,11 @@
   "en": "This PC",
   "ja": "この PC"
  },
+ "这台 Mac 上的 Amai 版本太旧，请先更新。": {
+  "zh-Hans": "这台电脑上的 Amai 版本太旧，请先更新。",
+  "en": "Amai on this PC is too old. Update it first.",
+  "ja": "この PC の Amai のバージョンが古すぎます。先にアップデートしてください。"
+ },
  "这台 Mac 的屏幕记录会存到那台 Mac，记忆也在那里。": {
   "zh-Hans": "这台电脑的屏幕记录会存到那台电脑，记忆也在那里。",
   "en": "Screen records from this PC will be stored on that computer, and so is the memory.",
