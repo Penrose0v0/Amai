@@ -78,6 +78,13 @@ export class RunningNode {
     return this.open('assistant.html')
   }
 
+  /** 调用 Hub 的一个方法（JSON 编码），用来写好只有模型才会写的内容。 */
+  async call(method: string, request: object): Promise<void> {
+    const headers = { authorization: `Bearer ${this.token}`, 'content-type': 'application/json' }
+    const response = await fetch(`${this.address}/${method}`, { method: 'POST', headers, body: JSON.stringify(request) })
+    expect(response.status, await response.text()).toBe(200)
+  }
+
   /** Hub 的进程突然没了。 */
   killHub(): void {
     const hub = execFileSync('pgrep', ['-P', String(this.process!.pid)], { encoding: 'utf8' }).trim()

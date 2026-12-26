@@ -72,6 +72,61 @@ test('memories, people and notes are written, changed, erased and exported', asy
   expect(readFileSync(join(node.documents, 'goals.md'), 'utf8')).toContain('春天去九州徒步一周')
 })
 
+// 活动由记忆生成写下，这里没有模型：先写好一条，再像用户那样修改。
+test('an activity is changed, classified and deleted', async ({ node }) => {
+  let page = await node.open('index.html')
+  const yesterday = new Date()
+  yesterday.setDate(yesterday.getDate() - 1)
+  const at = (hour: number) => new Date(yesterday.getFullYear(), yesterday.getMonth(), yesterday.getDate(), hour)
+  const local = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString()
+  await showPage(page, '活动')
+  await expect(page.getByLabel('新建笔记')).toBeEnabled()
+  await node.call('amai.v1.ActivityService/SaveActivity', {
+    activity: {
+      day: local(at(10)).slice(0, 10),
+      startTime: at(10).toISOString(),
+      endTime: at(11).toISOString(),
+      title: '挑选旅行照片',
+      summary: '从九州的照片里选出要打印的一组。',
+      category: 'personal',
+      apps: ['com.apple.Photos'],
+      privacyLevel: 'PRIVACY_LEVEL_L1',
+    },
+  })
+  // 时间段的连接号两边有没有空格，各个引擎不同。
+  const activity = (title: string, hours: string) => page.getByRole('main', { name: '活动' }).getByRole('button', { name: new RegExp(`^${title}, ${hours.replace('–', '\\s?–\\s?')}$`) })
+  const details = () => inspector(page)
+
+  await page.getByRole('button', { name: '前一天' }).click()
+  await activity('挑选旅行照片', '10:00–11:00').click()
+  await button(details(), '编辑').click()
+  await dialog(page).getByLabel('标题').fill('整理旅行相册')
+  await dialog(page).getByLabel('结束').fill(local(at(12)).slice(0, 16))
+  await button(dialog(page), '保存').click()
+  await expect(activity('整理旅行相册', '10:00–12:00')).toHaveAttribute('aria-pressed', 'true')
+  await details().getByRole('button', { name: /^隐私等级: L1/ }).click()
+  await page.getByRole('menuitemradio', { name: /^L3/ }).click()
+  await expect(details().getByRole('button', { name: /^隐私等级: L3/ })).toBeVisible()
+  await button(details(), '涉及类别: 尚未判断').click()
+  await page.getByRole('menuitemcheckbox', { name: '财务' }).click()
+  await expect(details().getByText('由你设定')).toBeVisible()
+
+  await node.quit()
+  await node.start()
+  page = await node.open('index.html')
+  await showPage(page, '活动')
+  await page.getByRole('button', { name: '前一天' }).click()
+  await activity('整理旅行相册', '10:00–12:00').click()
+  await expect(details().getByText('从九州的照片里选出要打印的一组。')).toBeVisible()
+  await expect(details().getByRole('button', { name: /^隐私等级: L3/ })).toBeVisible()
+  await expect(button(details(), '涉及类别: 财务')).toBeVisible()
+
+  await button(details(), '删除…').click()
+  await page.getByRole('alertdialog').getByRole('button', { name: '删除' }).click()
+  await expect(details()).toBeHidden()
+  await expect(activity('整理旅行相册', '10:00–12:00')).toBeHidden()
+})
+
 test('the interface language is changed in the settings and kept', async ({ node }) => {
   let page = await node.open('settings.html')
   const language = page.getByRole('combobox', { name: '界面语言' })
