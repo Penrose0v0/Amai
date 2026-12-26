@@ -1,0 +1,19 @@
+[package]
+name = "amai-mcp"
+description = "外部 Agent 以 stdio 启动的只读 MCP 入口，转发给 Hub"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+
+[dependencies]
+amai-node-core.workspace = true
+amai-node-platform.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+amai-node-core = { workspace = true, features = ["testing"] }
+serde_json.workspace = true
+tempfile.workspace = true
+tokio.workspace = true

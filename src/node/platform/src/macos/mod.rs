@@ -92,10 +92,15 @@ pub fn device() -> Device {
         name: device::device_name(),
         languages: autoreleasepool(|_| NSLocale::preferredLanguages().iter().map(|tag| tag.to_string()).collect()),
         time_zone: TimeZone::system(),
-        // SAFETY: 总是成功，没有别的作用。
-        uid: unsafe { libc::getuid() },
+        uid: uid(),
         local_addresses: Arc::new(device::local_addresses),
     }
+}
+
+/// 当前用户的编号。
+pub fn uid() -> u32 {
+    // SAFETY: 总是成功，没有别的作用。
+    unsafe { libc::getuid() }
 }
 
 /// 这个实例的偏好：以它的包标识命名的偏好域。早先的 Swift 应用用的是同一份。
