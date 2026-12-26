@@ -23,12 +23,13 @@ const ID: &str = "amai";
 
 pub(crate) struct Tray {
     icon: TrayIcon,
-    shown: Mutex<Option<Shown>>,
+    /// 正显示着的。没有变化时不碰系统的菜单与图标。
+    shown: Mutex<Option<Content>>,
 }
 
-/// 现在显示着的。没有变化时不碰系统的菜单与图标。
+/// 图标与菜单里的全部内容。
 #[derive(PartialEq)]
-struct Shown {
+pub(crate) struct Content {
     rows: Vec<Row>,
     look: Look,
     status: String,
@@ -42,9 +43,24 @@ struct Look {
     system: system::Look,
 }
 
+impl Content {
+    fn new(input: &Input, strings: &Strings) -> Self {
+        let status = &input.status.node;
+        Self {
+            rows: model::rows(input, strings),
+            look: Look {
+                icon: model::icon(status),
+                has_update: input.update.available.is_some(),
+                system: system::Look::current(),
+            },
+            status: model::status_title(status, strings).to_owned(),
+        }
+    }
+}
+
 /// 换菜单的结果。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Rendered {
+pub(crate) enum Shown {
     Done,
     /// 菜单正开着，换掉它会让它突然消失：过一会儿再来。
     MenuOpen,
@@ -67,9 +83,8 @@ impl Tray {
         if cfg!(windows) {
             // Windows 的习惯：左键打开应用，右键才是菜单。
             builder = builder.on_tray_icon_event(move |tray, event| {
-                if let TrayIconEvent::Click {
-                    button: MouseButton::Left, button_state: MouseButtonState::Up, ..
-                } = event
+                if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } =
+                    event
                 {
                     perform(tray.app_handle(), Command::OpenMain);
                 }
@@ -78,39 +93,28 @@ impl Tray {
         Ok(Self { icon: builder.build(app)?, shown: Mutex::new(None) })
     }
 
-    /// 按现在的状态更新。只在主线程上调用。
-    pub fn render(
-        &self,
-        app: &AppHandle,
-        commands: &Commands,
-        input: &Input,
-        strings: &Strings,
-    ) -> tauri::Result<Rendered> {
-        let status = &input.status.node;
-        let next = Shown {
-            rows: model::rows(input, strings),
-            look: Look {
-                icon: model::icon(status),
-                has_update: input.update.available.is_some(),
-                system: system::Look::current(),
-            },
-            status: model::status_title(status, strings).to_owned(),
-        };
+    /// 按现在的状态应该显示什么；与正显示着的相同时为 `None`。
+    pub fn changed(&self, input: &Input, strings: &Strings) -> Option<Content> {
+        let next = Content::new(input, strings);
+        (self.shown.lock().unwrap().as_ref() != Some(&next)).then_some(next)
+    }
+
+    /// 只在主线程上调用。
+    pub fn show(&self, app: &AppHandle, commands: &Commands, next: Content) -> tauri::Result<Shown> {
         let mut shown = self.shown.lock().unwrap();
-        if shown.as_ref() == Some(&next) {
-            return Ok(Rendered::Done);
-        }
-        if shown.as_ref().is_none_or(|shown| shown.rows != next.rows) {
+        let shown_differs =
+            |differs: fn(&Content, &Content) -> bool| shown.as_ref().is_none_or(|shown| differs(shown, &next));
+        if shown_differs(|shown, next| shown.rows != next.rows) {
             if system::is_menu_open() {
-                return Ok(Rendered::MenuOpen);
+                return Ok(Shown::MenuOpen);
             }
             self.icon.set_menu(Some(menu(app, commands, &next.rows)?))?;
         }
-        if shown.as_ref().is_none_or(|shown| shown.look != next.look || shown.status != next.status) {
+        if shown_differs(|shown, next| shown.look != next.look || shown.status != next.status) {
             system::set_icon(&self.icon, next.look, &next.status)?;
         }
         *shown = Some(next);
-        Ok(Rendered::Done)
+        Ok(Shown::Done)
     }
 }
 

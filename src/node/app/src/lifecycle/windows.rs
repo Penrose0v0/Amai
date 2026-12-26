@@ -1,0 +1,72 @@
+//! 退出时先收尾，再结束事件循环。注销与关机时系统只等几秒，由 [`crate::system_window`] 接到通知后在这里收尾。
+
+use std::io;
+use std::process::Command;
+use std::time::Duration;
+
+use tauri::{AppHandle, Manager};
+use windows::Win32::Foundation::{CloseHandle, HWND};
+use windows::Win32::System::Diagnostics::Debug::{SEM_FAILCRITICALERRORS, SEM_NOGPFAULTERRORBOX, SetErrorMode};
+use windows::Win32::System::Shutdown::{ShutdownBlockReasonCreate, ShutdownBlockReasonDestroy};
+use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};
+use windows::core::HSTRING;
+
+use crate::app::{AFTER, IN_BACKGROUND, Parts};
+
+/// 注销时给核心的时间：系统等 5 秒就会结束没有答复的应用，留一点余量。
+const SESSION_END_LIMIT: Duration = Duration::from_millis(4500);
+
+pub(crate) fn install(_: &AppHandle) {
+    // 崩溃时不交给系统的错误报告：它会把内存的转储发给微软，里面可能有屏幕上的内容。
+    // SAFETY: 没有调用条件。
+    unsafe { SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX) };
+}
+
+pub(super) fn quit(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        super::finish(&app).await;
+        exit(&app);
+    });
+}
+
+/// 收尾之后退出。
+pub(crate) fn exit(app: &AppHandle) {
+    app.exit(0);
+}
+
+/// 新的进程等这个进程结束之后再起来：两个同时在，后来的会以为应用已经在运行。
+pub(super) fn open_after_exit() -> io::Result<()> {
+    let id = std::process::id().to_string();
+    Command::new(std::env::current_exe()?).args([AFTER, &id, IN_BACKGROUND]).spawn()?;
+    Ok(())
+}
+
+/// 等一个进程结束。已经结束的立即返回；等了很久还在的不再等。
+pub(crate) fn wait_for_exit(process: u32) {
+    const LIMIT: Duration = Duration::from_secs(20);
+    // SAFETY: 句柄只在这里用，用完关闭。
+    unsafe {
+        let Ok(process) = OpenProcess(PROCESS_SYNCHRONIZE, false, process) else { return };
+        WaitForSingleObject(process, LIMIT.as_millis() as u32);
+        let _ = CloseHandle(process);
+    }
+}
+
+/// 用户注销或关机：在主线程上等收尾做完。从通知里返回之后，系统随时会结束这个进程。
+pub(crate) fn session_is_ending(app: &AppHandle, window: HWND) {
+    let Some(parts) = app.try_state::<Parts>() else { return };
+    let reason = HSTRING::from(&parts.strings().shutdown_reason);
+    // SAFETY: 窗口由本线程创建，字符串在调用期间有效。
+    let is_explained = unsafe { ShutdownBlockReasonCreate(window, &reason) }.is_ok();
+    let finished = tauri::async_runtime::block_on(async {
+        tokio::time::timeout(SESSION_END_LIMIT, parts.lifecycle.finish(&*parts.node)).await
+    });
+    if finished.is_err() {
+        tracing::warn!("the session ended before the node had stopped");
+    }
+    if is_explained {
+        // SAFETY: 同上。
+        let _ = unsafe { ShutdownBlockReasonDestroy(window) };
+    }
+}

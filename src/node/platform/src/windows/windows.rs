@@ -146,7 +146,7 @@ impl Drop for PhysicalPixels {
     }
 }
 
-fn rect(rect: RECT) -> Rect {
+pub(super) fn rect(rect: RECT) -> Rect {
     Rect::from_edges(rect.left.into(), rect.top.into(), rect.right.into(), rect.bottom.into())
 }
 
@@ -287,7 +287,7 @@ pub(super) fn capture_protection(hwnd: HWND) -> CaptureProtection {
 }
 
 /// 窗口标题。用这个函数而不是 `GetWindowText`：后者读本进程的窗口时会发消息。
-fn title(hwnd: HWND) -> Option<String> {
+pub(super) fn title(hwnd: HWND) -> Option<String> {
     let mut buffer = vec![0u16; 512];
     loop {
         // SAFETY: 缓冲区长度由切片给出。先清掉错误码，才能分清空标题与读取失败。
@@ -305,7 +305,7 @@ fn title(hwnd: HWND) -> Option<String> {
     }
 }
 
-fn class_name(hwnd: HWND) -> String {
+pub(super) fn class_name(hwnd: HWND) -> String {
     let mut buffer = [0u16; 256];
     // SAFETY: 缓冲区长度由切片给出。
     let length = unsafe { GetClassNameW(hwnd, &mut buffer) };
@@ -523,7 +523,7 @@ fn is_host_frame(hwnd: HWND) -> bool {
     class_name(hwnd) == "ApplicationFrameWindow"
 }
 
-fn creator_of(hwnd: HWND) -> u32 {
+pub(super) fn creator_of(hwnd: HWND) -> u32 {
     let mut pid = 0;
     // SAFETY: 输出指针有效；窗口已经关掉时编号保持为 0。
     unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
@@ -562,15 +562,19 @@ fn window_app_id(hwnd: HWND) -> Option<String> {
 }
 
 /// 只能查询基本信息的进程句柄。
-struct Process(HANDLE);
+pub(super) struct Process(HANDLE);
 
 impl Process {
-    fn open(pid: u32) -> Option<Self> {
+    pub fn open(pid: u32) -> Option<Self> {
         if pid == 0 {
             return None;
         }
         // SAFETY: 句柄由 `Drop` 关闭。
         unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }.ok().map(Self)
+    }
+
+    pub fn handle(&self) -> HANDLE {
+        self.0
     }
 
     fn created(&self) -> Option<u64> {
@@ -603,7 +607,7 @@ impl Process {
         (status == ERROR_SUCCESS).then(|| String::from_utf16_lossy(until_nul(&buffer)))
     }
 
-    fn executable(&self) -> Option<HSTRING> {
+    pub fn executable(&self) -> Option<HSTRING> {
         let mut buffer = vec![0u16; 1024];
         loop {
             let mut length = buffer.len() as u32;

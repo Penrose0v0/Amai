@@ -33,5 +33,20 @@
     "en": "Private, Incognito and InPrivate windows are recognized by their window title, so some may be missed: pause recording first when something must not be recorded. You can turn this off in the configuration file.",
     "ja": "プライベートブラウズのウインドウはタイトルから判別するため、見落とすことがあります。記録されたくないときは、先に記録を一時停止してください。この項目は設定ファイルでオフにできます。"
   },
-  "有一项没能删除，可以在访达中手动处理。": { "en": "One item couldn't be deleted; you can deal with it manually in Finder.", "ja": "1 項目を削除できませんでした。Finder で手動で対応できます。" }
+  "有一项没能删除，可以在访达中手动处理。": { "en": "One item couldn't be deleted; you can deal with it manually in Finder.", "ja": "1 項目を削除できませんでした。Finder で手動で対応できます。" },
+  "连接": { "en": "Connection", "ja": "接続" },
+  "版本": { "en": "Version", "ja": "バージョン" },
+  "正在接管现有的数据…": { "en": "Taking over your existing data…", "ja": "既存のデータを引き継いでいます…" },
+  "正在升级数据库…": { "en": "Upgrading the database…", "ja": "データベースをアップグレードしています…" },
+  "正在重新启动…": { "en": "Restarting…", "ja": "再起動しています…" },
+  "没有运行": { "en": "Not running", "ja": "動作していません" },
+  "等待识别文字": { "en": "Waiting for text recognition", "ja": "文字認識待ち" },
+  "等待保存的记录": { "en": "Records waiting to be saved", "ja": "保存待ちの記録" },
+  "最早的一条：{0}": { "en": "Oldest: {0}", "ja": "最も古い記録：{0}" },
+  "上次保存": { "en": "Last saved", "ja": "最後に保存" },
+  "没有保存的记录": { "en": "Records not saved", "ja": "保存されなかった記録" },
+  "超过了缓冲的容量或期限，已经删除，没有交给 Amai Hub。": {
+    "en": "Deleted without reaching Amai Hub, because the buffer was full or they were too old.",
+    "ja": "バッファの容量または期限を超えたため、Amai Hub に渡さずに削除しました。"
+  }
 }

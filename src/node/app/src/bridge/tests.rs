@@ -108,18 +108,14 @@ async fn a_unary_call_comes_back_in_one_frame() {
 /// 到 Hub 的连接在响应中途断开：页面得到 Connect 的错误，不是读不懂的半截消息。
 #[tokio::test]
 async fn an_interrupted_response_becomes_a_connect_error() {
-    use amai_node_core::service::HubForward;
     use amai_node_core::hub::Priority;
+    use amai_node_core::service::HubForward;
     use futures::future::BoxFuture;
     use http_body_util::StreamBody;
 
     struct Breaking;
     impl HubForward for Breaking {
-        fn forward(
-            &self,
-            _: Request<Bytes>,
-            _: Priority,
-        ) -> BoxFuture<'static, Result<Response<Body>, ConnectError>> {
+        fn forward(&self, _: Request<Bytes>, _: Priority) -> BoxFuture<'static, Result<Response<Body>, ConnectError>> {
             let parts = [Ok(http_body::Frame::data(Bytes::from_static(b"half"))), Err("connection reset".into())];
             let body = StreamBody::new(futures::stream::iter(parts)).boxed_unsync();
             Box::pin(std::future::ready(Ok(Response::new(body))))
@@ -234,8 +230,7 @@ fn a_reloaded_page_can_use_the_same_ids_again() {
 #[test]
 fn calls_do_not_pile_up_without_limit() {
     let calls = Calls::default();
-    let held: Vec<_> =
-        (0..MAX_CALLS_PER_WINDOW).map(|id| calls.begin(Page::Main, id.to_string()).unwrap()).collect();
+    let held: Vec<_> = (0..MAX_CALLS_PER_WINDOW).map(|id| calls.begin(Page::Main, id.to_string()).unwrap()).collect();
     assert_eq!(calls.begin(Page::Main, "one more".into()).err(), Some(Rejection::TooManyCalls));
     assert!(calls.begin(Page::Assistant, "1".into()).is_ok());
     drop(held);

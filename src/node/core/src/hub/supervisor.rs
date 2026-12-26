@@ -166,8 +166,7 @@ impl HubProcessFailure {
 /// 怎样启动 Hub。
 #[derive(Clone, Debug)]
 pub struct SupervisorConfig {
-    /// `amai-hub` 程序。
-    pub executable: PathBuf,
+    pub program: HubProgram,
     pub layout: HubLayout,
     /// Node 的数据根目录与记忆的导出目录：Hub 接管时从这里导入设置、备份记忆。
     pub node_directory: PathBuf,
@@ -178,21 +177,33 @@ pub struct SupervisorConfig {
     pub keyring_prefix: Option<String>,
     pub stop_method: StopMethod,
     pub timing: Timing,
-    /// 附加给 `serve` 的参数与给 Hub 的环境变量，隔离的验证用。
-    pub extra_arguments: Vec<String>,
+}
+
+/// 随应用安装的 `amai-hub`，以及启动它时附加的东西。
+#[derive(Clone, Debug)]
+pub struct HubProgram {
+    pub executable: PathBuf,
+    /// 附加给 `serve` 的参数与给它的环境变量。平时为空，隔离的验证用。
+    pub arguments: Vec<String>,
     pub environment: Vec<(String, String)>,
+}
+
+impl From<PathBuf> for HubProgram {
+    fn from(executable: PathBuf) -> Self {
+        Self { executable, arguments: Vec::new(), environment: Vec::new() }
+    }
 }
 
 impl SupervisorConfig {
     pub fn new(
-        executable: PathBuf,
+        program: HubProgram,
         layout: HubLayout,
         instance: &Instance,
         paths: &NodePaths,
         memory_directory: PathBuf,
     ) -> Self {
         Self {
-            executable,
+            program,
             layout,
             node_directory: paths.root().to_owned(),
             memory_directory,
@@ -200,8 +211,6 @@ impl SupervisorConfig {
             keyring_prefix: (!instance.is_official()).then(|| instance.hub_keyring_prefix()),
             stop_method: StopMethod::default(),
             timing: Timing::default(),
-            extra_arguments: Vec::new(),
-            environment: Vec::new(),
         }
     }
 }
@@ -478,7 +487,7 @@ impl Worker {
         command.arg("--socket").arg(layout.endpoint.as_os_str());
         // 不给备份目录：Hub 的缺省位置就是应用用的，明确给出的话定时备份会缺省打开。
         // 允许其他设备连接时，就绪之后再打开网络监听（`ready_sync::network_access`）。
-        command.args(["--listen", "off"]).args(&self.config.extra_arguments).stdout(Stdio::null());
+        command.args(["--listen", "off"]).args(&self.config.program.arguments).stdout(Stdio::null());
         let hub = Arc::new(RunningHub::start(command, self.config.stop_method)?);
         *self.running.lock().unwrap() = Some(hub.clone());
         if let Err(error) = files::replace(&layout.pid_file(), format!("{}\n", hub.id).as_bytes()) {
@@ -491,7 +500,7 @@ impl Worker {
     /// 对这个数据目录执行 `amai-hub <name>`。继承来的 `AMAI_HUB_*` 不算数，那是给别的 Hub 的设置。
     fn amai_hub(&self, name: &[&str]) -> Command {
         let layout = &self.config.layout;
-        let mut command = Command::new(&self.config.executable);
+        let mut command = Command::new(&self.config.program.executable);
         for (variable, _) in std::env::vars_os().filter(|(name, _)| name.to_string_lossy().starts_with("AMAI_HUB_")) {
             command.env_remove(variable);
         }
@@ -501,7 +510,7 @@ impl Worker {
         if let Some(prefix) = &self.config.keyring_prefix {
             command.env("AMAI_HUB_KEYRING_PREFIX", prefix);
         }
-        command.envs(self.config.environment.iter().map(|(name, value)| (name, value)));
+        command.envs(self.config.program.environment.iter().map(|(name, value)| (name, value)));
         #[cfg(windows)]
         command.creation_flags(process::CREATE_NO_WINDOW);
         command.args(name);
