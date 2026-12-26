@@ -10,9 +10,10 @@ use std::time::Duration;
 use amai_node_core::platform::{
     AppCatalog, EventCounterSource, IdleTimeSource, PowerSource, SecretStore, SecureInput, SecureInputDetector,
 };
+use amai_node_core::preferences::{Preference, PreferenceStore};
 use amai_node_platform::macos::{
-    DefaultsPreferences, KeychainSecretStore, Preference, SystemAppCatalog, SystemEventCounterSource,
-    SystemIdleTimeSource, SystemPowerSource, SystemSecureInputDetector, device,
+    DefaultsPreferences, KeychainSecretStore, SystemAppCatalog, SystemEventCounterSource, SystemIdleTimeSource,
+    SystemPowerSource, SystemSecureInputDetector, device,
 };
 
 fn output(program: &str, arguments: &[&str]) -> String {
