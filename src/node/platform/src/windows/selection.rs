@@ -1,10 +1,11 @@
 //! 读前台应用的窗口标题与选中的文字，只在用户主动发起交互时用。
 //!
-//! 按焦点所在的界面，有三种读法：
+//! 按焦点所在的界面，有四种读法：
 //!
-//! 1. 原生界面：UI Automation 的文字模式。先问焦点所在的元素，再看它的孩子与包着它的。
+//! 1. 标准的输入框：直接问它。有的框架（.NET Framework 的 WinForms）换掉了它的辅助功能实现，那里面没有选区。
 //! 2. 网页（Chromium）：见 [`super::web_selection`]。
-//! 3. 控件说自己有选区，上面两种却读不出文字（自己画文字的编辑器，例如 Notepad++）：允许的话让它自己复制一次，见
+//! 3. 其他原生界面：UI Automation 的文字模式。先问焦点所在的元素，再看它的孩子与包着它的。
+//! 4. 控件说自己有选区，上面几种却读不出文字（自己画文字的编辑器，例如 Notepad++）：允许的话让它自己复制一次，见
 //!    [`super::clipboard`]。没有选区时绝不去复制：不知道有没有选区的（自己画界面又不支持辅助功能的应用）也算没有。
 //!
 //! 只有前台应用说得出焦点在哪里。助手的面板打开之后，前台就是 Amai 自己了，而面板会定期重读：所以记住应用还在前台时的焦点，
@@ -135,7 +136,9 @@ fn describe(selection: &Fetched<Selection>) -> &'static str {
 /// 键盘焦点所在的地方。
 #[derive(Clone)]
 enum Focused {
-    /// 原生界面的元素。
+    /// 标准的输入框。
+    Edit(HWND),
+    /// 其他原生界面的元素。
     Element(Element),
     /// 网页里的一处。
     Page(Place),
@@ -158,7 +161,12 @@ fn find_selection(client: &Client, window: HWND, deadline: Instant) -> Fetched<S
         }
         None => LAST.with_borrow(|last| last.clone().filter(|(known, _)| *known == window).map(|(_, focused)| focused)),
     };
+    // 记住的那一处这次还没有问过应用，而网页的查询自己没有时限。
+    if now.is_none() && !controls::is_responding(window) {
+        return Err(Failure::Unresponsive);
+    }
     let found = match focused {
+        Some(Focused::Edit(control)) => selection_of_edit(control)?,
         Some(Focused::Page(place)) => place.selection(MOST_TEXT, deadline),
         Some(Focused::Element(element)) => search_around(client, &requests, element, deadline)?,
         None if now.is_none() && chromium_process(window).is_some() => search_pages(window, deadline)?,
@@ -176,6 +184,9 @@ fn find_selection(client: &Client, window: HWND, deadline: Instant) -> Fetched<S
 
 /// 前台窗口里有键盘焦点的地方。
 fn focused_place(client: &Client, requests: &Requests, focus: Focus) -> Fetched<Option<Focused>> {
+    if let Some(control) = focus.control.filter(|control| controls::is_unicode_edit(*control)) {
+        return Ok(Some(Focused::Edit(control)));
+    }
     let is_web = |control: &HWND| Engine::of_class(&class_name(*control)) == Some(Engine::Chromium);
     if let Some(control) = focus.control.filter(is_web) {
         let is_open = chromium_process(focus.front).is_some_and(|pid| OPENED.enter(focus.front, pid).is_some());
@@ -201,6 +212,13 @@ fn search_pages(window: HWND, deadline: Instant) -> Fetched<Found> {
 }
 
 // MARK: 原生界面
+
+fn selection_of_edit(control: HWND) -> Fetched<Found> {
+    if controls::is_password_edit(control) != Some(false) {
+        return Ok(Found::Secure);
+    }
+    Ok(controls::selected_text(control, MOST_TEXT)?.map_or(Found::Nothing, Found::Text))
+}
 
 const PROPERTIES: [UIA_PROPERTY_ID; 3] =
     [UIA_IsPasswordPropertyId, UIA_IsTextPatternAvailablePropertyId, UIA_FrameworkIdPropertyId];
@@ -270,8 +288,8 @@ fn selection_in(element: &Element) -> Fetched<Option<Found>> {
 
 /// 控件说自己里面有选区，而且复制得了：不是密码框，也没有长到会让它停顿。
 fn can_copy(control: HWND) -> bool {
-    const MOST_LENGTH: u32 = 1_000_000;
-    controls::selected_length(control).is_ok_and(|length| (1..=MOST_LENGTH).contains(&length))
+    const MOST_LENGTH: usize = 1_000_000;
+    controls::selection(control).is_ok_and(|range| (1..=MOST_LENGTH).contains(&range.len()))
         && controls::has_mask(control) == Ok(false)
 }
 
