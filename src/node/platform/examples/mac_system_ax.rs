@@ -26,7 +26,7 @@ fn main() -> std::process::ExitCode {
 
 #[cfg(target_os = "macos")]
 mod checks {
-    use std::fmt::Display;
+    use std::fmt::{self, Display, Formatter};
     use std::io::{BufRead, BufReader, Write};
     use std::process::{Child, ChildStdout, Command, ExitCode, Stdio};
     use std::time::{Duration, Instant};
@@ -253,9 +253,9 @@ mod checks {
         }
 
         app.send("focus editor");
-        let changes = clipboard().changes;
+        let changes = clipboard_changes();
         let reading = source.read(&app.identity, true);
-        let is_untouched = reading.selected_text.is_none() && clipboard().changes == changes;
+        let is_untouched = reading.selected_text.is_none() && clipboard_changes() == changes;
         report.check("nothing is copied from an application in the background", is_untouched, "");
 
         app.send("block 3000");
@@ -322,7 +322,7 @@ mod checks {
     /// 网页的选区以不透明的标记给出，走的是另一条路。
     fn check_web_selection(report: &mut Report, app: &mut Fixture, source: &SystemSelectionSource) {
         let becomes = |state| eventually(Duration::from_secs(2), || SystemSecureInputDetector.secure_input() == state);
-        let changes = clipboard().changes;
+        let changes = clipboard_changes();
         for (id, text) in fixture::WEB_TEXTS {
             let is_selected = app.send(&format!("select {id}")) == text;
             let expected = (text != fixture::SECRET).then_some(text);
@@ -334,7 +334,7 @@ mod checks {
             let is_right = is_shown && reading.selected_text.as_deref() == expected && !reading.selection_is_copied;
             report.check(&format!("the selection in the web page: {id}"), is_selected && is_right, "");
         }
-        report.check("nothing was copied for it", clipboard().changes == changes, "");
+        report.check("nothing was copied for it", clipboard_changes() == changes, "");
         // 最后选中的是密码框。
         report.check("a password field turns on secure input", becomes(SecureInput::Active), "");
         app.send("focus nothing");
@@ -350,16 +350,16 @@ mod checks {
         report.check("a selection the control tree does not show is copied", is_copied, format!("{elapsed:.0?}"));
         let title = reading.window_title.as_deref() == Some(fixture::TITLE);
         report.check("the title of the window in front", title, "");
-        report.check("the clipboard is restored", clipboard().items == original.items, original.describe());
+        report.check("the clipboard is restored", clipboard() == original, original.to_string());
 
         app.send("copy late");
         let reading = source.read(&app.identity, true);
         report.check("a copy that arrives late is not returned", reading.selected_text.is_none(), "");
         std::thread::sleep(Duration::from_millis(1500));
-        report.check("the clipboard is restored after a late copy", clipboard().items == original.items, "");
+        report.check("the clipboard is restored after a late copy", clipboard() == original, "");
 
         app.send("copy never");
-        let changes = clipboard().changes;
+        let changes = clipboard_changes();
         let (reading, elapsed) = timed(|| source.read(&app.identity, true));
         report.check("nothing copied, nothing returned", reading.selected_text.is_none(), format!("{elapsed:.0?}"));
         app.send("copy now");
@@ -369,7 +369,7 @@ mod checks {
             let is_right = reading.selected_text.as_deref() == expected && !reading.selection_is_copied;
             report.check(&format!("no copy with the focus on: {focus}"), is_right, "");
         }
-        report.check("the clipboard was not touched in between", clipboard().changes == changes, "");
+        report.check("the clipboard was not touched in between", clipboard_changes() == changes, "");
     }
 
     /// 自己启动的合成应用。释放时退出。
@@ -521,7 +521,7 @@ mod checks {
             length(&reading.selected_text),
             reading.selection_is_copied,
         );
-        println!("the clipboard is unchanged: {} ({})", after.items == before.items, before.describe());
+        println!("the clipboard is unchanged: {} ({before})", after == before);
         ExitCode::SUCCESS
     }
 
@@ -596,30 +596,32 @@ mod checks {
         (result, started.elapsed())
     }
 
-    /// 剪贴板的内容，只用来比较前后是否一样。
-    #[derive(Default)]
-    struct Clipboard {
-        changes: isize,
-        items: Vec<Vec<(String, Vec<u8>)>>,
+    /// 剪贴板变过几次。不读内容：系统可以要求每次读内容都先问用户。
+    fn clipboard_changes() -> isize {
+        let mut changes = 0;
+        DispatchQueue::main().exec_sync(|| changes = NSPasteboard::generalPasteboard().changeCount());
+        changes
     }
 
-    impl Clipboard {
-        fn describe(&self) -> String {
-            format!("{} items, {} types", self.items.len(), self.items.iter().map(Vec::len).sum::<usize>())
+    /// 剪贴板的内容，只用来比较前后是否一样。
+    #[derive(PartialEq)]
+    struct Clipboard(Vec<Vec<(String, Vec<u8>)>>);
+
+    impl Display for Clipboard {
+        fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+            write!(f, "{} items, {} types", self.0.len(), self.0.iter().map(Vec::len).sum::<usize>())
         }
     }
 
     fn clipboard() -> Clipboard {
-        let mut contents = Clipboard::default();
+        let mut contents = Vec::new();
         DispatchQueue::main().exec_sync(|| {
-            let clipboard = NSPasteboard::generalPasteboard();
-            contents.changes = clipboard.changeCount();
-            for item in clipboard.pasteboardItems().iter().flatten() {
+            for item in NSPasteboard::generalPasteboard().pasteboardItems().iter().flatten() {
                 let types = item.types();
                 let data = types.iter().filter_map(|kind| Some((kind.to_string(), item.dataForType(&kind)?.to_vec())));
-                contents.items.push(data.collect());
+                contents.push(data.collect());
             }
         });
-        contents
+        Clipboard(contents)
     }
 }
