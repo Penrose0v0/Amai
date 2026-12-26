@@ -94,7 +94,6 @@ function ExportDialog({ phase, onReplace, onClose }: { phase: Result; onReplace:
         title={titleOf(phase)}
         className="w-[520px]"
         locked={exporting}
-        onOpenAutoFocus={(event) => event.preventDefault()}
         footer={
           <Button ref={done} size="medium" variant="primary" disabled={exporting} onClick={onClose}>
             {t('完成')}

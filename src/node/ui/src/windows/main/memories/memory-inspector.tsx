@@ -224,7 +224,7 @@ function Evidence({ memoryId }: { memoryId: string }) {
 function Details({ memory, disabled, onLevel }: { memory: MemoryRecord; disabled: boolean; onLevel: (level: MemoryRecord['privacyLevel']) => void }) {
   const updated = toDate(memory.updateTime)
   return (
-    <FactList className="gap-2">
+    <FactList>
       <FactRow label={t('隐私等级')}>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <PrivacyLevelMenu
