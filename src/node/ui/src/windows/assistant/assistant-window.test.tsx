@@ -117,6 +117,7 @@ describe('suggestions', () => {
     act(() => assistant.look({ appName: 'Safari', windowTitle: '一篇文章', hasSelection: true }))
     expect(await screen.findByText('正在看 Safari · 一篇文章 · 已选中文字')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '我今天做了什么' })).not.toBeInTheDocument()
+    assistant.next({ text: '译文' })
     await user.click(button('翻译所选内容'))
     await waitFor(() => expect(assistant.asked).toMatchObject([{ question: '请把我选中的内容翻译成中文。', includeMemory: false }]))
     await findButton('重新生成')
@@ -531,6 +532,7 @@ describe('earlier conversations', () => {
     expect(await screen.findByText('那两台设备同时改了同一段呢')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     await waitFor(() => expect(input()).toHaveFocus())
+    assistant.next({ text: '接着回答' })
     await user.type(input(), '接着问{Enter}')
     await waitFor(() => expect(assistant.asked).toMatchObject([{ sessionId: 'seed-clocks' }]))
     // 再打开时，刚问过的这一段标着是正在看的。
