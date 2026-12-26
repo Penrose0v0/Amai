@@ -131,7 +131,7 @@ class App:
 
 class Run:
     STEPS = {
-        "conversation": ["start", "install", "chat", "stopping", "approvals", "memories"],
+        "conversation": ["start", "install", "chat", "stopping", "approvals", "memories", "views"],
         "control": ["start", "install", "device", "restarts", "disabling", "removing"],
         "remote": ["start", "pairing", "remote", "revoked"],
     }
@@ -242,6 +242,22 @@ class Run:
         self.check("切换回第一段：内容都在", s["chat"]["messages"][0]["text"] == "你好" and s["chat"]["messages"][1]["text"] == "echo: 你好", s["chat"]["messages"])
         got = self.answer("SEEN 你好")
         self.check("恢复的对话接着用", got["text"] == "yes", got)
+
+    def views(self):
+        """设置、引导与配对窗口各种语言截一遍，检查排版用。"""
+        if not self.shots:
+            return
+        self.app.do("device-control", on=1)
+        self.app.do("device-grant", capability="command", mode="ask", device=self.mac)
+        self.app.wait(lambda s: self.mac in s["device_control"]["attached"], "this Mac to be attached")
+        for language in ("zh-Hans", "en", "ja"):
+            self.app.do("interface-language", language=language)
+            time.sleep(1)
+            self.shoot(f"settings-{language}", "assistant-settings")
+            self.shoot(f"onboarding-{language}", "onboarding")
+            self.shoot(f"panel-{language}")
+            self.shoot(f"pairing-{language}", "pairing")
+        self.app.do("interface-language", language="zh-Hans")
 
     def stopping(self):
         self.ask("SLEEP", lambda s: s["chat"]["busy"] and s["chat"]["messages"][-1]["activity"] == "正在思考…")

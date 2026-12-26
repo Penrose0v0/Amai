@@ -341,7 +341,8 @@ struct ChatView: View {
             .scrollContentBackground(.hidden)
             .defaultScrollAnchor(.bottom, for: .initialOffset)
             .mask(scrollFadeMask)
-            .onChange(of: messages.last, initial: true) { _, last in
+            // 出现时不滚动：带动画的滚动会取消上面的起始位置。
+            .onChange(of: messages.last) { _, last in
                 guard let last else { return }
                 withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(last.id, anchor: .bottom) }
             }

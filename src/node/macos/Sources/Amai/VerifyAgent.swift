@@ -74,12 +74,23 @@ extension VerifyControl {
             )
             return control.problem ?? ""
         case "stop-leases": for lease in control.leases { await control.stop(lease) }
-        case "onboarding":
-            if let step = OnboardingState.Step(rawValue: (command["step"] as? NSNumber)?.intValue ?? -1) { model.onboarding.step = step }
+        case "interface-language": model.interfaceLanguage = .init(rawValue: text("language")) ?? .system
         case "capture":
             // 只截本应用自己的窗口。
             let wanted = text("window"), output = URL(fileURLWithPath: text("to"), isDirectory: true)
-            if wanted == "panel" { return await drawPanel(chat, to: output.appendingPathComponent(text("name") + ".png")) }
+            let file = output.appendingPathComponent(text("name") + ".png")
+            switch wanted {
+            case "panel": return await draw(ChatView(viewModel: chat).background(Color(white: 0.13)), 460, 580, dark: true, to: file)
+            case "assistant-settings": return await draw(AssistantSettingsView(model: model), 620, 2600, to: file)
+            case "onboarding":
+                model.onboarding.step = .assistant
+                return await draw(OnboardingView(model: model), 600, 560, to: file)
+            case "pairing":
+                agent.beginPairing()
+                defer { agent.cancelPairing() }
+                return await draw(AgentPairingView(agent: agent), 440, 300, to: file)
+            default: break
+            }
             guard let window = NSApp.windows.first(where: {
                 $0.isVisible && (wanted == "sheet" ? $0.sheetParent != nil : $0.identifier?.rawValue.localizedCaseInsensitiveContains(wanted) == true)
             }) else { return "no window: " + NSApp.windows.filter(\.isVisible).map { $0.identifier?.rawValue ?? "\(type(of: $0))" }.joined(separator: ", ") }
@@ -90,11 +101,11 @@ extension VerifyControl {
     }
 
     /// 锁着屏幕时系统不给截窗口，玻璃上的文字也画不出来：把同一个视图放在不透明的窗口里画。
-    private static func drawPanel(_ chat: ChatViewModel, to file: URL) async -> String {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 580), styleMask: .borderless, backing: .buffered, defer: false)
+    private static func draw(_ content: some View, _ width: CGFloat, _ height: CGFloat, dark: Bool = false, to file: URL) async -> String {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.appearance = NSAppearance(named: .darkAqua)
-        let view = NSHostingView(rootView: ChatView(viewModel: chat).background(Color(white: 0.13)).followsInterfaceLanguage())
+        window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        let view = NSHostingView(rootView: content.frame(width: width, height: height).followsInterfaceLanguage())
         view.sizingOptions = []
         window.contentView = view
         window.orderBack(nil)

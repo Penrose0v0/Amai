@@ -59,7 +59,7 @@ struct AgentConnectionSection: View {
     @ViewBuilder private var current: some View {
         Toggle(isOn: Binding(get: { agent.isEnabled }, set: { on in Task { await agent.setEnabled(on) } })) {
             Text("启用")
-            Text(verbatim: [agent.place, agent.settings.map { "v\($0.version)" }].compactMap { $0 }.joined(separator: " · "))
+            Text(verbatim: [agent.place, agent.settings?.version].compactMap { $0 }.joined(separator: " · "))
         }
         .disabled(agent.isWorking)
         if agent.isEnabled {
