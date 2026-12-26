@@ -72,6 +72,3 @@ windows = { version = "0.101", features = ["Win32_System_Diagnostics_ToolHelp"] 
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 objc2-web-kit = "0.3"
-
-[target.'cfg(windows)'.dev-dependencies]
-windows = { version = "0.101", features = ["Win32_System_Diagnostics_ToolHelp"] }
