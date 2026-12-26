@@ -10,7 +10,8 @@ Hub 用 connect-go 提供服务：同一个 handler 同时支持 Connect、gRPC�
 
 - `conformance/`：Node 与 Hub 都要满足的一致性向量（`textrules/`：凭据脱敏、L4 规则、分词），不是契约的一部分（`buf.yaml` 排除了它）。
   向量由 Swift 的 `AmaiCore` 生成（生成器在 `eval/experiments/E18-host-client-phase0/`），Go 的 `internal/textrules` 逐条校验，Swift 的 `AmaiSealingTests`
-  也读 `redaction.jsonl`；来源与已知差异见 `src/hub/testdata/spec/README.md`。
+  也读 `redaction.jsonl`；来源与已知差异见 `src/hub/testdata/spec/README.md`。`l4apps.json` 是手写的：L4 规则的版本、各平台共用的应用名单与逐条判定，
+  所有实现（Go、Swift、Rust）都必须与它一致。升级规则版本时先升级 Hub、再升级 Node：Hub 不接受比自己新的规则（ADR-0021）。
 
 - `conformance/pairing/proofs.json`：配对证明的向量（ADR-0027），由 Python 标准库独立算出，Go 的 `internal/auth` 与 Swift 的 `AmaiHubClientTests` 逐项核对。
 

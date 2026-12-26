@@ -300,6 +300,33 @@ func TestRuleVersions_NewerL4RulesWaitForAHubUpgrade(t *testing.T) {
 	expectDisposition(t, h.one(ctx, "s1", it.Record(3, older)), dStored, "")
 }
 
+// 上一版规则的 Node 名单里还没有的应用：照常接受，由 Hub 的名单收紧成 L4。
+func TestRuleVersions_AnEarlierNodeMissesAnAppThatTheHubKnows(t *testing.T) {
+	h := newHarness(t)
+	ctx := h.device("dev-a")
+	for i, c := range []struct {
+		app string
+		l4  bool
+	}{
+		{"1Password.exe", true}, {"Agilebits.1Password_amwd9z03whsfe!1Password", true}, {"notepad.exe", false},
+	} {
+		n := i + 1
+		batch := it.Batch(n, float64(n), it.SurfaceSpec{App: "Example", AppID: c.app, Title: "合成窗口", Lines: []string{"普通的一行"}, AX: []string{"另一行"}})
+		batch.L4RulesVersion = "rules-2"
+		batch.Surfaces[0].App.Platform = "windows"
+		expectDisposition(t, h.one(ctx, "s1", it.Record(int64(n), batch)), dStored, "")
+		detail := h.observation(it.SurfaceID(n, 0))
+		for _, block := range append(detail.Blocks, detail.AXBlocks...) {
+			if got := block.PrivacyLevel != nil && *block.PrivacyLevel == domain.CloudProhibited; got != c.l4 {
+				t.Errorf("%s: block is L4 = %v, want %v", c.app, got, c.l4)
+			}
+		}
+		if got := detail.TitlePrivacyLevel != nil && *detail.TitlePrivacyLevel == domain.CloudProhibited; got != c.l4 {
+			t.Errorf("%s: title is L4 = %v, want %v", c.app, got, c.l4)
+		}
+	}
+}
+
 func TestRuleVersions_ContentWithoutAnL4CheckIsStoredAsL4(t *testing.T) {
 	h := newHarness(t)
 	ctx := h.device("dev-a")
