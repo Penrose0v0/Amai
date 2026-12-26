@@ -5,6 +5,7 @@ import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { LoadingState } from '@/components/states'
 import { NodeService, SettingsPage, Window } from '@/gen/amai/node/v1/node_pb'
 import { t } from '@/lib/i18n'
+import { useSettingsShortcut } from '@/lib/settings-window'
 import { useWatch } from '@/lib/streams'
 import { SettingsNavigation } from './shared/navigation'
 
@@ -43,6 +44,7 @@ export function SettingsWindow() {
     // 菜单里的「设置…」不指明哪一页：停在上次的那一页。
     if (destination.case === 'settingsPage' && destination.value !== SettingsPage.UNSPECIFIED) show(destination.value)
   })
+  useSettingsShortcut()
   return (
     <Tabs.Root value={String(current)} onValueChange={(value) => show(Number(value))} className="flex h-full flex-col">
       <Tabs.List aria-label={t('设置')} className="flex shrink-0 justify-center gap-0.5 border-b border-border px-2 py-1.5">

@@ -8,6 +8,7 @@ import { t } from '@/lib/i18n'
 import { useCommandKey } from '@/lib/list-navigation'
 import { useNodeStatus } from '@/lib/node-status'
 import { platform } from '@/lib/platform'
+import { useSettingsShortcut } from '@/lib/settings-window'
 import { useWatch } from '@/lib/streams'
 import { cn } from '@/lib/utils'
 import { MainWindowContext, PAGES, PageContext, useInspectorWidth, type Destinations, type EraseRequest, type MainPage } from './frame'
@@ -98,6 +99,7 @@ export function MainWindow() {
   useCommandKey('2', () => open('memories'))
   useCommandKey('3', () => open('screen'))
   useCommandKey('f', () => searchField.current?.select())
+  useSettingsShortcut()
 
   const status = useNodeStatus()
   const blocked = status && standstill(status)

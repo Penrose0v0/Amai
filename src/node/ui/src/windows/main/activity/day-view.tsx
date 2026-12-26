@@ -6,7 +6,7 @@ import { ErrorState, InlineError, LoadingState, QuietNotice } from '@/components
 import { t } from '@/lib/i18n'
 import { moveSelection, useArrowKeys } from '@/lib/list-navigation'
 import { cn } from '@/lib/utils'
-import { activityItem, itemsOf, type DayItem, type DayReading } from './day'
+import { itemsOf, type DayItem, type DayReading } from './day'
 import { DayHeader } from './day-header'
 import { DayDigests, DayNotes } from './day-notes'
 import { Timeline } from './timeline'
@@ -27,6 +27,7 @@ export function DayView({ day, today, reading, selected, notice, onGo, onSelect,
   const { content, isLoading, status, error, retry } = reading
   const [isScrolled, setScrolled] = useState(false)
   const scroller = useRef<HTMLDivElement>(null)
+  const timeline = useRef<HTMLDivElement>(null)
   const settled = useRef<{ day?: string; item?: DayItem | undefined }>({})
 
   // 滚动只跟着两件事走：换了一天，与选中了另一条。内容重读、切走再切回来时不动，不抢用户的位置。
@@ -38,9 +39,9 @@ export function DayView({ day, today, reading, selected, notice, onGo, onSelect,
       if (selected && selected !== before.item) rowOf(selected)?.scrollIntoView({ block: 'nearest' })
       return
     }
-    const latest = content.day === today ? content.activities.at(-1) : undefined
     if (selected) rowOf(selected)?.scrollIntoView({ block: 'center' })
-    else if (latest) rowOf(activityItem(latest.id))?.scrollIntoView({ block: 'end' })
+    // 今天从最近的一条看起。末尾为什么没有更新的内容，也要一眼看得到。
+    else if (content.day === today && content.activities.length > 0) timeline.current?.scrollIntoView({ block: 'end' })
     else if (scroller.current) scroller.current.scrollTop = 0
   }, [content, selected, today])
 
@@ -74,7 +75,9 @@ export function DayView({ day, today, reading, selected, notice, onGo, onSelect,
             {error ? <InlineError error={error} onRetry={retry} className="px-1" /> : null}
             {notice && !selected ? <QuietNotice icon={Info}>{notice}</QuietNotice> : null}
             <DayDigests notes={content.digests} {...list} />
-            <Timeline content={content} status={status} isToday={content.day === today} {...list} />
+            <div ref={timeline} className="flex scroll-mb-4 flex-col gap-3.5">
+              <Timeline content={content} status={status} isToday={content.day === today} {...list} />
+            </div>
             <DayNotes notes={content.notes} onNew={onNewNote} {...list} />
           </div>
         ) : error ? (

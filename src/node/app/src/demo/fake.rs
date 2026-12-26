@@ -380,6 +380,10 @@ fn router(state: &Arc<State>) -> Router {
         state.note("open external");
         pb::OpenExternalResponse::default()
     });
+    unary!(router, state, NODE, "OpenSettings", pb::OpenSettingsRequest, |state, request| {
+        state.go(pb::Window::Settings, pb::watch_navigation_response::Destination::SettingsPage(request.page));
+        pb::OpenSettingsResponse::default()
+    });
     unary!(router, state, NODE, "InstallUpdate", pb::InstallUpdateRequest, |state, _request| {
         state.handles.updater.install();
         pb::InstallUpdateResponse::default()
@@ -416,11 +420,6 @@ fn router(state: &Arc<State>) -> Router {
     unary!(router, state, ASSISTANT, "ClosePanel", pb::ClosePanelRequest, |state, _request| {
         state.handles.shell.hide_panel();
         pb::ClosePanelResponse::default()
-    });
-    unary!(router, state, ASSISTANT, "OpenAssistantSettings", pb::OpenAssistantSettingsRequest, |state, _request| {
-        let page = pb::watch_navigation_response::Destination::SettingsPage(pb::SettingsPage::Assistant.into());
-        state.go(pb::Window::Settings, page);
-        pb::OpenAssistantSettingsResponse::default()
     });
     unary!(router, state, DEVICES, "DismissPairingRequest", pb::DismissPairingRequestRequest, |state, request| {
         state.note(format!("pairing dismissed: {}", request.request_id));

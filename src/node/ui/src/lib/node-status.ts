@@ -1,6 +1,6 @@
 /** 这台设备此刻的状态（采集、连接、权限、问题）。Node 在变化时发来完整的新状态，不用轮询。 */
 import { useSyncExternalStore } from 'react'
-import { NodeService, type NodeStatus } from '@/gen/amai/node/v1/node_pb'
+import { HubPhase, NodeService, type HubConnection, type NodeStatus } from '@/gen/amai/node/v1/node_pb'
 import { watch } from './streams'
 
 let status: NodeStatus | undefined
@@ -39,6 +39,15 @@ export function followNodeStatus(listener: (status: NodeStatus) => void): () => 
 /** 还没有收到第一条时为 undefined。 */
 export function useNodeStatus(): NodeStatus | undefined {
   return useSyncExternalStore(subscribe, () => status)
+}
+
+/**
+ * 连着的另一台设备上的 Hub，但它太旧，收不下这台设备的记录。那边已有的内容照常能看，只是不再有这台设备的新内容：不说原因的话，
+ * 看起来像是没有在记录。
+ */
+export function useOutdatedHub(): HubConnection | undefined {
+  const hub = useNodeStatus()?.hub
+  return hub?.phase === HubPhase.CONNECTED && hub.needsUpdate ? hub : undefined
 }
 
 /** 只给测试用：各个用例之间不共享状态。 */

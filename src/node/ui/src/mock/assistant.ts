@@ -59,7 +59,6 @@ export class MockAssistant {
   readonly asked: AskRequest[] = []
   readonly prepared: string[] = []
   readonly openedSources: AssistantMemorySource[] = []
-  settingsOpened = 0
 
   readonly #replies: Reply[] = []
   readonly #waiting = new Set<() => void>()

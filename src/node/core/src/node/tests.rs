@@ -10,6 +10,7 @@ use amai_contract::hub;
 use buffa::Message;
 use buffa_types::google::protobuf::FieldMask;
 use bytes::Bytes;
+use futures::StreamExt;
 use http::{Request, StatusCode};
 use http_body_util::BodyExt;
 use jiff::Timestamp;
@@ -487,6 +488,20 @@ async fn a_permission_granted_while_running_takes_a_relaunch() {
     let node = device.open().await;
     until("recording", async || device.desk.count(Step::Screenshot) > 0).await;
     assert_eq!(recording(&node.status().borrow().node), State::Running);
+    node.stop().await;
+}
+
+/// 别的窗口里的"打开设置"：设置窗口的页面取到要去的那一页；没有指明时由它停在上次的那一页。
+#[tokio::test(flavor = "multi_thread")]
+async fn the_settings_open_on_the_page_that_was_asked_for() {
+    let device = Installation::without_hub();
+    let node = device.open().await;
+    let mut opened = node.parts.navigator.watch(pb::Window::Settings).unwrap();
+    for page in [pb::SettingsPage::Devices, pb::SettingsPage::Unspecified] {
+        let request = pb::OpenSettingsRequest { page: page.into(), ..Default::default() };
+        let _: pb::OpenSettingsResponse = call(&node, "amai.node.v1.NodeService/OpenSettings", request).await.unwrap();
+        assert_eq!(opened.next().await, Some(shell::Destination::SettingsPage(page.into())));
+    }
     node.stop().await;
 }
 

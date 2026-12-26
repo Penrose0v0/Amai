@@ -419,12 +419,12 @@ describe('the panel', () => {
   })
 
   test('names the model in use and says where the content goes', async () => {
-    const { user, assistant } = await openPanel()
+    const { user, world } = await openPanel()
     const model = await findButton('Using ChatGPT plan · example-large')
     await user.hover(model)
     expect(await screen.findByRole('tooltip')).toHaveTextContent('云端模型：对话内容、屏幕上下文和检索到的记忆会发送给该服务。')
     await user.click(model)
-    await waitFor(() => expect(assistant.settingsOpened).toBe(1))
+    await waitFor(() => expect(world.opened).toEqual(['settings:ASSISTANT']))
   })
 
   test.each([
@@ -456,9 +456,10 @@ describe('when the assistant cannot answer', () => {
   })
 
   test('a hub on another device can be tried again', async () => {
-    const { user } = await openPanel({ offline: '1', remote: '1' })
+    const { user, world } = await openPanel({ offline: '1', remote: '1' })
     expect(await screen.findByText(/连不上「Demo Hub」上的 Amai Hub/)).toBeInTheDocument()
-    expect(button('打开设置…')).toBeInTheDocument()
+    await user.click(button('打开设备设置…'))
+    await waitFor(() => expect(world.opened).toEqual(['settings:DEVICES']))
     await user.click(button('重试'))
     expect(await screen.findByText('正在连接…')).toBeInTheDocument()
     expect(await ready()).toBeInTheDocument()
@@ -480,7 +481,7 @@ describe('when the assistant cannot answer', () => {
     [{ readiness: AssistantReadiness.UNAVAILABLE, failureKind: 'usage_limit' }, '助手还没有准备好', '订阅额度已用尽'],
     [{ readiness: AssistantReadiness.UNAVAILABLE, failureKind: 'missing_api_key' }, '助手还没有准备好', '未设置 Anthropic API Key'],
   ])('a model that is not ready (%o) leads to the settings', async (problem, title, reason) => {
-    const { user, assistant } = await openPanel()
+    const { user, world, assistant } = await openPanel()
     await ready()
     assistant.problem = problem
     act(() => assistant.hide())
@@ -488,7 +489,7 @@ describe('when the assistant cannot answer', () => {
     expect(await screen.findByText(title)).toBeInTheDocument()
     expect(screen.getByText(reason)).toBeInTheDocument()
     await user.click(button('打开设置…'))
-    await waitFor(() => expect(assistant.settingsOpened).toBe(1))
+    await waitFor(() => expect(world.opened).toEqual(['settings:ASSISTANT']))
   })
 
   test('the conversation stays readable, with the reason below it', async () => {

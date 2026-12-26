@@ -48,10 +48,13 @@ export function useArrowKeys(move: (direction: ListMove) => boolean): void {
   }, [])
 }
 
-/** 主修饰键（⌘ 或 Ctrl）加一个键，例如 `useCommandKey('1', …)`。加方向键时，在输入框里仍是移动光标（到行首、按词）。 */
-export function useCommandKey(key: string, action: () => void): void {
+/**
+ * 主修饰键（⌘ 或 Ctrl）加一个键，例如 `useCommandKey('1', …)`。加方向键时，在输入框里仍是移动光标（到行首、按词）。
+ * 没有动作时这次按键照常处理。
+ */
+export function useCommandKey(key: string, action: (() => void) | undefined): void {
   const handle = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key.toLowerCase() !== key.toLowerCase() || event.shiftKey || !hasCommandModifier(event) || event.defaultPrevented || hasOpenLayer()) return
+    if (!action || event.key.toLowerCase() !== key.toLowerCase() || event.shiftKey || !hasCommandModifier(event) || event.defaultPrevented || hasOpenLayer()) return
     if (key in MOVES && event.target instanceof Element && event.target.closest(TEXT_FIELD)) return
     event.preventDefault()
     action()
