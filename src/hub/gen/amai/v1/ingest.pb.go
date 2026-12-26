@@ -1861,7 +1861,7 @@ type ImageRef struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 图像文件字节的 SHA-256（十六进制）。
 	Sha256 string `protobuf:"bytes,1,opt,name=sha256,proto3" json:"sha256,omitempty"`
-	// image/heic | image/jpeg | image/webp | image/png
+	// image/heic | image/jpeg | image/png。image/webp 是预留的取值，Hub 目前没有它的解码器，会拒绝。
 	ContentType string `protobuf:"bytes,2,opt,name=content_type,json=contentType,proto3" json:"content_type,omitempty"`
 	Width       int32  `protobuf:"varint,3,opt,name=width,proto3" json:"width,omitempty"`
 	Height      int32  `protobuf:"varint,4,opt,name=height,proto3" json:"height,omitempty"`

@@ -54,6 +54,11 @@ Hub 用 connect-go 提供服务：同一个 handler 同时支持 Connect、gRPC�
 响应头 `X-Amai-Masked-Regions` 是涂黑的区域数。没有图像、无权读取、已过期一律 404；只有 owner 的 404 带原因
 （`X-Amai-Image-Unavailable`：none、withheld、expired、fileMissing、unreadable；`X-Amai-Image-Denied`），界面据此区分"没有保存""已过期""损坏"。
 
+图像的格式以响应的 `Content-Type` 为准：不需要遮挡与缩小时是设备上传时的原样字节（macOS 是 HEIC），否则是 JPEG。
+显示不了 HEIC 的读取方（例如 Windows 的网页视图）发 `Accept: image/jpeg`，得到的总是 JPEG；不发 `Accept` 时行为不变。
+各平台的 Hub 都能解码 HEIC（纯 Go 的解码器）。转码每次现做、不留缓存（遮挡取决于访问主体与当前的等级），
+1080 高的画面约 25 ms、20 MB 临时内存；同时进行的解码不超过 4 个，每次至多 20 秒。
+
 ## 与 Swift 界面闭包的对照
 
 界面（`AmaiMemoryUI`）经闭包取数。App 里由 `AmaiHubReadPath` 把每个闭包实现为下表的 RPC；隔离预览与界面测试里由 `AmaiPreviewStore` 的内存数据实现。

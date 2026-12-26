@@ -962,7 +962,7 @@ public nonisolated struct Amai_V1_ImageRef: Sendable {
   /// 图像文件字节的 SHA-256（十六进制）。
   public var sha256: String = String()
 
-  /// image/heic | image/jpeg | image/webp | image/png
+  /// image/heic | image/jpeg | image/png。image/webp 是预留的取值，Hub 目前没有它的解码器，会拒绝。
   public var contentType: String = String()
 
   public var width: Int32 = 0

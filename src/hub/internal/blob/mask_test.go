@@ -110,7 +110,7 @@ func TestRender_ReturnsTheStoredBytesWhenThereIsNothingToDo(t *testing.T) {
 	}
 	for format, data := range samples {
 		for _, maxHeight := range []int{0, 300, 2000} {
-			out, err := testCodec.Render(ctx, data, format, nil, maxHeight)
+			out, err := testCodec.Render(ctx, data, format, nil, RenderOptions{MaxHeight: maxHeight})
 			if err != nil {
 				t.Fatalf("%s: %v", format, err)
 			}
@@ -123,16 +123,44 @@ func TestRender_ReturnsTheStoredBytesWhenThereIsNothingToDo(t *testing.T) {
 			if wrong == format {
 				continue
 			}
-			if _, err := testCodec.Render(ctx, data, wrong, nil, 0); !errors.Is(err, ErrFormatMismatch) {
+			if _, err := testCodec.Render(ctx, data, wrong, nil, RenderOptions{}); !errors.Is(err, ErrFormatMismatch) {
 				t.Fatalf("%s stored as %s: %v", format, wrong, err)
 			}
 		}
 	}
-	if _, err := testCodec.Render(ctx, []byte("garbage"), HEIC, nil, 0); !errors.Is(err, ErrFormatMismatch) {
+	if _, err := testCodec.Render(ctx, []byte("garbage"), HEIC, nil, RenderOptions{}); !errors.Is(err, ErrFormatMismatch) {
 		t.Fatalf("garbage: %v", err)
 	}
-	if _, err := testCodec.Render(ctx, samples[PNG], PNG, nil, -1); !errors.Is(err, ErrScalingFailed) {
+	if _, err := testCodec.Render(ctx, samples[PNG], PNG, nil, RenderOptions{MaxHeight: -1}); !errors.Is(err, ErrScalingFailed) {
 		t.Fatalf("negative maxHeight: %v", err)
+	}
+}
+
+// 读取方显示不了存储的格式时转成 JPEG（尺寸与内容不变）；显示得了时照样是原文件的字节。
+func TestRender_ConvertsToJPEGOnlyWhenTheReaderCannotShowTheStoredFormat(t *testing.T) {
+	ctx := context.Background()
+	screen := blobtest.DefaultScreen(0)
+	samples := map[Format][]byte{HEIC: fixture(t, "screen-v0.heic"), JPEG: blobtest.JPEG(screen, 90), PNG: blobtest.PNG(screen)}
+	for _, c := range []struct {
+		accepts []Format
+		stored  Format
+		as      Format
+	}{
+		{[]Format{JPEG}, HEIC, JPEG}, {[]Format{JPEG}, PNG, JPEG}, {[]Format{JPEG}, JPEG, JPEG},
+		{[]Format{JPEG, PNG}, HEIC, JPEG}, {[]Format{JPEG, PNG}, PNG, PNG},
+		{[]Format{JPEG, PNG, HEIC}, HEIC, HEIC},
+	} {
+		data := samples[c.stored]
+		out, err := testCodec.Render(ctx, data, c.stored, nil, RenderOptions{MaxHeight: 300, Accepts: c.accepts})
+		if err != nil {
+			t.Fatalf("%s for %v: %v", c.stored, c.accepts, err)
+		}
+		if out.Format != c.as || out.Width != 400 || out.Height != 300 || bytes.Equal(out.Data, data) != (c.as == c.stored) {
+			t.Fatalf("%s for %v: delivered %s %dx%d", c.stored, c.accepts, out.Format, out.Width, out.Height)
+		}
+		rendered := mustDecode(t, out.Data, out.Format)
+		expectGray(t, rendered, 300, 150, 255, blobtest.CodecTolerance)
+		expectGray(t, rendered, 140, 19, 128, blobtest.CodecTolerance)
 	}
 }
 
@@ -147,7 +175,7 @@ func TestRender_MaskedOutputIsBlackInsideAndFaithfulOutside(t *testing.T) {
 	}
 	for format, data := range samples {
 		original := mustDecode(t, data, format)
-		out, err := testCodec.Render(ctx, data, format, []Box{secondLine}, 0)
+		out, err := testCodec.Render(ctx, data, format, []Box{secondLine}, RenderOptions{})
 		if err != nil {
 			t.Fatalf("%s: %v", format, err)
 		}
@@ -200,7 +228,7 @@ func nearAnEdge(screen *image.RGBA, x, y int) bool {
 
 // 缩小在遮挡之后做：缩小后的图上被遮的区域仍然是黑的。
 func TestRender_ScalesAfterMasking(t *testing.T) {
-	out, err := testCodec.Render(context.Background(), fixture(t, "screen-v0.heic"), HEIC, []Box{secondLine}, 150)
+	out, err := testCodec.Render(context.Background(), fixture(t, "screen-v0.heic"), HEIC, []Box{secondLine}, RenderOptions{MaxHeight: 150})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,7 +242,7 @@ func TestRender_ScalesAfterMasking(t *testing.T) {
 	}
 	expectGray(t, small, 150, 75, 255, blobtest.CodecTolerance)
 	// 只缩小、不遮挡：同样输出 JPEG。
-	plain, err := testCodec.Render(context.Background(), fixture(t, "screen-v0.heic"), HEIC, nil, 150)
+	plain, err := testCodec.Render(context.Background(), fixture(t, "screen-v0.heic"), HEIC, nil, RenderOptions{MaxHeight: 150})
 	if err != nil || plain.Format != JPEG || plain.Height != 150 {
 		t.Fatalf("scaling only: %+v, %v", plain.Format, err)
 	}
