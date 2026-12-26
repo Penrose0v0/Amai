@@ -96,7 +96,7 @@ function Reachability({ access: { error, listening, reachableAddresses } }: { ac
   if (listening === '') return null
   return (
     <FormRow label={t('在新设备上输入')}>
-      <ul className="flex max-w-[340px] flex-col gap-0.5 font-mono break-all">
+      <ul className="flex flex-col gap-0.5 font-mono">
         {reachableAddresses.map((address) => (
           <li key={address}>{address}</li>
         ))}

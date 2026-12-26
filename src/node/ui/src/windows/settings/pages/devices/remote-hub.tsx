@@ -72,7 +72,7 @@ function AddressRows({ address }: { address: string }) {
   if (typed === undefined) {
     return (
       <FormRow label={t('地址')}>
-        <span className="max-w-[340px] break-all">{address}</span>
+        {address}
         {/* 改完或取消之后焦点回到这里：输入框没有了，不处理的话用键盘的人得从头找起 */}
         <Button
           autoFocus={hasEdited}
