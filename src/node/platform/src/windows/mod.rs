@@ -2,6 +2,7 @@
 
 mod apartment;
 mod d3d;
+pub mod images;
 pub mod ocr;
 pub mod screen;
 #[expect(clippy::module_inception, reason = "这里的 windows 是屏幕上的窗口")]
