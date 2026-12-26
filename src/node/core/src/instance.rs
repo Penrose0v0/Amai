@@ -70,14 +70,13 @@ impl Instance {
         }
     }
 
-    /// 应用包里写明的优先，其次是环境变量，都没有或认不出来时是正式安装。
+    /// `package` 是所在的包写明的取值（正式安装也要写明是 `official`），不在包里时为 `None`，由环境变量决定。
     ///
-    /// 包里的取值不能被环境变量改掉：开发构建无论怎样启动都不会碰到正式的数据。
-    pub fn resolve(bundle: Option<&str>, environment: Environment) -> Self {
-        bundle
-            .and_then(Self::parse)
-            .or_else(|| environment(Self::ENVIRONMENT_KEY).and_then(|id| Self::parse(&id.to_ascii_lowercase())))
-            .unwrap_or_else(Self::official)
+    /// 包里的取值不能被环境变量改掉：开发构建无论怎样启动都不会碰到正式的数据。都没有或认不出来时是开发构建，
+    /// 直接运行编译出来的程序时也一样：正式的数据只由正式的包使用。
+    pub fn resolve(package: Option<&str>, environment: Environment) -> Self {
+        let id = package.map(str::to_owned).or_else(|| Some(environment(Self::ENVIRONMENT_KEY)?.to_ascii_lowercase()));
+        id.and_then(|id| Self::parse(&id)).unwrap_or_else(Self::dev)
     }
 
     pub fn is_official(&self) -> bool {
@@ -511,15 +510,15 @@ mod tests {
     }
 
     #[test]
-    fn the_bundle_decides_before_the_environment() {
+    fn the_package_decides_before_the_environment() {
         let environment = |value: &'static str| move |_: &str| Some(value.to_owned());
-        assert_eq!(Instance::resolve(Some("dev"), &no_environment), Instance::dev());
+        assert_eq!(Instance::resolve(Some("official"), &environment("dev")), Instance::official());
         assert_eq!(Instance::resolve(Some("dev"), &environment("official")), Instance::dev());
-        assert_eq!(Instance::resolve(None, &no_environment), Instance::official());
-        assert_eq!(Instance::resolve(None, &environment("DEV")), Instance::dev());
+        assert_eq!(Instance::resolve(None, &environment("Official")), Instance::official());
         assert_eq!(Instance::resolve(None, &environment("test-ci")), Instance::test("ci").unwrap());
-        // 认不出来的取值不会变成别的实例。
-        assert_eq!(Instance::resolve(Some("staging"), &environment("x")), Instance::official());
+        // 没有写明、写错了，都不会碰到正式的数据。
+        assert_eq!(Instance::resolve(None, &no_environment), Instance::dev());
+        assert_eq!(Instance::resolve(Some("staging"), &environment("official")), Instance::dev());
     }
 
     #[test]

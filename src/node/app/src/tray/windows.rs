@@ -31,7 +31,7 @@ pub(super) fn is_menu_open() -> bool {
     let mut info = GUITHREADINFO { cbSize: size_of::<GUITHREADINFO>() as u32, ..Default::default() };
     // SAFETY: `info` 可写，大小已经填好；0 表示前台线程，所以给出自己的线程编号。
     let read = unsafe { GetGUIThreadInfo(GetCurrentThreadId(), &mut info) };
-    read.is_ok() && info.flags.intersects(GUI_INMENUMODE | GUI_POPUPMENUMODE)
+    read.is_ok() && info.flags.0 & (GUI_INMENUMODE | GUI_POPUPMENUMODE).0 != 0
 }
 
 pub(super) fn set_icon(tray: &TrayIcon, look: super::Look, status: &str) -> tauri::Result<()> {
@@ -63,7 +63,9 @@ fn shape(icon: Icon) -> tauri::Result<Vec<u8>> {
     let image = Image::from_bytes(png)?;
     let width = image.width() as usize;
     let rows = image.rgba().chunks_exact(width * 4).skip(PADDING).take(SHAPE_SIDE);
-    Ok(rows.flat_map(|row| row.chunks_exact(4).skip(PADDING).take(SHAPE_SIDE).map(|pixel| pixel[3])).collect())
+    Ok(rows
+        .flat_map(|row| row.as_chunks::<4>().0.iter().skip(PADDING).take(SHAPE_SIDE).map(|pixel| pixel[3]))
+        .collect())
 }
 
 const SHAPE_SIDE: usize = 32;
@@ -74,9 +76,8 @@ fn resample(shape: &[u8], side: usize) -> Vec<u8> {
     // 第 `index` 个目标像素盖住哪些源像素、各占多少。
     let covered = |index: usize| {
         let (start, end) = (index as f64 * scale, (index + 1) as f64 * scale);
-        (start as usize..SHAPE_SIDE.min(end.ceil() as usize)).map(move |source| {
-            (source, (end.min((source + 1) as f64) - start.max(source as f64)).max(0.0))
-        })
+        (start as usize..SHAPE_SIDE.min(end.ceil() as usize))
+            .map(move |source| (source, (end.min((source + 1) as f64) - start.max(source as f64)).max(0.0)))
     };
     let mut pixels = Vec::with_capacity(side * side);
     for y in 0..side {

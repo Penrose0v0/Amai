@@ -5,9 +5,10 @@
 
 use std::sync::Arc;
 
-use amai_contract::{hub, node as pb};
+use amai_contract::node as pb;
 use amai_node_core::hub::pairing::PairingPrompt;
 use amai_node_core::node::shell::{Shell, Updater};
+pub use amai_node_core::node::status::Status as ShellStatus;
 use amai_node_core::service::Api;
 use futures::future::BoxFuture;
 use tokio::sync::watch;
@@ -55,14 +56,6 @@ pub trait Node: Send + Sync + 'static {
 
     /// 有没有新版本、上一次升级成没成功，写进状态给页面用。
     fn update_changed(&self, update: pb::Update);
-}
-
-/// 菜单与图标需要的状态。
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct ShellStatus {
-    pub node: pb::NodeStatus,
-    /// Hub 上记忆生成的进度；还没有连上过时没有。
-    pub generation: Option<hub::MemoryGenerationStatus>,
 }
 
 /// 创建核心时交给它的两样东西。

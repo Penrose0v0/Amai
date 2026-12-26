@@ -57,9 +57,8 @@ impl Installer for SystemInstaller {
                 return Err(String::new());
             };
             let (record, running) = (self.record.clone(), self.running_version.clone());
-            let launch = move || {
-                homebrew.launch(&record, &bundle, &running, &version).map_err(|error| error.to_string())
-            };
+            let launch =
+                move || homebrew.launch(&record, &bundle, &running, &version).map_err(|error| error.to_string());
             Ok(Box::new(launch) as Launch)
         })
     }

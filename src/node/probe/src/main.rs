@@ -25,6 +25,7 @@
 //! 开发工具，不随应用打包。
 
 mod bench;
+mod capture;
 mod hub_check;
 mod node;
 mod options;
@@ -84,6 +85,9 @@ async fn run(command: Option<String>, arguments: impl Iterator<Item = String>) -
     let options = Options::parse(arguments, &["no-wait", "json"])?;
     match command.as_deref() {
         Some("pair") => pair(&options).await,
+        Some("run") => capture::run(&options).await,
+        Some("erase") => capture::erase(&options).await,
+        Some("status") => capture::status(&options).await,
         Some("expect") => expect(&options),
         Some("hub-check") => hub_check::run(&options).await,
         Some(unknown) => Err(ProbeError::new(format!("unknown command {unknown}")).into()),
