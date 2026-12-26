@@ -5,7 +5,8 @@
 ## 问题
 
 助手的对话与执行换成 Amai Agent 之后，真实的 App 包、Hub 与 Agent 连在一起是否按设计工作：安装、对话、批准、两套记忆、设备操控，
-以及崩溃、离线、停用、移除和被远程撤销。不评价回答的质量：执行层是模拟的，不调用模型。
+以及崩溃、离线、停用、移除和被远程撤销。三条流程的执行层是模拟的，不调用模型；另有一条 `model` 流程用真实的模型，
+看 Agent 会不会自己用上屏幕、两套记忆与命令。
 
 ## 做法
 
@@ -17,6 +18,7 @@
 | conversation | 由 App 装在这台 Mac 上，launchd 运行 | 对话、历史、实时上下文、中断、批准、两套记忆 |
 | control | 同上 | 设备操控、Agent 崩溃、App 重新启动、停用、移除 |
 | remote | 另一个数据目录里的进程，只经 TLS 与配对访问 | 配对、远程对话、离线与恢复、被撤销 |
+| model（只在点名时运行） | 由 App 装在这台 Mac 上 | 真实的 Claude Code（Haiku），合成的屏幕与记录，七个问题 |
 
 按钮由包里的 `VerifyControl` 来按（只在 `com.amai.app.verify…` 的包里生效），调用的是界面按钮调用的同一批方法。
 App、Hub、`amai-agent`、ACPX、launchd 服务、钥匙串、TLS、`amai-mcp`、设备命令的执行都是真的；执行层是 amai-agent 的模拟 Agent
@@ -30,6 +32,8 @@ App、Hub、`amai-agent`、ACPX、launchd 服务、钥匙串、TLS、`amai-mcp`�
 export AMAI_AGENT_SOURCE=<amai-agent 的检出>
 AMAI_VARIANT=official AMAI_APP_DIR=.build/preview/Amai.app AMAI_SWIFT_FLAGS="--build-system native" ./scripts/bundle.sh
 python3 eval/experiments/E30-agent-assistant/run.py --app .build/preview/Amai.app [--flow control] [--shots <目录>] [--out results.json]
+# 真实模型：用当前用户的 Claude 登录与 ~/.amai-agent/runtime 里装好的执行层，七个问题，会用掉少量额度
+python3 eval/experiments/E30-agent-assistant/run.py --app .build/preview/Amai.app --flow model
 ```
 
 约 1 分 20 秒（新签名的副本第一次识别文字时，系统要先编译模型，约 10 秒）。结束时退出 App，停掉并注销 Agent 的后台服务，删掉这次的数据、偏好与钥匙串条目。
@@ -37,7 +41,7 @@ python3 eval/experiments/E30-agent-assistant/run.py --app .build/preview/Amai.ap
 
 ## 结果
 
-64/64，见 [results.json](results.json)。
+模拟的执行层：64/64，见 [results.json](results.json)。移除 Hub 里原来的助手之后重跑过一次，结果相同。
 
 | 场景 | 结果 |
 |---|---|
@@ -51,6 +55,22 @@ python3 eval/experiments/E30-agent-assistant/run.py --app .build/preview/Amai.ap
 | 恢复 | Agent 被杀掉后 1 秒内恢复；另一台机器上的重新上线后约 2 秒恢复；中断的一轮说明了结果；App 退出时 Agent 继续运行 |
 | 停用与移除 | 停用后服务停下，记录与检索照常；移除时两种授权都收回，它的数据留在原处；被远程撤销后说明需要重新配对 |
 
+### 真实模型（`--flow model`，Claude Haiku，2026-12-27）
+
+14/14，运行一次。屏幕与 Amai 里的记录是合成的；问题原样发出，没有提示它去查什么。时间从发送算起。
+
+| 问题 | 它做了什么 | 第一个字 / 完成 |
+|---|---|---|
+| 这封邮件说会议改到什么时候，在哪个房间？ | 用随问题交出的屏幕文字回答 | 16.6 / 17.6 秒（其中约 10 秒是系统为新签名的副本编译识别模型） |
+| 翻译成中文（选中了一句英文） | 直接翻译 | 1.6 / 3.1 秒 |
+| 我下次看牙是什么时候？ | 自己查了 Amai 的记忆、自己的记忆与屏幕记录 | 9.2 / 10.7 秒 |
+| 记住：Juniper 的发布会定在…… | 写进自己的长期记忆，并指出与看牙撞上 | 4.7 / 6.7 秒 |
+| Juniper 发布会那天，我有没有别的安排会撞上？（新的对话） | 两套记忆都查，找到两件事的冲突 | 11.2 / 13.8 秒 |
+| 在这台 Mac 上运行 sw_vers…… | 在面板里问过一次，允许后执行 | 5.1 / 6.2 秒 |
+| 截图右下角画着什么图形，什么颜色？ | 看随问题附上的截图 | 2.5 / 4.0 秒 |
+
+单独量过：执行层没有启动着时第一个字约 3.8 秒，两分钟内接着问约 1.3 秒。需要查记忆的问题慢在检索的几轮调用，不在连接。
+
 ## 验收中发现并修复的
 
 - 要批准的内容出现时面板从 580 撑到 1146 点高：托管视图把内容的最小高度变成了窗口大小。
@@ -63,6 +83,6 @@ python3 eval/experiments/E30-agent-assistant/run.py --app .build/preview/Amai.ap
 
 ## 没有验证的
 
-- 真实的模型：什么时候该检索、会不会自己去看屏幕，由真机验收检查。
+- 回答质量没有系统的评测：真实模型只跑过上面七个问题、一次。
 - 真实的屏幕截图、读选区、点击与键盘输入：隔离的包没有屏幕录制与辅助功能授权。权限不足时的说明在设置截图里看过。
 - 两台真实的机器：这里"另一台机器"是同一台上的另一个进程。
