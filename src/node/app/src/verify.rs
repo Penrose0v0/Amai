@@ -36,6 +36,7 @@ use futures::future::BoxFuture;
 use http_body_util::BodyExt;
 use serde::Deserialize;
 use serde_json::{Value, json};
+use tauri::webview::PlatformWebview;
 use tauri::{AppHandle, Manager, WebviewWindow};
 use tokio::sync::oneshot;
 
@@ -113,13 +114,9 @@ impl Verification {
         let mut windows = Vec::new();
         for page in Page::ALL {
             let Some(window) = app.get_webview_window(page.label()) else { continue };
-            let size = window.inner_size().ok().zip(window.scale_factor().ok()).map(|(size, scale)| {
-                let size = size.to_logical::<f64>(scale);
-                [size.width, size.height]
-            });
+            let is_visible = with_webview(&window, |webview, reply| reply.send(system::is_visible(webview))).await;
             let mut seen = json!({
-                "page": page.label(), "visible": window.is_visible().unwrap_or(false), "size": size,
-                "content": content(&window).await,
+                "page": page.label(), "visible": is_visible.unwrap_or(false), "content": content(&window).await,
             });
             if pictures && let Some(picture) = picture(&window).await {
                 let file = format!("{}.png", page.label());
@@ -201,10 +198,11 @@ async fn first_message(mut body: Body) -> Result<Vec<u8>, BoxError> {
     Ok(received)
 }
 
-/// 问页面自己：加载完没有、用的什么语言、有多少文字、有没有报错的地方。
+/// 问页面自己：加载完没有、多大、用的什么语言、有多少文字、有没有报错的地方。
 async fn content(window: &WebviewWindow) -> Value {
-    const ASK: &str = "JSON.stringify({ ready: document.readyState, language: document.documentElement.lang,
-        text: document.body.innerText.trim().length, alerts: document.querySelectorAll('[role=alert]').length })";
+    const ASK: &str = "JSON.stringify({ ready: document.readyState, size: [innerWidth, innerHeight],
+        language: document.documentElement.lang, text: document.body.innerText.trim().length,
+        alerts: document.querySelectorAll('[role=alert]').length })";
     let answer = answered(|reply| window.eval_with_callback(ASK, move |json| reply.send(json))).await;
     let text: Option<String> = answer.and_then(|json| serde_json::from_str(&json).ok());
     text.and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default()
@@ -212,7 +210,7 @@ async fn content(window: &WebviewWindow) -> Value {
 
 /// 页面画出来的样子（PNG）。由网页视图自己给出，不经过屏幕，锁着屏也能用。
 async fn picture(window: &WebviewWindow) -> Option<Vec<u8>> {
-    answered(|reply| window.with_webview(move |webview| system::picture(&webview, move |png| reply.send(png)))).await?
+    with_webview(window, |webview, reply| system::picture(webview, move |png| reply.send(png))).await?
 }
 
 /// 只有第一次有用的回答。
@@ -224,6 +222,14 @@ impl<T> Reply<T> {
             let _ = reply.send(value);
         }
     }
+}
+
+/// 在主线程上使用网页视图。
+async fn with_webview<T: Send + 'static>(
+    window: &WebviewWindow,
+    ask: impl FnOnce(&PlatformWebview, Reply<T>) + Send + 'static,
+) -> Option<T> {
+    answered(|reply| window.with_webview(move |webview| ask(&webview, reply))).await
 }
 
 async fn answered<T>(ask: impl FnOnce(Reply<T>) -> tauri::Result<()>) -> Option<T> {

@@ -20,7 +20,6 @@ use super::{Check, Seen, pause};
 use crate::bridge::Page;
 use crate::demo::bystander::Running;
 use crate::floating;
-use crate::macos::bundle_path;
 use crate::pages::FRAME_NAME;
 
 fn main_thread() -> MainThreadMarker {
@@ -85,11 +84,6 @@ pub(super) fn traffic_lights(app: &AppHandle, page: Page) -> Option<(f64, f64, f
 
 pub(super) fn has_dock_icon() -> bool {
     NSApplication::sharedApplication(main_thread()).activationPolicy() == NSApplicationActivationPolicy::Regular
-}
-
-/// 直接运行的程序没有应用包，系统不能再"打开"它一次。
-pub(super) fn can_be_woken() -> bool {
-    bundle_path().is_some()
 }
 
 // MARK: 面板
