@@ -6,8 +6,7 @@ import { PeopleService } from '@/gen/amai/v1/people_pb'
 import { MemoryStatus } from '@/gen/amai/v1/records_pb'
 import { call } from '@/lib/rpc'
 import { linkedMemories } from '@/mock/domain/people'
-import { failing } from '@/test/failures'
-import { cardOf, expectNoDialog, openMemory, openSocial, personNamed, personPage, settled, shownMemories, type SocialPage } from './test-people'
+import { BROKEN, cardOf, expectNoDialog, openSocial, personNamed, personPage, settled, shownMemories, type SocialPage } from './test-people'
 
 const titles = (scope: ReturnType<typeof cardOf>, level: number) => scope.queryAllByRole('heading', { level }).map((heading) => heading.textContent)
 /** 某张卡片里的记忆，连同它写出的位置与日期。 */
@@ -114,7 +113,7 @@ describe('getting around', () => {
     const region = screen.getByRole('region', { name: '佐藤 诚' })
     expect(region).toHaveFocus()
 
-    await openMemory(view, /^佐藤教授是导师/)
+    await view.openMemory(/^佐藤教授是导师/)
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('complementary', { name: '详情' })).toBeNull()
     expect(region).toBeInTheDocument()
@@ -162,10 +161,10 @@ describe('getting around', () => {
   test('a profile that cannot be read is not said to be gone', async () => {
     const view = await openSocial()
     await view.page.findByText('7 位')
-    const recover = failing(PeopleService.method.getPerson)
+    view.world.fail(PeopleService.method.getPerson, BROKEN)
     const person = await view.openPerson(/林 悠/, '人物')
     expect(await person.findByRole('alert')).toHaveTextContent('无法读取这份档案')
-    recover()
+    view.world.recover(PeopleService.method.getPerson)
     await view.user.click(person.getByRole('button', { name: '重试' }))
     expect(await personPage('林 悠')).toBeDefined()
   })
@@ -173,11 +172,11 @@ describe('getting around', () => {
   test('memories that cannot be read are not said to be missing', async () => {
     const view = await openSocial()
     await view.page.findByText('7 位')
-    const recover = failing(PeopleService.method.listPersonMemories)
+    view.world.fail(PeopleService.method.listPersonMemories, BROKEN)
     const person = await view.openPerson(/林 悠/, '林 悠')
     const failure = await person.findByRole('alert')
     expect(person.queryByText(/^还没有关联的记忆/)).toBeNull()
-    recover()
+    view.world.recover(PeopleService.method.listPersonMemories)
     await view.user.click(within(failure).getByRole('button', { name: '重试' }))
     expect(await person.findByRole('heading', { name: '与你的关系' })).toBeInTheDocument()
   })
@@ -192,11 +191,11 @@ describe('changing a profile', () => {
       await user.click(person.getByRole('button', { name: /^隐私等级: / }))
       await user.click(await screen.findByRole('menuitemradio', { name: level }))
     }
-    const recover = failing(PeopleService.method.setPersonPrivacy)
+    world.fail(PeopleService.method.setPersonPrivacy, BROKEN)
     await choose('L2 高')
     expect(await person.findByRole('alert')).toHaveTextContent('出错了，请重试。')
     expect(person.getByRole('button', { name: '隐私等级: L1 中' })).toBeInTheDocument()
-    recover()
+    world.recover(PeopleService.method.setPersonPrivacy)
     await choose('L4 受保护')
     expect(await person.findByRole('button', { name: '隐私等级: L4 受保护' })).toBeInTheDocument()
     expect(person.queryByRole('alert')).toBeNull()
@@ -207,7 +206,7 @@ describe('changing a profile', () => {
     const view = await openSocial()
     const { user, page, world } = view
     const person = await sato(view)
-    await openMemory(view, /^佐藤教授是导师/)
+    await view.openMemory(/^佐藤教授是导师/)
     const row = person.getByRole('button', { name: /^佐藤教授是导师/ })
     const { memoryId } = row.dataset
     const ask = async () => {
@@ -240,10 +239,10 @@ describe('changing a profile', () => {
     const dialog = within(await screen.findByRole('alertdialog', { name: '删除「佐藤 诚」的档案？' }))
     expect(dialog.getByText(/关联的 5 条记忆会保留.*Amai 之后不会自己再用这个名称建立档案/)).toBeInTheDocument()
 
-    const recover = failing(PeopleService.method.deletePerson)
+    world.fail(PeopleService.method.deletePerson, BROKEN)
     await user.click(dialog.getByRole('button', { name: '删除' }))
     expect(await dialog.findByRole('alert')).toHaveTextContent('出错了，请重试。')
-    recover()
+    world.recover(PeopleService.method.deletePerson)
     await user.click(dialog.getByRole('button', { name: '删除' }))
     expect(await page.findByText('6 位')).toBeInTheDocument()
     expectNoDialog()

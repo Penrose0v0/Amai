@@ -10,7 +10,7 @@ use amai_contract::hub::{
 };
 use buffa_types::Timestamp;
 
-pub use isolated::{HUB_BINARY, Invitation, IsolatedHub};
+pub use isolated::{HUB_BINARY, Invitation, IsolatedHub, free_port};
 
 use crate::hub::HubEndpoint;
 use crate::instance::LocalEndpoint;

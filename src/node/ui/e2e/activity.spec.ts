@@ -179,3 +179,21 @@ test('the thumbnails make room for the text in a narrow window', async ({ open }
   await page.keyboard.press('Escape')
   await expect(picture).toBeVisible()
 })
+
+test('every search starts at its first result', async ({ open }) => {
+  const page = await open('index.html', { scale: 'large' })
+  await showToday(page)
+  const results = page.locator('.overflow-y-auto', { has: page.getByRole('heading', { name: /^找到/ }) })
+  const search = async (keywords: string, count: string) => {
+    await page.getByRole('searchbox').fill(keywords)
+    await page.keyboard.press('Enter')
+    await expect(results.getByRole('heading', { name: `找到 ${count} 条活动` })).toBeVisible()
+  }
+  await search('占位', '50+')
+  await search('占位 2', '33')
+  await results.evaluate((element) => element.scrollTo(0, element.scrollHeight))
+  expect(await results.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+  // 搜过的关键词立即有结果，中间没有"正在读取"。
+  await search('占位', '50+')
+  expect(await results.evaluate((element) => element.scrollTop)).toBe(0)
+})

@@ -15,6 +15,7 @@ use amai_node_core::config::Language;
 use amai_node_core::hub::supervisor::HubProgram;
 use amai_node_core::instance::{BaseDirectories, Environment, Instance, NodePaths, Os};
 use amai_node_core::node::{Node, NodeOptions};
+use amai_node_core::preferences::PreferenceStore;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -42,17 +43,26 @@ fn start(instance: Instance, language: Language) -> Result<(), RunError> {
     tracing::info!(version = VERSION, instance = instance.id(), "starting");
 
     let state_directory = paths.root().to_owned();
+    // 读不出来时不当作空的继续：连着哪个 Hub、有没有选择暂停都在里面。
+    let preferences = amai_node_platform::preferences(&instance, &paths)
+        .map_err(|error| RunError::DataDirectory { directory: state_directory.clone(), error: error.0 })?;
     let options = Options { instance: instance.clone(), state_directory, version: VERSION.into(), language };
-    run(options, move |handles| Arc::new(node(instance, base, paths, handles)))
+    run(options, move |handles| Arc::new(node(instance, base, paths, preferences, handles)))
 }
 
-fn node(instance: Instance, base: BaseDirectories, paths: NodePaths, handles: Handles) -> CoreNode {
+fn node(
+    instance: Instance,
+    base: BaseDirectories,
+    paths: NodePaths,
+    preferences: Arc<dyn PreferenceStore>,
+    handles: Handles,
+) -> CoreNode {
     let Handles { shell, updater } = handles;
     CoreNode::new(Node::new(NodeOptions {
         environment: &environment,
         platform: amai_node_platform::platform(),
         device: amai_node_platform::device(),
-        preferences: amai_node_platform::preferences(&instance, &paths),
+        preferences,
         shell,
         updater,
         clock: Arc::new(SystemClock),

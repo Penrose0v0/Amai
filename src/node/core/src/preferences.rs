@@ -186,13 +186,15 @@ impl ImagePolicy {
 pub struct JsonPreferences {
     path: PathBuf,
     values: Mutex<Map<String, Value>>,
+    /// 一次写一份。写文件时不占着 `values`：磁盘慢的时候照样读得到。
+    writing: Mutex<()>,
 }
 
 impl JsonPreferences {
     /// 文件还不存在时从空的开始。内容坏了也一样：采集状态随之丢失，于是不会自动开始采集，用户要重新打开。
     pub fn open(path: impl Into<PathBuf>) -> Result<Self, PreferenceError> {
         let path = path.into();
-        let values = match std::fs::read(&path) {
+        let values = match files::when_free(|| std::fs::read(&path)) {
             Ok(data) => serde_json::from_slice(&data).unwrap_or_else(|_| {
                 tracing::error!("the preferences file is not valid; starting with empty preferences");
                 Map::new()
@@ -200,19 +202,19 @@ impl JsonPreferences {
             Err(error) if error.kind() == io::ErrorKind::NotFound => Map::new(),
             Err(error) => return Err(error.into()),
         };
-        Ok(Self { path, values: Mutex::new(values) })
+        Ok(Self { path, values: Mutex::new(values), writing: Mutex::new(()) })
     }
 
     fn change(&self, change: impl FnOnce(&mut Map<String, Value>)) -> Result<(), PreferenceError> {
-        let mut values = self.values.lock().unwrap();
-        let mut changed = values.clone();
+        let _writing = self.writing.lock().unwrap();
+        let mut changed = self.values.lock().unwrap().clone();
         change(&mut changed);
-        if changed == *values {
+        if changed == *self.values.lock().unwrap() {
             return Ok(());
         }
         let text = serde_json::to_vec_pretty(&changed).map_err(io::Error::from)?;
         files::replace_durably(&self.path, &text)?;
-        *values = changed;
+        *self.values.lock().unwrap() = changed;
         Ok(())
     }
 }

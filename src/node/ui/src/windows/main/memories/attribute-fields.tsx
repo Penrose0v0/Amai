@@ -20,16 +20,15 @@ export function attributeFields(attributes: Readonly<Record<string, string>>): A
     .map((name, id) => ({ id, name, value: attributes[name] ?? '' }))
 }
 
-/** 要写入的字段：两端的空白去掉，没有名称的行不算。两行用了同一个名称时为空。 */
-export function fieldValues(fields: readonly AttributeField[]): Record<string, string> | undefined {
-  const values = new Map<string, string>()
-  for (const field of fields) {
-    const name = field.name.trim()
-    if (!name) continue
-    if (values.has(name)) return undefined
-    values.set(name, field.value.trim())
-  }
-  return Object.fromEntries(values)
+/** 要写入的字段：两端的空白去掉，没有名称的行不算。 */
+export function fieldValues(fields: readonly AttributeField[]): Record<string, string> {
+  return Object.fromEntries(fields.map(({ name, value }) => [name.trim(), value.trim()] as const).filter(([name]) => name !== ''))
+}
+
+/** 与前面某一行重名的那一行：写入时后一个会盖掉前一个，要先改掉。 */
+export function duplicateField(fields: readonly AttributeField[]): number | undefined {
+  const names = fields.map(({ name }) => name.trim())
+  return fields.find((_, index) => names[index] !== '' && names.indexOf(names[index]!) < index)?.id
 }
 
 /** 新加的一行直接可以打字。 */
@@ -39,7 +38,7 @@ interface AttributeFieldsProps {
   fields: readonly AttributeField[]
   onChange: (fields: AttributeField[]) => void
   /** 名称有问题的那一行。 */
-  invalid?: number
+  invalid?: number | undefined
   /** 人物档案里换一种说法。 */
   labels?: { title: string; add: string; remove: string }
 }

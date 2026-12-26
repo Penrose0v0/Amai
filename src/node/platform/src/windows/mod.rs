@@ -2,15 +2,64 @@
 
 mod accessibility;
 mod apartment;
+mod controls;
 mod d3d;
+pub mod device;
 mod engine;
+mod frontmost;
 pub mod images;
+mod input;
+mod messages;
 pub mod ocr;
+mod pipe;
 mod process;
 pub mod screen;
+mod secure_input;
 mod uia;
 #[expect(clippy::module_inception, reason = "这里的 windows 是屏幕上的窗口")]
 pub mod windows;
 mod worker;
 
+use std::sync::Arc;
+
+use amai_node_core::instance::{Environment, Instance, NodePaths};
+use amai_node_core::node::Device;
+use amai_node_core::preferences::{JsonPreferences, PreferenceError, PreferenceStore};
+use jiff::tz::TimeZone;
+
 pub use accessibility::SystemAccessibilityReader;
+pub use frontmost::SystemFrontmostAppSource;
+pub use input::{SystemEventCounterSource, SystemIdleTimeSource};
+pub use pipe::SystemPipeConnector;
+pub use secure_input::SystemSecureInputDetector;
+
+/// 这个程序属于哪个实例。Windows 的程序没有应用包可以写明身份：打包时用 `AMAI_VARIANT` 编译进来。
+pub fn instance(environment: Environment) -> Instance {
+    Instance::resolve(option_env!("AMAI_VARIANT"), environment)
+}
+
+/// 这个应用自己的窗口在窗口清单里的应用标识：可执行文件名。
+pub fn own_app_id(_: &Instance) -> String {
+    let executable = std::env::current_exe().unwrap_or_default();
+    executable.file_name().unwrap_or_default().to_string_lossy().into_owned()
+}
+
+pub fn device() -> Device {
+    Device {
+        name: device::device_name(),
+        languages: device::languages(),
+        time_zone: TimeZone::system(),
+        uid: uid(),
+        local_addresses: Arc::new(device::local_addresses),
+    }
+}
+
+/// 只在 macOS 上有意义。
+pub fn uid() -> u32 {
+    0
+}
+
+/// 这个实例的偏好：数据目录里的一个文件。
+pub fn preferences(_: &Instance, paths: &NodePaths) -> Result<Arc<dyn PreferenceStore>, PreferenceError> {
+    Ok(Arc::new(JsonPreferences::open(paths.preferences())?))
+}
