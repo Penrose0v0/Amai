@@ -8,7 +8,7 @@
  *     useDestination('activity', (to) => setDay(to.day))    // 从别处跳到这一页的某个位置
  *     const { open, beginErase } = useMainWindow()          // 跳到别的页面、删除时间段
  *     return (
- *       <InspectorLayout panel={selected ? <Inspector …/> : null}>
+ *       <InspectorLayout panel={selected ? <Inspector …/> : null} onCollapse={() => select(undefined)}>
  *         <PageActions><ToolbarButton …/></PageActions>
  *         <PageBar>…</PageBar>
  *         <PageScroll>…</PageScroll>
@@ -134,6 +134,8 @@ export function PageActions({ children }: { children: ReactNode }) {
 // 内容与检查器
 
 export const INSPECTOR = { min: 340, ideal: 400, max: 560 }
+/** 拖到比这还窄就是要收起来，与系统的分栏相同。 */
+const COLLAPSE_BELOW = INSPECTOR.min / 2
 /** 页面至少留这么宽：最小的窗口（760）里打开检查器时，检查器先让出宽度。 */
 const CONTENT_MIN = 360
 
@@ -141,8 +143,11 @@ export function clampInspectorWidth(width: number): number {
   return Math.round(Math.min(Math.max(width, INSPECTOR.min), INSPECTOR.max))
 }
 
-/** 页面在左、检查器在右。`panel` 为空时只有页面。检查器一直铺到窗口顶部，顶栏浮在两者上面。 */
-export function InspectorLayout({ panel, children }: { panel: ReactNode; children: ReactNode }) {
+/**
+ * 页面在左、检查器在右。`panel` 为空时只有页面。检查器一直铺到窗口顶部，顶栏浮在两者上面。
+ * 把分隔线拖到最右边时调用 `onCollapse`：与点关闭按钮一样，取消选择。
+ */
+export function InspectorLayout({ panel, onCollapse, children }: { panel: ReactNode; onCollapse: () => void; children: ReactNode }) {
   const { page, inspectorWidth, setInspectorWidth, reportInspector } = useFrame()
   const container = useRef<HTMLDivElement>(null)
   const open = Boolean(panel)
@@ -159,7 +164,7 @@ export function InspectorLayout({ panel, children }: { panel: ReactNode; childre
           className="relative flex shrink-0 flex-col border-l border-border bg-inspector pt-(--toolbar-height)"
           style={{ width: inspectorWidth, minWidth: INSPECTOR.min, maxWidth: `calc(100% - ${CONTENT_MIN}px)` }}
         >
-          <ResizeHandle width={inspectorWidth} onResize={setInspectorWidth} container={container} />
+          <ResizeHandle width={inspectorWidth} onResize={setInspectorWidth} onCollapse={onCollapse} container={container} />
           {panel}
         </aside>
       ) : null}
@@ -167,10 +172,19 @@ export function InspectorLayout({ panel, children }: { panel: ReactNode; childre
   )
 }
 
-function ResizeHandle({ width, onResize, container }: { width: number; onResize: (width: number) => void; container: RefObject<HTMLDivElement | null> }) {
+interface ResizeHandleProps {
+  width: number
+  onResize: (width: number) => void
+  onCollapse: () => void
+  container: RefObject<HTMLDivElement | null>
+}
+
+function ResizeHandle({ width, onResize, onCollapse, container }: ResizeHandleProps) {
   const drag = (event: PointerEvent<HTMLDivElement>) => {
     if (!event.currentTarget.hasPointerCapture(event.pointerId) || !container.current) return
-    onResize(container.current.getBoundingClientRect().right - event.clientX)
+    const dragged = container.current.getBoundingClientRect().right - event.clientX
+    if (dragged < COLLAPSE_BELOW) onCollapse()
+    else onResize(dragged)
   }
   const keyboard = (event: KeyboardEvent) => {
     const step = event.key === 'ArrowLeft' ? 20 : event.key === 'ArrowRight' ? -20 : 0

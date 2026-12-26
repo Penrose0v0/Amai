@@ -19,14 +19,36 @@ use hyper::body::Incoming;
 use hyper_util::rt::{TokioIo, TokioTimer};
 use subtle::ConstantTimeEq;
 use tokio::net::TcpListener;
+use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 
 /// 请求交给谁。
 #[derive(Clone)]
 pub struct Backend {
     pub api: Api,
-    /// 浏览器里没有快捷键：`POST /panel/open` 相当于唤出助手面板，`POST /panel/close` 相当于收起。
-    pub assistant: Option<Arc<Assistant>>,
+    pub shell: Option<ShellActions>,
+}
+
+/// 浏览器里没有快捷键与托盘，用请求代替：`POST /panel/open`、`/panel/close` 相当于唤出、收起助手面板，`POST /quit` 相当于退出。
+#[derive(Clone)]
+pub struct ShellActions {
+    pub assistant: Arc<Assistant>,
+    pub quit: Arc<Notify>,
+}
+
+impl ShellActions {
+    async fn act(&self, path: &str) -> StatusCode {
+        match path {
+            "/panel/open" => {
+                self.assistant.will_open().await;
+                self.assistant.did_open();
+            }
+            "/panel/close" => self.assistant.did_close(),
+            "/quit" => self.quit.notify_one(),
+            _ => return StatusCode::NOT_FOUND,
+        }
+        StatusCode::NO_CONTENT
+    }
 }
 
 /// 界面的请求都很小；超过它的一律拒绝。
@@ -144,24 +166,16 @@ impl State {
                 _ => status(StatusCode::METHOD_NOT_ALLOWED),
             };
         }
-        if let (Some(action), Some(assistant)) = (path.strip_prefix("/panel/"), &backend.assistant)
-            && request.method() == Method::POST
-        {
-            if !self.is_token(bearer(headers)) {
-                return status(StatusCode::UNAUTHORIZED);
+        match *request.method() {
+            Method::POST if !self.is_token(bearer(headers)) => return status(StatusCode::UNAUTHORIZED),
+            Method::POST => {
+                return status(match &backend.shell {
+                    Some(shell) => shell.act(path).await,
+                    None => StatusCode::NOT_FOUND,
+                });
             }
-            match action {
-                "open" => {
-                    assistant.will_open().await;
-                    assistant.did_open();
-                }
-                "close" => assistant.did_close(),
-                _ => return status(StatusCode::NOT_FOUND),
-            }
-            return status(StatusCode::NO_CONTENT);
-        }
-        if request.method() != Method::GET {
-            return status(StatusCode::METHOD_NOT_ALLOWED);
+            Method::GET => {}
+            _ => return status(StatusCode::METHOD_NOT_ALLOWED),
         }
         if let Some(target) = request.uri().path_and_query().and_then(|target| target.as_str().strip_prefix("/images"))
         {
@@ -315,7 +329,7 @@ mod tests {
         let server = Server::bind(0, options).await.unwrap();
         let (address, token) = (server.address, server.token.clone());
         let cancel = CancellationToken::new();
-        let backend = Backend { api: Api::new(router, Arc::new(NoHub)), assistant: None };
+        let backend = Backend { api: Api::new(router, Arc::new(NoHub)), shell: None };
         let stop = cancel.clone();
         tokio::spawn(async move { server.run(backend, &stop).await });
         Running {
@@ -359,6 +373,10 @@ mod tests {
         assert!(!response.headers().contains_key("access-control-allow-origin"));
         let rebound = server.call().header("authorization", &authorization).header("host", "evil.example");
         assert_eq!(server.send(rebound, body).await.status(), 403);
+
+        let quit = || Request::post(format!("http://{}/quit", server.address));
+        assert_eq!(server.send(quit(), Vec::new()).await.status(), 401);
+        assert_eq!(server.send(quit().header("authorization", &authorization), Vec::new()).await.status(), 404);
     }
 
     #[tokio::test]

@@ -74,7 +74,7 @@ export default function ActivityPage() {
   }
 
   return (
-    <InspectorLayout panel={isSearching ? null : details}>
+    <InspectorLayout panel={isSearching ? null : details} onCollapse={closeDetails}>
       <PageActions>
         <ToolbarButton icon={SquarePen} label={t('新建笔记')} hint={t('为这一天写一条笔记')} disabled={isSearching} onClick={() => setEditor({ day })} />
         <Menu>

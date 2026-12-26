@@ -84,7 +84,11 @@ impl Parts {
 
         // 先有协调器再上传：Hub 可能立即下发墓碑，那时要能清掉这台设备上的画面。
         self.capture.set(coordinator);
-        ingest.start();
+        let mut connected = self.connection.connected();
+        ingest.start_after(async move {
+            // 连接的状态不再更新（正在停止）时也不等：上传随后就会停下。
+            let _ = connected.wait_for(|connected| *connected).await;
+        });
         self.ingest.set(ingest);
         self.recording.restore().await;
         Ok(())

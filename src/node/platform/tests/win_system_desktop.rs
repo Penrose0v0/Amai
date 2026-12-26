@@ -274,6 +274,13 @@ fn presses_clicks_and_scrolling_are_counted() {
     std::thread::sleep(Duration::from_millis(300));
     let later = source.sample();
     assert_eq!((later.key_down, later.scroll_wheel), (after.key_down, after.scroll_wheel), "nothing is counted twice");
+
+    // 每秒读 5 次。
+    let started = Instant::now();
+    (0..1000).for_each(|_| assert!(source.sample().key_down >= later.key_down));
+    let cost = started.elapsed() / 1000;
+    println!("one reading takes {cost:?}");
+    assert!(cost < Duration::from_millis(1), "{cost:?}");
 }
 
 // MARK: 前台应用

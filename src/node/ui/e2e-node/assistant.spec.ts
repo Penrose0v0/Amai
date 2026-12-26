@@ -58,6 +58,49 @@ test('a question is answered with what is on the screen, stopped, found again an
   await expect(page.getByText('还没有对话')).toBeVisible()
 })
 
+test('the record keeps the latest answer only, and nothing of one that was stopped or cut off', async ({ node }) => {
+  await chooseModel(node)
+  let page = await node.summonAssistant()
+  const answer = 'Scripted answer to: 今天的计划'
+  await ask(page, '今天的计划')
+  await expect(answers(page)).toContainText(answer)
+  await button(page, '重新生成').click()
+  await expect(button(page, '停止')).toBeVisible()
+  await expect(button(page, '重新生成')).toBeVisible()
+
+  await ask(page, '[hold] 停在一半')
+  await expect(answers(page).getByText('Scripted', { exact: true })).toBeVisible()
+  await button(page, '停止').click()
+  await expect(answers(page)).toContainText('已停止')
+
+  await ask(page, '[hold] 断在一半')
+  await expect(answers(page).getByText('Scripted', { exact: true })).toHaveCount(2)
+  node.killHub()
+  await expect(answers(page).getByText('连不上 Amai Hub。')).toBeVisible()
+
+  // 页面里的都忘掉，只看 Hub 记下的。
+  await node.quit()
+  await node.start()
+  page = await node.summonAssistant()
+  await button(page, '查看历史对话').click()
+  const history = page.getByLabel('对话历史')
+  await expect(history.getByRole('button', { name: /^删除「/ })).toHaveCount(1)
+  await history.getByRole('button', { name: /今天的计划/ }).first().click()
+  await expect(answers(page)).toContainText('[hold] 断在一半')
+  await expect(answers(page)).toContainText('[hold] 停在一半')
+  await expect(answers(page).getByText(answer)).toHaveCount(1)
+  await expect(answers(page).getByText('Scripted', { exact: true })).toHaveCount(0)
+
+  page = await node.open('settings.html')
+  await showTab(page, '助手')
+  await button(page, '全部删除…').click()
+  await page.getByRole('alertdialog').getByRole('button', { name: '删除' }).click()
+  await expect(page.getByRole('alertdialog')).toBeHidden()
+  page = await node.summonAssistant()
+  await button(page, '查看历史对话').click()
+  await expect(page.getByText('还没有对话')).toBeVisible()
+})
+
 test('without a model the panel says so and leads to the settings', async ({ node }) => {
   const page = await node.summonAssistant()
   await expect(button(page, '打开设置…')).toBeVisible()

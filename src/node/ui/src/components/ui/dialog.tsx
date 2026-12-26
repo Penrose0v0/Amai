@@ -37,9 +37,15 @@ function FocusOrigin({ originRef }: { originRef: RefObject<HTMLElement | null> }
   return null
 }
 
+/** 最近一次得到焦点的。第一次用到的对话框要先加载，渲染时可能正好在菜单已经收起、焦点还没有还回去的一瞬间。 */
+let lastFocused: Element | null = null
+document.addEventListener('focusin', (event) => {
+  lastFocused = event.target as Element
+})
+
 /** 有焦点的控件。在菜单里时是打开菜单的那个按钮：选中一项之后菜单就没有了。 */
 function focusedControl(): HTMLElement | null {
-  let element: Element | null = document.activeElement
+  let element = document.activeElement === document.body ? lastFocused : document.activeElement
   for (let menu = element?.closest('[role="menu"]'); menu; menu = element?.closest('[role="menu"]')) {
     element = document.getElementById(menu.getAttribute('aria-labelledby') ?? '')
   }

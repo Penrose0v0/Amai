@@ -34,7 +34,7 @@ pub type BoxError = Box<dyn std::error::Error + Send + Sync>;
 /// 响应体：单次调用是一整块，流式调用逐块到达。丢弃它即取消调用。
 pub type Body = UnsyncBoxBody<Bytes, BoxError>;
 
-/// 到 Hub 的原样转发：加上令牌与协议版本、排队、令牌过期时重新登录。请求与响应都不解码。
+/// 到 Hub 的原样转发：只带 Connect 需要的请求头，加上令牌与协议版本、排队、令牌过期时重新登录。请求与响应都不解码。
 ///
 /// 连不上 Hub、登录被拒绝等返回 `Err`，按 Connect 的错误交给界面。
 pub trait HubForward: Send + Sync + 'static {
@@ -72,16 +72,6 @@ pub struct Api {
     hub: Arc<dyn HubForward>,
 }
 
-/// 转发时保留的请求头。其余的（来源、Cookie、界面自己加的认证头……）一概不带。
-const FORWARDED_REQUEST_HEADERS: [&str; 6] = [
-    "content-type",
-    "content-encoding",
-    "connect-protocol-version",
-    "connect-timeout-ms",
-    "connect-content-encoding",
-    "connect-accept-encoding",
-];
-
 /// 交还给界面的响应头。`trailer-` 开头的是单次调用的尾部元数据。
 fn is_forwarded_response_header(name: &HeaderName) -> bool {
     matches!(name.as_str(), "content-type" | "content-encoding" | "connect-content-encoding" | "retry-after")
@@ -100,7 +90,7 @@ impl Api {
         let path = request.uri().path();
         match routes::route(path) {
             Route::Local | Route::Intercept(_) => self.call_local(request).await,
-            Route::Forward => match self.hub.forward(clean_request(request), Priority::Interactive).await {
+            Route::Forward => match self.hub.forward(request, Priority::Interactive).await {
                 Ok(response) => clean_response(response),
                 Err(error) => error_response(error, &headers),
             },
@@ -154,22 +144,6 @@ pub fn interface_error(error: HubError) -> ConnectError {
 /// 一个 Connect 错误的响应，形状与请求的种类一致（单次调用是 JSON，流式调用是结束帧）。
 pub fn error_response(error: ConnectError, request_headers: &HeaderMap) -> Response<Body> {
     error.into_http_response(request_headers).map(|body| body.map_err(Into::into).boxed_unsync())
-}
-
-/// 只留下方法、路径与 Connect 需要的头。
-fn clean_request(request: Request<Bytes>) -> Request<Bytes> {
-    let (parts, body) = request.into_parts();
-    let mut headers = HeaderMap::with_capacity(FORWARDED_REQUEST_HEADERS.len());
-    for name in FORWARDED_REQUEST_HEADERS {
-        if let Some(value) = parts.headers.get(name) {
-            headers.insert(HeaderName::from_static(name), value.clone());
-        }
-    }
-    let mut cleaned = Request::new(body);
-    *cleaned.method_mut() = http::Method::POST;
-    *cleaned.uri_mut() = http::Uri::builder().path_and_query(parts.uri.path()).build().unwrap_or_default();
-    *cleaned.headers_mut() = headers;
-    cleaned
 }
 
 fn clean_response(response: Response<Body>) -> Response<Body> {
@@ -263,9 +237,6 @@ mod tests {
         Request::post(path)
             .header("content-type", "application/proto")
             .header("connect-protocol-version", "1")
-            .header("authorization", "Bearer from-the-page")
-            .header("cookie", "a=b")
-            .header("origin", "https://example.com")
             .body(message.encode_to_vec().into())
             .unwrap()
     }
@@ -287,7 +258,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn forwarded_calls_keep_only_the_headers_connect_needs() {
+    async fn forwarded_calls_reach_the_hub_undecoded_and_return_only_the_headers_connect_needs() {
         let hub = Arc::new(FakeHub::default());
         let request = hub::ListChangesRequest { cursor: "cursor-1".into(), ..Default::default() };
         let response = api(hub.clone()).call(unary("/amai.v1.StatusService/ListChanges", &request)).await;
@@ -299,9 +270,6 @@ mod tests {
         let (forwarded, priority) = &seen[0];
         assert_eq!(*priority, Priority::Interactive);
         assert_eq!(forwarded.uri().path(), "/amai.v1.StatusService/ListChanges");
-        let mut names: Vec<_> = forwarded.headers().keys().map(|name| name.as_str().to_owned()).collect();
-        names.sort();
-        assert_eq!(names, ["connect-protocol-version", "content-type"]);
         assert_eq!(hub::ListChangesRequest::decode_from_slice(forwarded.body()).unwrap().cursor, "cursor-1");
     }
 
