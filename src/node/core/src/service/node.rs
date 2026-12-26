@@ -12,6 +12,7 @@ use tokio::sync::watch;
 use tokio_stream::wrappers::WatchStream;
 
 use crate::leftovers::Leftovers;
+use crate::node::connection::HubConnection;
 use crate::node::recording::Recording;
 use crate::node::settings::DeviceSettings;
 use crate::node::shell::{Navigator, Reveal, Shell, ShellError, Updater};
@@ -25,9 +26,6 @@ const CHATGPT_USAGE_PAGE: &str = "https://chatgpt.com/#settings";
 const MAX_APPS: usize = 100;
 const APP_ICON_SIZE: u32 = 64;
 
-/// 马上再看一次到 Hub 的连接。
-pub type RetryConnection = Box<dyn Fn() + Send + Sync>;
-
 pub struct NodeApi {
     pub status: watch::Receiver<Status>,
     pub navigator: Arc<Navigator>,
@@ -37,7 +35,7 @@ pub struct NodeApi {
     pub apps: Arc<dyn AppCatalog>,
     pub shell: Arc<dyn Shell>,
     pub updater: Arc<dyn Updater>,
-    pub retry_connection: RetryConnection,
+    pub connection: Arc<HubConnection>,
 }
 
 /// 会阻塞的事（读文件、问系统）放到阻塞线程上做。
@@ -132,7 +130,7 @@ impl NodeService for NodeApi {
         _: RequestContext,
         _: ServiceRequest<'_, pb::RetryHubConnectionRequest>,
     ) -> ServiceResult<pb::RetryHubConnectionResponse> {
-        (self.retry_connection)();
+        self.connection.retry();
         Response::ok(pb::RetryHubConnectionResponse::default())
     }
 
