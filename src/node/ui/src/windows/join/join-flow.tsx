@@ -73,11 +73,22 @@ export function JoinStepContent({ join }: { join: Join }) {
   return (
     <form id={join.formId} onSubmit={join.next} className="flex flex-col gap-3.5">
       <StepFields join={join} state={state} />
-      {problem ? <InlineError error={problem} /> : null}
-      {failure ? <InlineError error={failure} /> : null}
+      {problem ? <Problem error={problem} /> : null}
+      {failure ? <Problem error={failure} /> : null}
     </form>
   )
 }
+
+/** 窗口不大，说明又可能很长：出现时滚动到看得见的地方。 */
+function Problem({ error }: { error: unknown }) {
+  return (
+    <div ref={reveal}>
+      <InlineError error={error} />
+    </div>
+  )
+}
+
+const reveal = (element: HTMLElement | null) => element?.scrollIntoView({ block: 'nearest' })
 
 function StepFields({ join, state: { step, hubName } }: { join: Join; state: JoinState }) {
   switch (step) {
