@@ -294,6 +294,11 @@
   "en": "System tray",
   "ja": "システムトレイ"
  },
+ "点 Amai 图标可以暂停或继续记录、打开 Amai、进入设置。": {
+  "zh-Hans": "点 Amai 图标打开 Amai；右键点它可以暂停或继续记录、进入设置。",
+  "en": "Click the Amai icon to open Amai. Right-click it to pause or resume recording, or go to Settings.",
+  "ja": "Amai のアイコンをクリックすると Amai が開きます。右クリックすると、記録の一時停止・再開や設定ができます。"
+ },
  "记录的内容保存在你连接的那台 Mac 上。你可以随时暂停记录，也可以查看和删除已经记录的内容。": {
   "zh-Hans": "记录的内容保存在你连接的那台电脑上。你可以随时暂停记录，也可以查看和删除已经记录的内容。",
   "en": "What is recorded is stored on the computer you connected to. You can pause recording at any time, and view or delete what has been recorded.",

@@ -27,6 +27,21 @@ export interface NodeOptions {
   preferences?: Record<string, unknown>
   /** 另外给 Hub 的参数，以空格分开。 */
   hubArguments?: string
+  /** 合成的桌面多久写下一行（毫秒），缺省 4 秒；写 9 行换一个应用。 */
+  pace?: number
+}
+
+/** 检索的条件与结果里用到的部分（`amai.v1.SearchObservationsRequest` 与 `ObservationHit`）。 */
+export interface ObservationQuery {
+  fromTime?: string
+  keywords?: string
+  windowTitle?: string
+}
+
+interface ObservationHit {
+  appName: string
+  windowTitle?: string
+  excerpt?: string
 }
 
 export class RunningNode {
@@ -47,13 +62,10 @@ export class RunningNode {
   }
 
   async start(): Promise<void> {
-    const { record, name, region, hubArguments } = this.options
-    const switches = [
-      ...(record ? ['--record'] : []),
-      ...(name ? ['--name', name] : []),
-      ...(region ? ['--region', region[0], '--time-format', region[1]] : []),
-      ...(hubArguments ? ['--hub-arguments', hubArguments] : []),
-    ]
+    const { record, name, region, hubArguments, pace } = this.options
+    const options = { name, region: region?.[0], 'time-format': region?.[1], 'hub-arguments': hubArguments, pace }
+    const given = Object.entries(options).filter(([, value]) => value !== undefined)
+    const switches = [...(record ? ['--record'] : []), ...given.flatMap(([option, value]) => [`--${option}`, String(value)])]
     this.process = spawn(program('AMAI_NODE_PROBE'), ['serve', '--dir', this.directory, '--hub-bin', program('AMAI_HUB_BIN'), '--assets', PAGES, ...switches], {
       env: { ...process.env, AMAI_HUB_TEST_ASSISTANT_MODEL: 'scripted' },
       stdio: ['ignore', 'pipe', 'inherit'],
@@ -96,10 +108,22 @@ export class RunningNode {
   }
 
   /** 调用 Hub 的一个方法（JSON 编码），用来写好只有模型才会写的内容。 */
-  async call(method: string, request: object): Promise<void> {
+  async call(method: string, request: object): Promise<unknown> {
     const headers = { authorization: `Bearer ${this.token}`, 'content-type': 'application/json' }
     const response = await fetch(`${this.address}/${method}`, { method: 'POST', headers, body: JSON.stringify(request) })
-    expect(response.status, await response.text()).toBe(200)
+    const answer = await response.text()
+    expect(response.status, answer).toBe(200)
+    return JSON.parse(answer)
+  }
+
+  async search(query: ObservationQuery): Promise<ObservationHit[]> {
+    const answer = await this.call('amai.v1.ObservationService/SearchObservations', { ...query, pageSize: 500 })
+    return (answer as { hits?: ObservationHit[] }).hits ?? []
+  }
+
+  /** 像用户那样改配置文件（`config.json`）。下一次打开时生效。 */
+  configure(configuration: object): void {
+    writeFileSync(join(this.directory, 'Amai', 'config.json'), JSON.stringify(configuration))
   }
 
   /** Hub 的进程突然没了。 */

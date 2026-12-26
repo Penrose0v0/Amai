@@ -1,7 +1,7 @@
 # 跨平台 Node 的架构
 
 > 状态：开发中（分支 `research/cross-platform-node`）。决策见 [ADR-0029](decisions/0029-cross-platform-node.md)，
-> 与现有 Swift 版的对齐情况和开发进度见 [node-parity.md](node-parity.md)。
+> 与现有 Swift 版的对齐情况和开发进度见 [node-parity.md](node-parity.md)，替换的步骤见 [node-migration.md](node-migration.md)。
 > 现有 macOS Node（`src/node/macos`）在 `main` 上照常维护，直到这里能完整替代它。
 
 ## 1. 组成

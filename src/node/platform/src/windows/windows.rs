@@ -1,12 +1,13 @@
 //! 窗口清单。
 //!
-//! `EnumWindows` 从前到后给出当前桌面的顶层窗口，再逐个取位置、层级、不透明度与所属应用。
+//! `EnumWindows` 从前到后给出当前桌面的顶层窗口，加上它不列出的系统界面（[`shell_windows`]），再逐个取位置、层级、
+//! 不透明度与所属应用。
 //!
 //! - 位置是 DWM 的扩展边界：不含看不见的调整边框与阴影。单独截一个窗口时，画面的左上角与尺寸恰好等于它。
 //! - 坐标一律是物理像素，与进程声明了哪种 DPI 感知无关（[`PhysicalPixels`]）。
 //! - 不向任何窗口发消息，挂起的窗口不会拖住清单。
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::c_void;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
@@ -65,10 +66,11 @@ impl WindowListSource for DesktopWindows {
         if displays.is_empty() {
             return Err(WindowListError::NoDisplay);
         }
-        let handles = top_level_windows().ok_or(WindowListError::Unavailable)?;
+        let (shell, handles) = shell_windows().ok_or(WindowListError::Unavailable)?;
         let ghosts = Ghosts::among(&handles);
         let mut windows = Vec::with_capacity(handles.len());
-        for hwnd in handles {
+        let every = shell.into_iter().map(|hwnd| (hwnd, true)).chain(handles.into_iter().map(|hwnd| (hwnd, false)));
+        for (hwnd, is_shell) in every {
             if !is_on_screen(hwnd) || ghosts.is_stand_in(hwnd) {
                 continue;
             }
@@ -79,6 +81,10 @@ impl WindowListSource for DesktopWindows {
                 }
                 continue;
             };
+            // 没有面积的什么也没有画：系统与一些程序留着几个这样的窗口。
+            if frame.width < 1.0 || frame.height < 1.0 {
+                continue;
+            }
             let traits = WindowTraits::of(hwnd);
             let owner = self.apps.owner_of(hwnd);
             let (app_id, app_name) = match &owner.app {
@@ -93,7 +99,11 @@ impl WindowListSource for DesktopWindows {
                 app_name,
                 title: title(hwnd),
                 frame,
-                layer: traits.layer(),
+                layer: match traits.layer() {
+                    0 | 3 if is_shell => SHELL_LAYER,
+                    // 开始菜单打开时任务栏也在系统界面之列，它仍是任务栏。
+                    layer => layer,
+                },
                 alpha: opacity(hwnd, traits.ex_style, &frame),
             });
         }
@@ -239,12 +249,42 @@ fn until_nul(units: &[u16]) -> &[u16] {
 
 // MARK: 窗口
 
-/// 当前桌面的顶层窗口，从前到后，含不可见的。
+/// 当前桌面的顶层窗口，从前到后，含不可见的，不含一部分系统界面（[`shell_windows`]）。
 pub(super) fn top_level_windows() -> Option<Vec<HWND>> {
     let mut handles: Vec<HWND> = Vec::with_capacity(256);
     // SAFETY: 回调只在调用期间执行，`handles` 在这期间独占地交给它。
     unsafe { EnumWindows(Some(collect_window), LPARAM(&raw mut handles as isize)) }.ok()?;
     Some(handles)
+}
+
+/// `EnumWindows` 不列出的系统界面，与它列出的窗口。前者有通知、开始菜单、搜索、任务切换，都画在后者的前面。
+///
+/// 用户可以排除它们（通知里有别的应用的内容），所以不能当作没有。逐个往后找才找得到：途中有窗口关掉时从头再来，
+/// 一直不成时为 `None`。
+fn shell_windows() -> Option<(Vec<HWND>, Vec<HWND>)> {
+    const ATTEMPTS: usize = 5;
+    /// 窗口的次序变个不停时，不能一直找下去。一个桌面上通常几百个。
+    const LIMIT: usize = 10_000;
+    let every = (0..ATTEMPTS).find_map(|_| {
+        let mut found: Vec<HWND> = Vec::with_capacity(512);
+        while found.len() < LIMIT {
+            // SAFETY: 不查标题，不向窗口发消息；前一个窗口关掉了时返回错误。
+            let next = unsafe {
+                SetLastError(ERROR_SUCCESS);
+                FindWindowExW(None, found.last().copied(), None, None)
+            };
+            match next {
+                Ok(hwnd) => found.push(hwnd),
+                // 没有错误代码：到末尾了。
+                Err(error) => return error.code().is_ok().then_some(found),
+            }
+        }
+        None
+    })?;
+    // 后取这一份：这之间新开的窗口在它里面，不会当成系统界面。
+    let listed = top_level_windows()?;
+    let known: HashSet<usize> = listed.iter().map(|hwnd| hwnd.0 as usize).collect();
+    Some((every.into_iter().filter(|hwnd| !known.contains(&(hwnd.0 as usize))).collect(), listed))
 }
 
 unsafe extern "system" fn collect_window(hwnd: HWND, list: LPARAM) -> BOOL {
@@ -312,6 +352,9 @@ pub(super) fn class_name(hwnd: HWND) -> String {
     String::from_utf16_lossy(&buffer[..length as usize])
 }
 
+/// 开始菜单、通知、任务切换等所在的层。
+const SHELL_LAYER: i32 = 25;
+
 /// 判断层级所需的窗口属性。
 struct WindowTraits {
     class: String,
@@ -341,8 +384,8 @@ impl WindowTraits {
         match self.class.as_str() {
             "Progman" | "WorkerW" => return -1,
             "Shell_TrayWnd" | "Shell_SecondaryTrayWnd" => return 20,
-            // 开始菜单、通知、任务切换等。普通应用的 CoreWindow 是宿主窗口的子窗口，不会出现在顶层。
-            "Windows.UI.Core.CoreWindow" | "XamlExplorerHostIslandWindow" => return 25,
+            // 普通应用的 CoreWindow 是宿主窗口的子窗口，不会出现在顶层。
+            "Windows.UI.Core.CoreWindow" | "XamlExplorerHostIslandWindow" => return SHELL_LAYER,
             "#32768" => return 101,
             "tooltips_class32" => return 102,
             _ => {}
