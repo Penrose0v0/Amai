@@ -35,8 +35,6 @@ use amai_node_core::node::Device;
 use amai_node_core::platform::Platform;
 use amai_node_core::preferences::{PreferenceError, PreferenceStore};
 use jiff::tz::TimeZone;
-use objc2::rc::autoreleasepool;
-use objc2_foundation::NSLocale;
 
 pub use accessibility::SystemAccessibilityReader;
 pub use apps::SystemAppCatalog;
@@ -90,7 +88,7 @@ pub fn platform() -> Platform {
 pub fn device() -> Device {
     Device {
         name: device::device_name(),
-        languages: autoreleasepool(|_| NSLocale::preferredLanguages().iter().map(|tag| tag.to_string()).collect()),
+        languages: device::languages(),
         time_zone: TimeZone::system(),
         uid: uid(),
         local_addresses: Arc::new(device::local_addresses),

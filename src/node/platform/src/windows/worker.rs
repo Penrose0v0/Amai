@@ -17,6 +17,7 @@ type Job<S> = Box<dyn FnOnce(&mut S) + Send>;
 pub(super) struct Worker<S> {
     name: &'static str,
     start: fn() -> S,
+    idle_limit: Option<Duration>,
     running: Mutex<Option<Running<S>>>,
 }
 
@@ -42,7 +43,13 @@ impl<S: 'static> Worker<S> {
     const CAPACITY: usize = 8;
 
     pub const fn new(name: &'static str, start: fn() -> S) -> Self {
-        Self { name, start, running: Mutex::new(None) }
+        Self { name, start, idle_limit: None, running: Mutex::new(None) }
+    }
+
+    /// 闲置这么久之后丢掉状态，下一次从头创建：状态里有用户的内容、或者占着不少内存时用。
+    pub const fn released_after(mut self, limit: Duration) -> Self {
+        self.idle_limit = Some(limit);
+        self
     }
 
     /// 排队执行 `work`。返回的 future 释放时，还没开始的不再执行。
@@ -85,16 +92,24 @@ impl<S: 'static> Worker<S> {
     fn spawn(&self) -> Result<Running<S>, WorkerError> {
         let (jobs, queue) = sync_channel::<Job<S>>(Self::CAPACITY);
         let (finishing, finished) = channel();
-        let start = self.start;
+        let (start, idle_limit) = (self.start, self.idle_limit);
         let thread = std::thread::Builder::new()
             .name(self.name.to_owned())
             .spawn(move || {
                 // 先声明的后释放：在状态之后断开。
                 let _finishing = finishing;
                 super::apartment::join_multithreaded();
-                let mut state = start();
-                for job in queue {
-                    job(&mut state);
+                let mut state = None;
+                loop {
+                    let job = match idle_limit.filter(|_| state.is_some()) {
+                        Some(limit) => queue.recv_timeout(limit),
+                        None => queue.recv().map_err(RecvTimeoutError::from),
+                    };
+                    match job {
+                        Ok(job) => job(state.get_or_insert_with(start)),
+                        Err(RecvTimeoutError::Timeout) => state = None,
+                        Err(RecvTimeoutError::Disconnected) => break,
+                    }
                 }
             })
             .map_err(|_| WorkerError::Lost)?;
@@ -131,6 +146,33 @@ mod tests {
         assert_eq!(add(3).await, Ok(5));
         assert_eq!(worker.run(|_| -> u32 { panic!("expected") }).await, Err(WorkerError::Lost));
         assert_eq!(add(1).await, Ok(1));
+    }
+
+    #[tokio::test]
+    async fn an_idle_state_is_released_and_rebuilt() {
+        static RELEASED: AtomicBool = AtomicBool::new(false);
+        struct Counter(u32);
+        impl Drop for Counter {
+            fn drop(&mut self) {
+                RELEASED.store(true, Ordering::SeqCst);
+            }
+        }
+        let worker = Worker::new("test", || Counter(0)).released_after(Duration::from_millis(200));
+        let next = || {
+            worker.run(|counter| {
+                counter.0 += 1;
+                counter.0
+            })
+        };
+        assert_eq!((next().await, next().await), (Ok(1), Ok(2)));
+        for _ in 0..100 {
+            if RELEASED.load(Ordering::SeqCst) {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert!(RELEASED.load(Ordering::SeqCst));
+        assert_eq!(next().await, Ok(1));
     }
 
     #[tokio::test]

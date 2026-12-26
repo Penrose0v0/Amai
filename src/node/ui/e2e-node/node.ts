@@ -35,7 +35,7 @@ export class RunningNode {
   /** 选择文件夹时系统总是给出它。 */
   readonly documents = join(this.directory, 'home', 'Documents')
   /** Hub 的主数据库、日志与凭据都在这里。 */
-  readonly store = join(this.directory, 'Amai', 'store')
+  readonly store = join(this.directory, 'Amai', process.platform === 'win32' ? 'host' : 'store')
 
   constructor(
     private readonly page: Page,
@@ -103,9 +103,12 @@ export class RunningNode {
     process.kill(Number(execFileSync(command, options, { encoding: 'utf8' })), 'SIGKILL')
   }
 
-  /** 哪些文件里有这段文字：Node、Hub 与它们的日志写下的一切都在一个目录里。 */
+  /**
+   * 哪些文件里有这段文字：Node、Hub 与它们的日志写下的一切都在一个目录里。锁文件与数据库的共享内存（预写日志的索引）里没有内容，
+   * Windows 上用着时也读不了。
+   */
   filesWith(text: string): string[] {
-    const files = readdirSync(this.directory, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
+    const files = readdirSync(this.directory, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile() && !/(\.lock|-shm)$/.test(entry.name))
     return files.map((file) => join(file.parentPath, file.name)).filter((path) => readFileSync(path).includes(text))
   }
 

@@ -60,6 +60,9 @@ mod soak {
     const PAGES: usize = 6;
     /// 隔这么多轮关掉一个窗口再重新打开。
     const REOPEN: usize = 20;
+    /// 识别的窗口：一页写了七行，之后每轮多一行，写满之后换一页。页数比识别器记着的多，换页时总要重读整张。
+    const TEXTS: usize = 24;
+    const TEXT_ROWS: std::ops::RangeInclusive<usize> = 7..=10;
 
     pub struct Options {
         length: Duration,
@@ -97,8 +100,11 @@ mod soak {
         // 画面都事先画好：只量适配层自己的开销。
         let screens: Vec<PixelImage> = (0..PAGES).map(|index| page::render(index, 1920, 1080)).collect();
         let windows: Vec<PixelImage> = (0..PAGES).map(|index| page::render(index, 900, 360)).collect();
-        let to_jpeg = |image: &PixelImage| PixelView::whole(image.clone()).to_recognition_jpeg().expect("jpeg");
-        let jpegs: Vec<_> = windows.iter().map(to_jpeg).collect();
+        let text = |index, rows| {
+            let image = page::render_rows(index, 900, 360, rows);
+            (rows, PixelView::whole(image).to_recognition_jpeg().expect("jpeg"))
+        };
+        let texts: Vec<_> = (0..TEXTS).flat_map(|index| TEXT_ROWS.map(move |rows| text(index, rows))).collect();
         let mut scene = options.does("screen").then(Scene::set);
         let (list, recognizer, codec) = (DesktopWindows::new(), MediaOcr::new(), SegmentFiles::new());
 
@@ -122,10 +128,10 @@ mod soak {
                 steps.measure("jpeg", || drop(JpegImages.encode(&windows[index]).expect("encode")));
             }
             if options.does("ocr") {
-                steps.measure("ocr", || {
-                    let result = block_on(recognizer.recognize(jpegs[index].clone())).expect("recognize");
-                    assert!(result.lines.len() >= 6, "{} lines", result.lines.len());
-                });
+                let (rows, jpeg) = &texts[tick % texts.len()];
+                let step = if rows == TEXT_ROWS.start() { "ocr page" } else { "ocr line" };
+                let result = steps.measure(step, || block_on(recognizer.recognize(jpeg.clone())).expect("recognize"));
+                assert_eq!(result.lines.len(), *rows);
             }
             if options.does("frames") {
                 let (_, writer, count) = segment.get_or_insert_with(|| {
@@ -151,7 +157,7 @@ mod soak {
             }
 
             tick += 1;
-            // 编码器打开时多占一百多 MB，要在没有打开的分段时比较。
+            // 攒着还没写的一组画面占几十 MB，要在没有打开的分段时比较。
             if tick % SEGMENT_FRAMES as usize == 0 && started.elapsed() >= next_sample {
                 next_sample = started.elapsed() + Duration::from_secs(5);
                 let usage = Usage::now();

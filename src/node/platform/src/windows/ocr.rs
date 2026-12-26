@@ -2,8 +2,12 @@
 //!
 //! 系统的引擎每个只认一种语言，装了语言包的才能用，没有置信度。这里最多用三个：一种拉丁文字的语言、中文、日文，
 //! 由 [`merge`] 合成一份；只装了其中一两种时用装了的。
+//!
+//! 引擎只用 CPU，一整页字要几百毫秒，所以只识别与上次不同的地方（[`recent`]）。
 
 mod merge;
+mod page;
+mod recent;
 
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -12,20 +16,16 @@ use amai_node_core::capture::{OcrLine, OcrResult};
 use amai_node_core::geometry::UnitRect;
 use amai_node_core::platform::{RecognizeError, TextRecognizer};
 use bytes::Bytes;
-use fast_image_resize as fir;
 use futures::future::BoxFuture;
 use windows::Globalization::Language;
-use windows::Graphics::Imaging::{BitmapPixelFormat, SoftwareBitmap};
+use windows::Graphics::Imaging::SoftwareBitmap;
 use windows::Media::Ocr::OcrEngine;
-use windows::Storage::Streams::DataWriter;
 use windows::System::UserProfile::GlobalizationPreferences;
 use windows::core::HSTRING;
-use zune_jpeg::JpegDecoder;
-use zune_jpeg::zune_core::bytestream::ZCursor;
-use zune_jpeg::zune_core::colorspace::ColorSpace;
-use zune_jpeg::zune_core::options::DecoderOptions;
 
 use self::merge::{Readings, Word};
+use self::page::{Area, Page};
+use self::recent::Recent;
 use super::worker::Worker;
 
 /// 从图像中识别文字。
@@ -34,8 +34,11 @@ pub struct MediaOcr {
 }
 
 impl MediaOcr {
+    /// 引擎与最近几张图（未脱敏）在内存里最多留这么久：采集停下之后不能一直留着。
+    const IDLE_LIMIT: Duration = Duration::from_secs(60);
+
     pub const fn new() -> Self {
-        Self { worker: Worker::new("amai-ocr", Reader::default) }
+        Self { worker: Worker::new("amai-ocr", Reader::default).released_after(Self::IDLE_LIMIT) }
     }
 }
 
@@ -55,6 +58,7 @@ impl TextRecognizer for MediaOcr {
 #[derive(Default)]
 struct Reader {
     engines: Option<(Engines, Instant)>,
+    recent: Recent,
 }
 
 impl Reader {
@@ -67,11 +71,28 @@ impl Reader {
             Some((engines, since)) if since.elapsed() < Self::REFRESH => (engines, since),
             _ => (Engines::installed()?, Instant::now()),
         };
-        // 出错之后引擎不再使用，下一次重新创建。
-        let lines = engines.0.read(&page)?;
+        let mut plan = self.recent.plan(&page);
+        for area in &plan.areas {
+            // 出错之后引擎与上次的读数都不再使用，下一次重新创建、整张识别。
+            engines.0.read(&page, area, &mut plan.readings)?;
+        }
         self.engines = Some(engines);
-        Ok(page.result(lines))
+        let result = result(merge::merge(plan.readings.clone()), &page);
+        self.recent.remember(page, plan);
+        Ok(result)
     }
+}
+
+/// 位置换成占画面的比例。
+fn result(lines: Vec<merge::Line>, page: &Page) -> OcrResult {
+    let (across, down) =
+        (|x: f32| f64::from(x) / f64::from(page.width), |y: f32| f64::from(y) / f64::from(page.height));
+    let line = |line: merge::Line| {
+        let (left, top, right, bottom) = (across(line.left), down(line.top), across(line.right), down(line.bottom));
+        let bounds = UnitRect::new(left, top, right - left, bottom - top).clamped();
+        OcrLine { text: line.text, confidence: None, bounds: Some(bounds) }
+    };
+    OcrResult { lines: lines.into_iter().map(line).collect() }
 }
 
 struct Engines {
@@ -108,16 +129,28 @@ impl Engines {
         Ok(engines)
     }
 
-    fn read(&self, page: &Page) -> Result<Vec<merge::Line>, RecognizeError> {
-        let bitmap = page.bitmap().map_err(failed)?;
-        let read = |engine: &Option<OcrEngine>| engine.as_ref().map_or(Ok(Vec::new()), |engine| run(engine, &bitmap));
-        let latin = read(&self.latin)?;
-        let chinese = read(&self.chinese)?;
-        let japanese = match self.chinese.is_none() || chinese.iter().any(|line| merge::looks_japanese(line)) {
-            true => read(&self.japanese)?,
-            false => Vec::new(),
+    /// 识别画面里的一块，读数加进 `readings`。
+    fn read(&self, page: &Page, area: &Area, readings: &mut Readings) -> Result<(), RecognizeError> {
+        let picture = page.picture(area, OcrEngine::MaxImageDimension().map_err(failed)?);
+        let picture = picture.ok_or_else(|| RecognizeError("unsupported image size".into()))?;
+        let bitmap = picture.bitmap().map_err(failed)?;
+        let read = |engine: &Option<OcrEngine>| -> Result<Vec<Vec<Word>>, RecognizeError> {
+            let Some(engine) = engine else { return Ok(Vec::new()) };
+            let lines = run(engine, &bitmap)?.into_iter();
+            Ok(lines.map(|line| line.into_iter().map(|word| picture.place(word)).collect()).collect())
         };
-        Ok(merge::merge(Readings { latin, chinese, japanese }))
+        readings.latin.extend(read(&self.latin)?);
+        let chinese = read(&self.chinese)?;
+        // 几个字看不出是不是日文。块很小时多读一遍也不费什么；画面别处已经有日文时也读。
+        let is_small = area.pixels() * 8 <= page.pixels.len();
+        let may_be_japanese = self.chinese.is_none()
+            || !readings.japanese.is_empty()
+            || chinese.iter().any(|line| merge::looks_japanese(line) || (is_small && merge::has_east_asian(line)));
+        readings.chinese.extend(chinese);
+        if may_be_japanese {
+            readings.japanese.extend(read(&self.japanese)?);
+        }
+        Ok(())
     }
 }
 
@@ -178,96 +211,6 @@ fn failed(error: windows::core::Error) -> RecognizeError {
     RecognizeError(format!("system error {:#010x}", error.code().0))
 }
 
-/// 解码并放大之后的灰度图：引擎不看颜色。
-struct Page {
-    pixels: Vec<u8>,
-    width: u32,
-    height: u32,
-    /// 原图四周加宽了多少（左右、上下各这么多）。
-    margin: (u32, u32),
-}
-
-impl Page {
-    /// 截图里的界面文字常只有十几个像素高，放大之后识别错误少一半；再大没有改进。耗时主要取决于有多少字，不取决于放大多少。
-    const ENLARGE: f64 = 2.0;
-    /// 放大之后的像素上限（一屏 4K）：更大的图来自高分屏，文字本来就大，放大只增加计算。
-    const MAX_PIXELS: f64 = 3840.0 * 2160.0;
-    /// 引擎对任一边不到 40 像素的图没有输出：只有一行字的小窗口加宽到这个尺寸。
-    const MIN_SIDE: u32 = 64;
-    /// 防止异常的数据要求巨大的内存。
-    const MAX_SIDE: usize = 16384;
-
-    fn decode(jpeg: &[u8]) -> Result<Self, RecognizeError> {
-        let options = DecoderOptions::default()
-            .jpeg_set_out_colorspace(ColorSpace::Luma)
-            .set_max_width(Self::MAX_SIDE)
-            .set_max_height(Self::MAX_SIDE);
-        let mut decoder = JpegDecoder::new_with_options(ZCursor::new(jpeg), options);
-        let unreadable = || RecognizeError("unreadable image".into());
-        let pixels = decoder.decode().map_err(|_| unreadable())?;
-        let (width, height) = decoder.dimensions().ok_or_else(unreadable)?;
-        let page = Self { pixels, width: width as u32, height: height as u32, margin: (0, 0) };
-        let page = page.scaled(OcrEngine::MaxImageDimension().map_err(failed)?).ok_or_else(unreadable)?;
-        Ok(page.padded())
-    }
-
-    fn scaled(self, longest: u32) -> Option<Self> {
-        let (width, height) = (f64::from(self.width), f64::from(self.height));
-        let enlarged = Self::ENLARGE.min((Self::MAX_PIXELS / (width * height)).sqrt()).max(1.0);
-        let scale = enlarged.min(f64::from(longest) / width.max(height));
-        // 差别很小时不值得重采样。
-        if (0.9..1.1).contains(&scale) && width.max(height) <= f64::from(longest) {
-            return Some(self);
-        }
-        let size = |side: f64| ((side * scale) as u32).clamp(1, longest);
-        let (width, height) = (size(width), size(height));
-        let source = fir::images::ImageRef::new(self.width, self.height, &self.pixels, fir::PixelType::U8).ok()?;
-        let mut target = fir::images::Image::new(width, height, fir::PixelType::U8);
-        let options = fir::ResizeOptions::new().resize_alg(fir::ResizeAlg::Convolution(fir::FilterType::Lanczos3));
-        fir::Resizer::new().resize(&source, &mut target, &options).ok()?;
-        Some(Self { pixels: target.into_vec(), width, height, margin: (0, 0) })
-    }
-
-    fn padded(self) -> Self {
-        let margin = |side: u32| Self::MIN_SIDE.saturating_sub(side).div_ceil(2);
-        let (x, y) = (margin(self.width), margin(self.height));
-        if (x, y) == (0, 0) {
-            return self;
-        }
-        let (width, height) = (self.width + 2 * x, self.height + 2 * y);
-        let background = self.pixels.first().copied().unwrap_or(255);
-        let mut pixels = vec![background; width as usize * height as usize];
-        let rows = pixels.chunks_exact_mut(width as usize).skip(y as usize);
-        for (target, source) in rows.zip(self.pixels.chunks_exact(self.width as usize)) {
-            target[x as usize..][..source.len()].copy_from_slice(source);
-        }
-        Self { pixels, width, height, margin: (x, y) }
-    }
-
-    fn bitmap(&self) -> windows::core::Result<SoftwareBitmap> {
-        let writer = DataWriter::new()?;
-        writer.WriteBytes(&self.pixels)?;
-        SoftwareBitmap::CreateCopyFromBuffer(
-            &writer.DetachBuffer()?,
-            BitmapPixelFormat::Gray8,
-            self.width as i32,
-            self.height as i32,
-        )
-    }
-
-    fn result(&self, lines: Vec<merge::Line>) -> OcrResult {
-        let (x, y) = self.margin;
-        let across = |value: f32| (f64::from(value) - f64::from(x)) / f64::from(self.width - 2 * x);
-        let down = |value: f32| (f64::from(value) - f64::from(y)) / f64::from(self.height - 2 * y);
-        let line = |line: merge::Line| {
-            let (left, top, right, bottom) = (across(line.left), down(line.top), across(line.right), down(line.bottom));
-            let bounds = UnitRect::new(left, top, right - left, bottom - top).clamped();
-            OcrLine { text: line.text, confidence: None, bounds: Some(bounds) }
-        };
-        OcrResult { lines: lines.into_iter().map(line).collect() }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use windows::Win32::Foundation::{COLORREF, RECT};
@@ -275,35 +218,6 @@ mod tests {
     use windows::core::w;
 
     use super::*;
-
-    fn page(width: u32, height: u32) -> Page {
-        Page { pixels: vec![7; width as usize * height as usize], width, height, margin: (0, 0) }
-    }
-
-    fn scaled(width: u32, height: u32) -> (u32, u32) {
-        let page = page(width, height).scaled(10000).unwrap();
-        assert_eq!(page.pixels.len(), page.width as usize * page.height as usize);
-        (page.width, page.height)
-    }
-
-    #[test]
-    fn small_text_is_enlarged_within_the_limits() {
-        assert_eq!(scaled(1200, 800), (2400, 1600));
-        assert_eq!(scaled(2560, 1440), (3840, 2160));
-        assert_eq!(scaled(3840, 2160), (3840, 2160));
-        assert_eq!(scaled(2880, 1800), (3642, 2276));
-        assert_eq!(scaled(12000, 600), (10000, 500));
-    }
-
-    #[test]
-    fn narrow_images_get_a_margin_that_does_not_move_the_result() {
-        let page = page(300, 24).padded();
-        assert_eq!((page.width, page.height, page.margin), (300, 64, (0, 20)));
-        assert_eq!(page.pixels.len(), 300 * 64);
-        let line = merge::Line { text: "x".into(), left: 30.0, top: 26.0, right: 60.0, bottom: 38.0 };
-        let bounds = page.result(vec![line]).lines[0].bounds.unwrap();
-        assert_eq!((bounds.x, bounds.y, bounds.width, bounds.height), (0.1, 0.25, 0.1, 0.5));
-    }
 
     #[test]
     fn the_language_order_of_the_user_decides_between_installed_ones() {
@@ -317,13 +231,8 @@ mod tests {
         assert_eq!(choose(&["en-US"], |language| language == "zh"), "zh-Hans-CN");
     }
 
-    #[test]
-    fn damaged_images_are_an_error() {
-        assert!(Page::decode(b"not a jpeg").is_err());
-    }
-
-    /// 白底黑字，文字左上角在 (40, `top`)。
-    fn rendered(width: i32, height: i32, top: i32, text: &str) -> Bytes {
+    /// 白底黑字，每行文字左上角在 (40, `top`)。
+    fn rendered(width: i32, height: i32, lines: &[(i32, &str)]) -> Bytes {
         // SAFETY: 全部是本函数里创建的 GDI 对象；像素在位图释放之前读取。
         unsafe {
             let context = CreateCompatibleDC(None);
@@ -362,7 +271,9 @@ mod tests {
                 HBRUSH(GetStockObject(WHITE_BRUSH).0),
             );
             SetTextColor(context, COLORREF(0));
-            assert!(TextOutW(context, 40, top, &text.encode_utf16().collect::<Vec<_>>()).as_bool());
+            for (top, text) in lines {
+                assert!(TextOutW(context, 40, *top, &text.encode_utf16().collect::<Vec<_>>()).as_bool());
+            }
             let _ = GdiFlush();
             let pixels = std::slice::from_raw_parts(pixels as *const u8, (width * height * 4) as usize);
             let mut jpeg = Vec::new();
@@ -380,12 +291,32 @@ mod tests {
         let recognizer = MediaOcr::new();
         let text = "Quarterly report 2026";
         for (height, top) in [(200, 60), (30, 2)] {
-            let result = recognizer.recognize(rendered(600, height, top, text)).await.unwrap();
+            let result = recognizer.recognize(rendered(600, height, &[(top, text)])).await.unwrap();
             assert_eq!(result.lines.iter().map(|line| line.text.as_str()).collect::<Vec<_>>(), [text]);
             let bounds = result.lines[0].bounds.unwrap();
             let (left, middle) = (bounds.x * 600.0, (bounds.y + bounds.height / 2.0) * f64::from(height));
             assert!((left - 42.0).abs() < 4.0, "left {left}");
             assert!((middle - f64::from(top) - 15.0).abs() < 4.0, "middle {middle}");
+        }
+    }
+
+    #[tokio::test]
+    #[ignore = "needs an installed recognizer language"]
+    async fn a_page_that_changed_a_little_is_read_like_a_new_one() {
+        let mut lines = vec![(20, "Meeting notes"), (60, "The budget was approved"), (100, "Send the draft to Alice")];
+        let recognizer = MediaOcr::new();
+        for changed in [(140, "Next call on Friday at 10:30"), (180, "Order 24 chairs for the new room")] {
+            lines.push(changed);
+            let page = rendered(600, 320, &lines);
+            let continued = recognizer.recognize(page.clone()).await.unwrap();
+            assert_eq!(continued.lines.iter().map(|line| line.text.as_str()).collect::<Vec<_>>(), {
+                lines.iter().map(|(_, text)| *text).collect::<Vec<_>>()
+            });
+            let new = MediaOcr::new().recognize(page).await.unwrap();
+            for (a, b) in continued.lines.iter().zip(&new.lines) {
+                let (a, b) = (a.bounds.unwrap(), b.bounds.unwrap());
+                assert!((a.x - b.x).abs() * 600.0 < 2.0 && (a.y - b.y).abs() * 320.0 < 2.0);
+            }
         }
     }
 }

@@ -20,7 +20,7 @@ pub(super) struct Word {
 }
 
 /// 各引擎的输出：每个引擎若干行，每行若干词。没有运行的引擎为空。
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct Readings {
     pub latin: Vec<Vec<Word>>,
     pub chinese: Vec<Vec<Word>>,
@@ -51,6 +51,11 @@ pub(super) fn looks_japanese(line: &[Word]) -> bool {
         }
     }
     (other > 0 && other >= simplified) || (shards >= 2 && shards * 5 >= han + shards)
+}
+
+/// 中文引擎读出的一行里有没有中日文字。
+pub(super) fn has_east_asian(line: &[Word]) -> bool {
+    line.iter().any(Word::is_east_asian)
 }
 
 pub(super) fn merge(readings: Readings) -> Vec<Line> {
@@ -129,12 +134,11 @@ impl Row {
     }
 }
 
-/// 各引擎的行里，左右有重叠、上下大半重合的是同一行。
+/// 各引擎的行里，上下大半重合、左右有重叠或者紧挨着的是同一行。
 fn rows(readings: Readings) -> Vec<Row> {
     let mut segments: Vec<(usize, Vec<Word>, Word)> = Vec::new();
     for (engine, lines) in [readings.latin, readings.chinese, readings.japanese].into_iter().enumerate() {
-        for mut words in lines {
-            words.retain(|word| !word.text.trim().is_empty());
+        for words in lines.into_iter().flat_map(levels) {
             if let Some(bounds) = union(&words) {
                 segments.push((engine, words, bounds));
             }
@@ -152,8 +156,10 @@ fn rows(readings: Readings) -> Vec<Row> {
     for i in 0..segments.len() {
         for j in 0..i {
             let (a, b) = (&segments[i].2, &segments[j].2);
+            let (gap, height) = (a.left.max(b.left) - a.right.min(b.right), a.height().min(b.height()));
             let vertical = a.bottom.min(b.bottom) - a.top.max(b.top);
-            if a.shared(b) > 0.0 && vertical >= 0.5 * a.height().min(b.height()) {
+            // 引擎会把一行长的文字分成几段，各段之间只隔一个空格。
+            if (gap < 0.0 && vertical >= 0.5 * height) || (gap <= height && vertical >= 0.7 * height) {
                 let (i, j) = (root(&mut group, i), root(&mut group, j));
                 group[i] = j;
             }
@@ -176,6 +182,25 @@ fn rows(readings: Readings) -> Vec<Row> {
         }
     }
     rows
+}
+
+/// 引擎的一行按高度拆开，通常只有一份。日文引擎认得竖排，会把上下排列的几个短标签（菜单、侧栏）当成竖着的一行；
+/// 照它的分法，几行文字会混在一起。
+fn levels(words: Vec<Word>) -> Vec<Vec<Word>> {
+    let mut levels: Vec<(Word, Vec<Word>)> = Vec::new();
+    for word in words.into_iter().filter(|word| !word.text.trim().is_empty()) {
+        let same = levels.iter_mut().find(|(bounds, _)| {
+            word.bottom.min(bounds.bottom) - word.top.max(bounds.top) >= 0.3 * word.height().min(bounds.height())
+        });
+        match same {
+            Some((bounds, words)) => {
+                (bounds.top, bounds.bottom) = (bounds.top.min(word.top), bounds.bottom.max(word.bottom));
+                words.push(word);
+            }
+            None => levels.push((word.clone(), vec![word])),
+        }
+    }
+    levels.into_iter().map(|(_, words)| words).collect()
 }
 
 /// 这一行是不是等宽字体。等宽字体的词里，两个字符之间最多能空出大半个字符（`j`、`.` 的两侧），比例字体的空格也只有这么宽：
@@ -911,6 +936,29 @@ mod tests {
             texts(&[(0.0, "3@178-184")], &[], &[(0.0, japanese)]),
             ["サーバーのパスワード、「設定」で 3 回〜毎日"]
         );
+    }
+
+    #[test]
+    fn stacked_labels_read_as_one_vertical_line_are_kept_apart() {
+        // 日文引擎把上下排列的三个标签当成竖着的一行。
+        let vertical: Vec<Word> = [(0.0, "検@0-10 索@10-20"), (15.0, "設@0-10 定@10-20"), (30.0, "戻@0-10 る@10-20")]
+            .iter()
+            .flat_map(|(top, words)| row(*top, words))
+            .collect();
+        let sentence = row(45.0, "変@0-10 更@10-20 を@20-30 保@30-40 存@40-50 し@50-60 ま@60-70 す@70-80");
+        let readings = Readings { japanese: vec![vertical, sentence], ..Readings::default() };
+        let texts: Vec<String> = merge(readings).into_iter().map(|line| line.text).collect();
+        assert_eq!(texts, ["検索", "設定", "戻る", "変更を保存します"]);
+    }
+
+    #[test]
+    fn a_line_read_in_pieces_is_one_line() {
+        // 中文引擎把一行分成两段，英文引擎只认出后一段。
+        let chinese = [(0.0, "打@0-10 开@10-20 设@20-30 置@30-40"), (1.0, "Settings@44-90 page@95-120")];
+        assert_eq!(texts(&[(0.0, "Settings@44-90 page@95-120")], &chinese, &[]), ["打开设置 Settings page"]);
+        // 上下错开的不是同一行。
+        let chinese = [(0.0, "打@0-10 开@10-20"), (6.0, "设@24-34 置@34-44")];
+        assert_eq!(texts(&[], &chinese, &[]).len(), 2);
     }
 
     #[test]

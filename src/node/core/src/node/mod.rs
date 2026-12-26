@@ -209,14 +209,16 @@ impl Node {
         let description = DeviceDescription { name: device.name.clone(), platform: platform.name };
         let key_service = instance.hub_device_key_service();
         let identity = (!uses_local_token(&inputs) || location.is_remote()).then(|| {
-            let (account, enrollment) = match &location {
-                HubLocation::Remote(remote) => (remote.address.fingerprint.to_string(), Enrollment::None),
-                HubLocation::Managed(layout) => (layout.device_key_account(), local_enrollment(&hub_data)),
+            let keys = |account: String| DeviceKeyStore::new(platform.secrets.clone(), &key_service, account);
+            let (keys, enrollment) = match &location {
+                HubLocation::Remote(remote) => {
+                    (keys(remote.address.fingerprint.to_string()).only_for(&remote.device_id), Enrollment::None)
+                }
+                HubLocation::Managed(layout) => (keys(layout.device_key_account()), local_enrollment(&hub_data)),
                 HubLocation::External { endpoint, .. } => {
-                    (endpoint.as_os_str().to_string_lossy().into_owned(), local_enrollment(&hub_data))
+                    (keys(endpoint.as_os_str().to_string_lossy().into_owned()), local_enrollment(&hub_data))
                 }
             };
-            let keys = DeviceKeyStore::new(platform.secrets.clone(), &key_service, account);
             Arc::new(DeviceKeyAuthenticator::new(keys, enrollment, description.clone(), clock.clone()))
         });
         let authenticator: Arc<dyn HubAuthenticator> = match &identity {
