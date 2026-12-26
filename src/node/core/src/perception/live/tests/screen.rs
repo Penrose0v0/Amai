@@ -81,7 +81,8 @@ async fn the_front_window_is_captured_on_its_own_when_there_is_one() {
     assert_eq!(count_near(&image, RED), 300 * 400);
 
     // 截不到、截的时候关掉了、本来就没有窗口：给整屏。
-    let cases: [(&str, fn(&Harness)); 4] = [
+    type Change = fn(&Harness);
+    let cases: [(&str, Change); 4] = [
         ("not found", |h| *h.screen.window.lock().unwrap() = None),
         ("failed", |h| *h.screen.window_error.lock().unwrap() = Some(ScreenCaptureError::Failed("gone".into()))),
         ("closed", |h| {
