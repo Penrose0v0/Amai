@@ -1,0 +1,117 @@
+/** 对话框（一个小任务）与确认框（一个问题）。 */
+import { AlertDialog as AlertPrimitive, Dialog as DialogPrimitive } from 'radix-ui'
+import type { ComponentProps, ReactNode } from 'react'
+import { t } from '@/lib/i18n'
+import { cn } from '@/lib/utils'
+import { Button } from './button'
+import { Spinner } from './feedback'
+
+const overlay = 'fixed inset-0 z-40 bg-scrim animate-appear'
+/** 主要操作在 macOS 上放最右边，在 Windows 上放在取消的左边；书写的顺序都是先取消、后主要操作。 */
+const actions = 'flex shrink-0 items-center justify-end gap-2 windows:flex-row-reverse windows:justify-start'
+const panel =
+  'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100vh-48px)] max-w-[calc(100vw-48px)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-card bg-popover text-body shadow-dialog animate-appear'
+
+export const Dialog = DialogPrimitive.Root
+export const DialogTrigger = DialogPrimitive.Trigger
+export const DialogClose = DialogPrimitive.Close
+
+interface DialogContentProps extends Omit<ComponentProps<typeof DialogPrimitive.Content>, 'title'> {
+  title: ReactNode
+  description?: ReactNode
+  /** 下方的按钮，先取消、后主要操作（两个系统的左右顺序由样式处理）。 */
+  footer?: ReactNode
+  /** 正在提交、不能中途离开时为 true：Esc 与点击外面都不关闭。 */
+  locked?: boolean
+}
+
+export function DialogContent({ title, description, footer, locked = false, className, children, ...props }: DialogContentProps) {
+  const keep = (event: Event) => {
+    if (locked) event.preventDefault()
+  }
+  return (
+    <DialogPrimitive.Portal>
+      <DialogPrimitive.Overlay className={overlay} />
+      <DialogPrimitive.Content
+        className={cn(panel, 'w-[460px]', className)}
+        onEscapeKeyDown={keep}
+        onInteractOutside={keep}
+        {...(description ? {} : { 'aria-describedby': undefined })}
+        {...props}
+      >
+        <header className="px-5 pt-5">
+          <DialogPrimitive.Title className="text-title3 font-semibold">{title}</DialogPrimitive.Title>
+          {description ? <DialogPrimitive.Description className="mt-1.5 text-body text-muted-foreground">{description}</DialogPrimitive.Description> : null}
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        {footer ? <DialogFooter>{footer}</DialogFooter> : null}
+      </DialogPrimitive.Content>
+    </DialogPrimitive.Portal>
+  )
+}
+
+export function DialogFooter({ className, ...props }: ComponentProps<'footer'>) {
+  return <footer className={cn(actions, 'border-t border-border px-5 py-3', className)} {...props} />
+}
+
+interface ConfirmDialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  title: ReactNode
+  /** 会发生什么、能不能撤销。 */
+  description?: ReactNode
+  children?: ReactNode
+  confirmLabel: ReactNode
+  cancelLabel?: ReactNode
+  /** 删除之类不能撤销的操作：红色按钮，焦点先放在"取消"上。 */
+  destructive?: boolean
+  /** 正在执行：按钮转圈，不能关闭。 */
+  pending?: boolean
+  /** 执行失败的说明：留在对话框里，用户可以再试。 */
+  error?: ReactNode
+  onConfirm: () => void
+}
+
+/** 执行之前问一次。打开与关闭由使用处控制：成功之后再关，失败时留着并显示原因。 */
+export function ConfirmDialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  children,
+  confirmLabel,
+  cancelLabel,
+  destructive = false,
+  pending = false,
+  error,
+  onConfirm,
+}: ConfirmDialogProps) {
+  return (
+    <AlertPrimitive.Root open={open} onOpenChange={(next) => (pending ? undefined : onOpenChange(next))}>
+      <AlertPrimitive.Portal>
+        <AlertPrimitive.Overlay className={overlay} />
+        <AlertPrimitive.Content className={cn(panel, 'w-[400px] p-5')} {...(description ? {} : { 'aria-describedby': undefined })}>
+          <AlertPrimitive.Title className="text-headline">{title}</AlertPrimitive.Title>
+          {description ? <AlertPrimitive.Description className="mt-1.5 text-callout whitespace-pre-line text-muted-foreground">{description}</AlertPrimitive.Description> : null}
+          {children ? <div className="mt-3 min-h-0 overflow-y-auto">{children}</div> : null}
+          {error ? (
+            <p role="alert" className="mt-3 text-callout text-destructive">
+              {error}
+            </p>
+          ) : null}
+          <div className={cn(actions, 'mt-5')}>
+            <AlertPrimitive.Cancel asChild>
+              <Button size="medium" disabled={pending}>
+                {cancelLabel ?? t('取消')}
+              </Button>
+            </AlertPrimitive.Cancel>
+            <Button size="medium" variant={destructive ? 'destructive-solid' : 'primary'} disabled={pending} onClick={onConfirm}>
+              {pending ? <Spinner className="icon-13" /> : null}
+              {confirmLabel}
+            </Button>
+          </div>
+        </AlertPrimitive.Content>
+      </AlertPrimitive.Portal>
+    </AlertPrimitive.Root>
+  )
+}

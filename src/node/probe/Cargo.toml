@@ -8,10 +8,14 @@ publish.workspace = true
 license-file.workspace = true
 
 [dependencies]
-amai-node-core.workspace = true
+amai-contract.workspace = true
+# `testing`：`hub-check` 要隔离启动的 Hub 与合成数据。
+amai-node-core = { workspace = true, features = ["testing"] }
 amai-node-platform.workspace = true
 base64.workspace = true
 bytes.workspace = true
+connectrpc.workspace = true
+futures.workspace = true
 http.workspace = true
 http-body-util.workspace = true
 hyper.workspace = true
@@ -19,6 +23,7 @@ hyper-util.workspace = true
 jiff.workspace = true
 jpeg-encoder.workspace = true
 rand.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 subtle.workspace = true
@@ -30,9 +35,6 @@ tracing-subscriber.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-amai-contract.workspace = true
 buffa.workspace = true
-connectrpc.workspace = true
-futures.workspace = true
 hyper-util = { workspace = true, features = ["client-legacy", "http1"] }
 tempfile.workspace = true

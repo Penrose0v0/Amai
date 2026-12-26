@@ -1,0 +1,37 @@
+import type { ComponentProps } from 'react'
+import { cn } from '@/lib/utils'
+
+const field =
+  'w-full min-w-0 rounded-control border border-input bg-field text-body text-foreground focus-visible:outline-offset-0 disabled:opacity-50 aria-invalid:border-destructive'
+
+export function Input({ className, type = 'text', ...props }: ComponentProps<'input'>) {
+  // 名称、地址、密钥都不需要浏览器来纠正或补全；需要时在使用处打开。
+  return <input type={type} autoComplete="off" autoCorrect="off" spellCheck={false} className={cn(field, 'h-7 px-2', className)} {...props} />
+}
+
+export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
+  return <textarea className={cn(field, 'field-sizing-content min-h-16 resize-none px-2 py-1.5', className)} {...props} />
+}
+
+/** 日期与时间，精确到秒。用系统的选择器：两个平台的网页视图都带。 */
+export function DateTimeInput({ value, onChange, className, ...props }: Omit<ComponentProps<'input'>, 'value' | 'onChange' | 'type'> & { value: Date; onChange: (value: Date) => void }) {
+  return (
+    <input
+      type="datetime-local"
+      step={1}
+      className={cn(field, 'h-7 w-auto px-2 tabular-nums', className)}
+      value={localValue(value)}
+      onChange={(event) => {
+        // 正在输入、还不完整时是空的：保持原来的值，不把它当成 1970 年。
+        const next = new Date(event.target.value)
+        if (event.target.value && !Number.isNaN(next.getTime())) onChange(next)
+      }}
+      {...props}
+    />
+  )
+}
+
+function localValue(date: Date): string {
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+  return local.toISOString().slice(0, 19)
+}

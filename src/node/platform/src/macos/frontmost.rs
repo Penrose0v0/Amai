@@ -31,6 +31,11 @@ impl FrontmostAppSource for SystemFrontmostAppSource {
     }
 }
 
+pub(super) fn frontmost_pid() -> Option<u32> {
+    let app = NSWorkspace::sharedWorkspace().frontmostApplication()?;
+    u32::try_from(app.processIdentifier()).ok()
+}
+
 fn activated_app(notification: &NSNotification) -> Option<FrontmostApp> {
     let info = notification.userInfo()?;
     // SAFETY: 读取系统提供的常量。

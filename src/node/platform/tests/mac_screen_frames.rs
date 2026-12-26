@@ -88,6 +88,24 @@ fn every_frame_comes_back_by_its_index() {
     assert_eq!(HevcFrameCodec.recover(&path).expect("complete segment"), 70);
 }
 
+/// 换成这个实现之后，原始缓冲里还有 Swift Node 写下的分段，要在到期清理之前接着能读。
+#[test]
+fn segments_written_by_the_swift_node_are_readable() {
+    // 由 `FrameStore` 写成：1280×720，左半边的颜色逐帧不同，右半边是浅灰。
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/mac_screen_fixtures/swift-segment.mp4");
+    let left = [[220, 40, 40], [30, 160, 70], [50, 90, 200], [235, 180, 40], [120, 60, 170]];
+    for (index, color) in left.into_iter().enumerate() {
+        let image = HevcFrameCodec.read(&path, index as u32).expect("read");
+        assert_eq!((image.width(), image.height()), (1280, 720));
+        for (x, expected) in [(20.0, color), (600.0, color), (680.0, [240; 3]), (1260.0, [240; 3])] {
+            let found = images::pixel(&image, x, 360.0);
+            assert!(images::is_close(found, expected, 5), "frame {index}: expected {expected:?}, found {found:?}");
+        }
+    }
+    assert!(HevcFrameCodec.read(&path, 5).is_err());
+    assert_eq!(HevcFrameCodec.recover(&path).expect("complete segment"), 5);
+}
+
 #[test]
 fn small_text_survives() {
     let files = Files::new();

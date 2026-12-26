@@ -6,17 +6,21 @@
 //! - 其他设备上的 Hub：先用 [`pairing::HubJoin`] 配对一次，之后是 `HubEndpoint::Remote` +
 //!   [`auth::DeviceKeyAuthenticator`]（`Enrollment::None`），用 [`monitor::ConnectionMonitor`] 看连接的状态。
 
+pub mod admin;
 pub mod auth;
 pub mod client;
 mod connection;
 pub mod endpoint;
 pub mod errors;
 pub mod keys;
+pub mod mcp_tokens;
 pub mod monitor;
 pub mod pairing;
 mod permits;
+pub mod ready_sync;
 pub mod remote;
-#[cfg(all(unix, feature = "testing"))]
+pub mod settings_mirror;
+#[cfg(feature = "testing")]
 pub mod testing;
 
 pub use client::HubClient;

@@ -432,7 +432,7 @@ macOS Node 是一个 Swift Package，依赖方向在包层面强制（`src/node/
 | `AmaiBenchmark` / `AmaiBenchmarkCLI` | 统一 Benchmark 与 `amai-bench`（§2.6） | Core、Perception、Sealing、Models、Protocol、HubClient | 否，仅开发工具 |
 | `AmaiImageTesting` | 测试之间共用的图像比较 | Core | 否，只给测试 target |
 
-- 包只面向 macOS 15。iOS 原型（`src/node/ios-poc`，屏幕感知 PoC，见 `references/ios-screen-capture.md`）是独立的 Xcode 工程，不链接这个包；其他平台的 Node 技术栈尚未决定。
+- 包只面向 macOS 15。iOS 原型（`src/node/ios-poc`，屏幕感知 PoC，见 `references/ios-screen-capture.md`）是独立的 Xcode 工程，不链接这个包。跨平台的新 Node（Rust 核心与共享的网页界面，macOS 与 Windows，ADR-0029）在独立的分支上开发，架构见 [node-architecture.md](node-architecture.md)；能完整替代之前，`main` 上仍是这个 Swift 包。
 - 构建：`swift build --package-path src/node/macos --scratch-path .build`（构建产物在仓库根目录的 `.build/`）；Hub 用 `scripts/build-hub.sh`。`scripts/bundle.sh` 组装 `.app`（缺省是开发变体 "Amai Dev"，`AMAI_VARIANT=official` 是正式身份，见 `docs/switch-to-host.md`；`Contents/MacOS` 里是 `Amai`、`amai-hub`、`amai-mcp`，加 Swift 运行库与签名）。测试统一用 `scripts/test.sh`（AGENTS.md §8.1）。
 - 分发：`scripts/release.sh` 以 Release 配置组装到 `.build/dist/Amai.app`、用 `scripts/verify-bundle.sh` 检查后打包，经 GitHub Releases 与 Homebrew Cask（`Penrose0v0/tap/amai`，`scripts/packaging/homebrew`）分发；版本号唯一来源是 `src/node/macos/Resources/Info.plist`。安装与升级用 `scripts/verify-instance.sh` 在隔离环境里验证，接管用 `scripts/verify-hub-adoption.sh`。见 `docs/release.md`。
 - 日志：Node 统一用 `os.Logger`，subsystem `com.amai.app`（开发变体 `com.amai.app.dev`），category 为模块名；Hub 用 `log/slog`，输出到 `logs/host.log`。内容字段一律不记录。

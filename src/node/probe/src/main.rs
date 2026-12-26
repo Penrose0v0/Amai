@@ -12,18 +12,31 @@
 //! amai-node-probe expect --tag A --base <unix 秒> --through N [--images-every 5]
 //! ```
 //!
+//! `hub-check` 只检查到 Hub 的连接（[`hub_check`]）：
+//!
+//! ```text
+//! amai-node-probe hub-check --hub-bin <amai-hub 程序> [--json]
+//! amai-hub pair --json | amai-node-probe hub-check --hub <主机:端口> [--json]
+//! amai-node-probe hub-check --hub <socket 路径> --data-dir <Hub 的数据目录> [--json]
+//! ```
+//!
 //! 开发工具，不随应用打包。
 
+mod hub_check;
+mod node;
 mod options;
 mod serve;
 mod synthetic;
 
-use std::io::Write;
+use std::io::{Read, Write};
 use std::process::ExitCode;
+use std::time::Duration;
 
 use jiff::Timestamp;
 use serde_json::{Value, json};
+use tracing_subscriber::EnvFilter;
 
+use crate::node::Node;
 use crate::options::Options;
 use crate::synthetic::SyntheticCapture;
 
@@ -39,10 +52,12 @@ impl ProbeError {
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
-const USAGE: &str = "usage: amai-node-probe pair | run | erase | status | expect …";
+const USAGE: &str = "usage: amai-node-probe pair | run | erase | status | expect | hub-check …";
 
 #[tokio::main]
 async fn main() -> ExitCode {
+    // 日志只写标准错误，缺省只有错误；要看过程时设置 RUST_LOG。
+    tracing_subscriber::fmt().with_env_filter(EnvFilter::from_default_env()).with_writer(std::io::stderr).init();
     let mut arguments = std::env::args().skip(1);
     match run(arguments.next(), arguments).await {
         Ok(()) => ExitCode::SUCCESS,
@@ -54,12 +69,26 @@ async fn main() -> ExitCode {
 }
 
 async fn run(command: Option<String>, arguments: impl Iterator<Item = String>) -> Result<()> {
-    let options = Options::parse(arguments, &["no-wait"])?;
+    let options = Options::parse(arguments, &["no-wait", "json"])?;
     match command.as_deref() {
+        Some("pair") => pair(&options).await,
         Some("expect") => expect(&options),
+        Some("hub-check") => hub_check::run(&options).await,
         Some(unknown) => Err(ProbeError::new(format!("unknown command {unknown}")).into()),
         None => Err(ProbeError::new(USAGE).into()),
     }
+}
+
+async fn pair(options: &Options) -> Result<()> {
+    let node = Node::open(options.path("dir")?)?;
+    let mut invitation = Vec::new();
+    std::io::stdin().read_to_end(&mut invitation)?;
+    let name = options.text("name").unwrap_or("probe");
+    emit(&node.pair(&invitation, options.text("address"), name, call_timeout(options)?).await?)
+}
+
+fn call_timeout(options: &Options) -> Result<Duration> {
+    Ok(Duration::try_from_secs_f64(options.number_or("call-timeout", 30.0)?)?)
 }
 
 /// 每批一行，供核对的一方独立算出 Hub 上应有的内容。

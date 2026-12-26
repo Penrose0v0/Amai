@@ -1,0 +1,89 @@
+/** 窗口顶栏上的控件：图标按钮与搜索框。顶栏本身的排版见 windows/main/frame.tsx。 */
+import { ChevronDown, Search, X, type LucideIcon } from 'lucide-react'
+import { useRef, type ComponentProps, type Ref } from 'react'
+import { t } from '@/lib/i18n'
+import { cn } from '@/lib/utils'
+import { Tooltip } from './ui/feedback'
+
+const control = 'inline-flex h-(--toolbar-control) shrink-0 items-center justify-center border border-card-border bg-card rounded-toolbar'
+
+/** 顶栏上的图标按钮。`menu` 为真时带一个向下的箭头，作为 MenuTrigger 的内容使用。 */
+export function ToolbarButton({ icon: Icon, label, menu = false, className, ...props }: ComponentProps<'button'> & { icon: LucideIcon; label: string; menu?: boolean }) {
+  return (
+    <Tooltip content={label}>
+      <button
+        type="button"
+        aria-label={label}
+        className={cn(control, 'gap-0.5 hover:bg-secondary disabled:opacity-45 data-[state=open]:bg-secondary', menu ? 'px-3' : 'w-(--toolbar-control)', className)}
+        {...props}
+      >
+        <Icon className="icon-16" strokeWidth={1.8} aria-hidden />
+        {menu ? <ChevronDown className="icon-12 text-muted-foreground" aria-hidden /> : null}
+      </button>
+    </Tooltip>
+  )
+}
+
+interface SearchFieldProps {
+  value: string
+  onValueChange: (value: string) => void
+  /** 按下回车，或清空：立即搜索，不等停顿。 */
+  onSubmit: (value: string) => void
+  /** 兼作提示与标签。 */
+  label: string
+  className?: string
+  ref?: Ref<HTMLInputElement>
+}
+
+export function SearchField({ value, onValueChange, onSubmit, label, className, ref }: SearchFieldProps) {
+  const input = useRef<HTMLInputElement>(null)
+  const clear = () => {
+    onValueChange('')
+    onSubmit('')
+  }
+  return (
+    <search className={cn(control, 'min-w-0 shrink justify-start gap-2 px-3 focus-within:outline-3 focus-within:outline-ring', className)}>
+      <Search className="icon-14 text-muted-foreground" strokeWidth={2} aria-hidden />
+      <input
+        ref={(element) => {
+          input.current = element
+          if (typeof ref === 'function') return ref(element)
+          if (ref) ref.current = element
+        }}
+        type="text"
+        role="searchbox"
+        enterKeyHint="search"
+        autoComplete="off"
+        autoCorrect="off"
+        spellCheck={false}
+        value={value}
+        placeholder={label}
+        aria-label={label}
+        className="min-w-0 flex-1 bg-transparent text-body focus-visible:outline-none"
+        onChange={(event) => onValueChange(event.target.value)}
+        onKeyDown={(event) => {
+          // 输入法组字时的回车与 Esc 归输入法。
+          if (event.nativeEvent.isComposing) return
+          if (event.key === 'Enter') onSubmit(event.currentTarget.value)
+          else if (event.key === 'Escape' && value !== '') {
+            event.preventDefault()
+            clear()
+          }
+        }}
+      />
+      {value === '' ? null : (
+        <button
+          type="button"
+          aria-label={t('清除关键词')}
+          className="flex size-4 items-center justify-center rounded-full bg-secondary-hover text-muted-foreground hover:text-foreground"
+          onClick={() => {
+            clear()
+            input.current?.focus()
+          }}
+        >
+          <X className="icon-10" strokeWidth={3} aria-hidden />
+        </button>
+      )}
+    </search>
+  )
+}
