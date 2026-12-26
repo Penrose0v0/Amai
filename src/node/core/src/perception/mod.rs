@@ -6,6 +6,7 @@ pub mod interaction;
 pub mod live;
 pub mod power;
 pub mod privacy;
+mod recent;
 pub mod spool;
 pub mod system_state;
 pub mod trigger;
