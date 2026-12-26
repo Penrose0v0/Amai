@@ -57,7 +57,7 @@ struct SettingsView: View {
 
 // MARK: - 通用
 
-private struct GeneralSettingsView: View {
+struct GeneralSettingsView: View {
     let model: AppModel
     @State private var languageMessage: String?
 
