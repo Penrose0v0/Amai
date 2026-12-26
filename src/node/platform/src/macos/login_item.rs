@@ -4,6 +4,7 @@
 
 use std::path::Path;
 
+use objc2::rc::autoreleasepool;
 use objc2_foundation::{NSBundle, NSError};
 use objc2_service_management::{SMAppService, SMAppServiceStatus};
 
@@ -27,28 +28,30 @@ pub enum LoginItemError {
 }
 
 pub fn status() -> LoginItemStatus {
-    if can_register() { registered_status() } else { LoginItemStatus::Unavailable }
+    autoreleasepool(|_| if can_register() { registered_status() } else { LoginItemStatus::Unavailable })
 }
 
 /// 登记或取消，返回之后的状态。阻塞调用。
 ///
 /// 成败以结果为准：登记之后还要用户允许时系统也会报错，那由 [`LoginItemStatus::RequiresApproval`] 说明，不算失败。
 pub fn set(is_enabled: bool) -> Result<LoginItemStatus, LoginItemError> {
-    if !can_register() {
-        return Err(LoginItemError::Unavailable);
-    }
-    // SAFETY: 没有调用条件。
-    let result = unsafe {
-        let service = SMAppService::mainAppService();
-        if is_enabled { service.registerAndReturnError() } else { service.unregisterAndReturnError() }
-    };
-    settle(is_enabled, registered_status(), result.map_err(|error| describe(&error)))
+    autoreleasepool(|_| {
+        if !can_register() {
+            return Err(LoginItemError::Unavailable);
+        }
+        // SAFETY: 没有调用条件。
+        let result = unsafe {
+            let service = SMAppService::mainAppService();
+            if is_enabled { service.registerAndReturnError() } else { service.unregisterAndReturnError() }
+        };
+        settle(is_enabled, registered_status(), result.map_err(|error| describe(&error)))
+    })
 }
 
 /// 打开系统设置的"登录项"。
 pub fn open_settings() {
     // SAFETY: 没有调用条件。
-    unsafe { SMAppService::openSystemSettingsLoginItems() };
+    autoreleasepool(|_| unsafe { SMAppService::openSystemSettingsLoginItems() });
 }
 
 fn settle(

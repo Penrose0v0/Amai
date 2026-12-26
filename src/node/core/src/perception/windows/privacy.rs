@@ -3,13 +3,14 @@
 //! **fail-closed**：窗口的所属应用解析不出来，或者有规则要看标题而标题读不到，一律按排除处理。
 //! 被排除的窗口不产生任何窗口数据，只在清单里留下可见区域，由截图在任何后续处理之前涂黑。
 
+use std::collections::HashSet;
 use std::sync::LazyLock;
 
 use serde::{Deserialize, Serialize};
 use unicode_normalization::UnicodeNormalization;
 
 use crate::perception::privacy::{AppIds, ExcludedApps};
-use crate::platform::RawWindow;
+use crate::platform::{RawWindow, WindowListSnapshot};
 
 /// 某个应用里标题含指定文字的窗口不采集。
 ///
@@ -63,6 +64,12 @@ impl WindowPrivacyPolicy {
             return WindowDecision::Excluded(WindowExclusionReason::Undetermined);
         }
         self.decide_title(window.app_id.as_deref(), window.app_name.as_deref(), window.title.as_deref())
+    }
+
+    /// 清单里要排除的窗口。
+    pub fn excluded_ids(&self, snapshot: &WindowListSnapshot) -> HashSet<u32> {
+        let is_excluded = |window: &&RawWindow| self.decide(window) != WindowDecision::Allowed;
+        snapshot.windows.iter().filter(is_excluded).map(|window| window.window_id).collect()
     }
 
     /// 归属已知的窗口。`title` 为 `None` 表示读不到，不是空标题。

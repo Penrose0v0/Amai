@@ -70,6 +70,8 @@ zune-jpeg = "0.5"
 fast_image_resize = "5"
 
 tempfile = "3"
+# macOS 上的进程信号与用户编号，不用写 unsafe。
+rustix = { version = "1", default-features = false, features = ["std", "process"] }
 # 只在测试里生成自签的证书。
 rcgen = { version = "0.14", default-features = false, features = ["ring"] }
 

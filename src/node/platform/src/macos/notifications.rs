@@ -1,7 +1,7 @@
 //! 系统通知的订阅。通知经主线程的 run loop 送达，见 [`super::main_loop`]。
 
 use amai_node_core::platform::Subscription;
-use objc2::rc::Retained;
+use objc2::rc::{Retained, autoreleasepool};
 use objc2::{AnyThread, DefinedClass, define_class, msg_send, sel};
 use objc2_app_kit::NSWorkspace;
 use objc2_foundation::{
@@ -45,17 +45,19 @@ pub(super) fn observe_workspace(
 ) -> Subscription {
     let observer = Observer::new(Box::new(handler));
     // SAFETY: `receive:` 存在，参数是一个通知；观察者在取消订阅之前一直活着。
-    unsafe {
+    autoreleasepool(|_| unsafe {
         NSWorkspace::sharedWorkspace().notificationCenter().addObserver_selector_name_object(
             &observer,
             sel!(receive:),
             Some(name),
             None,
         );
-    }
+    });
     Subscription::new(move || {
         // SAFETY: 观察者的类型相符。
-        unsafe { NSWorkspace::sharedWorkspace().notificationCenter().removeObserver(&observer) };
+        autoreleasepool(|_| unsafe {
+            NSWorkspace::sharedWorkspace().notificationCenter().removeObserver(&observer);
+        });
     })
 }
 
@@ -69,7 +71,7 @@ pub(super) fn observe_distributed(
 ) -> Subscription {
     let observer = Observer::new(Box::new(handler));
     // SAFETY: 同 `observe_workspace`。
-    unsafe {
+    autoreleasepool(|_| unsafe {
         NSDistributedNotificationCenter::defaultCenter().addObserver_selector_name_object_suspensionBehavior(
             &observer,
             sel!(receive:),
@@ -77,9 +79,11 @@ pub(super) fn observe_distributed(
             None,
             NSNotificationSuspensionBehavior::DeliverImmediately,
         );
-    }
+    });
     Subscription::new(move || {
         // SAFETY: 观察者的类型相符；不指定名称与对象表示取消全部。
-        unsafe { NSDistributedNotificationCenter::defaultCenter().removeObserver_name_object(&observer, None, None) };
+        autoreleasepool(|_| unsafe {
+            NSDistributedNotificationCenter::defaultCenter().removeObserver_name_object(&observer, None, None);
+        });
     })
 }

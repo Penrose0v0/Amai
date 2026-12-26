@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -444,17 +445,20 @@ func TestDerived_WithoutADerivedStoreTheRequestFails(t *testing.T) {
 
 // MARK: 工厂
 
-func fakeExecutable(t *testing.T, home string) string {
+// placeExecutable 在自动查找的位置放一个"可执行"的 `claude`（不会真的运行）。
+func placeExecutable(t *testing.T, home string) {
 	t.Helper()
-	directory := filepath.Join(home, ".claude", "local")
+	directory := filepath.Join(home, ".local", "bin")
 	if err := os.MkdirAll(directory, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(directory, "claude")
+	if runtime.GOOS == "windows" {
+		path += ".exe"
+	}
 	if err := os.WriteFile(path, []byte("#!/bin/sh\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	return path
 }
 
 func TestFactory_TheClassifierFollowsTheMemoryModel(t *testing.T) {
@@ -514,7 +518,7 @@ func TestFactory_TheClassifierFollowsTheMemoryModel(t *testing.T) {
 	if got := MakeClassifier(EngineConfiguration{Mode: EngineClaudeCode, ClaudeCodeModel: "sonnet", ClaudeCodePath: "/nonexistent/claude"}, FactoryContext{Home: home}); got.Reason != "claude not found" {
 		t.Fatalf("claude = %+v", got)
 	}
-	executable := fakeExecutable(t, home)
+	placeExecutable(t, home)
 	temporary := t.TempDir()
 	got = MakeClassifier(EngineConfiguration{Mode: EngineClaudeCode, ClaudeCodeModel: " sonnet "}, FactoryContext{Home: home, TemporaryDirectory: temporary})
 	ordered, ok = got.Classifier.(*OrderedClassifier)
@@ -524,7 +528,7 @@ func TestFactory_TheClassifierFollowsTheMemoryModel(t *testing.T) {
 	if info, err := os.Stat(filepath.Join(temporary, "amai-privacy-classifier")); err != nil || !info.IsDir() {
 		t.Fatalf("the working directory was not created: %v", err)
 	}
-	if !strings.HasSuffix(executable, ".claude/local/claude") || !ordered.Model.SendsDataOffDevice() || ordered.Model.SupportsTools() {
+	if ordered.Model.Identifier() != "claude-code:sonnet" || !ordered.Model.SendsDataOffDevice() || ordered.Model.SupportsTools() {
 		t.Fatal("claude model")
 	}
 }

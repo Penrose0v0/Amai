@@ -1,6 +1,7 @@
 //! 系统权限：查询、请求、打开系统设置里对应的一页。
 
 use amai_node_core::platform::{Permission, PermissionSource, PermissionStatus};
+use objc2::rc::autoreleasepool;
 use objc2_app_kit::NSWorkspace;
 use objc2_application_services::{AXIsProcessTrusted, AXIsProcessTrustedWithOptions, kAXTrustedCheckOptionPrompt};
 use objc2_core_foundation::{CFBoolean, CFDictionary};
@@ -41,8 +42,10 @@ impl PermissionSource for SystemPermissionSource {
             Permission::Accessibility => "Privacy_Accessibility",
         };
         let address = format!("x-apple.systempreferences:com.apple.preference.security?{pane}");
-        let is_open = NSURL::URLWithString(&NSString::from_str(&address))
-            .is_some_and(|url| NSWorkspace::sharedWorkspace().openURL(&url));
+        let is_open = autoreleasepool(|_| {
+            NSURL::URLWithString(&NSString::from_str(&address))
+                .is_some_and(|url| NSWorkspace::sharedWorkspace().openURL(&url))
+        });
         if !is_open {
             tracing::error!(pane, "could not open System Settings");
         }

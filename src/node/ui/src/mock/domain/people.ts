@@ -9,24 +9,51 @@ import { resolveMemory } from './memories'
 /** 名字相同与否：不分大小写、全角半角与空格。 */
 const nameKey = (name: string) => folded(name).replace(/\s+/g, '')
 
+/** 去掉首尾的空白，中间连续的并成一个空格。 */
+const cleanName = (name: string) => name.trim().replace(/\s+/g, ' ')
+
 export function cleanAliases(aliases: readonly string[], displayName: string): string[] {
   const seen = new Set([nameKey(displayName)])
-  return aliases
-    .map((alias) => alias.trim())
-    .filter((alias) => {
-      const key = nameKey(alias)
-      if (key === '' || seen.has(key)) return false
-      seen.add(key)
-      return true
-    })
+  return aliases.map(cleanName).filter((alias) => {
+    const key = nameKey(alias)
+    if (key === '' || seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
 }
 
-function cleanAttributes(attributes: Readonly<Record<string, string>>): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(attributes)
-      .map(([key, value]) => [key.trim().toLowerCase(), value.trim()] as const)
-      .filter(([key, value]) => key !== '' && value !== ''),
-  )
+// 上限与说明文字都与 Hub 相同（internal/store/person.go）：界面按说明里的原因告诉用户怎么改。长度按用户看到的字符数。
+
+const LIMITS = { name: 120, aliases: 20, attributes: 20, attributeKey: 40, attributeValue: 400 }
+const segmenter = new Intl.Segmenter()
+const lengthOf = (text: string) => [...segmenter.segment(text)].length
+
+function invalidWrite(reason: string, code = Code.InvalidArgument): ConnectError {
+  return new ConnectError(`invalid write: ${reason}`, code)
+}
+
+function validName(raw: string): string {
+  const name = cleanName(raw)
+  if (name === '') throw invalidWrite('person name is empty')
+  if (lengthOf(name) > LIMITS.name) throw invalidWrite('person name is too long')
+  return name
+}
+
+function validAliases(raw: readonly string[], displayName: string): string[] {
+  const aliases = cleanAliases(raw, displayName)
+  if (aliases.length > LIMITS.aliases) throw invalidWrite('too many aliases')
+  if (aliases.some((alias) => lengthOf(alias) > LIMITS.name)) throw invalidWrite('an alias is too long')
+  return aliases
+}
+
+function validAttributes(raw: Readonly<Record<string, string>>): Record<string, string> {
+  const entries = Object.entries(raw)
+    .map(([key, value]) => [key.trim().toLowerCase(), value.trim()] as const)
+    .filter(([key, value]) => key !== '' && value !== '')
+  if (entries.some(([key, value]) => lengthOf(key) > LIMITS.attributeKey || lengthOf(value) > LIMITS.attributeValue)) throw invalidWrite('a person attribute is too long')
+  const attributes = Object.fromEntries(entries)
+  if (Object.keys(attributes).length > LIMITS.attributes) throw invalidWrite('too many person attributes')
+  return attributes
 }
 
 // 读取
@@ -81,10 +108,11 @@ export function ownersOf(store: Store, memoryId: string): string[] {
 
 // 写入
 
-export function writablePerson(store: Store, id: string): PersonRow {
+/** 合并的几个方法把"不能写"报成 FAILED_PRECONDITION，其余的是 INVALID_ARGUMENT，由 `code` 给出。 */
+export function writablePerson(store: Store, id: string, code = Code.InvalidArgument): PersonRow {
   const row = store.people.get(id)
-  if (!row) throw new ConnectError('person not found', Code.NotFound)
-  if (row.mergedInto !== undefined) throw new ConnectError('person was merged into another profile', Code.FailedPrecondition)
+  if (!row) throw new ConnectError(`person ${id} not found`, Code.NotFound)
+  if (row.mergedInto !== undefined) throw invalidWrite(`person ${id} was merged into ${row.mergedInto}`, code)
   return row
 }
 
@@ -96,14 +124,15 @@ export interface PersonInput {
 }
 
 export function createPerson(store: Store, input: PersonInput, links: { sources?: readonly Target[]; memories?: readonly string[] }, origin: string, now: number): PersonRow {
-  const displayName = input.displayName.trim()
-  if (displayName === '') throw new ConnectError('person name is empty', Code.InvalidArgument)
+  const displayName = validName(input.displayName)
+  const aliases = validAliases(input.aliases ?? [], displayName)
+  const attributes = validAttributes(input.attributes ?? {})
   const row: PersonRow = {
     id: store.nextId('person'),
     serial: store.nextSerial(),
     displayName,
-    aliases: cleanAliases(input.aliases ?? [], displayName),
-    attributes: cleanAttributes(input.attributes ?? {}),
+    aliases,
+    attributes,
     status: PersonStatus.ACTIVE,
     mergedInto: undefined,
     origin,
@@ -131,14 +160,15 @@ export interface PersonChange {
 
 export function updatePerson(store: Store, id: string, change: PersonChange, author: string, now: number): boolean {
   const row = writablePerson(store, id)
-  const displayName = change.displayName?.trim() ?? row.displayName
-  if (displayName === '') throw new ConnectError('person name is empty', Code.InvalidArgument)
+  const displayName = change.displayName === undefined ? row.displayName : validName(change.displayName)
+  // 先校验再动手：有一处不符合要求时什么都不改。
+  if (change.aliases) validAliases(change.aliases, displayName)
   const members = familyOf(store, id).slice(1)
   const before = JSON.stringify([row.displayName, row.aliases, row.attributes, members.map((member) => [member.aliases, member.attributes])])
 
   // 界面给出的是合并之后看到的整份：来自旧档案的部分留在旧档案自己那里，删掉的从它那里删掉。
   let aliases = change.aliases ?? [...row.aliases, ...(nameKey(displayName) === nameKey(row.displayName) ? [] : [row.displayName])]
-  let attributes = change.attributes ? cleanAttributes(change.attributes) : { ...row.attributes }
+  let attributes = change.attributes ? validAttributes(change.attributes) : { ...row.attributes }
   const inherited = new Set<string>()
   const revision = { displayName: row.displayName, aliases: row.aliases, attributes: row.attributes, changedBy: author, changedAt: now }
   for (const member of members) {
@@ -206,9 +236,9 @@ export function proposeMerge(store: Store, keptId: string, mergedId: string, rea
 }
 
 export function mergePeople(store: Store, keepingId: string, mergingId: string, proposalId: bigint, now: number): PersonMergeRow {
-  const kept = writablePerson(store, keepingId)
-  const merged = writablePerson(store, mergingId)
-  if (kept === merged) throw new ConnectError('a person cannot be merged into itself', Code.InvalidArgument)
+  const kept = writablePerson(store, keepingId, Code.FailedPrecondition)
+  const merged = writablePerson(store, mergingId, Code.FailedPrecondition)
+  if (kept === merged) throw invalidWrite('a person cannot be merged into itself', Code.FailedPrecondition)
   const level = personLevel(store, merged)
   const reparented = familyOf(store, merged.id).slice(1)
   for (const member of reparented) member.mergedInto = kept.id
@@ -236,8 +266,9 @@ export function mergePeople(store: Store, keepingId: string, mergingId: string, 
 
 export function undoMerge(store: Store, id: bigint, now: number): PersonMergeRow {
   const merge = store.merges.get(id)
-  const merged = merge && store.people.get(merge.mergedId)
-  if (merge?.status !== PersonMergeStatus.MERGED || merged?.mergedInto === undefined) throw new ConnectError('this merge cannot be undone', Code.NotFound)
+  if (merge?.status !== PersonMergeStatus.MERGED) throw new ConnectError(`person_merge ${id} not found`, Code.NotFound)
+  const merged = store.people.get(merge.mergedId)
+  if (merged?.mergedInto === undefined) throw invalidWrite(`person ${merge.mergedId} is no longer merged`, Code.FailedPrecondition)
   const kept = store.people.get(merged.mergedInto)
   Object.assign(merged, { status: PersonStatus.ACTIVE, mergedInto: undefined, updatedAt: now })
   for (const old of merge.reparented) {

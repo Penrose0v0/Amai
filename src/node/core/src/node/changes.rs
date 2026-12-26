@@ -76,7 +76,7 @@ impl ChangeFeed {
     }
 
     /// 先给出一条当前的位置，之后每有变更给一条。`cursor` 是订阅者上次拿到的游标，对不上现在的就要整体重读。
-    pub fn subscribe(&self, cursor: &str) -> impl Stream<Item = ChangeUpdate> + Send + 'static {
+    pub fn subscribe(&self, cursor: &str) -> impl Stream<Item = ChangeUpdate> + Send + use<> {
         let (current, receiver) = {
             let current = self.shared.cursor.lock().unwrap();
             (current.clone(), self.shared.sender.subscribe())

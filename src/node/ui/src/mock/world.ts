@@ -3,11 +3,14 @@
  * 用来制造界面自己造不出来的情况：断开 Hub、别处的修改、菜单栏发来的跳转。
  */
 import type { DescMessage, DescMethod, DescMethodUnary, MessageInitShape, MessageShape } from '@bufbuild/protobuf'
-import type { ConnectError } from '@connectrpc/connect'
+import type { ConnectError, HandlerContext } from '@connectrpc/connect'
 import { HubPhase, type NodeStatusSchema, OpenAtLogin, Platform, RecordingState, type WatchNavigationResponseSchema, type Window } from '@/gen/amai/node/v1/node_pb'
+import type { IdentifyPeopleResult } from '@/gen/amai/v1/people_pb'
 import type { Locale } from '@/lib/i18n'
 import { platform } from '@/lib/platform'
+import { MockAssistant } from './assistant'
 import { Cell } from './cell'
+import { ExportScenario } from './exports'
 import { seedStore, type Scale } from './seed'
 import { Store } from './store'
 
@@ -34,6 +37,7 @@ export type Destination = NonNullable<MessageInitShape<typeof WatchNavigationRes
 
 export class MockWorld {
   readonly store = new Store()
+  readonly exports = new ExportScenario()
   readonly node = new Cell<NodeState>({ recording: RecordingState.RUNNING, hub: HubPhase.CONNECTED, remote: false, onboardingRequired: false })
   readonly navigation = new Cell<{ window: Window; destination: Destination } | undefined>(undefined)
   /** 交给系统打开的地址、页面、文件夹与设置页，以及重新启动：只记下来，不真的做。 */
@@ -43,12 +47,16 @@ export class MockWorld {
   /** 删不掉的旧数据（正被别的程序打开、没有权限）。 */
   readonly lockedLeftovers = new Set<string>()
   readonly options: MockOptions
+  readonly assistant: MockAssistant
+  /** 换掉"识别人物"的缺省做法（没有模型，稍等一会儿、什么也没找到）：制造有发现、没做完与出错的情况。 */
+  identifyPeople: ((context: HandlerContext) => Promise<IdentifyPeopleResult>) | undefined
   readonly #failures = new Map<string, ConnectError>()
   readonly #adjustments = new Map<string, (reply: unknown) => void>()
 
   constructor(options: MockOptions) {
     this.options = options
     seedStore(this.store, options)
+    this.assistant = new MockAssistant(options)
   }
 
   get platform(): Platform {

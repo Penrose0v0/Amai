@@ -74,4 +74,17 @@ describe('keys', () => {
     fireEvent.keyDown(document.body, { key: 'f', ctrlKey: true, shiftKey: true })
     expect(find).toHaveBeenCalledTimes(2)
   })
+
+  test('shortcuts with an arrow key leave the caret of a text field alone', () => {
+    const back = vi.fn()
+    function Days() {
+      useCommandKey('ArrowLeft', back)
+      return <input aria-label="search" />
+    }
+    render(<Days />)
+    expect(fireEvent.keyDown(screen.getByRole('textbox'), { key: 'ArrowLeft', metaKey: true })).toBe(true)
+    expect(back).not.toHaveBeenCalled()
+    fireEvent.keyDown(document.body, { key: 'ArrowLeft', metaKey: true })
+    expect(back).toHaveBeenCalledTimes(1)
+  })
 })

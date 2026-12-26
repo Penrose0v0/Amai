@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -225,6 +226,9 @@ func TestModelAccounts_TestModelConnection(t *testing.T) {
 }
 
 func TestModelAccounts_DetectClaudeCode(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in for claude is a shell script (internal/claudecode runs real processes on Windows)")
+	}
 	work := filepath.Join(t.TempDir(), "claude-cli")
 	h := newHarness(t, func(d *Deps) { d.DetectClaudeCode = DefaultClaudeCodeDetector(work) })
 	ctx := context.Background()

@@ -1,5 +1,3 @@
-//go:build unix
-
 package claudecode
 
 import (
@@ -10,47 +8,62 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
-	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// 假的 `claude`：测试二进制自己。测试生成一个 shell 脚本，脚本设好场景后 exec 这个测试二进制（同一个 pid、同一个进程组），
-// TestMain 看到场景变量就不跑测试，而是按 stream-json 格式输出预设事件；需要时真的按 `--mcp-config` 连回内部入口调用工具。
-// 不调用任何模型，全部是合成内容。
+// 假的 `claude`：测试程序自己，以 `claude`（Windows 上是 `claude.exe`）的名字放进一个临时目录，旁边的一个文件写着场景。
+// TestMain 看到自己旁边有这个文件就不跑测试，而是按 stream-json 格式输出预设事件；需要时真的按 `--mcp-config`
+// 连回内部入口调用工具。场景不经环境变量传递：执行器只给子进程基本变量。不调用任何模型，全部是合成内容。
 
+const fakeScenarioFile = "fake-claude-scenario"
+
+// 只有一个参数时，它充当别的角色：`claude` 启动的进程（只是等着），或者启动 `claude` 的 Hub。
 const (
-	fakeScenarioVariable  = "AMAI_FAKE_CLAUDE_SCENARIO"
-	fakeDirectoryVariable = "AMAI_FAKE_CLAUDE_DIR"
+	fakeGrandchildArgument = "fake-grandchild"
+	fakeHubArgument        = "fake-hub"
 )
 
 func TestMain(m *testing.M) {
-	if scenario := os.Getenv(fakeScenarioVariable); scenario != "" {
-		os.Exit(fakeClaude(scenario, os.Getenv(fakeDirectoryVariable), os.Args[1:]))
+	if self, err := os.Executable(); err == nil {
+		dir := filepath.Dir(self)
+		if scenario, err := os.ReadFile(filepath.Join(dir, fakeScenarioFile)); err == nil {
+			os.Exit(fakeClaude(string(scenario), dir, os.Args[1:]))
+		}
 	}
 	os.Exit(m.Run())
 }
 
-// fakeClaudeScript 写出一个可执行的脚本，作为执行器的 Executable。dir 是场景可以写文件的目录（pid 等）。
-func fakeClaudeScript(t *testing.T, scenario string) (script, dir string) {
+// placeFakeClaude 放一个假的 `claude`，作为执行器的 Executable。dir 是它所在的目录，场景也在里面写文件（pid 等）。
+func placeFakeClaude(t *testing.T, scenario string) (executable, dir string) {
 	t.Helper()
 	dir = t.TempDir()
 	self, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
-	script = filepath.Join(dir, "claude")
-	body := "#!/bin/sh\n" + fakeScenarioVariable + "='" + scenario + "' " + fakeDirectoryVariable + "='" + dir + "' exec '" + self + "' \"$@\"\n"
-	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, fakeScenarioFile), []byte(scenario), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	return script, dir
+	executable = filepath.Join(dir, "claude"+executableSuffix)
+	// 硬链接最省事；Windows 不允许删除正在运行的程序的任何一个链接（测试程序自己就在运行），只能复制。
+	if runtime.GOOS != "windows" && os.Link(self, executable) == nil {
+		return executable, dir
+	}
+	program, err := os.ReadFile(self)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(executable, program, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return executable, dir
 }
 
 func emit(value any) {
@@ -119,6 +132,19 @@ func writePID(dir, name string, pid int) {
 }
 
 func fakeClaude(scenario, dir string, arguments []string) int {
+	executable := filepath.Join(dir, "claude"+executableSuffix)
+	if len(arguments) == 1 {
+		switch arguments[0] {
+		case fakeHubArgument:
+			if _, err := startChild(childSpec{executable: executable, environment: Environment(executable, nil), directory: dir}); err != nil {
+				return 1
+			}
+			fallthrough
+		case fakeGrandchildArgument:
+			time.Sleep(300 * time.Second)
+			return 0
+		}
+	}
 	// 记下收到的参数与标准输入，测试据此核对命令行。
 	_ = os.WriteFile(filepath.Join(dir, "args.json"), mustJSON(arguments), 0o644)
 	_ = os.WriteFile(filepath.Join(dir, "cwd"), []byte(mustGetwd()), 0o644)
@@ -196,7 +222,9 @@ func fakeClaude(scenario, dir string, arguments []string) int {
 	case "killed":
 		emit(assistantText("m1", "正要做事", 10, 0, 2))
 		_ = os.Stdout.Sync()
-		_ = syscall.Kill(os.Getpid(), syscall.SIGKILL)
+		if self, err := os.FindProcess(os.Getpid()); err == nil {
+			_ = self.Kill()
+		}
 		time.Sleep(time.Second)
 
 	case "garbage":
@@ -215,12 +243,12 @@ func fakeClaude(scenario, dir string, arguments []string) int {
 		emit(assistantText("m1", "到上限了", 10, 0, 2))
 		emit(map[string]any{"type": "result", "subtype": "error_max_turns", "is_error": true})
 
-	case "hang", "hang-ignoring-sigterm", "chat-hang":
-		if scenario == "hang-ignoring-sigterm" {
-			signal.Ignore(syscall.SIGTERM)
+	case "hang", "hang-ignoring-termination", "chat-hang":
+		if scenario == "hang-ignoring-termination" {
+			ignoreTermination()
 		}
-		// 再启动一个进程（同一个进程组）：结束时它也必须一起结束。
-		grandchild := exec.Command("/bin/sleep", "300")
+		// 再启动一个进程：结束时它也必须一起结束。
+		grandchild := exec.Command(executable, fakeGrandchildArgument)
 		if err := grandchild.Start(); err == nil {
 			writePID(dir, "grandchild", grandchild.Process.Pid)
 		}
@@ -303,11 +331,6 @@ func readPID(t *testing.T, dir, name string) int {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-}
-
-// processGone 报告这个 pid 是否已经不存在（kill 0 得到 ESRCH）。
-func processGone(pid int) bool {
-	return syscall.Kill(pid, 0) == syscall.ESRCH
 }
 
 // waitGone 等进程消失（被结束的进程要等父进程回收之后才真正消失）。

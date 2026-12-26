@@ -3,6 +3,7 @@
 use std::io;
 
 use amai_node_core::preferences::{Preference, PreferenceError, PreferenceStore};
+use objc2::rc::autoreleasepool;
 use objc2_core_foundation::{
     CFArray, CFBoolean, CFNumber, CFPreferencesCopyValue, CFPreferencesSetValue, CFPreferencesSynchronize, CFRetained,
     CFString, CFType, kCFPreferencesAnyHost, kCFPreferencesCurrentUser,
@@ -23,27 +24,31 @@ impl DefaultsPreferences {
         Self { domain: domain.into() }
     }
 
-    fn write(&self, key: &str, value: Option<&CFType>) -> Result<(), PreferenceError> {
-        let domain = CFString::from_str(&self.domain);
+    fn read(&self, key: &str) -> Option<CFRetained<CFType>> {
         // SAFETY: 读取系统提供的常量。
         let (user, host) = unsafe { (kCFPreferencesCurrentUser, kCFPreferencesAnyHost) };
-        // SAFETY: 值是偏好系统接受的类型（布尔、整数、字符串、字符串数组），或为空表示删除。
-        unsafe { CFPreferencesSetValue(&CFString::from_str(key), value, &domain, user, host) };
-        // 交给系统之后才返回：偏好里有"采集开着还是暂停"，写完就退出时不能丢。
-        if CFPreferencesSynchronize(&domain, user, host) {
-            Ok(())
-        } else {
-            Err(io::Error::other("the preferences could not be written").into())
-        }
+        let (key, domain) = (CFString::from_str(key), CFString::from_str(&self.domain));
+        autoreleasepool(|_| CFPreferencesCopyValue(&key, &domain, user, host))
+    }
+
+    fn write(&self, key: &str, value: Option<&CFType>) -> Result<(), PreferenceError> {
+        // SAFETY: 读取系统提供的常量。
+        let (user, host) = unsafe { (kCFPreferencesCurrentUser, kCFPreferencesAnyHost) };
+        let (key, domain) = (CFString::from_str(key), CFString::from_str(&self.domain));
+        let is_written = autoreleasepool(|_| {
+            // SAFETY: 值是偏好系统接受的类型（布尔、整数、字符串、字符串数组），或为空表示删除。
+            unsafe { CFPreferencesSetValue(&key, value, &domain, user, host) };
+            // 交给系统之后才返回：偏好里有"采集开着还是暂停"，写完就退出时不能丢。
+            CFPreferencesSynchronize(&domain, user, host)
+        });
+        if is_written { Ok(()) } else { Err(io::Error::other("the preferences could not be written").into()) }
     }
 }
 
 impl PreferenceStore for DefaultsPreferences {
     /// 别的类型（日期、数据、混合的数组）也当作没有。
     fn get(&self, key: &str) -> Option<Preference> {
-        // SAFETY: 读取系统提供的常量。
-        let (user, host) = unsafe { (kCFPreferencesCurrentUser, kCFPreferencesAnyHost) };
-        let value = CFPreferencesCopyValue(&CFString::from_str(key), &CFString::from_str(&self.domain), user, host)?;
+        let value = self.read(key)?;
         if let Some(flag) = value.downcast_ref::<CFBoolean>() {
             return Some(Preference::Boolean(flag.as_bool()));
         }

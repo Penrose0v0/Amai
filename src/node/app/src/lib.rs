@@ -9,6 +9,7 @@ pub mod demo;
 pub mod hot_key;
 #[cfg(target_os = "macos")]
 mod macos;
+pub mod menu;
 pub mod node;
 pub mod strings;
 pub mod tray;

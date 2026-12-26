@@ -4,11 +4,12 @@ use std::ptr;
 
 use windows::Win32::Foundation::{ERROR_CLASS_ALREADY_EXISTS, HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
 use windows::Win32::UI::WindowsAndMessaging::{
     CREATESTRUCTW, CreateWindowExW, DefWindowProcW, DestroyWindow, GWLP_USERDATA, GetWindowLongPtrW, HWND_MESSAGE,
     RegisterClassExW, SetWindowLongPtrW, WM_NCCREATE, WNDCLASSEXW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
 };
-use windows::core::{HSTRING, PCWSTR, Result};
+use windows::core::{HSTRING, PCWSTR, Result, w};
 
 /// 看不见的窗口：有些通知系统只发给窗口。只在创建它的线程（主线程）上使用与释放。
 pub(crate) struct MessageWindow {
@@ -110,4 +111,35 @@ unsafe extern "system" fn window_procedure(hwnd: HWND, message: u32, wparam: WPA
             .and_then(|handler| handler(hwnd, message, wparam, lparam))
             .unwrap_or_else(|| DefWindowProcW(hwnd, message, wparam, lparam))
     }
+}
+
+// MARK: 深色与浅色
+
+/// 应用用浅色还是深色。
+pub(crate) fn are_apps_light() -> bool {
+    // 没有这个设置的系统只有浅色。
+    personalization(w!("AppsUseLightTheme")).unwrap_or(true)
+}
+
+/// 任务栏用浅色还是深色：与应用分开设置，缺省是深色。
+pub(crate) fn is_taskbar_light() -> bool {
+    personalization(w!("SystemUsesLightTheme")).unwrap_or(false)
+}
+
+fn personalization(name: PCWSTR) -> Option<bool> {
+    let mut value = 0u32;
+    let mut size = size_of::<u32>() as u32;
+    // SAFETY: `value` 与 `size` 可写，大小与要求的类型一致。
+    let read = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            w!(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"),
+            name,
+            RRF_RT_REG_DWORD,
+            None,
+            Some((&raw mut value).cast()),
+            Some(&mut size),
+        )
+    };
+    read.is_ok().then_some(value != 0)
 }
