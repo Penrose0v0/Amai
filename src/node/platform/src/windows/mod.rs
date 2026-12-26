@@ -3,10 +3,12 @@
 mod accessibility;
 mod apartment;
 mod apps;
+mod clipboard;
 mod controls;
 mod d3d;
 pub mod device;
 mod engine;
+mod focus;
 mod frontmost;
 pub mod images;
 mod input;
@@ -19,8 +21,10 @@ mod process;
 pub mod screen;
 mod secrets;
 mod secure_input;
+mod selection;
 mod system_events;
 mod uia;
+mod web_selection;
 #[expect(clippy::module_inception, reason = "这里的 windows 是屏幕上的窗口")]
 pub mod windows;
 mod worker;
@@ -41,6 +45,7 @@ pub use pipe::SystemPipeConnector;
 pub use power::SystemPowerSource;
 pub use secrets::CredentialSecretStore;
 pub use secure_input::SystemSecureInputDetector;
+pub use selection::SystemSelectionSource;
 pub use system_events::SystemNotificationSource;
 
 /// 这个程序属于哪个实例。Windows 的程序没有应用包可以写明身份：打包时用 `AMAI_VARIANT` 编译进来。

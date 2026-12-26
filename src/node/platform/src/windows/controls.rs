@@ -1,13 +1,16 @@
 //! 标准控件：从窗口的类与样式就能知道的事，以及标准消息能问到的事。
 
 use std::ops::Range;
+use std::time::Duration;
 
 use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::UI::Accessibility::{AccessibleObjectFromWindow, IAccessible};
-use windows::Win32::UI::Controls::{EM_CHARFROMPOS, EM_GETFIRSTVISIBLELINE, EM_LINEINDEX};
+use windows::Win32::UI::Controls::{
+    EM_CHARFROMPOS, EM_GETFIRSTVISIBLELINE, EM_GETPASSWORDCHAR, EM_GETSEL, EM_LINEINDEX,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
     CBS_DROPDOWN, CBS_DROPDOWNLIST, CBS_SIMPLE, ES_MULTILINE, ES_PASSWORD, GWL_STYLE, GetClientRect, GetWindowLongPtrW,
-    IsWindowUnicode, OBJID_CLIENT, SMTO_ABORTIFHUNG, SendMessageTimeoutW,
+    IsWindowUnicode, OBJID_CLIENT, SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_COPY, WM_NULL,
 };
 use windows::core::Interface;
 
@@ -68,20 +71,54 @@ pub(super) fn visible_characters(window: HWND) -> Option<Range<usize>> {
     Some(usize::try_from(start).ok()?..usize::try_from(end).unwrap_or(usize::MAX))
 }
 
-/// 向标准控件问一个数。参数里没有指针，可以跨进程发。
+/// 选中了多少个字，按控件自己的数法。标准的输入框之外，自己画文字的编辑器也常常答得上来（Scintilla，例如 Notepad++）；
+/// 不认得这个消息的回答 0。
+pub(super) fn selected_length(window: HWND) -> Fetched<u32> {
+    let (mut start, mut end) = (0u32, 0u32);
+    // SAFETY: 两个输出指针在调用期间有效。这是系统定义的消息，跨进程时由系统转交它们指向的内容。
+    unsafe { send(window, EM_GETSEL, WPARAM((&raw mut start) as usize), LPARAM((&raw mut end) as isize)) }?;
+    Ok(end.saturating_sub(start))
+}
+
+/// 把输入显示成掩码。
+pub(super) fn has_mask(window: HWND) -> Fetched<bool> {
+    Ok(ask(window, EM_GETPASSWORDCHAR, 0, 0)? != 0)
+}
+
+/// 让控件把选中的内容复制到剪贴板。不认得这个消息的什么都不做。没有在 `limit` 之内做完时返回假：还没有开始的由系统撤回，
+/// 已经开始的之后才做完。
+pub(super) fn copy(window: HWND, limit: Duration) -> bool {
+    // SAFETY: 没有参数。
+    unsafe { send_within(window, WM_COPY, WPARAM(0), LPARAM(0), limit) }.is_ok()
+}
+
+/// 窗口的线程还在处理消息。
+pub(super) fn is_responding(window: HWND) -> bool {
+    ask(window, WM_NULL, 0, 0).is_ok()
+}
+
+/// 向控件问一个数。参数里没有指针，可以跨进程发。
 fn ask(window: HWND, message: u32, wide: i32, long: i32) -> Fetched<i32> {
+    // SAFETY: 两个参数都是数。
+    unsafe { send(window, message, WPARAM(wide as usize), LPARAM(long as isize)) }
+}
+
+/// # Safety
+///
+/// 参数里有指针时，要指向 `message` 规定的内容，而且它是系统会跨进程转交的消息。
+unsafe fn send(window: HWND, message: u32, wide: WPARAM, long: LPARAM) -> Fetched<i32> {
+    // SAFETY: 由调用方保证。
+    unsafe { send_within(window, message, wide, long, MESSAGE_TIMEOUT) }
+}
+
+/// # Safety
+///
+/// 见 [`send`]。
+unsafe fn send_within(window: HWND, message: u32, wide: WPARAM, long: LPARAM, limit: Duration) -> Fetched<i32> {
     let mut answer = 0usize;
-    // SAFETY: 两个参数都是数；输出指针有效。
+    // SAFETY: 由调用方保证；输出指针有效。
     let sent = unsafe {
-        SendMessageTimeoutW(
-            window,
-            message,
-            WPARAM(wide as usize),
-            LPARAM(long as isize),
-            SMTO_ABORTIFHUNG,
-            MESSAGE_TIMEOUT.as_millis() as u32,
-            Some(&mut answer),
-        )
+        SendMessageTimeoutW(window, message, wide, long, SMTO_ABORTIFHUNG, limit.as_millis() as u32, Some(&mut answer))
     };
     if sent.0 == 0 { Err(Failure::Unresponsive) } else { Ok(answer as i32) }
 }
