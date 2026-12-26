@@ -12,6 +12,8 @@ use buffa_types::Timestamp;
 
 pub use isolated::{HUB_BINARY, Invitation, IsolatedHub};
 
+use crate::hub::HubEndpoint;
+use crate::instance::LocalEndpoint;
 use crate::platform::{SecretStore, SecretStoreError};
 
 type SecretItems = HashMap<(String, String), Vec<u8>>;
@@ -42,6 +44,41 @@ impl SecretStore for MemorySecrets {
     fn delete(&self, service: &str, account: &str) -> Result<(), SecretStoreError> {
         self.0.lock().unwrap().remove(&(service.into(), account.into()));
         Ok(())
+    }
+}
+
+/// 同机的 Hub。测试里的 Hub 都是自己启动的，Windows 上不核对管道是谁建的。
+pub fn local_endpoint(endpoint: &LocalEndpoint) -> HubEndpoint {
+    #[cfg(unix)]
+    return HubEndpoint::UnixSocket(endpoint.as_os_str().into());
+    #[cfg(windows)]
+    return HubEndpoint::Pipe(crate::hub::endpoint::HubPipe {
+        name: endpoint.as_os_str().to_string_lossy().into(),
+        pipes: Arc::new(UncheckedPipes),
+    });
+}
+
+#[cfg(windows)]
+struct UncheckedPipes;
+
+#[cfg(windows)]
+impl crate::platform::PipeConnector for UncheckedPipes {
+    fn connect<'a>(
+        &'a self,
+        name: &'a str,
+    ) -> futures::future::BoxFuture<'a, std::io::Result<tokio::net::windows::named_pipe::NamedPipeClient>> {
+        /// 实例都被占用，Hub 马上会再建一个。
+        const ERROR_PIPE_BUSY: i32 = 231;
+        Box::pin(async move {
+            loop {
+                match tokio::net::windows::named_pipe::ClientOptions::new().open(name) {
+                    Err(error) if error.raw_os_error() == Some(ERROR_PIPE_BUSY) => {
+                        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+                    }
+                    opened => return opened,
+                }
+            }
+        })
     }
 }
 

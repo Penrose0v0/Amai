@@ -133,7 +133,7 @@ pub struct ExclusionConfiguration {
     #[serde(rename = "bundleIds")]
     pub app_ids: Vec<String>,
     pub app_names: Vec<String>,
-    /// 写下这份配置时缺省名单的版本，见 [`Self::DEFAULTS_ADDED`]。
+    /// 写下这份配置时缺省名单的版本，见 `DEFAULTS_ADDED`。
     pub defaults_revision: u32,
     pub window_rules: Vec<WindowPrivacyRule>,
     pub exclude_private_browsing: bool,
