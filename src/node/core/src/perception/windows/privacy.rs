@@ -77,7 +77,7 @@ impl WindowPrivacyPolicy {
         if needles.iter().any(String::is_empty) {
             return WindowDecision::Excluded(TitleRule);
         }
-        let checks_private = self.excludes_private_browsing && app_id.is_some_and(PrivateBrowsing::is_browser);
+        let checks_private = self.checks_private_browsing(app_id);
         if needles.is_empty() && !checks_private {
             return WindowDecision::Allowed;
         }
@@ -91,6 +91,11 @@ impl WindowPrivacyPolicy {
             return WindowDecision::Excluded(Private);
         }
         WindowDecision::Allowed
+    }
+
+    /// 这个应用的窗口要不要按标题识别无痕浏览。
+    pub fn checks_private_browsing(&self, app_id: Option<&str>) -> bool {
+        self.excludes_private_browsing && app_id.is_some_and(PrivateBrowsing::is_browser)
     }
 }
 
