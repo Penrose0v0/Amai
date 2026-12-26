@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -37,15 +38,17 @@ const (
 	filePrefix      = "b-"
 	stagedPrefix    = "u-"
 	temporarySuffix = ".tmp"
-	// promoteAttempts 是一次转正里改名的次数上限（见 Promote）。
-	promoteAttempts = 16
 	// MaxFileBytes 是读取一个图像文件时接受的最大字节数。超过它的文件不读进内存。
 	MaxFileBytes = 64 << 20
 )
 
-// Directory 是一个数据库目录下的图像目录。零值不可用，用 NewDirectory。并发安全（没有可变状态）。
+// Directory 是一个数据库目录下的图像目录。零值不可用，用 NewDirectory。并发安全。
 type Directory struct {
 	root string
+	// names：新建、改名与删除一个接一个地进行（写内容与落盘不在锁里）。Windows 上改名与删除都是先按名字打开文件、
+	// 再对打开的那个文件动手：两个操作同时认准同一个名字时，后一个会作用在已经改了名的文件上——刚转正的图被另一次转正搬走，
+	// 或被清理删掉，留下一条没有文件的记录。POSIX 上没有这个问题，但锁只占微秒级，不为它分两套做法。
+	names sync.Mutex
 }
 
 // NewDirectory 返回 storeDirectory 下的图像目录。不创建任何东西：目录在第一次写入时建。
@@ -276,22 +279,9 @@ func (d *Directory) Write(data []byte, relativePath string) error {
 }
 
 func (d *Directory) writeAtomically(data []byte, parent, temporary, final string) error {
-	if err := ensureDirectory(d.root); err != nil {
-		return err
-	}
-	if err := ensureDirectory(parent); err != nil {
-		return err
-	}
-	file, err := createExclusive(temporary)
-	if errors.Is(err, fs.ErrNotExist) {
-		// 清扫刚好删掉了空的日期目录：重建一次。
-		if err := ensureDirectory(parent); err != nil {
-			return err
-		}
-		file, err = createExclusive(temporary)
-	}
+	file, err := d.createTemporary(parent, temporary)
 	if err != nil {
-		return ioError("open", err)
+		return err
 	}
 	var failure error
 	if _, err := file.Write(data); err != nil {
@@ -312,15 +302,33 @@ func (d *Directory) writeAtomically(data []byte, parent, temporary, final string
 		failure = ioError("close", err)
 	}
 	if failure == nil {
+		d.names.Lock()
 		if err := files.Replace(temporary, final); err != nil {
 			failure = ioError("rename", err)
 		}
+		d.names.Unlock()
 	}
 	if failure != nil {
 		_ = os.Remove(temporary)
 		return failure
 	}
 	return nil
+}
+
+func (d *Directory) createTemporary(parent, temporary string) (*os.File, error) {
+	d.names.Lock()
+	defer d.names.Unlock()
+	if err := ensureDirectory(d.root); err != nil {
+		return nil, err
+	}
+	if err := ensureDirectory(parent); err != nil {
+		return nil, err
+	}
+	file, err := createExclusive(temporary)
+	if err != nil {
+		return nil, ioError("open", err)
+	}
+	return file, nil
 }
 
 // Read 返回一个图像文件的内容。路径不合格式、文件不存在、不是普通文件（包括符号链接）时返回 ErrAbsent；
@@ -392,6 +400,8 @@ func (d *Directory) Remove(relativePath string) Removal {
 }
 
 func (d *Directory) unlink(path string) Removal {
+	d.names.Lock()
+	defer d.names.Unlock()
 	if blocked, yes := d.removalBlocked(filepath.Dir(path)); yes {
 		return blocked
 	}
@@ -459,34 +469,24 @@ func (d *Directory) Promote(sha256Hex string, format Format, relativePath string
 	if !ok || !valid || !IsValidRelativePath(relativePath) {
 		return &IOError{Op: "path", Err: syscall.EINVAL}
 	}
+	d.names.Lock()
+	defer d.names.Unlock()
 	if !d.Exists(stagedRelative) || !isRealDirectory(filepath.Join(d.root, StagingName)) {
-		return ErrAbsent
+		return ErrAbsent // 被别的引用用掉了，或被清扫了。
 	}
 	staged, _ := d.absolute(stagedRelative)
-	if err := ensureDirectory(d.root); err != nil {
-		return err
-	}
-	// 改名报"不存在"有两种原因：清扫刚好删掉了空的日期目录（重建），或暂存的文件被别的引用用掉了
-	// （ErrAbsent；同一张图刚好又上传了一次时，用新的那份再试）。
-	var err error
-	for range promoteAttempts {
-		if err := ensureDirectory(filepath.Dir(final)); err != nil {
+	for _, dir := range []string{d.root, filepath.Dir(final)} {
+		if err := ensureDirectory(dir); err != nil {
 			return err
 		}
-		if err = os.Chtimes(staged, now, now); err == nil {
-			err = files.Replace(staged, final)
-		}
-		if err == nil {
-			return nil
-		}
-		if !errors.Is(err, fs.ErrNotExist) {
-			return ioError("rename", err)
-		}
-		if !d.Exists(stagedRelative) {
-			return ErrAbsent
-		}
 	}
-	return ioError("rename", err)
+	if err := os.Chtimes(staged, now, now); err != nil {
+		return ioError("utimes", err)
+	}
+	if err := files.Replace(staged, final); err != nil {
+		return ioError("rename", err)
+	}
+	return nil
 }
 
 // Demote 把一张刚转正、却没能记进数据库的图像放回暂存目录（数据库出错时用：上传没有白费，重试时还在）。
@@ -497,6 +497,8 @@ func (d *Directory) Demote(relativePath, sha256Hex string, format Format) error 
 		return &IOError{Op: "path", Err: syscall.EINVAL}
 	}
 	staged, _ := d.absolute(stagedRelative)
+	d.names.Lock()
+	defer d.names.Unlock()
 	if !d.rootIsDirectory() || !isRealDirectory(filepath.Dir(from)) {
 		return &IOError{Op: "rename", Err: syscall.ENOTDIR}
 	}
@@ -591,6 +593,8 @@ func (d *Directory) RemoveDayIfEmpty(day string) {
 		return
 	}
 	path := filepath.Join(d.root, day)
+	d.names.Lock()
+	defer d.names.Unlock()
 	// 只对真正的目录动手：os.Remove 对符号链接会删掉链接本身，那不是这里建的东西。
 	if !isRealDirectory(path) {
 		return
