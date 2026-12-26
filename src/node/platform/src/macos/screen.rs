@@ -38,6 +38,10 @@ const TIME_LIMIT: Duration = Duration::from_secs(10);
 pub struct ScreenCaptureKitSource;
 
 impl ScreenSource for ScreenCaptureKitSource {
+    fn removes_excluded_apps(&self) -> bool {
+        true
+    }
+
     fn capture_displays(
         &self,
         request: ScreenCaptureRequest,
@@ -85,7 +89,7 @@ async fn capture_displays(request: ScreenCaptureRequest) -> Result<ScreenCapture
 async fn capture_window(window_id: u32, max_height: u32) -> Result<Option<PixelImage>, ScreenCaptureError> {
     let deadline = Instant::now() + TIME_LIMIT;
     let started =
-        with_shareable_content(true, deadline, move |content| start_window(content, window_id, max_height)).await?;
+        with_shareable_content(true, deadline, move |content| start_window(content, window_id, max_height)).await??;
     match started {
         Some(frame) => received(frame, deadline).await.map(Some),
         None => Ok(None),
@@ -159,21 +163,27 @@ fn excluded_applications(
         .collect()
 }
 
+/// 屏幕上找不到这个窗口时返回 `None`。
 fn start_window(
     content: &SCShareableContent,
     window_id: u32,
     max_height: u32,
-) -> Option<oneshot::Receiver<FrameResult>> {
-    // SAFETY: 只读属性。
-    let window = unsafe { content.windows() }
-        .iter()
-        .find(|window| unsafe { window.windowID() == window_id && window.isOnScreen() })?;
+) -> Result<Option<oneshot::Receiver<FrameResult>>, ScreenCaptureError> {
+    // SAFETY: 都是只读属性，`content` 是系统刚交来的完整对象。
+    let (displays, windows) = unsafe { (content.displays(), content.windows()) };
+    // 熄屏时窗口还在清单里，截图的回调却一直不来，要等到超时。
+    if displays.is_empty() {
+        return Err(ScreenCaptureError::NoDisplay);
+    }
+    // SAFETY: 都是只读属性。
+    let is_wanted = |window: &SCWindow| unsafe { window.windowID() == window_id && window.isOnScreen() };
+    let Some(window) = windows.iter().find(|window| is_wanted(window)) else { return Ok(None) };
     // SAFETY: `window` 是刚枚举到的有效对象。
     let filter = unsafe { SCContentFilter::initWithDesktopIndependentWindow(SCContentFilter::alloc(), &window) };
     // SAFETY: 只读属性。
     let (frame, scale) = unsafe { (window.frame(), filter.pointPixelScale()) };
     let (width, height) = output_size(frame.size.width, frame.size.height, scale.into(), max_height);
-    Some(start_screenshot(&filter, width, height))
+    Ok(Some(start_screenshot(&filter, width, height)))
 }
 
 /// 输出的像素尺寸：高度超过 `max_height` 时等比缩小，不放大。宽高取偶数——视频编码要求如此。
