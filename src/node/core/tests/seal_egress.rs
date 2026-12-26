@@ -13,7 +13,7 @@ use amai_node_core::seal::egress::{EgressContext, EgressGate, WITHHELD_LINE, scr
 use bytes::Bytes;
 use futures::FutureExt;
 use futures::future::BoxFuture;
-use seal_fixtures::{SECRET, jpeg, line};
+use seal_fixtures::{SECRET, color, decoded, jpeg, line};
 use serde_json::Value;
 
 const VAULT: EgressContext<'_> =
@@ -100,13 +100,6 @@ fn screenshot() -> Bytes {
     jpeg(&PixelImage::filled(400, 300, [128, 128, 128]))
 }
 
-/// (x, y) 处的亮度。
-fn level(jpeg: &Bytes, x: usize, y: usize) -> u8 {
-    let mut decoder = zune_jpeg::JpegDecoder::new(zune_jpeg::zune_core::bytestream::ZCursor::new(jpeg));
-    let pixels = decoder.decode().unwrap();
-    pixels[(y * 400 + x) * 3]
-}
-
 async fn screen(jpeg: Bytes, recognizer: &dyn TextRecognizer, context: &EgressContext<'_>) -> Option<Bytes> {
     fn sendable<T: Send>(future: T) -> T {
         future
@@ -122,10 +115,9 @@ async fn credential_and_l4_lines_are_blacked_out_and_the_rest_is_kept() {
         line(&format!("export KEY={SECRET}"), 0.5),
         line("记得带电脑", 0.7),
     ]);
-    let checked = screen(screenshot(), &recognizer, &NOTES).await.unwrap();
-    assert!(level(&checked, 200, 97) < 8 && level(&checked, 200, 157) < 8);
-    for (x, y) in [(200, 37), (200, 217), (380, 290)] {
-        assert!(level(&checked, x, y).abs_diff(128) < 8, "({x}, {y})");
+    let checked = decoded(&screen(screenshot(), &recognizer, &NOTES).await.unwrap());
+    for (y, expected) in [(97, 0), (157, 0), (37, 128), (217, 128), (290, 128)] {
+        assert!(color(&checked, 200, y).iter().all(|value| value.abs_diff(expected) < 8), "{y}");
     }
 }
 
