@@ -69,7 +69,13 @@ fn event(wall_time: Timestamp, frame: FrameRef) -> SpoolEvent {
         change_distance: None,
         duplicate_of: None,
     };
-    SpoolEvent { id: Uuid::nil(), wall_time, mono_time: 7, idle_seconds: 2.5, content: SpoolEventContent::Frame(frame) }
+    SpoolEvent {
+        id: Uuid::nil(),
+        wall_time,
+        mono_time: 7,
+        idle_seconds: Some(2.5),
+        content: SpoolEventContent::Frame(frame),
+    }
 }
 
 fn image(shade: u8, side: u32) -> PixelImage {
@@ -212,7 +218,7 @@ fn index_lines_keep_the_format_already_on_disk() {
 fn a_skipped_capture_leaves_only_its_reason() {
     let content = SpoolEventContent::Skipped(SkipReason::ExcludedApp);
     let wall_time = "2025-10-09T08:53:20Z".parse().unwrap();
-    let event = SpoolEvent { id: Uuid::nil(), wall_time, mono_time: 7, idle_seconds: 0.5, content };
+    let event = SpoolEvent { id: Uuid::nil(), wall_time, mono_time: 7, idle_seconds: Some(0.5), content };
     let line: serde_json::Value = serde_json::from_slice(&event.to_line()).unwrap();
     assert_eq!(line["metadata"], serde_json::json!({ "idleSeconds": 0.5, "skipReason": "excludedApp" }));
     assert_eq!(line["sensitivity"], "skipped");
