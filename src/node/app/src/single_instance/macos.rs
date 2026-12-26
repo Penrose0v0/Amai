@@ -1,38 +1,38 @@
-//! 从访达或程序坞打开时，系统本来就只运行一个，再打开一次会通知正在运行的那个。这里管系统管不到的：直接运行程序、同一个应用
-//! 有两份副本。
+//! 从访达或聚焦再次打开时，系统只通知正在运行的那个（`RunEvent::Reopen`），不启动新的。这里管系统管不到的：直接运行程序、同一个
+//! 应用有两份副本。那时有两个在运行，系统分不清该通知哪一个，由后来的自己通知用同一个数据目录的那个。
 
-use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::path::Path;
 
-use objc2_app_kit::NSRunningApplication;
+use block2::RcBlock;
+use objc2_foundation::{NSDistributedNotificationCenter, NSOperationQueue, NSString};
+use tauri::AppHandle;
+
+/// 通知的对象是数据目录。
+const OPEN_MAIN: &str = "com.amai.node.open-main";
 
 pub(crate) fn wake_running(state_directory: &Path) {
-    let Some(bundle) = running_bundle(state_directory) else {
-        tracing::info!("another copy is running; it is not an application bundle, so it cannot be brought up");
-        return;
+    let (name, directory) = (NSString::from_str(OPEN_MAIN), object(state_directory));
+    let center = NSDistributedNotificationCenter::defaultCenter();
+    // 立即送达：菜单栏应用多半不在前台，缺省要等它到前台。
+    // SAFETY: 没有附带别的内容，不涉及它的类型。
+    unsafe { center.postNotificationName_object_userInfo_deliverImmediately(&name, Some(&directory), None, true) };
+}
+
+/// 从现在起，后来的副本能让这一个打开主窗口。
+pub(crate) fn listen(app: &AppHandle, state_directory: &Path) {
+    let (name, directory) = (NSString::from_str(OPEN_MAIN), object(state_directory));
+    let app = app.clone();
+    let opened = RcBlock::new(move |_| crate::app::open_main(&app));
+    let main = NSOperationQueue::mainQueue();
+    let center = NSDistributedNotificationCenter::defaultCenter();
+    // SAFETY: 分布式通知的对象就是字符串；回调只在主队列上执行。
+    let observer = unsafe {
+        center.addObserverForName_object_queue_usingBlock(Some(&name), Some(&directory), Some(&main), &opened)
     };
-    // 打开一个正在运行的应用，系统会通知它。
-    if let Err(error) = Command::new("/usr/bin/open").arg(bundle).status() {
-        tracing::warn!(kind = ?error.kind(), "the running copy could not be brought up");
-    }
+    // 直到应用退出都要收，不用取消。
+    std::mem::forget(observer);
 }
 
-fn running_bundle(state_directory: &Path) -> Option<PathBuf> {
-    let id = std::fs::read_to_string(super::lock_file(state_directory)).ok()?;
-    let application = NSRunningApplication::runningApplicationWithProcessIdentifier(id.trim().parse().ok()?)?;
-    let bundle = PathBuf::from(application.bundleURL()?.path()?.to_string());
-    crate::macos::is_bundle(&bundle).then_some(bundle)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_copy_that_is_not_a_bundle_cannot_be_brought_up() {
-        let directory = tempfile::tempdir().unwrap();
-        assert_eq!(running_bundle(directory.path()), None);
-        let _held = crate::single_instance::claim(directory.path()).unwrap();
-        assert_eq!(running_bundle(directory.path()), None);
-    }
+fn object(state_directory: &Path) -> objc2::rc::Retained<NSString> {
+    NSString::from_str(&state_directory.to_string_lossy())
 }
