@@ -1,17 +1,17 @@
 use std::cell::OnceCell;
 use std::process::ExitCode;
 
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetFocus, SetFocus};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CS_HREDRAW, CreateWindowExW, DefWindowProcW, DispatchMessageW, ES_AUTOVSCROLL, ES_MULTILINE, GetForegroundWindow,
-    GetMessageW, GetWindowTextLengthW, GetWindowTextW, MSG, RegisterClassExW, SW_SHOW, SetForegroundWindow, SetTimer,
-    SetWindowTextW, ShowWindow, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_ACTIVATE, WM_TIMER, WNDCLASSEXW,
-    WS_CHILD, WS_EX_TOPMOST, WS_OVERLAPPEDWINDOW, WS_VISIBLE,
+    CS_HREDRAW, CreateWindowExW, DefWindowProcW, DispatchMessageW, ES_AUTOVSCROLL, ES_MULTILINE, GetClientRect,
+    GetForegroundWindow, GetMessageW, GetWindowTextLengthW, GetWindowTextW, MSG, MoveWindow, RegisterClassExW,
+    SW_MAXIMIZE, SW_SHOW, SetForegroundWindow, SetTimer, SetWindowTextW, ShowWindow, TranslateMessage, WINDOW_EX_STYLE,
+    WINDOW_STYLE, WM_ACTIVATE, WM_TIMER, WNDCLASSEXW, WS_CHILD, WS_EX_TOPMOST, WS_OVERLAPPEDWINDOW, WS_VISIBLE,
 };
 use windows::core::{HSTRING, Result, w};
 
-use super::{Act, Bystander, TITLE};
+use super::{Act, Bystander, FILLER, TITLE};
 use crate::win32::module;
 
 struct Shown {
@@ -123,6 +123,13 @@ unsafe fn tick(shown: &Shown) {
                 }
                 Act::Clear => {
                     let _ = SetWindowTextW(*edit, w!(""));
+                }
+                Act::Cover => {
+                    let _ = SetWindowTextW(*edit, &HSTRING::from(FILLER.repeat(400)));
+                    let _ = ShowWindow(*window, SW_MAXIMIZE);
+                    let mut inner = RECT::default();
+                    let _ = GetClientRect(*window, &mut inner);
+                    let _ = MoveWindow(*edit, 0, 0, inner.right, inner.bottom, true);
                 }
                 Act::Leave => std::process::exit(0),
             }

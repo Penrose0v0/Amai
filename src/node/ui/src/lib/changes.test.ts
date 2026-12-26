@@ -2,12 +2,15 @@ import { create } from '@bufbuild/protobuf'
 import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect'
 import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { HubPhase, NodeService } from '@/gen/amai/node/v1/node_pb'
 import { ActivityService } from '@/gen/amai/v1/activity_pb'
 import { MemoryService } from '@/gen/amai/v1/memory_pb'
 import { ObservationService } from '@/gen/amai/v1/observation_pb'
 import { ChangeKind, ChangeSchema, StatusService, type Change } from '@/gen/amai/v1/status_pb'
+import { Cell } from '@/mock/cell'
 import { setBackend } from './backend'
 import { affectedScopes, followChanges } from './changes'
+import { HUB_UNREACHABLE } from './errors'
 import { observationImageUrl } from './images'
 import { rpcQuery } from './rpc'
 
@@ -19,7 +22,7 @@ interface Batch {
   resetRequired?: boolean
 }
 
-/** 一个受控的变更流：每次连接时记下收到的游标，测试决定何时发什么、何时断开。 */
+/** 一个受控的变更流：每次连接时记下收到的游标，测试决定何时发什么、何时断开。`hub` 是 Node 报告的连接，断开时读不到记忆。 */
 function controlledStream() {
   const cursors: string[] = []
   let deliver: ((batch: Batch | ConnectError) => void) | undefined
@@ -31,6 +34,7 @@ function controlledStream() {
       else deliver = resolve
     })
   const reads = { activities: 0, memories: 0, observations: 0 }
+  const hub = new Cell(HubPhase.CONNECTED)
   setBackend({
     imageUrl: (target) => target,
     imageFailure: () => Promise.resolve(null),
@@ -46,8 +50,19 @@ function controlledStream() {
         },
       })
       service(ActivityService, { listDayActivities: () => (++reads.activities, {}) })
-      service(MemoryService, { getMemory: () => (++reads.memories, {}) })
+      service(MemoryService, {
+        getMemory() {
+          reads.memories += 1
+          if (hub.value !== HubPhase.CONNECTED) throw new ConnectError(HUB_UNREACHABLE, Code.Unavailable)
+          return {}
+        },
+      })
       service(ObservationService, { searchObservations: () => (++reads.observations, {}) })
+      service(NodeService, {
+        async *watchStatus(_, { signal }) {
+          for await (const phase of hub.watch(signal)) yield { status: { hub: { phase } } }
+        },
+      })
     }),
   })
   const send = async (batch: Batch | ConnectError) => {
@@ -59,7 +74,7 @@ function controlledStream() {
     } else waiting.push(batch)
     await vi.advanceTimersByTimeAsync(1)
   }
-  return { cursors, reads, send }
+  return { cursors, reads, hub, send }
 }
 
 beforeEach(() => {
@@ -122,6 +137,25 @@ describe('following changes', () => {
     await send(new ConnectError('restarting', Code.Unavailable))
     await vi.advanceTimersByTimeAsync(600)
     expect(cursors).toEqual(['', '7'])
+    following.abort()
+  })
+
+  test('reads again what failed once the Hub is back, though nothing changed meanwhile', async () => {
+    const { send, reads, hub } = controlledStream()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const following = follow(client)
+    show(client)
+    await vi.advanceTimersByTimeAsync(1)
+    hub.set(HubPhase.UNREACHABLE)
+    await send({ nextCursor: '1', changes: [change(ChangeKind.MEMORY)] })
+    await vi.advanceTimersByTimeAsync(300)
+    hub.set(HubPhase.CONNECTING)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(reads).toEqual({ activities: 1, memories: 2, observations: 1 })
+
+    hub.set(HubPhase.CONNECTED)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(reads).toEqual({ activities: 1, memories: 3, observations: 1 })
     following.abort()
   })
 

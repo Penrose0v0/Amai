@@ -2,7 +2,7 @@
 import type { PersonRecord } from '@/gen/amai/v1/records_pb'
 import { t } from '@/lib/i18n'
 import { attributeFields, type AttributeField } from '../attribute-fields'
-import { cleanAliases, cleanName, customAttributes, RECOMMENDED_ATTRIBUTES } from './person-text'
+import { cleanAliases, cleanName, customAttributes, nameKey, RECOMMENDED_ATTRIBUTES } from './person-text'
 
 /** 可以增减的一行别名。标识只用来认出是哪一行。 */
 export interface AliasRow {
@@ -27,6 +27,12 @@ export function draftOf(person?: PersonRecord): PersonDraft {
     recommended: Object.fromEntries(RECOMMENDED_ATTRIBUTES.map((key) => [key, attributes[key] ?? ''])),
     custom: attributeFields(Object.fromEntries(customAttributes(attributes).map((key) => [key, attributes[key] ?? '']))),
   }
+}
+
+/** 哪几行别名是并入的旧档案的名称。Hub 总是留着它们：在这里去掉不会有任何效果，只有撤销那次合并才行。 */
+export function rowsNamedAfter(absorbed: readonly PersonRecord[], person?: PersonRecord): ReadonlySet<number> {
+  const names = new Set(absorbed.map(({ displayName }) => nameKey(displayName)))
+  return new Set(person?.aliases.flatMap((alias, id) => (names.has(nameKey(alias)) ? [id] : [])))
 }
 
 /** 整理过的填写内容，也就是要写入的样子。 */

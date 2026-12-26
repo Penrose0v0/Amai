@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { ChangeHubAddressError, DeviceService, JoinError } from '@/gen/amai/node/v1/devices_pb'
 import { HubPhase, NodeService, type HubConnection } from '@/gen/amai/node/v1/node_pb'
 import { t } from '@/lib/i18n'
+import { isComposing } from '@/lib/platform'
 import { rpcMutation } from '@/lib/rpc'
 import { JoinHubDialog } from '@/windows/join/join-dialog'
 import { joinErrorText } from '@/windows/join/join-text'
@@ -63,6 +64,7 @@ export function RemoteHubSection({ hub }: { hub: HubConnection }) {
 /** 那台设备换了地址（路由器重新分配了 IP）：证书相同就是同一个 Hub，改掉就行，不用重新配对。成功后应用重新启动。 */
 function AddressRows({ address }: { address: string }) {
   const [typed, setTyped] = useState<string>()
+  const [hasEdited, setHasEdited] = useState(false)
   const change = useMutation({
     ...rpcMutation(DeviceService.method.changeHubAddress),
     onSuccess: ({ error }) => (error === ChangeHubAddressError.UNSPECIFIED ? setTyped(undefined) : undefined),
@@ -71,7 +73,16 @@ function AddressRows({ address }: { address: string }) {
     return (
       <FormRow label={t('地址')}>
         <span className="max-w-[340px] break-all">{address}</span>
-        <Button onClick={() => setTyped(address)}>{t('更改…')}</Button>
+        {/* 改完或取消之后焦点回到这里：输入框没有了，不处理的话用键盘的人得从头找起 */}
+        <Button
+          autoFocus={hasEdited}
+          onClick={() => {
+            setTyped(address)
+            setHasEdited(true)
+          }}
+        >
+          {t('更改…')}
+        </Button>
       </FormRow>
     )
   }
@@ -98,7 +109,7 @@ function AddressRows({ address }: { address: string }) {
                 readOnly={change.isPending}
                 value={typed}
                 onChange={(event) => setTyped(event.target.value)}
-                onKeyDown={(event) => (event.key === 'Escape' && !change.isPending ? cancel() : undefined)}
+                onKeyDown={(event) => (event.key === 'Escape' && !isComposing(event.nativeEvent) && !change.isPending ? cancel() : undefined)}
               />
               <Button type="submit" disabled={change.isPending || typed.trim() === '' || typed.trim() === address}>
                 {change.isPending ? <Spinner className="icon-12" /> : null}

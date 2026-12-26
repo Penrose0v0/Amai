@@ -3,7 +3,6 @@
 //! Hub 由这台设备上的应用监管、由别人启动，还是在另一台设备上，在别处看来是同一回事：一份给界面的状态，
 //! 与"现在能不能调用"。
 
-use std::future::Future;
 use std::sync::{Arc, OnceLock};
 
 use amai_contract::node as pb;
@@ -104,25 +103,23 @@ impl HubConnection {
         });
     }
 
-    fn follow(
+    async fn follow(
         self: Arc<Self>,
         mut readings: BoxStream<'static, Reading>,
         react: impl Fn(HubChange) + Send + Sync + 'static,
-    ) -> impl Future<Output = ()> + Send + 'static {
-        async move {
-            let mut current = None;
-            while let Some(reading) = readings.next().await {
-                let Reading { state, process } = reading;
-                let pb::HubConnection { remote, name, address, .. } = self.place.clone();
-                self.state.send_replace(pb::HubConnection { remote, name, address, ..state });
-                // 先发布再通知：被通知的一方看到的已经是新的状态。
-                self.connected
-                    .send_if_modified(|connected| std::mem::replace(connected, process.is_some()) != process.is_some());
-                if process != current {
-                    react(if process.is_some() { HubChange::Ready } else { HubChange::Gone });
-                }
-                current = process;
+    ) {
+        let mut current = None;
+        while let Some(reading) = readings.next().await {
+            let Reading { state, process } = reading;
+            let pb::HubConnection { remote, name, address, .. } = self.place.clone();
+            self.state.send_replace(pb::HubConnection { remote, name, address, ..state });
+            // 先发布再通知：被通知的一方看到的已经是新的状态。
+            self.connected
+                .send_if_modified(|connected| std::mem::replace(connected, process.is_some()) != process.is_some());
+            if process != current {
+                react(if process.is_some() { HubChange::Ready } else { HubChange::Gone });
             }
+            current = process;
         }
     }
 

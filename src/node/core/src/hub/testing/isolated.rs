@@ -60,9 +60,8 @@ impl IsolatedHub {
         let directory = tempfile::Builder::new().prefix("amai-hub-").tempdir()?;
         fs::create_dir(directory.path().join("home"))?;
         fs::write(directory.path().join("hub.toml"), "")?;
-        // 系统分配的空闲端口：取得之后就放开，随后由 Hub 监听。固定下来，重新启动之后设备用原来的地址还能连上。
-        let port = std::net::TcpListener::bind(("127.0.0.1", 0))?.local_addr()?.port();
-        let address = format!("127.0.0.1:{port}").parse().map_err(io::Error::other)?;
+        // 固定下来，重新启动之后设备用原来的地址还能连上。
+        let address = format!("127.0.0.1:{}", free_port()?).parse().map_err(io::Error::other)?;
         let mut hub = Self { binary: binary.into(), address, process: None, directory };
         hub.start().await?;
         Ok(hub)
@@ -164,6 +163,17 @@ impl IsolatedHub {
         command.arg("--socket").arg(self.endpoint().as_os_str());
         command
     }
+}
+
+/// 现在没有人用的回环端口。
+///
+/// 不用系统临时分配的那一段：从这里放开到 Hub 开始监听，以及重新启动的空当里，它会被任意一条连接用掉。
+pub fn free_port() -> io::Result<u16> {
+    const FIRST: u16 = 20_000;
+    const COUNT: u16 = 12_000;
+    let mut candidates = std::iter::repeat_with(|| FIRST + (uuid::Uuid::new_v4().as_u128() % u128::from(COUNT)) as u16);
+    let is_free = |port: &u16| std::net::TcpListener::bind(("127.0.0.1", *port)).is_ok();
+    candidates.by_ref().take(100).find(is_free).ok_or_else(|| io::ErrorKind::AddrInUse.into())
 }
 
 impl Drop for IsolatedHub {

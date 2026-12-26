@@ -24,7 +24,7 @@ required-features = ["demo"]
 demo = [
   "dep:jpeg-encoder", "dep:tokio-stream",
   "windows/Win32_System_Diagnostics_ToolHelp", "windows/Win32_System_ProcessStatus",
-  "windows/Win32_System_StationsAndDesktops",
+  "windows/Win32_System_StationsAndDesktops", "windows/Win32_UI_Input_Ime", "windows/Win32_UI_TextServices",
 ]
 
 [build-dependencies]

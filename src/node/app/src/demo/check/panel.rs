@@ -14,7 +14,7 @@ use crate::demo::bystander::Running;
 use crate::node::Node;
 
 /// 另一个应用在前面，键盘在它那里。桌面不能用（锁着屏）时没有。
-async fn another_app(check: &mut Check) -> Option<Running> {
+pub(super) async fn another_app(check: &mut Check) -> Option<Running> {
     if !check.on_main(|_| system::is_desktop_usable()).await {
         check.note("skipping what depends on the keyboard: the screen is locked", "");
         return None;
@@ -63,11 +63,11 @@ pub(super) async fn hot_key(check: &mut Check) {
 }
 
 /// 与按下快捷键相同。
-async fn toggle(check: &Check) {
+pub(super) async fn toggle(check: &Check) {
     check.on_main(|app| app.state::<Parts>().panel.toggle(app)).await;
 }
 
-async fn hidden(check: &Check) -> bool {
+pub(super) async fn hidden(check: &Check) -> bool {
     let is_hidden = async || check.seen(Page::Assistant).await.is_none_or(|seen| !seen.is_visible).then_some(());
     check.within(Duration::from_secs(3), is_hidden).await.is_some()
 }

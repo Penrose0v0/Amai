@@ -54,9 +54,9 @@ export function PairingWindow() {
           </>
         ) : null}
       </div>
-      {/* 没有回车就触发的默认按钮：窗口可能在用户打字时弹出来。 */}
+      {/* 没有回车就触发的默认按钮：窗口可能在用户打字时弹出来。左右的顺序与各系统的对话框相同，按习惯点不会点错。 */}
       {approval.step === 'asking' ? (
-        <footer className="flex w-full shrink-0 justify-between">
+        <footer className="flex w-full shrink-0 justify-between windows:flex-row-reverse">
           <Button size="medium" disabled={isAnswering} onClick={deny}>
             {t('不允许')}
           </Button>

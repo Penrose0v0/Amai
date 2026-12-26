@@ -137,8 +137,8 @@ function stepContent(step: Step, status: NodeStatus, { memoryModel }: Progress, 
   }
 }
 
-/** 焦点在这些控件上时回车归它们。 */
-const OWN_RETURN_KEY = 'button, input, textarea, select, [role="combobox"]'
+/** 焦点在这些控件上时回车归它们。选定一项的回车传到窗口时，列表往往已经关了，不能只看有没有开着的弹出层。 */
+const OWN_RETURN_KEY = 'button, input, textarea, select, [role="combobox"], [role="option"]'
 
 /** 回车等于按下窗口的主按钮，焦点不必先移过去。 */
 function useReturnKey(action: () => void): void {
