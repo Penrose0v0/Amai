@@ -7,8 +7,7 @@ import { MemoryStatus } from '@/gen/amai/v1/records_pb'
 import { call } from '@/lib/rpc'
 import { linkedMemories } from '@/mock/domain/people'
 import type { MockWorld } from '@/mock/world'
-import { failing } from '@/test/failures'
-import { cardOf, openSocial, personNamed, settled, shownMemories, type SocialPage } from './test-people'
+import { BROKEN, cardOf, openSocial, personNamed, settled, shownMemories, type SocialPage } from './test-people'
 
 const socialMemories = ({ store }: MockWorld) => [...store.memories.values()].filter((row) => row.category === 'social' && row.status === MemoryStatus.ACTIVE).map(({ id }) => id)
 const writeSocial = (text: string) => call(MemoryService.method.createMemory, { category: 'social', section: '关系', text, privacyLevel: PrivacyLevel.L1 })
@@ -84,14 +83,13 @@ describe('memories without a person', () => {
   })
 
   test('are not guessed at when the links cannot be read', async () => {
-    let recover = () => {}
-    const { page, user } = await openSocial({}, async () => (recover = failing(PeopleService.method.listPersonLinks)))
+    const { page, user, world } = await openSocial({}, (hub) => hub.fail(PeopleService.method.listPersonLinks, BROKEN))
     const failure = await page.findByRole('alert')
     expect(failure).toHaveTextContent('出错了，请重试。')
     // 人物与合并建议不受影响；不能把全部社交记忆都说成没有关联。
     expect(page.getAllByRole('listitem')).toHaveLength(7)
     expect(page.queryByRole('heading', { name: '尚未关联人物' })).toBeNull()
-    recover()
+    world.recover(PeopleService.method.listPersonLinks)
     await user.click(within(failure).getByRole('button', { name: '重试' }))
     expect(await page.findByRole('heading', { name: '尚未关联人物' })).toBeInTheDocument()
     expect(page.queryByRole('alert')).toBeNull()
@@ -136,7 +134,7 @@ describe('a suggestion to merge', () => {
     const view = await openSocial()
     await view.user.click((await suggestion(view)).getByRole('button', { name: '合并…' }))
     const dialog = within(await screen.findByRole('alertdialog'))
-    failing(PeopleService.method.mergePeople)
+    view.world.fail(PeopleService.method.mergePeople, BROKEN)
     await view.user.click(dialog.getByRole('button', { name: '合并' }))
     expect(await dialog.findByRole('alert')).toHaveTextContent('出错了，请重试。')
     expect(dialog.getByRole('button', { name: '合并' })).toBeEnabled()
@@ -146,10 +144,10 @@ describe('a suggestion to merge', () => {
     const view = await openSocial()
     const { page, user, world } = view
     const card = await suggestion(view)
-    const recover = failing(PeopleService.method.rejectPersonMerge)
+    world.fail(PeopleService.method.rejectPersonMerge, BROKEN)
     await user.click(card.getByRole('button', { name: '不是同一个人' }))
     expect(await card.findByRole('alert')).toHaveTextContent('出错了，请重试。')
-    recover()
+    world.recover(PeopleService.method.rejectPersonMerge)
     await user.click(card.getByRole('button', { name: '不是同一个人' }))
     // 卡片要过一会儿才消失：在那之前不能再按。
     await waitFor(() => expect(card.getByRole('button', { name: '合并…' })).toBeDisabled())
