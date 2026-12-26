@@ -1,4 +1,8 @@
 {
+  "并入的档案的名称始终是别名（{0}）。要去掉，请撤销那次合并。": {
+    "en": "The names of merged profiles always stay as aliases ({0}). To remove one, undo that merge.",
+    "ja": "統合したプロフィールの名前は、別名として常に残ります（{0}）。外すには、その統合を取り消してください。"
+  },
   "识别完成。": { "en": "Done identifying people.", "ja": "人物の識別が完了しました。" },
   "无法读取这份档案": { "en": "Can't read this profile", "ja": "このプロフィールを読み込めません" }
 }
