@@ -1,6 +1,8 @@
 //! 发件箱的测试。内容都是合成的。
 
+mod hub;
 mod store;
+mod uploader;
 
 use std::sync::Arc;
 

@@ -133,11 +133,12 @@ pub(super) fn read_or_replace(tx: &Transaction<'_>, seq: i64, released: &mut Rel
     Ok(record)
 }
 
-/// 去掉消息里对图像的引用，返回去掉了几处。没有保存图像的原因（withheld）留着。
-fn remove_images(body: &mut Body) -> i64 {
+/// 去掉消息里对图像的引用（`only` 时只去掉那一张的），返回去掉了几处。没有保存图像的原因（withheld）留着。
+fn remove_images(body: &mut Body, only: Option<&str>) -> i64 {
     let mut removed = 0;
     let mut remove = |image: &mut buffa::MessageField<hub::ImageRef, buffa::Inline<hub::ImageRef>>| {
-        if image.as_option().is_some_and(|image| !image.sha256.is_empty()) {
+        let sha256 = image.as_option().map(|image| image.sha256.as_str()).filter(|sha256| !sha256.is_empty());
+        if sha256.is_some_and(|sha256| only.is_none_or(|only| sha256 == only)) {
             image.take();
             removed += 1;
         }
@@ -252,6 +253,8 @@ pub(super) enum Reason {
     Failure,
     /// 用户删除了这段时间。
     Erased,
+    /// 换了一个新的流，这些序号属于原来的流。没有丢东西。
+    Restarted,
 }
 
 impl Reason {
@@ -261,6 +264,7 @@ impl Reason {
             Self::Retention => "retention",
             Self::Failure => "failure",
             Self::Erased => "erased",
+            Self::Restarted => "reinstall",
         }
     }
 }
@@ -321,6 +325,23 @@ pub(super) fn declare_lost_images(tx: &Transaction<'_>, images: i64, wall_time: 
     let mut loss = Loss { images, ..Default::default() };
     loss.cover(wall_time);
     loss.declare(tx, Reason::Failure, None)
+}
+
+/// 用过、但没有记录占住的序号都用缺口占住：换了新的流之后，Hub 从 1 开始数，有空洞时它的水位永远停在那里。
+pub(super) fn fill_holes(tx: &Transaction<'_>) -> Result<()> {
+    let mut holes = Vec::new();
+    let mut next = 1;
+    let mut statement = tx.prepare("SELECT seq, last_seq FROM record ORDER BY seq")?;
+    let used = statement.query_map([], |row| Ok((row.get(0)?, row.get::<_, i64>(1)?)))?;
+    let end = counter(tx, "next_seq")?.unwrap_or(1);
+    for range in used.chain([Ok((end, end))]) {
+        let (first, last) = range?;
+        if first > next {
+            holes.push((next, first - 1));
+        }
+        next = last + 1;
+    }
+    holes.into_iter().try_for_each(|hole| Loss::default().declare(tx, Reason::Restarted, Some(hole)))
 }
 
 /// 要放弃的一条记录。
@@ -422,19 +443,20 @@ fn gap_ending_at(tx: &Transaction<'_>, last_seq: i64) -> Result<Option<(i64, hub
     Ok(found.and_then(|(seq, body)| Some((seq, hub::GapNotice::decode_from_slice(&body).ok()?))))
 }
 
-/// 去掉一条记录的图像、留下文字，返回去掉了几处。记录换一个本地版本。
-pub(super) fn strip_images(tx: &Transaction<'_>, seq: i64, released: &mut Released) -> Result<i64> {
+/// 去掉一条记录的图像（`only` 时只去掉那一张）、留下文字，返回去掉了几处。记录换一个本地版本。
+pub(super) fn strip_images(tx: &Transaction<'_>, seq: i64, only: Option<&str>, released: &mut Released) -> Result<i64> {
     let Some(mut record) = Record::read(tx, seq)? else {
         // 读不出来的记录也发不出去。
         discard(tx, "r.seq = ?1", [seq], Reason::Failure, released)?;
         return Ok(0);
     };
-    let removed = remove_images(&mut record.body);
+    let removed = remove_images(&mut record.body, only);
     let body = encode(&record.body);
     let token = next_value(tx, "next_token")?;
     tx.prepare_cached("UPDATE record SET body = ?2, digest = ?3, bytes = ?4, token = ?5 WHERE seq = ?1")?
         .execute(params![seq, body, &Sha256::digest(&body)[..], body.len(), token])?;
-    tx.prepare_cached("DELETE FROM record_blob WHERE seq = ?1")?.execute([seq])?;
+    tx.prepare_cached("DELETE FROM record_blob WHERE seq = ?1 AND (?2 IS NULL OR sha256 = ?2)")?
+        .execute(params![seq, only])?;
     release_images(tx, record.images, released)?;
     Ok(removed)
 }
@@ -484,7 +506,7 @@ fn strip_oldest_images(tx: &Transaction<'_>, target_bytes: u64, released: &mut R
         let oldest: Option<(i64, Option<f64>)> =
             statement.query_row([], |row| Ok((row.get(0)?, row.get(1)?))).optional()?;
         let Some((seq, wall_time)) = oldest else { break };
-        loss.images += strip_images(tx, seq, released)?;
+        loss.images += strip_images(tx, seq, None, released)?;
         loss.cover(wall_time);
     }
     if loss.images > 0 {
