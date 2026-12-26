@@ -77,3 +77,42 @@ public struct ScreenedContext: Sendable, Equatable {
         return out
     }
 }
+
+extension ScreenedContext {
+    /// 给模型看的样子，随问题一起发给 Agent。标签用英文，内容保持原样；每一段都有上限。
+    /// - Parameter device: 这台设备在 Amai 里的名称。Agent 要操作用户面前的这台设备时用它。
+    public func promptText(device: String?) -> String {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.timeZone = timeZone
+        format.dateFormat = "yyyy-MM-dd HH:mm (EEE)"
+        var lines = ["Time: \(format.string(from: time)), \(timeZone.identifier)"]
+        if let device { lines.append("Device: \(device)") }
+        if let app = focus.appName {
+            lines.append("Active app: \(app)" + (focus.windowTitle.map { " — window \"\($0)\"" } ?? ""))
+        }
+        if let blockedReason {
+            lines.append("Screen: not read; the user's privacy settings block it right now (\(blockedReason)).")
+        }
+        if let selection = focus.selectedText, !selection.isEmpty {
+            lines += ["", "Selected text, probably what the message is about:", "\"\"\"", Self.clipped(selection, 4000), "\"\"\""]
+        }
+        if !screenText.isEmpty {
+            lines += ["", "Text in the front window (OCR, may contain errors):", Self.clipped(screenText, 3000)]
+        }
+        if !recentStates.isEmpty {
+            lines += ["", "Recent screens, oldest first:"]
+            format.dateFormat = "HH:mm"
+            for state in recentStates.suffix(4) {
+                let title = state.windowTitle.map { " — \"\($0)\"" } ?? ""
+                lines.append("- \(format.string(from: state.lastSeen)) \(state.appName ?? "Unknown app")\(title):")
+                lines.append("  " + Self.clipped(state.text, 500).replacing("\n", with: " ⏎ "))
+            }
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    private static func clipped(_ text: String, _ limit: Int) -> String {
+        text.count <= limit ? text : text.prefix(limit) + "…"
+    }
+}

@@ -52,4 +52,37 @@ struct ScreenedContextTests {
         context = await ScreenedContext.read(live, focus: given)
         #expect(context.blockedReason == nil && context.screenText.isEmpty)
     }
+
+    @Test("the text that goes with a question names the device, the window, the selection and the recent screens")
+    func promptText() throws {
+        let zone = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        let time = try #require(ISO8601DateFormatter().date(from: "2026-12-27T01:05:00Z"))
+        var context = ScreenedContext(
+            time: time, timeZone: zone,
+            focus: FocusSnapshot(appName: "Safari", windowTitle: "News", selectedText: "hello", accessibilityGranted: true), screenText: "line one\nline two",
+            recentStates: [RecentTextState(firstSeen: time, lastSeen: time.addingTimeInterval(-120), appName: nil, windowTitle: "zsh", text: "make\nok", source: .ocr)]
+        )
+        #expect(context.promptText(device: "Pro") == """
+        Time: 2026-12-27 10:05 (Sun), Asia/Tokyo
+        Device: Pro
+        Active app: Safari — window "News"
+
+        Selected text, probably what the message is about:
+        \"\"\"
+        hello
+        \"\"\"
+
+        Text in the front window (OCR, may contain errors):
+        line one
+        line two
+
+        Recent screens, oldest first:
+        - 10:03 Unknown app — "zsh":
+          make ⏎ ok
+        """)
+        context.screenText = String(repeating: "x", count: 5000)
+        #expect(context.promptText(device: nil).contains(String(repeating: "x", count: 3000) + "…"))
+        context = ScreenedContext(time: time, timeZone: zone, focus: FocusSnapshot(), blockedReason: "excludedApp")
+        #expect(context.promptText(device: nil) == "Time: 2026-12-27 10:05 (Sun), Asia/Tokyo\nScreen: not read; the user's privacy settings block it right now (excludedApp).")
+    }
 }

@@ -47,7 +47,11 @@ final class AgentServer: @unchecked Sendable {
 
     deinit {
         stop()
-        try? FileManager.default.removeItem(at: root)
+        // ACPX 的后台进程过一会儿才退出，退出时还会写一次状态文件。
+        let cleanup = Process()
+        cleanup.executableURL = URL(fileURLWithPath: "/bin/sh")
+        cleanup.arguments = ["-c", "sleep 4; rm -rf \"$0\"", root.path]
+        try? cleanup.run()
     }
 
     var endpoint: AgentEndpoint { .local(port: port, tokenFile: home.appendingPathComponent("credentials/api-token")) }
@@ -65,12 +69,20 @@ final class AgentServer: @unchecked Sendable {
         self.process = process
     }
 
-    func stop() {
+    func stop() { end(SIGTERM) }
+    /// 不给它收尾的机会。
+    func crash() { end(SIGKILL) }
+
+    private func end(_ signal: Int32) {
         guard let process else { return }
-        process.terminate()
+        kill(process.processIdentifier, signal)
         process.waitUntilExit()
         self.process = nil
     }
+
+    /// 停住：发给它的东西收下但不处理。
+    func freeze() { if let process { kill(process.processIdentifier, SIGSTOP) } }
+    func unfreeze() { if let process { kill(process.processIdentifier, SIGCONT) } }
 
     private static let lock = NSLock()
     nonisolated(unsafe) private static var built: URL?
