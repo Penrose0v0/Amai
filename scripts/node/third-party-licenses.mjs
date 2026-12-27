@@ -91,7 +91,8 @@ function recognizeText(text) {
   if (/Mozilla Public License,? (version|v\.) 2\.0/i.test(text)) return 'MPL-2.0'
   if (/Apache License\s+Version 2\.0/i.test(text)) return 'Apache-2.0'
   if (/Permission is hereby granted, free of charge/i.test(text)) return 'MIT'
-  if (/Permission to use, copy, modify, and\/or distribute/i.test(text)) return 'ISC'
+  // 有两种通行的写法："and" 与 "and/or"。
+  if (/Permission to use, copy, modify, and(\/or)? distribute/i.test(text)) return 'ISC'
   if (/Redistribution and use in source and binary forms/i.test(text)) {
     return /neither the name|names? of (its|the) contributors/i.test(text) ? 'BSD-3-Clause' : 'BSD-2-Clause'
   }
