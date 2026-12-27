@@ -249,16 +249,16 @@ async function takeOverAgain(device) {
 
 // MARK: Amai Agent
 
-const SCOPES = { 'memory:general': 1, activity: 2 }
+const SCOPES = [['activity', 2], ['memory:general', 1]]
 const PRINCIPAL = 'external:mcp:amai-agent'
 
 /** Swift 版：装上 Agent，授权它读取记忆与看这台设备的屏幕，允许操作这台设备。 */
 async function useAgent(app) {
   same('it installs Amai Agent', await app.ask('agent-install'), '')
   await app.until('the agent to answer', ({ agent }) => agent.status === 'connected')
-  same('it lets the agent read memory', await app.ask('access', { scopes: SCOPES }), '')
+  same('it lets the agent read memory', await app.ask('access', { scopes: Object.fromEntries(SCOPES) }), '')
   const { access } = await app.until('the agent to reach the Hub', ({ access }) => access.link.startsWith('connected'))
-  same('with the levels that were chosen', access.scopes, SCOPES)
+  same('with the levels that were chosen', Object.entries(access.scopes).sort(), SCOPES)
   await app.ask('device-control', { on: 1 })
   const { devices } = await app.until('the device to accept operations', ({ device_control: control }) => control.allowed && control.node === 'attached')
   same('it lets the agent see the screen', await app.ask('device-grant', { device: devices.find(({ caller }) => caller).id, capability: 'view', mode: 'ask' }), '')
@@ -273,7 +273,7 @@ async function changeAgent(app) {
   same('it uses the agent of the Swift app, which reaches the Hub', [AgentStatus[local.status], local.local, local.enabled, MemoryLinkStatus[local.memory.status]],
     ['CONNECTED', true, true, 'CONNECTED'])
   const { ceilings } = await agents.getMemoryAccess({})
-  same('it may read what was chosen', Object.fromEntries(ceilings.map(({ scope, level }) => [scope, level - PrivacyLevel.L0])), SCOPES)
+  same('it may read what was chosen', ceilings.map(({ scope, level }) => [scope, level - PrivacyLevel.L0]).sort(), SCOPES)
   check((await node.getStatus({})).status.deviceControl.allowed, 'this device may be operated')
   const grantsOf = async () => (await app.client(DeviceControlService).getDeviceControl({})).grants.filter(({ principal }) => principal === PRINCIPAL).length
   same('and the agent may see the screen', await grantsOf(), 1)
