@@ -10,7 +10,7 @@ import { renderWithMock } from '@/test/render'
 import { AssistantWindow } from './assistant-window'
 
 async function openPanel(params: Record<string, string> = {}) {
-  const view = await renderWithMock(<AssistantWindow />, { scale: 'empty', ...params })
+  const view = await renderWithMock(<AssistantWindow />, { scale: 'empty', agent: 'remote', ...params })
   const { assistant, agent } = view.world
   assistant.pace = { sending: 0, tool: 0, thinking: 0, writing: 0 }
   return { ...view, assistant, agent }
@@ -439,7 +439,7 @@ describe('the panel', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent('由 Amai Agent 回答。问题、屏幕上下文和它读到的记忆会发送给它使用的模型服务。')
     await user.click(label)
     await waitFor(() => expect(world.opened).toEqual(['settings:ASSISTANT']))
-    act(() => agent.report({ status: AgentStatus.CONNECTING }))
+    act(() => agent.set({ status: AgentStatus.CONNECTING }))
     expect(await findButton(/^正在连接…/)).toBeInTheDocument()
   })
 })
@@ -451,7 +451,7 @@ describe('when the assistant cannot be used', () => {
     [{ settings: { defaultBackend: 'pi', backends: [{ name: 'pi' }] } }, '还不能使用 Pi'],
   ])('it says why and leads to the settings (%j)', async (state, title) => {
     const { user, world, agent, assistant } = await openPanel()
-    act(() => agent.report(state))
+    act(() => agent.set(state))
     expect(await screen.findByText(title)).toBeInTheDocument()
     await user.type(input(), '问题{Enter}')
     expect(assistant.asked).toHaveLength(0)
@@ -462,11 +462,11 @@ describe('when the assistant cannot be used', () => {
 
   test('a disabled one can be enabled right here, or says why not', async () => {
     const { user, world, agent } = await openPanel()
-    act(() => agent.report({ status: AgentStatus.DISABLED, enabled: false }))
+    act(() => agent.set({ status: AgentStatus.DISABLED, enabled: false }))
     expect(await screen.findByText('Amai Agent 已停用')).toBeInTheDocument()
-    act(() => agent.report({ working: true }))
+    act(() => agent.set({ working: true }))
     await waitFor(() => expect(button('启用')).toBeDisabled())
-    act(() => agent.report({ working: false, problem: { kind: AgentProblemKind.NOT_STARTED, message: 'port in use' } }))
+    act(() => agent.set({ working: false, problem: { kind: AgentProblemKind.NOT_STARTED, message: 'port in use' } }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Amai Agent 没有启动：port in use')
     await user.click(button('启用'))
     expect(await ready()).toBeInTheDocument()
@@ -475,7 +475,7 @@ describe('when the assistant cannot be used', () => {
 
   test('on Windows it does not offer to install the agent there', async () => {
     const { agent } = await openPanel({ platform: 'windows' })
-    act(() => agent.report({ status: AgentStatus.NOT_SET_UP }))
+    act(() => agent.set({ status: AgentStatus.NOT_SET_UP }))
     expect(await screen.findByText(/先在另一台机器上安装它，再从这里连接。/)).toBeInTheDocument()
   })
 
@@ -483,7 +483,7 @@ describe('when the assistant cannot be used', () => {
     const panel = await openPanel()
     await ready()
     await askOnce(panel, '问题', '第一个回答')
-    act(() => panel.agent.report({ status: AgentStatus.DISABLED }))
+    act(() => panel.agent.set({ status: AgentStatus.DISABLED }))
     expect(await screen.findByText('Amai Agent 已停用')).toBeInTheDocument()
     expect(screen.getByText('第一个回答')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '重新生成' })).not.toBeInTheDocument()
@@ -498,7 +498,7 @@ describe('while the agent cannot be reached', () => {
     const panel = await openPanel()
     await ready()
     await askOnce(panel, '问题', '第一个回答')
-    act(() => panel.agent.report({ status: AgentStatus.OFFLINE, statusProblem: { kind: AgentProblemKind.UNREACHABLE } }))
+    act(() => panel.agent.set({ status: AgentStatus.OFFLINE, statusProblem: { kind: AgentProblemKind.UNREACHABLE } }))
     expect(await screen.findByText(/^连不上 Amai Agent。/)).toBeInTheDocument()
     expect(screen.getByText('第一个回答')).toBeInTheDocument()
     await askOnce(panel, '再问', '第二个回答')
@@ -512,7 +512,7 @@ describe('while the agent cannot be reached', () => {
   ])('pairing again happens in the settings (%s)', async (kind, reason) => {
     const { user, world, agent } = await openPanel()
     await ready()
-    act(() => agent.report({ status: AgentStatus.NEEDS_PAIRING, statusProblem: { kind } }))
+    act(() => agent.set({ status: AgentStatus.NEEDS_PAIRING, statusProblem: { kind } }))
     expect(await screen.findByText(reason)).toBeInTheDocument()
     await user.click(button('打开设置…'))
     await waitFor(() => expect(world.opened).toEqual(['settings:ASSISTANT']))

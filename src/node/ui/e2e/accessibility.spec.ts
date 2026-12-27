@@ -124,7 +124,7 @@ test.describe('controls have names, roles and states', () => {
   })
 
   test('assistant', async ({ open }) => {
-    const page = await open('assistant.html', { theme: 'dark' })
+    const page = await open('assistant.html', { theme: 'dark', agent: 'remote' })
     // 窗口后面的材质由外壳放，网页里没有：用一种比深色的亚克力更亮的灰代替。macOS 的底是渐变，axe 算不出来，看图判断。
     await page.addStyleTag({ content: 'html { background: #505050 }' })
     await expect(page.getByRole('textbox')).toBeVisible()
@@ -139,19 +139,19 @@ test.describe('controls have names, roles and states', () => {
   })
 
   test('assistant: tools, approvals and what is in the way', async ({ open }) => {
-    const page = await open('assistant.html', { theme: 'dark' })
+    const page = await open('assistant.html', { theme: 'dark', agent: 'remote' })
     await page.addStyleTag({ content: 'html { background: #505050 }' })
     const input = page.getByRole('textbox')
     await expect(input).toBeVisible()
     await page.evaluate(() => {
-      const { assistant, agent } = (window as unknown as { amaiMock: { assistant: Record<string, (value?: object) => void>; agent: { report: (state: object) => void } } }).amaiMock
+      const { assistant, agent } = (window as unknown as { amaiMock: { assistant: Record<string, (value?: object) => void>; agent: { set: (state: object) => void } } }).amaiMock
       assistant.next!({
         text: 'Done.',
         denied: ['rm -rf build'],
         tools: [{ name: 'Bash', title: 'npm test', fails: true }, { name: 'mcp__amai__search_memory', input: { query: 'Lumen' } }],
       })
       assistant.next!({ refused: 'withheld' })
-      agent.report({ status: 5, statusProblem: { kind: 1 } })
+      agent.set({ status: 5, statusProblem: { kind: 1 } })
     })
     await input.fill('Lumen')
     await input.press('Enter')
@@ -171,9 +171,9 @@ test.describe('controls have names, roles and states', () => {
     await expectAccessible(page)
 
     await page.evaluate(() => {
-      const { assistant, agent } = (window as unknown as { amaiMock: { assistant: Record<string, (value?: unknown) => void>; agent: { report: (state: object) => void } } }).amaiMock
+      const { assistant, agent } = (window as unknown as { amaiMock: { assistant: Record<string, (value?: unknown) => void>; agent: { set: (state: object) => void } } }).amaiMock
       for (const id of ['1', '2']) assistant.settle!(id)
-      agent.report({ status: 2 })
+      agent.set({ status: 2 })
     })
     await expect(card).toBeHidden()
     await expect(page.getByRole('main').getByRole('status')).toBeVisible()

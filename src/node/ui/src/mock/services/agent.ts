@@ -1,4 +1,4 @@
-/** 助手用的 Amai Agent：只有面板用得到的部分。`amaiMock.agent.report({ … })` 改它此刻的状态。 */
+/** 助手用的 Amai Agent：只有面板用得到的部分。`amaiMock.agent.set({ … })` 改它此刻的状态。 */
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import type { ServiceImpl } from '@connectrpc/connect'
 import { type AgentService, type AgentState, AgentStateSchema, AgentStatus, BackendLogin } from '@/gen/amai/node/v1/agent_pb'
@@ -30,7 +30,7 @@ export class MockAgent {
   readonly #reported: Cell<Report> = new Cell(CONNECTED)
 
   /** 给出的这几项，其余照旧。 */
-  report(state: Report): void {
+  set(state: Report): void {
     this.#reported.set({ ...this.#reported.value, ...state })
   }
 
@@ -45,11 +45,11 @@ export function agentService({ agent }: MockWorld): Partial<ServiceImpl<typeof A
       for await (const state of agent.watch(signal)) yield { state }
     },
     setAgentEnabled({ enabled }) {
-      agent.report({ enabled, status: enabled ? AgentStatus.CONNECTED : AgentStatus.DISABLED })
+      agent.set({ enabled, status: enabled ? AgentStatus.CONNECTED : AgentStatus.DISABLED })
       return {}
     },
     retryAgent() {
-      agent.report({ status: AgentStatus.CONNECTED, statusProblem: undefined })
+      agent.set({ status: AgentStatus.CONNECTED, statusProblem: undefined })
       return {}
     },
   }

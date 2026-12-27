@@ -31,7 +31,7 @@ interface MockAssistant {
 }
 
 interface MockAgent {
-  report: (state: object) => void
+  set: (state: object) => void
 }
 
 /** AgentProblemKind 与 code。 */
@@ -67,7 +67,7 @@ test.use({ viewport: REGULAR })
 type Open = (entry: string, parameters?: Parameters) => Promise<Page>
 
 async function openAssistant(open: Open, parameters: Parameters = {}) {
-  const page = await open('assistant.html', { theme: '', ...parameters })
+  const page = await open('assistant.html', { theme: '', agent: 'remote', ...parameters })
   await expect(input(page)).toBeFocused()
   // 这里的系统是浅色的，也没有用参数指定：面板自己固定成深色。
   await expect(page.locator('body')).toHaveCSS('color-scheme', 'dark')
@@ -458,27 +458,27 @@ for (const { name, viewport, parameters } of LOOKS) {
         assistant.next({ refused: 'withheld' })
       })
 
-      await agent.evaluate((state, status) => state.report({ status, statusProblem: { kind: 1 } }), STATUS.offline)
+      await agent.evaluate((state, status) => state.set({ status, statusProblem: { kind: 1 } }), STATUS.offline)
       await ask(page, 'password 1234')
       await expect(page.getByRole('alert')).toBeVisible()
       await look('11-offline-withheld')
       await page.getByRole('alert').getByRole('button').click()
 
-      await agent.evaluate((state, status) => state.report({ status, statusProblem: { kind: 3 } }), STATUS.needsPairing)
+      await agent.evaluate((state, status) => state.set({ status, statusProblem: { kind: 3 } }), STATUS.needsPairing)
       await expect(page.getByRole('status').getByRole('button').first()).toBeVisible()
       await look('12-pair-again')
 
-      await agent.evaluate((state, status) => state.report({ status, statusProblem: undefined }), STATUS.disabled)
+      await agent.evaluate((state, status) => state.set({ status, statusProblem: undefined }), STATUS.disabled)
       await inView(main.getByRole('status').getByRole('button').last())
       await look('13-disabled-below')
       await mock.evaluate((assistant) => assistant.show())
       await inView(main.getByRole('status').getByRole('button').last())
       await look('14-disabled')
-      await agent.evaluate((state, status) => state.report({ status }), STATUS.notSetUp)
+      await agent.evaluate((state, status) => state.set({ status }), STATUS.notSetUp)
       await inView(main.getByRole('status').getByRole('button'))
       await look('15-not-set-up')
 
-      await agent.evaluate((state, status) => state.report({ status }), STATUS.connected)
+      await agent.evaluate((state, status) => state.set({ status }), STATUS.connected)
       await page.getByRole('banner').getByRole('button').first().click()
       // 以前的内置助手留下的都在后面。
       await history.locator('[data-session]').last().click()

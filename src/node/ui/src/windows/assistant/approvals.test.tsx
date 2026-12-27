@@ -10,7 +10,7 @@ import { renderWithMock } from '@/test/render'
 import { AssistantWindow } from './assistant-window'
 
 async function openPanel() {
-  const view = await renderWithMock(<AssistantWindow />, { scale: 'empty' })
+  const view = await renderWithMock(<AssistantWindow />, { scale: 'empty', agent: 'remote' })
   const { assistant } = view.world
   await screen.findByRole('button', { name: '我今天做了什么' })
   return { ...view, assistant }

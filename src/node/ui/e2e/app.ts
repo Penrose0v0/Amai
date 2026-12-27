@@ -7,7 +7,7 @@ import { expect, test as base, type Locator, type Page } from '@playwright/test'
 
 export const NOW = new Date('2026-12-04T18:00:00+09:00')
 
-export type Parameters = Partial<Record<'lang' | 'region' | 'theme' | 'platform' | 'scale' | 'delay' | 'offline' | 'remote' | 'onboarding', string>>
+export type Parameters = Partial<Record<'lang' | 'region' | 'theme' | 'platform' | 'scale' | 'delay' | 'offline' | 'remote' | 'onboarding' | 'agent', string>>
 
 interface Fixtures {
   /** 打开一个入口，例如 `open('index.html', { lang: 'ja' })`。语言缺省是中文、浅色。 */
