@@ -155,6 +155,15 @@ func (h *Hub) embedRecall(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
+// maxRetentionDays：没有比这更早的感知数据。天数换算成纳秒从 106752 天起会溢出，截止时间落到将来，清理就会删掉全部——
+// 用户把天数填得很大，想要的恰恰是一直保留。
+const maxRetentionDays = 100 * 365
+
+// retentionCutoff 是保留 days 天时的截止时间：早于它的到期。
+func retentionCutoff(now time.Time, days int) time.Time {
+	return now.Add(-time.Duration(min(days, maxRetentionDays)) * 24 * time.Hour)
+}
+
 func (h *Hub) purgeText(ctx context.Context) error {
 	snap, err := h.Store.Settings(ctx)
 	if err != nil {
@@ -164,7 +173,7 @@ func (h *Hub) purgeText(ctx context.Context) error {
 	if days == nil {
 		return nil
 	}
-	outcome, err := h.Store.PurgeObservations(ctx, h.now().Add(-time.Duration(*days)*24*time.Hour))
+	outcome, err := h.Store.PurgeObservations(ctx, retentionCutoff(h.now(), *days))
 	if outcome.Report.Captures > 0 {
 		h.log.Info("observation retention removed captures", "captures", outcome.Report.Captures)
 	}
@@ -180,7 +189,7 @@ func (h *Hub) purgeImages(ctx context.Context) error {
 	if days == nil {
 		return nil
 	}
-	outcome, err := h.Store.PurgeImages(ctx, h.now().Add(-time.Duration(*days)*24*time.Hour))
+	outcome, err := h.Store.PurgeImages(ctx, retentionCutoff(h.now(), *days))
 	if outcome.Images > 0 {
 		h.log.Info("image retention removed images", "images", outcome.Images)
 	}
