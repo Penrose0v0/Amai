@@ -1,7 +1,7 @@
 # 跨平台 Node 的功能对齐清单
 
 > 用途：逐条判断新的跨平台 Node（Rust 核心加共享的网页界面，[ADR-0029](decisions/0029-cross-platform-node.md)）能不能替代现有的 Swift 版，开发中持续更新，也是最终验收的依据。
-> **基线：`main` 的 `acf83a1`（0.5.0，未发布）**，下面的行为都对照这一版的源码核对过。
+> **基线：`main` 的 `da17b67`（0.6.0，未发布，已在日常实例上）**，下面的行为都对照这一版的源码核对过。
 > 架构见 [node-architecture.md](node-architecture.md)；背景见[后端审计](audits/2026-12-26-cross-platform-node/node-backend-audit.md)与[前端审计](audits/2026-12-26-cross-platform-node/frontend-audit.md)，与源码不一致的地方以这里为准。
 
 ## 1. 怎样使用
@@ -35,7 +35,7 @@
 
 自动测试的命令是 `scripts/test.sh rust` 与 `scripts/test.sh ui`。
 
-**Swift 位置**里的缩写，都在 `src/node/macos/Sources` 下，省略 `.swift`：`P/` AmaiPerception、`C/` AmaiCore、`SL/` AmaiSealing、`I/` AmaiHubIngest、`HC/` AmaiHubClient、`SV/` AmaiHubSupervisor、`RP/` AmaiHubReadPath、`MCP/` AmaiMCP、`UI/` AmaiMemoryUI、`App/` Amai；`Resources/` 是 `src/node/macos/Resources`。同一格里后面的文件没有写目录时，与前一个在同一个模块。
+**Swift 位置**里的缩写，都在 `src/node/macos/Sources` 下，省略 `.swift`：`P/` AmaiPerception、`C/` AmaiCore、`SL/` AmaiSealing、`I/` AmaiHubIngest、`HC/` AmaiHubClient、`SV/` AmaiHubSupervisor、`RP/` AmaiHubReadPath、`AG/` AmaiAgentClient、`DC/` AmaiDeviceControl、`MCP/` AmaiMCP、`UI/` AmaiMemoryUI、`App/` Amai；`Resources/` 是 `src/node/macos/Resources`。同一格里后面的文件没有写目录时，与前一个在同一个模块。
 
 ## 2. 清单
 
@@ -232,7 +232,7 @@
 
 ### 2.12 助手
 
-读屏与外发检查在 Node 上，提示词、检索、模型调用与对话记录都在 Hub。fail-closed 的部分见 V19，这里只列功能。
+读屏与外发检查在 Node 上，对话由 Amai Agent 执行并保存（[ADR-0030](decisions/0030-assistant-runs-on-amai-agent.md)），面板直接连着它。fail-closed 的部分见 V19，与 Agent 的连接见 §2.24，这里只列面板的功能。
 
 | 编号 | 功能 | 要保持的行为 | Swift 位置 | macOS | Windows | 验证方式 |
 |---|---|---|---|---|---|---|
@@ -242,26 +242,30 @@
 | A4 | 经复制取选区 | 只在按快捷键打开面板、辅助功能读不到选区、非安全输入时做一次：经菜单里可用的"拷贝"（按 ⌘C 认，只有一个时才算），目标应用仍在前台，不发送按键；300 毫秒内取走并恢复剪贴板，晚到的复制也恢复；复制到文件或空白不算选区 | `P/SelectionCopier` | 已实现未验证 | 有意不同 | 真机：读不到选区的应用；剪贴板前后逐项相同 |
 | A5 | 屏幕文字 | 前台窗口的文字，至多 6,000 字；前台应用没有能单独截的窗口时改读整块屏幕（被排除的窗口涂黑）；画面没变且 90 秒内沿用上次的识别；置信度低于 0.3 的行不要 | `P/LiveContextReader` | 已验证 | 已验证 | 单元 |
 | A6 | 最近状态 | 切换应用 1.5 秒后、以及后台采集发现换了一屏时各记一个状态，至多 5 个、5 分钟，只在内存，相近的合并；有人来读时才识别文字，每个至多 1,200 字；暂停、删除时间段时清空。暂停期间不积累，但用户主动提问时仍能读当前的屏幕 | `P/RecentContextBuffer`、`P/LiveContextReader` | 有意不同 | 有意不同 | 单元（对照 LiveContextTests） |
-| A7 | 外发前逐段检查 | 窗口标题、选区、屏幕文字、最近状态逐行脱敏并做 L4 检测，命中的行换成一句说明；前台是密码管理类应用时整段换掉；检查失败时也换掉，不交原文 | `C/EgressGate`、`RP/HubAssistant` | 已验证 | 已验证 | 单元（对照 EgressGateTests）；金丝雀文字端到端 |
+| A7 | 外发前逐段检查 | 窗口标题、选区、屏幕文字、最近状态逐行脱敏并做 L4 检测，命中的行换成一句说明；前台是密码管理类应用时整段换掉；检查失败时也换掉，不交原文。「检查我输入的内容」打开（缺省）时问题也这样检查，一句都不剩就不发 | `C/EgressGate`、`C/ScreenedContext`、`App/Assistant/TurnContext` | 未开始 | 未开始 | 单元（对照 EgressGateTests）；金丝雀文字端到端，看发给 Agent 的请求 |
 | A8 | 带上屏幕 | 缺省关闭，开关一直保持到用户改变；截的范围与 A5 相同，涂黑凭据与 L4 行后随消息发出，识别超过 10 秒就不发；取不到时告诉模型原因（被排除、没有权限、没能检查、暂不可用） | `App/AppModel`（`hubScreenshot`）、`SL/EgressImageScreening` | 已实现未验证 | 已验证 | 单元；真机：合成窗口 |
 | A9 | 预热辅助功能 | 有权限时，浏览器激活后打开它的网页辅助功能树；对 Electron 应用只读一次，不设属性，避免触发它的读屏提示 | `P/AccessibilityReader` | 已实现未验证 | 有意不同 | 真机：Chrome 里能读到网页选区；VS Code 不弹提示 |
 | A10 | 快捷键 | 六种预设，缺省 ⌘⇧Space（开发变体 ⌃⌥Space），Windows 是另外四种，改后立即生效；被占用时说明并可换一个；引导完成之前不注册 | `App/Assistant/HotKeyManager`、`AssistantConfiguration` | 已实现未验证 | 有意不同 | 真机；单元（注册失败） |
 | A11 | 面板的窗口 | 浮在其他窗口之上，能出现在全屏应用上；不激活 Amai、不改变前台应用；打开后输入框直接有焦点；固定用深色外观，不随系统的明暗变化 | `App/Assistant/ChatWindowController`、`GlassStyle` | 已实现未验证 | 已实现未验证 | 真机：全屏应用里打开，前台应用不变；截图：系统为浅色、深色时各一张 |
 | A12 | 关闭面板 | 失去焦点、ESC、关闭按钮、再按快捷键都关闭；固定之后失去焦点不关；焦点在 Amai 的其他窗口时不关。四种方式走同一条路径（Swift 版固定时用 ESC 与关闭按钮只是藏起窗口，状态仍算打开着：A21 的计时没有开始，下一次按快捷键只会改成关闭、要再按一次才出来，不要照抄） | 同上、`ChatView` | 已实现未验证 | 已实现未验证 | 真机；Playwright（按钮与 ESC） |
 | A13 | 位置与大小 | 缺省 460×580，在屏幕右下角，最小 380×400；移动、缩放后记住，记住的位置已不在任何屏幕上时回到缺省；固定的面板在别的桌面或另一块屏幕上时，按一次快捷键就移到眼前 | 同上 | 已实现未验证 | 已实现未验证 | 单元；真机：双屏、多个桌面、拔掉外接屏 |
-| A14 | 提前准备 | 面板打开时、换了应用或窗口或选区之后（每 1.5 秒看一次）、上一轮结束后，让 Hub 预先准备；用户打字不受影响 | `App/Assistant/ChatViewModel`、`AssistantController` | 已验证 | 已验证 | 单元（假 Hub） |
-| A15 | 顶部提示 | 显示正在看哪个应用与窗口、是否选中了文字；被排除时说明没有读取屏幕（Swift 版要等发出一条消息之后才显示，新版打开面板时就应当显示）；显示所用模型以及是云端还是本机 | `App/Assistant/ChatView` | 已验证 | 已验证 | Vitest；Playwright |
+| A14 | 提前准备 | 面板打开时、换了应用或窗口或选区之后（每 1.5 秒看一次）预先识别屏幕文字，提问时不用等；不联系 Agent | `App/Assistant/ChatViewModel`、`ChatWindowController` | 未开始 | 未开始 | 单元 |
+| A15 | 顶部提示 | 显示正在看哪个应用与窗口、是否选中了文字；被排除时打开面板就说明没有读取屏幕；标题下显示执行层与 Agent 所在的机器；断开、版本不合、令牌失效、Hub 读不到这些影响使用的状态有一条说明 | `App/Assistant/ChatView` | 未开始 | 未开始 | Vitest；Playwright |
 | A16 | 输入框 | 回车与 ⌘回车发送、⇧回车换行；输入法组字时回车只确认候选；高度随内容增长到 6 行后滚动 | `App/Assistant/ChatInputTextView` | 已实现未验证 | 已验证 | Playwright；真机：中文、日文输入法 |
-| A17 | 流式回答 | 文字逐段出现，之前显示"正在检索记忆…""正在整理回答…"；生成中不能再发送；内容增长时跟随滚动到底部（Swift 版在用户往上翻时也会拉回去，新版不要拉） | `App/Assistant/ChatViewModel`、`ChatView` | 已验证 | 已验证 | Vitest；集成 |
-| A18 | 停止 | 停止后保留已显示的部分，回答不写进对话记录（问题已经记下）；Hub 随之停止这一轮，之后的上下文里也没有它 | `App/Assistant/ChatViewModel` | 已验证 | 已验证 | 集成（对照 HubAssistantTests） |
-| A19 | 重新生成 | 只有最后一条完成的回答可以；用同一个问题、同一份经复制取得的选区与同样的"是否检索记忆"再问，不再附截图；记录里换掉原来的回答（Swift 版停止之后也显示这个按钮，点了只会出错，不要照抄） | 同上 | 已验证 | 已验证 | 集成 |
-| A20 | 空状态的建议 | 有选区时四条（翻译、润色、解释、概括），没有时三条（概括屏幕、今天做了什么、最近的项目）；翻译与润色不检索记忆、不显示来源 | `App/Assistant/ChatView` | 已验证 | 已验证 | Vitest |
-| A21 | 会话 | 新建（⌘N）、切换、删除（要确认）；历史列出最近 50 个，当前的高亮；面板关上 3 分钟以上再打开时换成新会话，正在生成时不换 | `App/Assistant/HistoryPopover`、`ChatViewModel` | 已验证 | 已验证 | Vitest（假时钟）；集成 |
-| A22 | 对话记录 | 存在 Hub 上，按设备分开；只存问题、回答与来源，不存截图与屏幕文字；可以全部删除（只删这台设备的） | `RP/HubAssistant`、`App/Assistant/AssistantSettingsView` | 已验证 | 已验证 | 集成 |
+| A17 | 流式回答 | 文字逐段出现；执行中不能再发送；内容增长时跟随滚动到底部（Swift 版在用户往上翻时也会拉回去，新版不要拉） | `App/Assistant/ChatViewModel`、`ChatView` | 未开始 | 未开始 | Vitest；集成 |
+| A18 | 停止 | 还没有交给 Agent 的直接撤回；执行中的请 Agent 停止，保留已显示的部分并标明中断；关掉面板不停止 | `App/Assistant/ChatViewModel`、`AG/AgentStream` | 未开始 | 未开始 | 集成（接真的 `amai-agent`） |
+| A19 | 重新生成 | 只有最后一问可以；同一个问题，沿用上次带上的屏幕上下文，不再截图；Agent 那边把原来的回答当作重问 | 同上 | 未开始 | 未开始 | 集成 |
+| A20 | 空状态的建议 | 有选区时四条（翻译、润色、解释、概括），没有时三条（概括屏幕、今天做了什么、最近的项目），点了就发出 | `App/Assistant/ChatView` | 未开始 | 未开始 | Vitest |
+| A21 | 会话 | 新建（⌘N）、切换、删除（要确认）；历史合起 Agent 的与以前内置助手的，最近的在前，当前的高亮，正在执行的有标记、不能删；面板关上 3 分钟以上再打开时换成新会话，正在执行时不换 | `App/Assistant/HistoryPopover`、`ChatViewModel` | 未开始 | 未开始 | Vitest；单元（假时钟）；集成 |
+| A22 | 对话记录 | 存在 Agent 那台机器上，不存屏幕文字、截图与工具步骤；以前的留在 Hub 上，只能查看与删除；全部删除时只删从 Amai 与接口开始的，在 Agent 终端里开始的不动，没删掉的报出数目 | `RP/HubAssistantArchive`、`App/Assistant/AssistantSettingsView` | 未开始 | 未开始 | 集成 |
 | A23 | 来源 | 回答下方列出这一轮读过的记忆与日期，至多 8 个；点日期打开那天的活动，点分类打开记忆页的那一类 | `App/Assistant/MessageBubble`、`App/AppModel` | 已验证 | 已验证 | Playwright |
 | A24 | 回答的排版与复制 | 标题、表格（含对齐）、引用、代码块（带语言标签）与行内格式；流式途中没收尾的代码块与表格不出错；列表与公式按原文显示（Swift 版没有排版公式）。可以复制整条回答（Markdown 原文）或单个代码块，按钮显示"已复制"约 1 秒 | `App/Assistant/MessageBubble`、`MathRendering` | 有意不同 | 有意不同 | Vitest（逐字追加的快照）；Playwright |
-| A25 | 不可用 | 没选模型、云端没有确认、模型构造不出来（缺 Key、没登录、找不到 Claude Code 等，写明原因）时，面板给出说明与打开设置的按钮。启动后从没连上过 Hub 时，Swift 版显示"先为助手选择一个模型"，新版应当说明是连不上 | `App/Assistant/AssistantController`、`ChatViewModel` | 已验证 | 已验证 | Vitest：每种原因一例 |
-| A26 | 回答失败 | 只分四种：上一条还在生成、Hub 上的模型不可用（限流、额度、网络都是这一句）、连不上 Hub、其他；都不含提问内容，没有文字的那条回答去掉 | `App/Assistant/ChatViewModel`、`RP/HubAssistant` | 已验证 | 已验证 | 集成（注入失败） |
+| A25 | 不可用 | 没有启用 Agent、已停用、执行层没有安装或没有登录时，面板说明并给出打开设置的按钮，不退回旧的助手；暂时连不上不算，已有的对话照样能看 | `App/Assistant/ChatViewModel`（`setup`）、`ChatView` | 未开始 | 未开始 | Vitest：每种原因一例 |
+| A26 | 回答失败 | Agent 与执行层给出的每一种原因都有自己的说法；没有送到时问题还给输入框、经复制取得的选区留给下一问；都不含提问内容，不认识的原因只说没有成功 | `App/Assistant/ChatViewModel`（`describe`） | 未开始 | 未开始 | 单元；集成（注入失败） |
+| A27 | 工具步骤 | 执行时显示最近 5 条与之前还有几步，结束后收成一行、可以展开；记忆与设备操控的工具有自己的说法，其余用执行层给的标题；没有得到允许的操作列出来 | `App/Assistant/ToolSteps` | 未开始 | 未开始 | Vitest（对照 ToolSteps.describe） |
+| A28 | 批准 | Agent 在它那台机器上的操作与经 Hub 对设备的操作在同一处，一次一项，后来的不换掉正在看的；写明谁要在哪里做什么，内容一字不改，看不见的字符写成 `\u{…}`；有一项内容不认识时只能拒绝；刚出现的 600 毫秒里按钮不响应，没有回车的默认按钮；显示还剩多久，到时按拒绝处理；没有送到的决定说明出来 | `App/Assistant/ApprovalCards`、`ChatViewModel`、`HC/HubDeviceControl` | 未开始 | 未开始 | 单元（每一层不认识的字段）；Vitest；集成 |
+| A29 | 面板自己出现 | 有操作等着批准时面板自己出现，键盘留在用户正在用的应用里；都决定了、用户没有碰过它就收起；已经为同一项出现过、被用户关掉的不再弹出；还有等着的操作时失去键盘不收起；这时按快捷键是拿过键盘，不是关掉 | `App/Assistant/ChatWindowController`、`AssistantController` | 未开始 | 未开始 | 真机：正在别处打字时出现；外壳检查 approvals |
+| A30 | 一段时间内允许 | 还没到期的列出来：哪台设备、哪项能力、到什么时候，可以提前停止 | `App/Assistant/ApprovalCards`、`App/Agent/DeviceControlModel` | 未开始 | 未开始 | Vitest；集成 |
 
 ### 2.13 界面：主窗口与通用交互
 
@@ -348,8 +352,8 @@
 | F6 | 登录 ChatGPT | 在系统浏览器里授权，等 300 秒后超时；显示账号与套餐，可以打开用量页面、退出、刷新模型列表；第一次登录后按官方规范提示一次正在使用套餐额度；回调由 Hub 所在的机器接收，Hub 在另一台时说明要到那台上登录 | 同上、`RP/HubSettings` | 已实现未验证 | 已实现未验证 | Vitest（假的登录流）；真机：登录要用户本人操作 |
 | F7 | Claude Code | 区分没安装、没登录、不是订阅登录，各给下一步；可以填程序路径、模型别名或完整的模型标识 | `App/MemoryModelSections` | 已验证 | 已验证 | Vitest：每种状态一例 |
 | F8 | 向量服务 | 填地址、模型与可选的 Key；远程地址要确认；可以停用；不可用时只按关键词检索，并说明 | `App/Assistant/EmbeddingSettingsSection` | 已验证 | 已验证 | Vitest；集成 |
-| F9 | 助手 | 没选模型时助手不可用；八个范围各选禁止、L0、L1 或 L2，附等级示例；"检查我输入的内容"缺省打开；改动保存后才生效（别的设备改了设置时，没动过的项跟着更新），开放 L2、第一次用云端、扩大范围或换服务时要确认；快捷键立即生效 | `App/Assistant/AssistantSettingsView`、`AssistantConfiguration` | 已验证 | 已验证 | Vitest；集成 |
-| F10 | 外部 Agent 的授权 | 没有授权就读不到；按 Agent 列出八个范围的上限，可以新增、修改、撤销；缺省 L1，L2 要单独确认并说明内容会离开设备，L3 以上不能选；图像缺省不开放；助手的授权在这里只读显示 | `UI/PrivacySettingsModel`、`PrivacySettingsView`、`RP/HubMCPTokens` | 已验证 | 已验证 | Vitest（对照 ObservationUIPrivacySettingsTests）；集成：撤销后令牌失效 |
+| F9 | 助手 | 这一页依次是 Agent（P2–P6）、执行层、个人记忆、设备操控（P13）、检索用的向量服务（F8）、快捷键、「检查我输入的内容」、权限与全部删除对话；快捷键立即生效 | `App/Assistant/AssistantSettingsView`、`App/Agent/AgentSettingsViews` | 未开始 | 未开始 | Vitest；Playwright |
+| F10 | 外部 Agent 的授权 | 没有授权就读不到；按 Agent 列出八个范围的上限，可以新增、修改、撤销；缺省 L1，L2 要单独确认并说明内容会离开设备，L3 以上不能选；图像缺省不开放；`external:mcp:amai-agent` 显示为「Amai Agent」，不列以前内置助手的授权 | `UI/PrivacySettingsModel`、`PrivacySettingsView`、`RP/HubMCPTokens` | 未开始 | 未开始 | Vitest（对照 ObservationUIPrivacySettingsTests）；集成：撤销后令牌失效 |
 | F11 | 保留、备份与存储 | 感知文本永久保留或 1–3650 天，缩短前说明早于几天的会被删除、不能恢复，并确认；图像的期限只读；定时备份的开关、份数、间隔与位置，说明已删除的内容会留在旧备份里直到轮换；存储概况按等级列数量、数据库大小与时间跨度 | `UI/PrivacySettingsModel`、`PrivacySettingsView` | 有意不同 | 有意不同 | Vitest；集成 |
 | F12 | 允许其他设备连接 | 本机 Hub 的开关、网络的选择与新设备上要输入的地址（行为见 H11）；已配对的设备每 5 秒更新，移除前确认并说明后果 | `App/Devices/DevicesModel`、`DevicesSettingsView` | 已验证 | 已验证 | Vitest；端到端（对照 E24） |
 | F13 | 配对确认窗口 | 浮在所有桌面之上，不抢键盘焦点，没有回车的默认按钮；一次只问一个；允许后显示验证码与有效期；关掉窗口不等于拒绝，也不再弹出 | `App/Devices/PairingViews` | 已实现未验证 | 已验证 | Playwright；真机：正在别处打字时弹出 |
@@ -362,10 +366,10 @@
 
 | 编号 | 功能 | 要保持的行为 | Swift 位置 | macOS | Windows | 验证方式 |
 |---|---|---|---|---|---|---|
-| E1 | 步骤 | 语言、会记录什么、权限、记忆模型、助手与检索、开始记录，可以前后走；只对从没记录过的新用户自动出现；完成之前不采集、不注册快捷键；可以从高级页重新打开 | `App/OnboardingView`、`AppModel` | 已验证 | 已验证 | Vitest；Playwright；隔离实例 |
-| E2 | 第一页 | 选界面语言（立即生效）与记忆语言，也能改为连接另一台设备；连着远程 Hub 时不选记忆语言，也没有记忆模型与助手两步 | `App/OnboardingView` | 已验证 | 已验证 | Vitest |
+| E1 | 步骤 | 语言、会记录什么、权限、记忆模型、Amai Agent（可选）、开始记录，可以前后走；只对从没记录过的新用户自动出现；完成之前不采集、不注册快捷键；可以从高级页重新打开 | `App/OnboardingView`、`AppModel` | 未开始 | 未开始 | Vitest；Playwright；隔离实例 |
+| E2 | 第一页 | 选界面语言（立即生效）与记忆语言，也能改为连接另一台设备；连着远程 Hub 时不选记忆语言，也没有记忆模型一步 | `App/OnboardingView` | 未开始 | 未开始 | Vitest |
 | E3 | 权限 | 状态每 0.7 秒自己更新，读取状态不触发系统弹窗；没有屏幕录制权限也能完成，并给出提示；刚授予时按钮变为重新启动并开始记录，重启后自动开始 | `App/OnboardingView`、`P/ScreenRecordingPermission` | 已实现未验证 | 不适用 | 真机：全新的用户或标识 |
-| E4 | 模型与助手 | 记忆模型不预选，要保存或选"稍后设置"才能继续；助手可以跳过 | `App/OnboardingView` | 已验证 | 已验证 | Vitest |
+| E4 | 模型与助手 | 记忆模型不预选，要保存或选"稍后设置"才能继续；Amai Agent 可以跳过，与设置页用同一套界面 | `App/OnboardingView` | 未开始 | 未开始 | Vitest |
 
 ### 2.20 系统集成
 
@@ -419,6 +423,33 @@ macOS 版沿用现有的包标识符、数据目录、钥匙串条目与偏好�
 | I2 | 隔离的安装验证 | 变体包能在替身主目录里启动，写出只有状态与数量的报告后退出；能由脚本操作按钮、喂合成的批次（双机验收用）；正式的包忽略这些参数 | `App/VerifyRun`、`VerifyControl`、`scripts/verify-instance.sh` | 已验证 | 已验证 | 全新安装、升级、只有 v0.2 数据三种情形 |
 | I3 | 没有界面的 Node | 能配对、运行、删除时间段、查看状态、核对结果，供端到端检查使用 | `src/node/macos/Sources/AmaiNodeProbe` | 已验证 | 已验证 | 用 `amai-node-probe` 做完 E23 的检查 |
 | I4 | 感知评测 | 重放与 `amai-bench` 同一组合成场景，给出同样的指标，§3 的数字才能比较（现有的感知阶段在 Swift 进程里运行，量不了新 Node） | `src/node/macos/Sources/AmaiBenchmark/Common/PerceptionHarness` | 已验证 | 已验证 | 同一个场景用两个版本各跑一次 |
+
+### 2.24 助手：与 Amai Agent 的连接
+
+Agent 是另一个项目（`amai-agent`），接口见它的 `docs/api.md`。它目前不支持 Windows：Windows 上只能连接另一台机器上的。
+
+| 编号 | 功能 | 要保持的行为 | Swift 位置 | macOS | Windows | 验证方式 |
+|---|---|---|---|---|---|---|
+| P1 | 连接 | 本机经回环地址与令牌文件，远程经 TLS 1.3、按指纹固定证书；一条常驻的 WebSocket，断开后按 1、2、5、10、30 秒重连，醒来与 Hub 就绪时马上重连；接口版本不合、令牌失效分别说明；令牌与内容不进日志 | `AG/AgentClient`、`AgentStream`、`AgentEndpoint`、`AgentState` | 未开始 | 未开始 | 单元（对照 AmaiAgentClientTests，假服务器）；集成（真的 `amai-agent`） |
+| P2 | 装在这台设备上 | 用附带的程序装进 Agent 自己的数据目录，登记为后台服务，退出应用后照常运行；只更新、停止自己装的那一份，不换回更旧的；没有附带程序的包里没有这一项；端口以已有的配置为准 | `AG/LocalAgent`、`App/Agent/AgentModel` | 未开始 | 未开始 | 单元；真机：隔离的数据目录，不登记真的服务 |
+| P3 | 连接另一台机器上的 | 输入地址、在那台机器的终端里取验证码、核对；缺省端口 7718；各种失败分别说明，剩几次机会也说明；移除时先请那边撤销令牌 | `AG/AgentPairing`、`App/Agent/AgentModel` | 未开始 | 未开始 | 单元（与 `amai-agent` 的向量）；集成 |
+| P4 | 执行层 | 选择、安装、登录（在系统浏览器里打开，只接受 https；要验证码的可以填）、模型、做事之前问到什么程度（全部直接允许要确认） | `AG/BackendSetup`、`App/Agent/AgentSettingsViews` | 未开始 | 未开始 | 单元；Vitest |
+| P5 | 个人记忆 | 八个范围各一个上限，建议值取以前给内置助手的授权或缺省；第一次连接与扩大范围要确认；先有令牌再写授权，再让 Agent 连过来；本机经附带的 `amai-mcp`，远程的经 Hub 的网络端口与指纹；地址变了自动更新；移除 Agent 时收回（别的设备也在用时保留） | `App/Agent/AgentAccessModel`、`RP/HubMCPTokens` | 未开始 | 未开始 | 单元；集成（真 Hub 加真 `amai-agent`） |
+| P6 | 停用与移除 | 停用保留连接的设置，不影响 Agent 正在做的事；移除要确认，写明各会怎样 | `App/Agent/AgentModel`、`AgentSettingsViews` | 未开始 | 未开始 | 单元；Vitest |
+| P7 | 从 Swift 版接管 | 偏好键 `amai.agent` 与钥匙串里的令牌（服务名加 `.agent`，账户是指纹）原样可用，换回去也认得 | `App/Agent/AgentModel` | 未开始 | 未开始 | 集成：Swift 写入、Rust 读出，再反过来 |
+
+### 2.25 设备操控
+
+经 Hub 请这台设备做的四类操作：查看、打开、运行命令、点击与输入（[ADR-0031](decisions/0031-device-control.md)）。
+
+| 编号 | 功能 | 要保持的行为 | Swift 位置 | macOS | Windows | 验证方式 |
+|---|---|---|---|---|---|---|
+| P8 | 连接与执行 | 本机的开关缺省关闭，打开后以现有的设备身份连着 Hub；每项操作至多执行一次，断线中止进行中的、不重交；60 秒没有消息就重连；能做什么随权限变化；被另一个连接顶替时隔最久再试 | `DC/DeviceControlNode`、`HC/HubDeviceControl` | 未开始 | 未开始 | 单元（对照 AmaiDeviceControlTests）；集成 |
+| P9 | 查看 | 窗口标题与文字经外发检查；要截图时整块屏幕，被排除的窗口不在里面，凭据与 L4 的行涂黑，涂不掉就不给；锁着屏时拒绝 | `DC/MacDevice`、`Desktop`、`ScreenshotLedger` | 未开始 | 未开始 | 单元；真机：合成窗口 |
+| P10 | 打开 | 只打开应用、普通文件、文件夹与完整的 http、https 地址；程序、脚本、安装包、快捷方式拒绝，也不用终端类应用打开任何东西；应用按名字只在应用文件夹与正在运行的里找 | `DC/Opener` | 未开始 | 未开始 | 单元（对照 OpenerTests）；真机 |
+| P11 | 运行命令 | 没有终端，标准输入为空；超时、取消与断线时结束它启动的全部进程；输出有上限，凭据换掉；含控制字符的不运行 | `DC/CommandRunner` | 未开始 | 未开始 | 单元（真的进程） |
+| P12 | 点击与输入 | 位置只认最近 5 分钟的截图，那里的窗口变了就请对方重新截图；不落到 Amai 自己的窗口与系统的授权框上，不往正在输入密码的地方、终端类应用里输入；键盘还给前台应用之后才输入；没有真的送到时不报成功 | `DC/MacDevice`、`SystemInput`、`KeyStroke`、`OwnWindows` | 未开始 | 未开始 | 单元；真机：合成窗口 |
+| P13 | 设置 | 这台设备的开关与状态；每台设备四项能力各自怎样授权：不允许、每次询问、直接允许，运行命令没有直接允许，点击与输入以查看为前提；缺系统权限时说明 | `App/Agent/DeviceControlModel`、`AgentSettingsViews` | 未开始 | 未开始 | Vitest；集成 |
 
 ## 3. 量化的底线
 
@@ -491,7 +522,7 @@ Swift 版是日常实例的那一份（`452baba`）同样条件下量的。Windo
 | 项目 | Swift 版 | 新版的目标 | macOS | Windows |
 |---|---|---|---|---|
 | 没有窗口 | 81–85 MB | 不差于 | **74 MB**（应用 54、Hub 20），CPU 0.15% | 外壳 2.8 MB |
-| 打开主窗口 | 103–106 MB | 不差于；Windows 记基线 | **132.5 MB**（应用 60、Hub 21、网页 51.5），CPU 0.17%。**没有达到，多约 30 MB** | 外壳加合成页 72–76 MB |
+| 打开主窗口 | 103–106 MB | 不差于；Windows 记基线 | **132.5 MB**（应用 60、Hub 21、网页 51.5），CPU 0.17%。没有达到，多约 30 MB，**用户已接受**（2026-12-27） | 外壳加合成页 72–76 MB |
 | 打开助手 | 没有量 | 记基线 | 133 MB | 外壳加合成页 77 MB |
 | 关掉所有窗口之后 | – | 没有网页进程；反复开关 50 次不持续增长 | 76 MB，CPU 0.27%。显示页面的进程 10 秒内结束，GPU 进程约 1 分钟；**WebKit 的网络进程（4.4 MB）留到应用退出**。开关 50 次应用 72–82 MB，不增长 | 外壳约 6 MB |
 | 从点击到看见内容 | 没有量 | 不差于 | 主窗口 263–379 毫秒 | 没有量 |
@@ -567,22 +598,15 @@ Swift 版是日常实例的那一份（`452baba`）同样条件下量的。Windo
 Swift 版继续在 `main` 上开发与发布（ADR-0029 第 8 条）。每次把 `main` 合进开发分支时、以及宣布可以替代之前，检查基线之后的提交：
 
 ```bash
-git log --oneline --no-merges acf83a1..main -- src/node/macos src/proto src/hub scripts docs/product.md docs/architecture.md
+git log --oneline --no-merges da17b67..main -- src/node/macos src/proto src/hub scripts docs/product.md docs/architecture.md
 ```
 
 对每个影响 Node 的提交，先改 §2（新行为加一行，或改写原有的行并把状态退回），再在新 Node 里实现。只影响 Hub 内部、文档或 Swift 构建的提交不用登记。
 
 | `main` 上的提交 | 内容 | 影响的行 | 新 Node 是否已同步 |
 |---|---|---|---|
-| 没有 | 2026-12-27 检查，`main` 仍在 `acf83a1` | – | – |
-
-**还没有合入、合入之后影响大的分支**：`feat/agent-assistant`（2026-12-27 时 26 个提交，未合并、未发布）。助手改由独立的 Amai Agent 执行，Hub 的问答流水线退出产品；外部 Agent 可以经 Hub 操作设备。
-它合入 `main` 之后才登记到上面的表、改 §2；到时新 Node 要做的大致是：
-
-- **助手的面板**（A14–A26）：直接连接 Agent（WebSocket；远程的经 TLS，按指纹固定证书、用验证码配对），对话与历史在 Agent 那边，增加工具步骤、批准与中断。Hub 上以前的对话只能查看与删除。
-- **设备操作**：以现有的设备身份连 `DeviceControlService.Attach`，执行查看、打开、命令、输入四类操作。读屏、外发前的检查、截图涂黑与找选区（A1–A9、V19）可以直接用；打开、命令与输入两个平台都要新写，各有自己的安全限制。
-- **设置**：Agent 的安装或连接、设备操作的开关与授权，取代现在的助手模型一节（C4）。
-- **其他**：新的契约 `device_control.proto`，数据库到第 9 版；安装包要带上 Agent 的程序并管理它的后台服务，Windows 上怎样做还没有定。
+| `acf83a1..91988ba`（`feat/agent-assistant`，0.6.0） | 助手由 Amai Agent 执行，设备操控，数据库第 9 版，Hub 的问答流水线退出 | A7、A14、A15、A17–A22、A25–A30、F9、F10、E1、E2、E4、P1–P13 | 已合进开发分支（`3e608eb`），Node 的部分在做，逐行的状态见 §2 |
+| `da17b67` | 保留天数大到算不出时刻时保留全部，不再当成全部过期 | – | 已合进开发分支；这个缺陷是在这里发现的 |
 
 ## 6. 进度
 

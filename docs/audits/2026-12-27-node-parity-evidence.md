@@ -3,12 +3,12 @@
 > [node-parity.md](../node-parity.md) §2 每一行的状态是凭什么写的。由三次逐行核对得出，之后补到的证据接在后面。
 > 路径省略 `src/node/`；`P/` 等缩写见清单 §1。真机的原始记录在临时目录里，没有入库，这里写的是怎样重做与当时的结果。
 
-共 256 行：
+共 273 行：
 
 | | 已验证 | 有意不同 | 不适用 | 已实现未验证 | 未开始 |
 |---|---|---|---|---|---|
-| macOS | 216 | 10 | 0 | 30 | 0 |
-| Windows | 214 | 16 | 10 | 16 | 0 |
+| macOS | 200 | 10 | 0 | 30 | 33 |
+| Windows | 198 | 16 | 10 | 16 | 33 |
 
 ## 2.1 感知：触发与调度
 
@@ -209,26 +209,30 @@
 | A4 | 已实现未验证 | 有意不同 | platform/src/macos/clipboard.rs 的单元测试；platform/src/windows/clipboard.rs 的真机测试（WM_COPY）；platform/src/macos/clipboard.rs：contents_that_cannot_be_restored_are_not_touched（含通用剪贴板） |  |
 | A5 | 已验证 | 已验证 | core/src/perception/live/tests/text.rs、screen.rs、privacy.rs | Windows 的识别没有置信度，不按 0.3 丢行（§4） |
 | A6 | 有意不同 | 有意不同 | core/src/perception/live/recent.rs；live/tests/recent.rs、background.rs | 去掉了切换应用 1.5 秒后的额外截图（已知差异）；至多 5 个、5 分钟、相近的合并、1,200 字、暂停与删除时清空都相同并有测试 |
-| A7 | 已验证 | 已验证 | core/tests/seal_egress.rs（与 Hub 共用向量）；core/src/node/assistant.rs：everything_read_from_the_screen_is_checked_before_it_leaves、screen_text_is_checked_against_the_app_it_came_from；e2e-node/assistant.spec.ts |  |
+| A7 | 未开始 | 未开始 |  |  |
 | A8 | 已实现未验证 | 已验证 | core/src/node/assistant.rs：a_blocked_screen_is_reported_and_not_sent、a_checked_screenshot_is_attached_only_when_asked_for、a_secret_on_the_screenshot_is_blacked_out_or_the_screenshot_is_withheld；service/assistant.rs panel_options_change_one_at_a_time_and_are_remembered；seal_egress a_recognition_that_takes_too_long_is_not_waited_for；Windows 真机 win_screen_desktop：a_single_window_is_captured_without_what_covers_it、excluded_windows_never_reach_the_image | macOS 的合成窗口截图没有在真机上做（显示器休眠、屏幕锁着，mac_screen_live 只跑了 1 项） |
 | A9 | 已实现未验证 | 有意不同 | platform/src/macos/selection.rs：only_chromium_is_switched_on、web_engines_are_told_apart_by_their_frameworks；Windows 经 IAccessible2 预先打开（WebView2 实测 7.2 ms） | macOS 没有在 Chrome 与 VS Code 上确认；Windows 其实做了预热，清单 §4 写的"不做"已过时 |
 | A10 | 已实现未验证 | 有意不同 | core/src/config/hot_key.rs；core/src/node/settings.rs the_hot_key_is_registered_after_onboarding_and_survives_a_restart；app/src/hot_key.rs；外壳检查：注册、打开与关闭、被别的应用占用时说明、换一个后恢复（两个平台） | macOS 的按下是直接送给处理函数的，没有真的按过；Windows 是四种预设（理由在 config/hot_key.rs 的注释），真机上真的按过 |
 | A11 | 已实现未验证 | 已实现未验证 | app/src/panel/{macos,windows}.rs；外壳检查 problems_of_panel（不激活、浮在上面、能进全屏空间、固定深色） | macOS：锁屏时查不了键盘焦点，全屏应用里没有试，也没有系统为浅色、深色的两张截图。Windows：面板按设计会到前台、收起时把前台还回去（§4），全屏应用里没有试 |
 | A12 | 已实现未验证 | 已实现未验证 | e2e/assistant.spec.ts "closes with Escape and with its button when pinned / not pinned"；Windows 真机：离开约 0.4 秒后关闭、固定后不关、再按快捷键关闭、前台还给原来的应用 | "焦点在 Amai 的其他窗口时不关"两个平台都只有代码（app/src/panel.rs:79 的 system::has_focus），没有检查；macOS 锁屏时试不了失去焦点 |
 | A13 | 已实现未验证 | 已实现未验证 | app/src/placement.rs 的单元测试；外壳检查 "the panel comes back where it was"（两个平台） | 双屏、多个桌面、拔掉外接屏没有在真机上试 |
-| A14 | 已验证 | 已验证 | core/src/node/assistant.rs the_focus_is_followed_only_while_the_panel_is_open_and_idle；assistant-window.test "is prepared for the next question as soon as it ends" |  |
-| A15 | 已验证 | 已验证 | assistant-window.test："says that an excluded app was not read as soon as it opens"、"names the model in use and says where the content goes"；e2e-node/assistant.spec.ts |  |
+| A14 | 未开始 | 未开始 |  |  |
+| A15 | 未开始 | 未开始 |  |  |
 | A16 | 已实现未验证 | 已验证 | e2e/assistant.spec.ts："the input grows with the text up to six lines, then scrolls"、"a word is chosen in the input method without sending anything"；assistant-window.test "Return that confirms a word of the input method does not send"；Windows 真机：中文、日文输入法 13 项通过 | macOS 的中文、日文输入法没有在 WKWebView 里试过 |
-| A17 | 已验证 | 已验证 | conversation.test "shows the answer as it is written and ends with the recorded one"；use-following.test；e2e/assistant.spec.ts "only ever grows, and stays in view"、"does not pull the reader back down, and follows again when asked"；e2e-node/assistant.spec.ts | 已知缺口：契约里没有工具步骤的事件，界面不显示中途查了什么 |
-| A18 | 已验证 | 已验证 | conversation.test "keeps what was already written, and the record keeps only the question"；e2e-node/assistant.spec.ts "the record keeps the latest answer only, and nothing of one that was stopped or cut off"（真 Hub）；Hub 的 TestPrepareAskCancelListAndDelete |  |
-| A19 | 已验证 | 已验证 | conversation.test "replaces the last answer, in the record too"；assistant-window.test "that was stopped keeps its text and offers to ask again, not to regenerate"；core/src/node/assistant.rs a_copied_selection_is_handed_to_one_question_and_its_regeneration；e2e-node/assistant.spec.ts（真 Hub 的记录里只有一份回答） |  |
-| A20 | 已验证 | 已验证 | assistant-window.test "are about the selected text when there is some; translating and polishing do not search memories"、"ask at once and leave a half-written question alone" |  |
-| A21 | 已验证 | 已验证 | core/src/node/assistant.rs a_panel_reopened_after_a_while_starts_a_new_session_unless_it_is_answering；assistant-window.test 的 earlier conversations 一组、"a new conversation can be started with the keyboard"；e2e-node/assistant.spec.ts；50 个是 Hub 的缺省（assistant.DefaultRecentSessions） |  |
-| A22 | 已验证 | 已验证 | Hub 的 TestPrepareAskCancelListAndDelete（按设备分开、另一台全部删除时不受影响）；settings/pages/assistant.test "all conversations are deleted only after a confirmation"；e2e-node/assistant.spec.ts（从设置里全部删除，真 Hub） |  |
+| A17 | 未开始 | 未开始 |  |  |
+| A18 | 未开始 | 未开始 |  |  |
+| A19 | 未开始 | 未开始 |  |  |
+| A20 | 未开始 | 未开始 |  |  |
+| A21 | 未开始 | 未开始 |  |  |
+| A22 | 未开始 | 未开始 |  |  |
 | A23 | 已验证 | 已验证 | e2e/assistant.spec.ts "the memories an answer used open in the main window"；assistant-window.test "lists the memories it used, and opens them in the main window"；core/src/service/assistant.rs sources_open_in_the_main_window | 多于 8 条时可以展开全部 |
 | A24 | 有意不同 | 有意不同 | answer.test；blocks.test；e2e/assistant.spec.ts "formulas are set with the fonts of the app; nothing is loaded from elsewhere" | 列表按列表排、公式排版（已知差异），其余相同 |
-| A25 | 已验证 | 已验证 | availability.test（每种原因一例）；assistant-window.test 的 when the assistant cannot answer 一组；e2e-node/assistant.spec.ts "without a model the panel says so and leads to the settings"；外壳扫描这两个窗口的源码，保证用到的方法都放行（app/src/bridge.rs，12-27） | 连着远程的 Hub 而连不上时，"打开设置…"到「设备」页。这次修好：助手里的"重试"与"重新启动 Amai"原来会被外壳拒绝；连着但还收不下记录的 Hub 被当成连不上 |
-| A26 | 已验证 | 已验证 | failure-text.test；conversation.test 的 failures 一组；Hub 的 TestModelFailuresAreUnavailable；e2e-node/assistant.spec.ts（回答途中停掉 Hub，说明"连不上 Amai Hub。"，记录里没有写到一半的回答） |  |
+| A25 | 未开始 | 未开始 |  |  |
+| A26 | 未开始 | 未开始 |  |  |
+| A27 | 未开始 | 未开始 |  |  |
+| A28 | 未开始 | 未开始 |  |  |
+| A29 | 未开始 | 未开始 |  |  |
+| A30 | 未开始 | 未开始 |  |  |
 
 ## 2.13 界面：主窗口与通用交互
 
@@ -313,8 +317,8 @@
 | F6 | 已实现未验证 | 已实现未验证 | model.test「ChatGPT plan」7 项（假的登录流：等待、超时、取消、退出、Hub 在另一台时的说明、套餐提示只出现一次） | 真的登录要用户本人操作，还没有做过。模型从列表里选，不能手填 |
 | F7 | 已验证 | 已验证 | model.test「Claude Code」3+4 项（没安装、没登录、不是订阅登录、可以用；程序路径与模型标识）; Hub TestModelAccounts_DetectClaudeCode | 不显示"测试连接" |
 | F8 | 已验证 | 已验证 | assistant.test「the embedding service」4 项; e2e-node/settings（真 Hub，这次补的；Windows 上用 Edge 也通过）（打开、远程地址先问、停用） |  |
-| F9 | 已验证 | 已验证 | assistant.test「the model of the assistant」7、「what the assistant may read」5、「on this device」5; e2e/models 的助手页; e2e-node/assistant（真 Hub 选模型后才能提问）; Hub query/assistant_grants_test、app/assistant_model_test | 保存时先收紧再放开，中途失败不会多给权限 |
-| F10 | 已验证 | 已验证 | privacy.test「who can read what」3、「changing the access of an agent」8; privacy/grants.test; e2e-node/settings（真 Hub，这次补的；Windows 上用 Edge 也通过）「an agent on this device is let in by a grant and shut out when it is revoked」; core hub/mcp_tokens 5 项; Hub TestMCPTokens_IssueLookupRevoke |  |
+| F9 | 未开始 | 未开始 |  |  |
+| F10 | 未开始 | 未开始 |  |  |
 | F11 | 有意不同 | 有意不同 | privacy.test「how long observations are kept」5、「the memory engine」3、「backups and storage」3; e2e-node/settings（真 Hub，这次补的；Windows 上用 Edge 也通过）「what is kept is counted, and kept for a limited time only after a confirmation」 | 图像的期限也可以在这一页改（Swift 只读），两种天数都限 1–3650，缩短前同样确认 |
 | F12 | 已验证 | 已验证 | devices.test「letting other devices connect」8、「the paired devices」4; core ready_sync/network_access 4 项; e2e-node/devices 两项（真的两个 Node；第一项在 Windows 上用 Edge 也通过，第二项是这次补的）; platform 的 device（本机地址） | Hub 不归这个 Node 管时整段不出现（Swift 是停用的开关） |
 | F13 | 已实现未验证 | 已验证 | pairing-window.test 12 项; approval.test; e2e/devices「the pairing window fits its window」; core hub/pairing/requests 3 项; Windows 真机：shell 的 pairing 10 项（不抢键盘、每个请求各一个窗口、关掉就不再弹出）；verify-pairing.mjs（bacaa1ec）：两份打好的应用真的配对，确认窗口由请求弹出、回答后关闭（22 项） | macOS 缺：正在别处打字时弹出，不抢焦点（检查时屏幕锁着）。Windows 只出现在当前的虚拟桌面（没有公开的接口） |
@@ -327,10 +331,10 @@
 
 | 编号 | macOS | Windows | 依据 | 说明与还缺的 |
 |---|---|---|---|---|
-| E1 | 已验证 | 已验证 | onboarding-window.test（步骤 4、接着上次的 1、完成 1）; progress.test; core preferences「earlier_users_skip_onboarding」、node/settings「the_hot_key_is_registered_after_onboarding_and_survives_a_restart」; e2e/settings「can be finished with the keyboard alone, and goes on after a restart」; e2e-node/recording（六步走完才开始记录）; 两个系统上打包的隔离实例（需要时自己打开、完成后关掉）；core/src/node/tests.rs：正在记录时重新打开引导，状态不变，仍能暂停 | 重新打开引导不影响记录（§4.1） |
-| E2 | 已验证 | 已验证 | onboarding-window.test「language」2 项、「of a device that uses a hub elsewhere leave out what is set up over there」; e2e/settings「can go on with the memory of another device」 |  |
+| E1 | 未开始 | 未开始 |  |  |
+| E2 | 未开始 | 未开始 |  |  |
 | E3 | 已实现未验证 | 不适用 | onboarding-window.test「permissions」3 项; core node/upkeep; platform permission | 真的授权要用户本人在系统设置里做，还没有做过。缺权限时每 2 秒读一次（Swift 0.7 秒），都有了之后每 30 秒 |
-| E4 | 已验证 | 已验证 | onboarding-window.test「is chosen by the user: nothing is preselected…」「set up later turns generation off」「a hub that cannot be reached is reported…」 |  |
+| E4 | 未开始 | 未开始 |  |  |
 
 ## 2.20 系统集成
 
@@ -380,3 +384,26 @@
 | I2 | 已验证 | 已验证 | app/src/verify.rs: only_a_test_instance_that_was_asked_can_be_verified、requests_are_read_as_the_script_writes_them、a_call_gets_the_same_answer_a_page_gets；scripts/node/{verify-instance,instance-client}.mjs；全新安装：macOS（2ff912a0）与 Windows通过；Windows 的升级通过（win-setup.txt、win-update.txt）；verify-takeover.mjs（带着 Swift 版的数据、偏好与没有送出的记录，对 452baba 的 38 项、对集成分支上的 Swift 版 36 项）；verify-legacy-data.mjs（只有 v0.2 数据：不接管、不改动，7 项） | 合成的批次由 amai-node-probe 喂给 |
 | I3 | 已验证 | 已验证 | E23 用 Rust 的 amai-node-probe 做完，38/38 项通过；probe/src 的单元测试；probe/tests/hub_check.rs；Windows 真机：`probe hub-check` 24 项（配对、上传、删除、断线、崩溃）与 `e2e-node` 15 项通过（12-27） | E23 的脚本本身只在 macOS 上跑过 |
 | I4 | 已验证 | 已验证 | probe/src/bench；docs/benchmark.md §7.13：两个 Node 跑全部合成场景，1,194 次采集逐次相同，50/63 项指标完全相同，其余随识别的文字与图像体积变化；同样的场景在 Windows 上跑过一遍 | 没有对照耗时与资源（要在空闲的机器上做）；真实的 Windows 桌面与应用没有评测 |
+
+## 2.24 助手：与 Amai Agent 的连接
+
+| 编号 | macOS | Windows | 依据 | 说明与还缺的 |
+|---|---|---|---|---|
+| P1 | 未开始 | 未开始 |  |  |
+| P2 | 未开始 | 未开始 |  |  |
+| P3 | 未开始 | 未开始 |  |  |
+| P4 | 未开始 | 未开始 |  |  |
+| P5 | 未开始 | 未开始 |  |  |
+| P6 | 未开始 | 未开始 |  |  |
+| P7 | 未开始 | 未开始 |  |  |
+
+## 2.25 设备操控
+
+| 编号 | macOS | Windows | 依据 | 说明与还缺的 |
+|---|---|---|---|---|
+| P8 | 未开始 | 未开始 |  |  |
+| P9 | 未开始 | 未开始 |  |  |
+| P10 | 未开始 | 未开始 |  |  |
+| P11 | 未开始 | 未开始 |  |  |
+| P12 | 未开始 | 未开始 |  |  |
+| P13 | 未开始 | 未开始 |  |  |
