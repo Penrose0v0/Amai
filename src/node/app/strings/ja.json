@@ -19,6 +19,7 @@
     "quit": "Amai を終了",
     "continue_setup": "設定を続ける…",
     "update_to": "v{0} にアップデート",
+    "updating_to": "v{0} にアップデートしています…",
     "update_failed": "v{0} へのアップデートに失敗しました",
     "update_failed_detail": "v{0} へのアップデートに失敗しました：{1}",
     "open_downloads": "ダウンロードページを開く",

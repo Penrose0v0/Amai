@@ -19,6 +19,7 @@
     "quit": "退出 Amai",
     "continue_setup": "继续设置…",
     "update_to": "更新到 v{0}",
+    "updating_to": "正在更新到 v{0}…",
     "update_failed": "更新到 v{0} 失败",
     "update_failed_detail": "更新到 v{0} 失败：{1}",
     "open_downloads": "打开下载页面",

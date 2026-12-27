@@ -19,6 +19,7 @@
     "quit": "Quit Amai",
     "continue_setup": "Continue Setup…",
     "update_to": "Update to v{0}",
+    "updating_to": "Updating to v{0}…",
     "update_failed": "Couldn't update to v{0}",
     "update_failed_detail": "Couldn't update to v{0}: {1}",
     "open_downloads": "Open Download Page",

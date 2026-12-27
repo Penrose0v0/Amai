@@ -124,7 +124,11 @@ fn update_rows(update: &UpdateState, strings: &Strings) -> Vec<Row> {
         rows.push(Row::item(&strings.dismiss, Command::DismissUpdateFailure));
     }
     if let Some(version) = &update.available {
-        rows.push(Row::item(fill(&strings.update_to, &[version]), Command::InstallUpdate));
+        rows.push(if update.is_installing {
+            Row::Text(fill(&strings.updating_to, &[version]))
+        } else {
+            Row::item(fill(&strings.update_to, &[version]), Command::InstallUpdate)
+        });
     }
     if !rows.is_empty() {
         rows.push(Row::Separator);
@@ -539,7 +543,7 @@ mod tests {
     #[test]
     fn updates_are_offered_at_the_top_and_can_be_retried_after_a_failure() {
         let status = status(RecordingState::Running);
-        let mut update = UpdateState { available: Some("0.6.0".into()), can_install: true, failure: None };
+        let mut update = UpdateState { available: Some("0.6.0".into()), can_install: true, ..Default::default() };
         assert!(texts(&menu(&status, &update)).starts_with(&["Update to v0.6.0", "-", "Amai is recording"]));
 
         update.failure = Some(UpdateFailure { version: "0.6.0".into(), detail: "disk full".into() });
@@ -552,5 +556,11 @@ mod tests {
         ]));
         update.failure = Some(UpdateFailure { version: "0.6.0".into(), detail: String::new() });
         assert_eq!(texts(&menu(&status, &update))[0], "⚠︎ Couldn't update to v0.6.0");
+
+        // 正在下载：不能再点。
+        (update.is_installing, update.failure) = (true, None);
+        let rows = menu(&status, &update);
+        assert_eq!(rows[0], Row::Text("Updating to v0.6.0…".into()));
+        assert!(!texts(&rows).contains(&"Update to v0.6.0"));
     }
 }

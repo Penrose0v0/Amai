@@ -31,6 +31,11 @@
   "quit": { "key": "退出 Amai" },
   "continue_setup": { "key": "继续设置…" },
   "update_to": { "key": "更新到 v%@" },
+  "updating_to": {
+    "zh-Hans": "正在更新到 v{0}…",
+    "en": "Updating to v{0}…",
+    "ja": "v{0} にアップデートしています…"
+  },
   "update_failed": { "key": "更新到 v%@ 失败" },
   "update_failed_detail": { "key": "更新到 v%@ 失败：%@" },
   "open_downloads": { "key": "打开下载页面" },

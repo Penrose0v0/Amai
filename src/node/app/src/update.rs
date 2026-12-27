@@ -26,6 +26,8 @@ pub struct UpdateState {
     pub available: Option<String>,
     /// 能不能原地升级。不能时引导到下载页面（开发构建、手动下载的副本）。
     pub can_install: bool,
+    /// 用户确认了，正在下载、准备安装。
+    pub is_installing: bool,
     /// 上一次升级没有成功，用户还没有确认知道了。
     pub failure: Option<UpdateFailure>,
 }
@@ -84,8 +86,11 @@ pub(crate) struct Updates {
 
 impl Updates {
     pub fn new(installer: Box<dyn Installer>, running_version: &str) -> Self {
-        let state =
-            UpdateState { can_install: installer.can_install(), failure: installer.take_failure(), available: None };
+        let state = UpdateState {
+            can_install: installer.can_install(),
+            failure: installer.take_failure(),
+            ..UpdateState::default()
+        };
         Self {
             installer,
             checker: UpdateChecker::new(running_version),
@@ -124,12 +129,13 @@ impl Updates {
         if !host.confirm(&version).await {
             return;
         }
-        self.dismiss_failure();
+        self.state.send_modify(|state| (state.is_installing, state.failure) = (true, None));
         let launch = match self.installer.prepare(&version).await {
             Ok(launch) => launch,
             Err(detail) => {
                 tracing::warn!(version, "the update could not be prepared");
-                self.state.send_modify(|state| state.failure = Some(UpdateFailure { version, detail }));
+                let failure = Some(UpdateFailure { version, detail });
+                self.state.send_modify(|state| (state.is_installing, state.failure) = (false, failure));
                 return;
             }
         };
@@ -170,6 +176,8 @@ mod tests {
         log: Log,
         can_install: bool,
         prepare: Result<Result<(), String>, String>,
+        /// 准备之前等在这里：看下载期间的状态。
+        gate: Arc<tokio::sync::Semaphore>,
     }
 
     impl ReleaseFeed for FakeInstaller {
@@ -188,8 +196,9 @@ mod tests {
         fn prepare(&self, version: &str) -> BoxFuture<'_, Result<Launch, String>> {
             assert_eq!(version, "0.6.0");
             self.log.note("prepare");
-            let (log, prepared) = (self.log.clone(), self.prepare.clone());
+            let (log, prepared, gate) = (self.log.clone(), self.prepare.clone(), self.gate.clone());
             Box::pin(async move {
+                let _permit = gate.acquire().await;
                 prepared.map(|launched| -> Launch {
                     Box::new(move || {
                         log.note("launch");
@@ -226,8 +235,18 @@ mod tests {
     }
 
     async fn updates(can_install: bool, prepare: Result<Result<(), String>, String>) -> (Updates, Log) {
-        let log = Log::default();
-        let updates = Updates::new(Box::new(FakeInstaller { log: log.clone(), can_install, prepare }), "0.5.0");
+        let (updates, log, _) = gated_updates(can_install, prepare, 1).await;
+        (updates, log)
+    }
+
+    async fn gated_updates(
+        can_install: bool,
+        prepare: Result<Result<(), String>, String>,
+        permits: usize,
+    ) -> (Updates, Log, Arc<tokio::sync::Semaphore>) {
+        let (log, gate) = (Log::default(), Arc::new(tokio::sync::Semaphore::new(permits)));
+        let installer = FakeInstaller { log: log.clone(), can_install, prepare, gate: gate.clone() };
+        let updates = Updates::new(Box::new(installer), "0.5.0");
         let mut state = updates.state();
         tokio::select! {
             () = updates.run() => unreachable!(),
@@ -235,7 +254,7 @@ mod tests {
                 assert_eq!(state.unwrap().available.as_deref(), Some("0.6.0"));
             }
         }
-        (updates, log)
+        (updates, log, gate)
     }
 
     #[tokio::test(start_paused = true)]
@@ -261,6 +280,24 @@ mod tests {
 
         updates.dismiss_failure();
         assert_eq!(updates.state().borrow().failure, None);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_download_in_progress_is_shown_until_it_ends() {
+        let (updates, log, gate) = gated_updates(true, Err("no network".into()), 0).await;
+        let host = FakeHost { log: log.clone(), confirms: true };
+        let mut state = updates.state();
+        assert!(!state.borrow_and_update().is_installing);
+        let follow = async {
+            assert!(state.wait_for(|state| state.is_installing).await.unwrap().failure.is_none());
+            // 其间再点一次没有作用。
+            updates.install(&host).await;
+            gate.add_permits(1);
+        };
+        tokio::join!(updates.install(&host), follow);
+        assert_eq!(log.take(), ["confirm", "prepare"]);
+        let state = updates.state().borrow().clone();
+        assert!(!state.is_installing && state.failure.is_some());
     }
 
     #[tokio::test(start_paused = true)]

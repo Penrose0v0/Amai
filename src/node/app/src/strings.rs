@@ -32,6 +32,7 @@ pub struct Strings {
     pub quit: String,
     pub continue_setup: String,
     pub update_to: String,
+    pub updating_to: String,
     pub update_failed: String,
     pub update_failed_detail: String,
     pub open_downloads: String,
