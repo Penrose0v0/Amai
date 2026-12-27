@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use amai_contract::hub;
 use connectrpc::client::CallOptions;
-use connectrpc::{ConnectError, Response, Router, ServiceResult, handler_fn, streaming_handler_fn};
+use connectrpc::{ConnectError, ErrorCode, Response, Router, ServiceResult, handler_fn, streaming_handler_fn};
 use futures::StreamExt;
 
 use super::interface_error;
@@ -81,15 +81,27 @@ impl Intercepted {
         Response::ok(saved.into_owned())
     }
 
-    /// 撤销之后，这个 Agent 一条授权也没有了就吊销它的令牌。
+    /// 撤销之后，这个 Agent 一条授权也没有了（操作设备的另外授权，也算）就吊销它的令牌。
     async fn remove_grant(&self, request: hub::RemoveGrantRequest) -> ServiceResult<hub::RemoveGrantResponse> {
         let principal = request.principal.clone();
         let privacy = self.interactive().service(hub::PrivacyServiceClient::new);
         let removed = privacy.remove_grant(request).await.map_err(|error| interface_error(error.into()))?;
         let remaining = privacy.list_grants(hub::ListGrantsRequest::default()).await;
         let remaining = remaining.map_err(|error| interface_error(error.into()))?.into_owned();
-        self.tokens.after_removal(&principal, &remaining.grants).await?;
+        if !remaining.grants.iter().any(|grant| grant.principal == principal) && !self.may_use_devices(&principal).await? {
+            self.tokens.revoke_all(&principal).await?;
+        }
         Response::ok(removed.into_owned())
+    }
+
+    async fn may_use_devices(&self, principal: &str) -> Result<bool, ConnectError> {
+        let control = self.interactive().service(hub::DeviceControlServiceClient::new);
+        match control.get_device_control(hub::GetDeviceControlRequest::default()).await {
+            Ok(control) => Ok(control.into_owned().grants.iter().any(|grant| grant.principal == principal)),
+            // 这个 Hub 还没有设备操控。
+            Err(error) if error.code == ErrorCode::Unimplemented => Ok(false),
+            Err(error) => Err(interface_error(error.into())),
+        }
     }
 
     /// 用户正等着结果。

@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use amai_contract::hub::ChangeKind;
 use futures::StreamExt;
-use tokio::sync::watch;
+use tokio::sync::{Notify, watch};
 use tokio::task::JoinSet;
 use tokio::time::{Instant, sleep, sleep_until};
 use tokio_util::sync::CancellationToken;
@@ -18,6 +18,7 @@ use super::status::{StatusBoard, outbox_message};
 use crate::hub::auth::DeviceKeyAuthenticator;
 use crate::hub::settings_mirror::SettingsMirror;
 use crate::outbox::IngestPipeline;
+use crate::platform::SystemEvent;
 
 /// 缺少权限时隔多久再看：用户多半正在系统设置里授权，回来就该看到结果。
 const PERMISSION_WANTED: Duration = Duration::from_secs(2);
@@ -53,6 +54,33 @@ pub(super) fn spawn(parts: &Parts, tasks: &mut JoinSet<()>) {
     tasks.spawn(async move {
         while target.changed().await.is_ok() {
             assistant.frontmost_changed();
+        }
+    });
+    spawn_agent(parts, tasks);
+}
+
+/// 与 Amai Agent 有关的：它怎样连着 Amai、等用户批准的操作，以及醒来之后马上重连。
+fn spawn_agent(parts: &Parts, tasks: &mut JoinSet<()>) {
+    tasks.spawn(parts.access.clone().run());
+    tasks.spawn(parts.approvals.clone().watch_hub(parts.connection.connected()));
+    tasks.spawn(parts.approvals.clone().show_panel());
+
+    let awake = Arc::new(Notify::new());
+    let subscription = parts.platform.system.subscribe({
+        let awake = awake.clone();
+        Arc::new(move |event| {
+            if matches!(event, SystemEvent::DidWake | SystemEvent::NetworkChanged) {
+                awake.notify_one();
+            }
+        })
+    });
+    let (chosen, approvals) = (parts.chosen.clone(), parts.approvals.clone());
+    tasks.spawn(async move {
+        let _subscription = subscription;
+        loop {
+            awake.notified().await;
+            chosen.agent().retry_now();
+            approvals.retry_now();
         }
     });
 }

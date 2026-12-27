@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 use std::sync::Mutex;
 
 use amai_contract::node as pb;
@@ -187,14 +187,14 @@ impl Navigator {
 }
 
 /// 测试用：记下核心要求做了什么。
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 #[derive(Default)]
-pub(crate) struct RecordingShell {
+pub struct RecordingShell {
     pub calls: Mutex<Vec<String>>,
     pub folder: Mutex<Option<PathBuf>>,
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 impl RecordingShell {
     fn record(&self, call: impl Into<String>) {
         self.calls.lock().unwrap().push(call.into());
@@ -205,7 +205,7 @@ impl RecordingShell {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 impl Shell for RecordingShell {
     fn show_window(&self, window: pb::Window) {
         self.record(if window == pb::Window::Settings { "show settings" } else { "show main" });

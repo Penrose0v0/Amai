@@ -1,4 +1,4 @@
-//! Hub 每次就绪之后要在它上面做一遍的事：导入凭据、读设置、给出助手授权的初始值、补签 MCP 令牌、设定网络监听。
+//! Hub 每次就绪之后要在它上面做一遍的事：导入凭据、读设置、补签 MCP 令牌、设定网络监听。
 //!
 //! 应用启动的那一刻 Hub 多半还不能调用，之后也可能重新启动或暂时连不上。所以每次就绪都从头做一遍，每一步都能重复做；
 //! 各步互不等待，失败的按退避一直重试到成功，Hub 不可用时停下来。
@@ -15,7 +15,6 @@ use tokio_util::task::AbortOnDropHandle;
 use super::errors::HubError;
 use crate::preferences::PreferenceError;
 
-pub mod assistant_grants;
 pub mod network_access;
 pub mod secrets_import;
 

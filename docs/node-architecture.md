@@ -49,7 +49,8 @@ src/node/
 | `hub` | 端点与指纹固定、登录、配对、连接监视、本机 Hub 的监管、就绪之后的同步、MCP 令牌 | AmaiHubClient、AmaiHubSupervisor、AmaiHubReadPath |
 | `config` `preferences` `instance` | 配置文件、设备偏好；各个变体的目录与标识 | ConfigStore、UserDefaults、AmaiInstance |
 | `export` `update` | 导出成文件；查有没有新版本（安装由外壳做） | HubMarkdownExport、UpdateChecker |
-| `node` | 组合根：启停、暂停、删除的顺序，状态与问题列表，助手在这台设备上的一半 | AppModel |
+| `agent` | Amai Agent 的客户端（ADR-0030）：本机经令牌文件、远程经固定指纹的 TLS；常驻的 WebSocket、对话的状态、配对、安装执行层、装在这台设备上的那一份（只有 macOS） | AmaiAgentClient |
+| `node` | 组合根：启停、暂停、删除的顺序，状态与问题列表；助手（面板、对话、用哪一个 Agent、它的个人记忆授权）与等用户批准的操作 | AppModel、AgentModel、AgentAccessModel、ChatViewModel |
 | `service` | `amai.node.v1` 的实现、到 Hub 的转发、图像；一个进程内的 `tower::Service` | AppModel、HubEnvironments |
 
 ### 3.1 约定

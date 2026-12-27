@@ -1,4 +1,4 @@
-//! 就绪之后的五步在真实的 Hub 上做一遍。隔离启动 `AMAI_HUB_BIN` 指向的程序，没有设置时跳过。
+//! 就绪之后的四步在真实的 Hub 上做一遍。隔离启动 `AMAI_HUB_BIN` 指向的程序，没有设置时跳过。
 
 use std::net::TcpListener;
 use std::path::Path;
@@ -6,13 +6,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use amai_contract::hub;
-use amai_node_core::config::AssistantAccess;
 use amai_node_core::hub::HubClient;
 use amai_node_core::hub::endpoint::seen_address;
 use amai_node_core::hub::mcp_tokens::McpTokens;
 use amai_node_core::hub::ready_sync::network_access::NetworkAccess;
 use amai_node_core::hub::ready_sync::secrets_import::SecretsImport;
-use amai_node_core::hub::ready_sync::{ReadySync, assistant_grants};
+use amai_node_core::hub::ready_sync::ReadySync;
 use amai_node_core::hub::settings_mirror::SettingsMirror;
 use amai_node_core::hub::testing::{HUB_BINARY, IsolatedHub, MemorySecrets, free_port};
 use amai_node_core::platform::SecretStore;
@@ -36,12 +35,6 @@ async fn until(what: &str, mut condition: impl AsyncFnMut() -> bool) {
         }
     };
     tokio::time::timeout(SOON, waiting).await.unwrap_or_else(|_| panic!("still waiting: {what}"));
-}
-
-async fn grants(client: &HubClient) -> Vec<(String, String)> {
-    let privacy = client.service(hub::PrivacyServiceClient::new);
-    let reply = privacy.list_grants(hub::ListGrantsRequest::default()).await.unwrap().into_owned();
-    reply.grants.into_iter().map(|grant| (grant.principal, grant.scope)).collect()
 }
 
 async fn grant(client: &HubClient, principal: &str) {
@@ -89,7 +82,6 @@ impl Node {
         let sync = ReadySync::new([
             import.step(),
             mirror.step(),
-            assistant_grants::step(client.clone(), &AssistantAccess::default()),
             tokens.step(client.clone()),
             network.step(),
         ]);
@@ -118,14 +110,6 @@ async fn a_hub_that_becomes_ready_is_brought_up_to_date() {
     assert_eq!(node.preferences.text(keys::SECRETS_IMPORTED_FOR).as_deref(), Some("T"));
     let token = data.join("mcp-tokens/test-agent.token");
     until("the token", async || token.exists()).await;
-    let expected = ["activity", "memory:general", "memory:goals", "memory:work", "observation"];
-    until("the initial grants of the assistant", async || {
-        let grants = grants(&node.client).await;
-        let mut scopes: Vec<String> = grants.into_iter().filter(|(p, _)| p == "assistant").map(|(_, s)| s).collect();
-        scopes.sort();
-        scopes == expected
-    })
-    .await;
     let off = node.network.settled(SOON).await;
     assert_eq!((off.enabled, off.listening.as_str()), (false, ""));
     assert!(seen_address(hub.address().clone(), Duration::from_secs(2)).await.is_err(), "the listener is closed");
@@ -156,7 +140,7 @@ async fn a_hub_that_becomes_ready_is_brought_up_to_date() {
     // 撤销最后一条授权。
     let request = hub::RemoveGrantRequest { principal: AGENT.into(), scope: "activity".into(), ..Default::default() };
     node.client.service(hub::PrivacyServiceClient::new).remove_grant(request).await.unwrap();
-    node.tokens.after_removal(AGENT, &[]).await.unwrap();
+    node.tokens.revoke_all(AGENT).await.unwrap();
     assert!(!token.exists());
     assert!(!node.tokens.is_on_another_device(AGENT).await.unwrap());
 }

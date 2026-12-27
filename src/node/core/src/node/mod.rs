@@ -1,6 +1,7 @@
 //! 组合根：一台设备上的 Node 由哪些部分组成、按什么顺序启停，以及它对界面与外壳给出的状态。
 
 use std::sync::{Arc, OnceLock};
+use std::time::Duration;
 
 use amai_contract::node as pb;
 use connectrpc::ConnectError;
@@ -8,6 +9,7 @@ use jiff::tz::TimeZone;
 use tokio::sync::watch;
 use tokio::task::JoinSet;
 
+use crate::agent::{Agent, LocalAgent, Timing};
 use crate::clock::Clock;
 use crate::config::{self, ConfigFile, Configuration, Language, Loaded, RegionalFormat};
 use crate::hub::auth::{
@@ -21,7 +23,7 @@ use crate::hub::monitor::ConnectionMonitor;
 use crate::hub::pairing::{HubJoin, JoinContext, PairingPrompt, PairingRequestWatcher};
 use crate::hub::ready_sync::network_access::{LocalAddresses, NetworkAccess};
 use crate::hub::ready_sync::secrets_import::SecretsImport;
-use crate::hub::ready_sync::{ReadySync, Step, assistant_grants};
+use crate::hub::ready_sync::{ReadySync, Step};
 use crate::hub::remote::RemoteHubSettings;
 use crate::hub::settings_mirror::SettingsMirror;
 use crate::hub::supervisor::{HubProgram, HubSupervisor, SupervisorConfig};
@@ -43,7 +45,10 @@ use crate::service::export::ExportApi;
 use crate::service::intercept::Intercepted;
 use crate::service::node::NodeApi;
 use crate::service::{Api, Services};
-use assistant::{Assistant, PanelOptions};
+use agent::{ChosenAgent, ChosenAgentOptions};
+use agent_access::{AgentAccess, AgentAccessOptions};
+use approvals::Approvals;
+use assistant::{Assistant, AssistantOptions, PanelOptions};
 use changes::ChangeFeed;
 use connection::{HubChange, HubConnection, HubSource};
 use recording::{Recording, RecordingOptions};
@@ -52,6 +57,9 @@ use settings::{DeviceSettings, DeviceSettingsOptions, Folders};
 use shell::{Navigator, Shell, Updater};
 use status::{Status, StatusBoard, StatusInputs};
 
+pub mod agent;
+pub mod agent_access;
+pub mod approvals;
 pub mod assistant;
 mod capture;
 pub mod changes;
@@ -65,6 +73,7 @@ pub mod shell;
 pub mod status;
 #[cfg(test)]
 mod tests;
+pub mod updates;
 mod upkeep;
 
 /// 启动之后才有的部分（采集、发件箱）。
@@ -127,6 +136,10 @@ pub struct NodeOptions<'a> {
     /// 这个应用自己的标识（macOS 是 bundle id，Windows 是可执行文件名）：它的窗口从不采集。
     pub own_app_ids: Vec<String>,
     pub hub_program: HubProgram,
+    /// 装在这台设备上的 Amai Agent（[`LocalAgent::of_instance`]）。`None`：这个平台不支持，助手只能用别的机器上的。
+    pub local_agent: Option<LocalAgent>,
+    /// 启动附带的 `amai-mcp` 的命令。没有附带时是 `None`。
+    pub mcp_forwarder: Option<Vec<String>>,
 }
 
 /// 一台设备上的 Node。释放即停止，但不等收尾：正常退出要先 [`stop`](Self::stop)。
@@ -172,7 +185,13 @@ struct Parts {
     recording: Arc<Recording>,
     navigator: Arc<Navigator>,
     assistant: Arc<Assistant>,
+    chosen: Arc<ChosenAgent>,
+    access: Arc<AgentAccess>,
+    approvals: Arc<Approvals>,
 }
+
+/// 问了一句、Agent 还没有连上时，最多等多久。刚从睡眠中醒来时几秒就好。
+const AGENT_PATIENCE: Duration = Duration::from_secs(8);
 
 impl Node {
     /// 建立各部分，还不启动：界面立即可用，要等启动的部分先报"还没有启动"。
@@ -193,6 +212,8 @@ impl Node {
             app_version,
             own_app_ids,
             hub_program,
+            local_agent,
+            mcp_forwarder,
         } = options;
 
         let directories = paths.create();
@@ -248,9 +269,6 @@ impl Node {
         let tokens = McpTokens::new(admin.clone(), &hub_data, remote.map(|remote| remote.device_id.clone()));
         let tokens = Arc::new(tokens);
         let mut steps: Vec<Step> = vec![mirror.step(), tokens.step(hub.clone())];
-        if remote.is_none() {
-            steps.push(assistant_grants::step(hub.clone(), &configuration.initial_assistant_access));
-        }
         let network = matches!(location, HubLocation::Managed(_)).then(|| {
             let port = instance.hub_network_port();
             let addresses = device.local_addresses.clone();
@@ -290,7 +308,38 @@ impl Node {
             recognizer: platform.recognizer.clone(),
             clock: clock.clone(),
         };
-        let assistant = Assistant::new(reader, panel_options(&*preferences));
+        let chosen = ChosenAgent::new(
+            Agent::new(Timing::default(), AGENT_PATIENCE),
+            ChosenAgentOptions {
+                local: local_agent,
+                preferences: preferences.clone(),
+                secrets: platform.secrets.clone(),
+                secret_service: format!("{}.agent", instance.secret_service_prefix()),
+                device_name: device.name.clone(),
+                local_addresses: device.local_addresses.clone(),
+                shell: shell.clone(),
+            },
+        );
+        let access = AgentAccess::new(AgentAccessOptions {
+            chosen: chosen.clone(),
+            hub: hub.clone(),
+            tokens: tokens.clone(),
+            remote: remote.map(|remote| remote.address.clone()),
+            network: network.clone(),
+            ready: ready.clone(),
+            forwarder: mcp_forwarder,
+        });
+        let assistant = Assistant::new(AssistantOptions {
+            reader,
+            panel: panel_options(&*preferences),
+            chosen: chosen.clone(),
+            hub: admin.clone(),
+            screens_input: Box::new({
+                let mirror = mirror.clone();
+                move || mirror.screens_user_input()
+            }),
+        });
+        let approvals = Approvals::new(chosen.clone(), assistant.clone(), hub.clone(), shell.clone());
 
         // 界面用的服务。
         let (capture, ingest) = (Started::default(), Started::default());
@@ -338,8 +387,10 @@ impl Node {
                 updater,
                 connection: connection.clone(),
             },
-            agent: AgentApi,
+            agent: AgentApi { chosen: chosen.clone(), access: access.clone() },
             assistant: AssistantApi {
+                chosen: chosen.clone(),
+                approvals: approvals.clone(),
                 assistant: assistant.clone(),
                 shell: shell.clone(),
                 navigator: navigator.clone(),
@@ -397,6 +448,9 @@ impl Node {
             recording,
             navigator,
             assistant,
+            chosen,
+            access,
+            approvals,
         };
         Self { parts, api, tasks: tokio::sync::Mutex::new(Some(JoinSet::new())) }
     }
@@ -452,6 +506,7 @@ impl Node {
         }
         // Hub 与采集互不依赖：一边没有起来，另一边照常。采到的先留在发件箱里，等 Hub 就绪再交出。
         parts.watch_hub();
+        parts.chosen.start();
         upkeep::spawn(parts, tasks);
         if let Err(error) = parts.start_capture(tasks).await {
             tracing::error!(%error, "the capture could not be started");
@@ -468,6 +523,7 @@ impl Node {
         let Some(mut tasks) = running.take() else { return };
         tasks.shutdown().await;
         let parts = &self.parts;
+        parts.chosen.stop();
         if let Ok(capture) = parts.capture.get() {
             capture.stop().await;
         }
@@ -497,9 +553,14 @@ impl Parts {
             _ => HubSource::Connection(ConnectionMonitor::start(self.hub.clone(), info, &*self.platform.system)),
         };
         let (ready, mirror, ingest) = (self.ready.clone(), self.mirror.clone(), self.ingest.clone());
+        let (access, approvals) = (self.access.clone(), self.approvals.clone());
         self.connection.start(source, move |change| match change {
             HubChange::Ready => {
                 ready.hub_ready();
+                approvals.retry_now();
+                // Agent 是经这个 Hub 读个人记忆的：它刚才可能连不上。
+                let access = access.clone();
+                tokio::spawn(async move { access.refresh().await });
                 if let Ok(ingest) = ingest.get() {
                     ingest.retry_now();
                 }

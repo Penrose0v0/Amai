@@ -11,12 +11,10 @@ mod language;
 mod problem;
 mod regional_format;
 
-use std::collections::BTreeMap;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use amai_contract::hub::PrivacyLevel;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
@@ -39,8 +37,6 @@ pub struct Configuration {
     /// 事后识别可以占用的时间比例（识别耗时 / 总时间），大于 0、不超过 1。它限制的是有积压时的速度。
     pub recognition_duty_cycle: f64,
     pub chat_hot_key: HotKey,
-    /// Hub 上还没有设定过助手的授权时给它的初始值。设定过之后以 Hub 为准。
-    pub initial_assistant_access: AssistantAccess,
 }
 
 impl Configuration {
@@ -52,7 +48,6 @@ impl Configuration {
             memory: MemoryConfiguration { root: instance.default_memory_root(), language },
             recognition_duty_cycle: 0.3,
             chat_hot_key: HotKey::chat_default(instance, os),
-            initial_assistant_access: AssistantAccess::default(),
         }
     }
 }
@@ -258,75 +253,6 @@ impl MemoryConfiguration {
     }
 }
 
-/// 助手可以读的范围与各自的等级上限。没有出现的范围禁止访问。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct AssistantAccess(BTreeMap<&'static str, u8>);
-
-impl AssistantAccess {
-    /// 六个记忆主题、活动记录、感知数据。
-    const SCOPES: [&'static str; 8] = [
-        "activity",
-        "memory:finance",
-        "memory:general",
-        "memory:goals",
-        "memory:health",
-        "memory:social",
-        "memory:work",
-        "observation",
-    ];
-    /// 可以开放给下游 Agent 的最高等级：L3 与 L4 不对任何 Agent 开放。
-    const HIGHEST: u8 = 2;
-    const PERSONAL: u8 = 1;
-
-    /// 不认识的范围忽略，高于 L2 的按 L2。
-    fn new<S: AsRef<str>>(levels: impl IntoIterator<Item = (S, u8)>) -> Self {
-        let known = levels.into_iter().filter_map(|(scope, level)| {
-            let scope = Self::SCOPES.into_iter().find(|known| *known == scope.as_ref())?;
-            Some((scope, level.min(Self::HIGHEST)))
-        });
-        Self(known.collect())
-    }
-
-    fn decode(stored: &Value) -> Option<Self> {
-        let levels: BTreeMap<String, i64> = Deserialize::deserialize(stored).ok()?;
-        Some(Self::new(levels.into_iter().filter_map(|(scope, level)| {
-            let level = u8::try_from(level).ok().filter(|level| *level <= 4)?;
-            Some((scope, level))
-        })))
-    }
-
-    /// v0.3.0 之前按分区勾选的写法：勾选的开放到 L1，`daily` 是活动记录。那时只要勾了任何一个就能检索感知数据。
-    fn from_categories(stored: &Value) -> Option<Self> {
-        let names: Vec<String> = Deserialize::deserialize(stored).ok()?;
-        let scope = |name: String| if name == "daily" { "activity".to_owned() } else { format!("memory:{name}") };
-        let mut access = Self::new(names.into_iter().map(|name| (scope(name), Self::PERSONAL)));
-        if !access.0.is_empty() {
-            access.0.insert("observation", Self::PERSONAL);
-        }
-        Some(access)
-    }
-
-    /// 各范围的上限，按范围名排序。
-    pub fn ceilings(&self) -> impl Iterator<Item = (&'static str, PrivacyLevel)> {
-        self.0.iter().map(|(scope, level)| {
-            let level = match level {
-                0 => PrivacyLevel::L0,
-                1 => PrivacyLevel::L1,
-                _ => PrivacyLevel::L2,
-            };
-            (*scope, level)
-        })
-    }
-}
-
-impl Default for AssistantAccess {
-    /// 综合、工作、目标、活动记录与感知数据开放到 L1；社交、健康、财务不开放。
-    fn default() -> Self {
-        let scopes = ["memory:general", "memory:work", "memory:goals", "activity", "observation"];
-        Self::new(scopes.map(|scope| (scope, Self::PERSONAL)))
-    }
-}
-
 // MARK: 文件
 
 /// 读出来的配置。
@@ -496,13 +422,6 @@ impl ConfigFile {
 
         let mut assistant = Section::new(object, "assistant", &mut problems);
         let chat_hot_key = assistant.read("chatHotKey", defaults.chat_hot_key, |value| HotKey::deserialize(value).ok());
-        let legacy = assistant.fields.and_then(|fields| fields.get("memoryCategories"));
-        let legacy = legacy.and_then(AssistantAccess::from_categories);
-        let initial_assistant_access = assistant.read(
-            "memoryAccess",
-            legacy.unwrap_or_else(|| defaults.initial_assistant_access.clone()),
-            AssistantAccess::decode,
-        );
 
         let configuration = Configuration {
             screen,
@@ -511,7 +430,6 @@ impl ConfigFile {
             memory,
             recognition_duty_cycle,
             chat_hot_key,
-            initial_assistant_access,
         };
         Loaded { configuration, problems, exclusions_intact }
     }
@@ -534,7 +452,7 @@ impl Configuration {
             "spool": { "maxBytes": self.spool.max_bytes, "maxAge": self.spool.max_age.as_secs() },
             "memory": { "root": self.memory.root, "language": self.memory.language.tag() },
             "observations": { "ocrDutyCycle": self.recognition_duty_cycle },
-            "assistant": { "memoryAccess": self.initial_assistant_access.0, "chatHotKey": self.chat_hot_key },
+            "assistant": { "chatHotKey": self.chat_hot_key },
         });
         match object {
             Value::Object(object) => object,

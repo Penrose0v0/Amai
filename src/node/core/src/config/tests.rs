@@ -40,10 +40,6 @@ fn defaults() -> Configuration {
     Configuration::default_for(&Instance::official(), Os::MacOs, Language::Ja)
 }
 
-fn ceilings(access: &AssistantAccess) -> Vec<(&'static str, PrivacyLevel)> {
-    access.ceilings().collect()
-}
-
 #[test]
 fn a_new_installation_gets_a_file_that_reads_back_as_the_defaults() {
     for os in [Os::MacOs, Os::Windows] {
@@ -403,15 +399,6 @@ fn a_file_from_the_installed_version_is_understood() {
     assert_eq!(configuration.memory, MemoryConfiguration { root: "~/Documents/Memory".into(), language: Language::En });
     assert_eq!(configuration.recognition_duty_cycle, 0.45);
     assert_eq!(configuration.chat_hot_key.title(Os::MacOs), "⌥⇧Space");
-    assert_eq!(
-        ceilings(&configuration.initial_assistant_access),
-        [
-            ("activity", PrivacyLevel::L1),
-            ("memory:health", PrivacyLevel::L0),
-            ("memory:work", PrivacyLevel::L2),
-            ("observation", PrivacyLevel::L1),
-        ]
-    );
 }
 
 #[test]
@@ -470,33 +457,4 @@ fn the_memory_directory_must_not_depend_on_the_current_directory() {
     let base = BaseDirectories { app_data: "/data".into(), home: "/home/me".into() };
     let memory = MemoryConfiguration { root: "~/notes".into(), language: Language::En };
     assert_eq!(memory.directory(&base), Path::new("/home/me/notes"));
-}
-
-#[test]
-fn assistant_access_is_limited_to_known_scopes_and_l2() {
-    let read = |assistant: Value| {
-        let loaded = Fixture::with(&json!({ "assistant": assistant }).to_string()).file.load();
-        ceilings(&loaded.configuration.initial_assistant_access)
-    };
-    let personal = |scopes: &[&'static str]| scopes.iter().map(|scope| (*scope, PrivacyLevel::L1)).collect::<Vec<_>>();
-    let default = personal(&["activity", "memory:general", "memory:goals", "memory:work", "observation"]);
-
-    assert_eq!(read(json!({})), default);
-    assert_eq!(read(json!({ "memoryAccess": {} })), []);
-    assert_eq!(
-        read(json!({ "memoryAccess": { "memory:work": 4, "memory:secret": 1, "activity": 9, "observation": -1 } })),
-        [("memory:work", PrivacyLevel::L2)]
-    );
-    assert_eq!(read(json!({ "memoryAccess": "all" })), default);
-
-    // 按分区勾选的旧写法。
-    assert_eq!(
-        read(json!({ "memoryCategories": ["work", "daily", "unknown"] })),
-        personal(&["activity", "memory:work", "observation"])
-    );
-    assert_eq!(read(json!({ "memoryCategories": ["unknown"] })), []);
-    assert_eq!(
-        read(json!({ "memoryCategories": ["work"], "memoryAccess": { "memory:goals": 0 } })),
-        [("memory:goals", PrivacyLevel::L0)]
-    );
 }

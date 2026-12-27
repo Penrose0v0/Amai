@@ -1,6 +1,7 @@
 //! Hub 上的设置与状态里，Node 自己要用的部分。其余的由界面直接向 Hub 读取。
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use amai_contract::hub;
 use tokio::sync::watch;
@@ -15,6 +16,7 @@ pub struct SettingsMirror {
     hub: HubClient,
     preferences: Arc<dyn PreferenceStore>,
     images: ImagePolicy,
+    screens_user_input: AtomicBool,
     generation: watch::Sender<Option<hub::MemoryGenerationStatus>>,
 }
 
@@ -22,7 +24,8 @@ impl SettingsMirror {
     pub const STEP: &str = "settings-mirror";
 
     pub fn new(hub: HubClient, preferences: Arc<dyn PreferenceStore>, images: ImagePolicy) -> Self {
-        Self { hub, preferences, images, generation: watch::Sender::default() }
+        let (screens_user_input, generation) = (AtomicBool::new(true), watch::Sender::default());
+        Self { hub, preferences, images, screens_user_input, generation }
     }
 
     pub fn step(self: &Arc<Self>) -> Step {
@@ -44,6 +47,11 @@ impl SettingsMirror {
         self.images.stores_images(&*self.preferences)
     }
 
+    /// 用户输入给助手的文字要不要也检查。还没有读到、或 Hub 不可用时要检查。
+    pub fn screens_user_input(&self) -> bool {
+        self.screens_user_input.load(Ordering::Relaxed)
+    }
+
     /// 记忆生成的状态。还没有读到、或 Hub 不可用时是 `None`。
     pub fn generation(&self) -> watch::Receiver<Option<hub::MemoryGenerationStatus>> {
         self.generation.subscribe()
@@ -51,6 +59,7 @@ impl SettingsMirror {
 
     /// Hub 不可用了：读到过的状态不再是现在的。
     pub fn hub_gone(&self) {
+        self.screens_user_input.store(true, Ordering::Relaxed);
         self.publish(None);
     }
 
@@ -59,6 +68,9 @@ impl SettingsMirror {
         let reply = settings.get_settings(hub::GetSettingsRequest::default()).await.map_err(HubError::from)?;
         let settings = reply.into_owned().settings.into_option();
         let settings = settings.ok_or(HubError::Transport(HubTransportError::Malformed("settings")))?;
+        let assistant = settings.assistant.as_option();
+        let screens = assistant.is_none_or(|assistant| assistant.screen_user_input);
+        self.screens_user_input.store(screens, Ordering::Relaxed);
         self.images.update(&*self.preferences, settings.stores_images)?;
         Ok(())
     }

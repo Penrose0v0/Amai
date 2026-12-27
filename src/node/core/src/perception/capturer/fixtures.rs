@@ -323,8 +323,9 @@ impl ScreenSource for Desk {
         })
     }
 
+    /// 后台采集从不单独截一个窗口。助手会，这里当作那个窗口刚刚关掉。
     fn capture_window(&self, _: u32, _: u32) -> BoxFuture<'_, Result<Option<PixelImage>, ScreenCaptureError>> {
-        unreachable!("the background capture never captures a single window")
+        Box::pin(std::future::ready(Ok(None)))
     }
 }
 
