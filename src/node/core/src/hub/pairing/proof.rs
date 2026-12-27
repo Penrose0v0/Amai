@@ -10,13 +10,13 @@ use crate::hub::endpoint::Fingerprint;
 const ITERATIONS: u32 = 200_000;
 
 /// 这一次配对双方都看到的内容。任何一项不同，证明就对不上。
-pub(super) struct Transcript {
+pub(crate) struct Transcript {
     /// 这台设备在连接上看到的证书。
-    pub(super) hub: Fingerprint,
-    pub(super) device_public_key: Vec<u8>,
-    pub(super) request_id: String,
-    pub(super) device_nonce: Vec<u8>,
-    pub(super) hub_nonce: Vec<u8>,
+    pub(crate) hub: Fingerprint,
+    pub(crate) device_public_key: Vec<u8>,
+    pub(crate) request_id: String,
+    pub(crate) device_nonce: Vec<u8>,
+    pub(crate) hub_nonce: Vec<u8>,
 }
 
 impl Transcript {
@@ -39,23 +39,29 @@ impl Transcript {
     }
 }
 
-pub(super) struct PairingProof(Hmac<Sha256>);
+pub(crate) struct PairingProof(Hmac<Sha256>);
 
 impl PairingProof {
     /// 从验证码推导密钥。故意很慢（几十毫秒）：验证码只有 40 位，截获证明的人要逐个试。
-    pub(super) fn derive(code: &PairingCode, transcript: &Transcript) -> Self {
+    pub(crate) fn derive(code: &PairingCode, transcript: &Transcript) -> Self {
         let mut key = [0; 32];
         pbkdf2::pbkdf2_hmac::<Sha256>(normalize(code.as_str()).as_bytes(), &transcript.digest(), ITERATIONS, &mut key);
         Self(Hmac::new_from_slice(&key).expect("HMAC accepts keys of any length"))
     }
 
     /// 交给 Hub 的证明。
-    pub(super) fn device(&self) -> [u8; 32] {
+    pub(crate) fn device(&self) -> [u8; 32] {
         self.0.clone().chain_update(b"amai-pair-v1 device").finalize().into_bytes().into()
     }
 
+    /// 对方该给出的证明，由替身给出。
+    #[cfg(feature = "testing")]
+    pub(crate) fn hub(&self, device_id: &str) -> [u8; 32] {
+        self.0.clone().chain_update(b"amai-pair-v1 hub\0").chain_update(device_id).finalize().into_bytes().into()
+    }
+
     /// Hub 的证明：它也知道验证码，并且登记的就是这个设备标识。比较的时间与内容无关。
-    pub(super) fn verifies_hub(&self, proof: &[u8], device_id: &str) -> bool {
+    pub(crate) fn verifies_hub(&self, proof: &[u8], device_id: &str) -> bool {
         let expected = self.0.clone().chain_update(b"amai-pair-v1 hub\0").chain_update(device_id);
         expected.verify_slice(proof).is_ok()
     }

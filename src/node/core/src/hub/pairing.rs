@@ -26,7 +26,7 @@ use super::client::HubClient;
 use super::endpoint::{HubEndpoint, RemoteHubAddress};
 use super::errors::{HubError, HubTransportError};
 use super::keys::{DeviceIdentity, DeviceKey, random};
-use proof::{PairingProof, Transcript};
+pub(crate) use proof::{PairingProof, Transcript};
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 
