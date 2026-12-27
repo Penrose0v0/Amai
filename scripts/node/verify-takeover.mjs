@@ -29,14 +29,14 @@
 //   (cd src/node && cargo build -p amai-node-probe)
 //   scripts/node/verify-takeover.mjs <Swift 版> <新的应用> --probe <amai-node-probe> [--keep]
 //
-import { execFileSync, spawn, spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
-import { createServer } from 'node:net'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { parseArgs } from 'node:util'
 
+import { Agent } from './agent.mjs'
 import { Installation } from './installation.mjs'
 import { InstanceClient, contract } from './instance-client.mjs'
 import { check, fail, finish, same, sleep, step, until } from './report.mjs'
@@ -314,48 +314,7 @@ async function agentOf(app, holds) {
 }
 
 /** 「另一台机器」上的 Agent：在这台机器上，有自己的数据目录，经 TLS 才连得到。 */
-class Elsewhere {
-  #home = join(work, 'elsewhere')
-  #running
-
-  async start() {
-    const [port, remote] = await Promise.all([freePort(), freePort()])
-    this.port = port
-    this.address = `127.0.0.1:${remote}`
-    mkdirSync(this.#home)
-    writeFileSync(join(this.#home, 'config.toml'), `[server]\nlisten = "127.0.0.1:${port}"\nremote = "${this.address}"\n`)
-    this.#running = spawn(join(rust.programs, 'amai-agent'), ['--home', this.#home, 'serve'], { stdio: 'ignore' })
-    if (!(await until(() => this.#get('/v1/settings').then(Boolean, () => false)))) throw new Error('the agent elsewhere did not start')
-  }
-
-  /** 它显示给用户的验证码。 */
-  async code() {
-    return (await this.#get('/v1/pairing')).at(-1).code
-  }
-
-  async stop() {
-    if (!this.#running) return
-    this.#running.kill('SIGTERM')
-    if (!(await until(() => this.#running.exitCode !== null))) this.#running.kill('SIGKILL')
-  }
-
-  async #get(path) {
-    const token = readFileSync(join(this.#home, 'credentials/api-token'), 'utf8').trim()
-    const response = await fetch(`http://127.0.0.1:${this.port}${path}`, { headers: { Authorization: `Bearer ${token}` } })
-    if (!response.ok) throw new Error(`the agent elsewhere answered ${response.status}`)
-    return response.json()
-  }
-}
-const elsewhere = new Elsewhere()
-
-const freePort = () =>
-  new Promise((resolve, reject) => {
-    const server = createServer().on('error', reject)
-    server.listen(0, '127.0.0.1', () => {
-      const { port } = server.address()
-      server.close(() => resolve(port))
-    })
-  })
+const elsewhere = new Agent(join(rust.programs, 'amai-agent'), join(work, 'elsewhere'), { remote: true })
 
 function library() {
   step('the database')
@@ -551,8 +510,10 @@ function signal(what, name) {
 
 try {
   requirements()
-  if (hasAgent) await elsewhere.start()
-  else step('one of them does not carry Amai Agent: the assistant is not checked')
+  if (hasAgent) {
+    await elsewhere.prepare()
+    await elsewhere.start()
+  } else step('one of them does not carry Amai Agent: the assistant is not checked')
   const device = await prepare()
   await takeOver(device)
   await goBack(device)

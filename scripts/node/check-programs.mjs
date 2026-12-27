@@ -16,11 +16,11 @@ import { spawn, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
-import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 
+import { Agent } from './agent.mjs'
 import { fail, finish, ok, sleep } from './report.mjs'
 
 const [directory, version] = process.argv.slice(2)
@@ -171,42 +171,12 @@ async function checkMcp(token) {
 
 async function checkAgent() {
   const version = spawnSync(agent, ['--version'], { encoding: 'utf8' }).stdout?.trim().split(' ').at(-1)
-  const home = join(work, 'agent')
-  mkdirSync(home)
-  const port = await freePort()
-  writeFileSync(join(home, 'config.toml'), `[server]\nlisten = "127.0.0.1:${port}"\n`)
-  const running = spawn(agent, ['--home', home, 'serve'], { env: { ...environment, HOME: work }, stdio: ['ignore', 'ignore', 'pipe'] })
-  let log = ''
-  running.stderr.on('data', (chunk) => (log += chunk))
-  const exited = new Promise((resolve) => running.on('exit', (code, signal) => resolve(code ?? signal)))
-  const settings = async () => {
-    // 刚启动时还没有令牌，或者还不认得它。
-    const token = readFileSync(join(home, 'credentials/api-token'), 'utf8').trim()
-    const response = await fetch(`http://127.0.0.1:${port}/v1/settings`, { headers: { Authorization: `Bearer ${token}` } })
-    return response.ok ? response.json() : undefined
-  }
-  let answer
-  for (let waited = 0; waited < 300 && !answer && running.exitCode === null; waited += 1) {
-    answer = await settings().catch(() => undefined)
-    if (!answer) await sleep(100)
-  }
-  if (version && answer?.version === version) ok(`amai-agent ${version} answers`)
-  else fail(`amai-agent ${version ?? '?'} did not answer: ${JSON.stringify(answer)} (${log.trim().split('\n').at(-1)})`)
-  running.kill('SIGTERM')
-  const code = await Promise.race([exited, sleep(30_000).then(() => 'still running after 30 s')])
+  const running = new Agent(agent, join(work, 'agent'))
+  await running.prepare()
+  const settings = await running.start({ ...environment, HOME: work })
+  if (version && settings.version === version) ok(`amai-agent ${version} answers`)
+  else fail(`amai-agent ${version ?? '?'} answered as ${settings.version}`)
+  const code = await running.stop()
   if (code === 0) ok('amai-agent stopped cleanly when asked')
-  else {
-    running.kill('SIGKILL')
-    fail(`amai-agent did not stop cleanly: ${code}`)
-  }
-}
-
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const server = createServer().on('error', reject)
-    server.listen(0, '127.0.0.1', () => {
-      const { port } = server.address()
-      server.close(() => resolve(port))
-    })
-  })
+  else fail(`amai-agent did not stop cleanly: ${code}`)
 }

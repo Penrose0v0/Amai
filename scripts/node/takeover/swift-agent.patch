@@ -14,3 +14,14 @@
          )
      }
  }
+--- a/src/node/macos/Sources/Amai/VerifyControl.swift
++++ b/src/node/macos/Sources/Amai/VerifyControl.swift
+@@ -165,7 +165,7 @@
+         }
+         let perception = model.perceptionConfiguration
+         out["settings"] = [
+-            "hot_key": model.assistantConfiguration.chatHotKey.title, "interface_language": model.interfaceLanguage.rawValue,
++            "hot_key": model.assistant?.hotKey.title ?? "", "interface_language": model.interfaceLanguage.rawValue,
+             "interval": perception.screen.interval, "spool_bytes": perception.spool.maxBytes, "spool_age": perception.spool.maxAge,
+             "excluded": perception.exclusions.bundleIds, "excluded_names": perception.exclusions.appNames,
+             "excluded_windows": perception.exclusions.windowRules.count, "private_windows": perception.exclusions.excludePrivateBrowsing,
