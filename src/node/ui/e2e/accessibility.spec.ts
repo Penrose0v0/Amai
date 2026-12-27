@@ -290,9 +290,16 @@ test.describe('what is only there to be read', () => {
 
     // 一页里只有文字：从标签再按一次 Tab 就到。
     await page.getByRole('tab').nth(TABS.status).click()
-    await expect(page.getByRole('tabpanel').getByRole('region').first()).toBeVisible()
+    const reading = page.getByRole('tabpanel')
+    // 各组分别取回来。取齐之前页面还在变长，也可能还不用滚动，滚动区就还不是 Tab 的一站。
+    for (const group of ['Amai Hub', '感知数据', '记忆生成', 'Markdown 导出']) {
+      await expect(reading.getByRole('region', { name: group, exact: true })).toBeVisible()
+    }
+    await expect(reading.getByText('正在启动…')).toHaveCount(0)
+    await expect(reading.getByText('本次启动累计')).toBeVisible()
+    await expect(reading.locator('.overflow-y-auto')).toHaveAttribute('tabindex', '0')
     await page.keyboard.press(tabKey(page))
-    await expectScrollable(page.getByRole('tabpanel'))
+    await expectScrollable(reading)
 
     // 对话框里只有文字：打开之后就能翻，下一站是「关闭」。
     await page.getByRole('tab').nth(TABS.privacy).click()
