@@ -16,6 +16,9 @@ mod ime;
 mod pages;
 mod panel;
 
+#[cfg(target_os = "macos")]
+pub(super) use system::keep_menu_open;
+
 use std::fmt::Debug;
 use std::path::PathBuf;
 use std::sync::Mutex;

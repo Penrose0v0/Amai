@@ -9,7 +9,7 @@
 //! ```
 //!
 //! 选项：`--state <目录>`（缺省在临时目录里）、`--onboarding`（从引导开始）、`--language <en|zh-Hans|ja>`、
-//! `--stop-takes <秒>`（收尾要多久）。
+//! `--stop-takes <秒>`（收尾要多久）、`--open-menu`（只在 macOS 上：打开菜单栏的菜单，让它一直开着）。
 
 #[cfg(feature = "demo")]
 mod bystander;
@@ -40,6 +40,8 @@ mod run {
         state: Option<PathBuf>,
         behavior: Behavior,
         is_bystander: bool,
+        #[cfg(target_os = "macos")]
+        opens_menu: bool,
         /// 要做的检查；`None` 时不检查。
         checks: Option<Vec<String>>,
     }
@@ -61,6 +63,8 @@ mod run {
                         let seconds = value()?.parse().map_err(|_| "--stop-takes needs a number")?;
                         arguments.behavior.stop_takes = Duration::from_secs_f64(seconds);
                     }
+                    #[cfg(target_os = "macos")]
+                    "--open-menu" => arguments.opens_menu = true,
                     "--bystander" => arguments.is_bystander = true,
                     "--check" => arguments.checks = Some(given.by_ref().collect()),
                     // 外壳自己的（`--background`、`--after`）由它解析。
@@ -99,6 +103,10 @@ mod run {
             Arc::new(fake) as Arc<dyn crate::node::Node>
         };
         let ran = run_with(options, create, move |app| {
+            #[cfg(target_os = "macos")]
+            if arguments.opens_menu {
+                check::keep_menu_open(app);
+            }
             if let Some(names) = arguments.checks {
                 let fake = node.get().expect("the node is created before the app is ready").clone();
                 let app = app.clone();

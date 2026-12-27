@@ -214,14 +214,17 @@ pub(super) async fn signals(check: &mut Check) {
     use rustix::process::{Pid, Signal, kill_process};
 
     let program = std::env::current_exe().expect("this program has a path");
-    for (what, signal, stop_takes, is_impatient) in [
-        ("SIGTERM winds the app down", Signal::TERM, "0.5", false),
-        ("SIGINT winds the app down", Signal::INT, "0.5", false),
-        ("a second signal does not wait", Signal::TERM, "60", true),
+    for (what, signal, options, is_impatient) in [
+        ("SIGTERM winds the app down", Signal::TERM, &["--stop-takes", "0.5"][..], false),
+        ("SIGINT winds the app down", Signal::INT, &["--stop-takes", "0.5"], false),
+        ("an open menu does not hold it up", Signal::TERM, &["--stop-takes", "0.5", "--open-menu"], false),
+        ("a second signal does not wait", Signal::TERM, &["--stop-takes", "60"], true),
     ] {
         // 另一份应用，用自己的数据目录：这一份还要接着检查。
         let mut copy = Command::new(&program)
-            .args([IN_BACKGROUND, "--stop-takes", stop_takes, "--state"])
+            .arg(IN_BACKGROUND)
+            .args(options)
+            .arg("--state")
             .arg(check.state_directory.join("another"))
             .stderr(Stdio::piped())
             .spawn()
@@ -234,7 +237,8 @@ pub(super) async fn signals(check: &mut Check) {
         let copy = RefCell::new(copy);
         let logged = async |line: &str| check.until(|_| log.lock().unwrap().iter().any(|logged| logged == line)).await;
 
-        let started = logged("node: started").await;
+        let started =
+            logged("node: started").await && (!options.contains(&"--open-menu") || logged("menu: open").await);
         let asked = Instant::now();
         let _ = kill_process(process, signal);
         let stopping = logged("node: stopping").await;

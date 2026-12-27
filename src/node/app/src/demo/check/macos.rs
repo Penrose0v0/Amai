@@ -296,6 +296,16 @@ pub(super) async fn menu_while(check: &Check, _: &str, change: impl AsyncFn(&Che
     opened && stayed && closed
 }
 
+/// 打开菜单栏的菜单，让它一直开着；开着之后写一行。
+pub(in crate::demo) fn keep_menu_open(app: &AppHandle) {
+    let app = app.clone();
+    on_main_loop(When::Now, move |_| {
+        // 菜单开着的时候转的是它自己的事件循环，由那里来执行这一句。
+        on_main_loop(When::Now, |_| eprintln!("menu: open"));
+        let _ = tray(&app).show_menu();
+    });
+}
+
 // MARK: 对话框
 
 /// 取消应用自己打开的选文件夹的对话框，返回它是不是挂在设置窗口上。还没有出现时没有。
