@@ -341,6 +341,9 @@ fn refusal(error: InputError) -> Failure {
         InputError::MorePrivileged => {
             Failure::blocked("That window runs as administrator, and the system does not let Amai use it.")
         }
+        InputError::OwnWindow => {
+            Failure::blocked("One of Amai's own windows may be at that position, and Amai is not operated this way.")
+        }
         InputError::Elsewhere => {
             Failure::stale("The keyboard is in a system menu or panel now. Click the window to type into first.")
         }

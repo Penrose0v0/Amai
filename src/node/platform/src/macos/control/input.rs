@@ -9,13 +9,16 @@ use amai_node_core::control::keys::{Key, KeyStroke, Modifiers, NamedKey, TypingS
 use amai_node_core::geometry::Point;
 use amai_node_core::platform::{InputError, InputPoster, MouseButton};
 use objc2::rc::autoreleasepool;
+use objc2_app_kit::NSWindow;
 use objc2_core_foundation::{CFRetained, CGPoint};
 use objc2_core_graphics::{
-    CGEvent, CGEventField, CGEventFlags, CGEventSource, CGEventSourceStateID, CGEventTapLocation, CGEventType,
-    CGMouseButton, CGScrollEventUnit,
+    CGDisplayBounds, CGEvent, CGEventField, CGEventFlags, CGEventSource, CGEventSourceStateID, CGEventTapLocation,
+    CGEventType, CGMainDisplayID, CGMouseButton, CGScrollEventUnit,
 };
+use objc2_foundation::NSPoint;
 
 use super::keyboard::{AsciiKeyboard, layout_key};
+use crate::macos::{main_loop, windows::owner_of};
 
 /// 指针移到位置之后、按下之前，留给应用反应的时间（悬停效果、窗口归属）。
 const HOVER: Duration = Duration::from_millis(40);
@@ -35,7 +38,8 @@ impl InputPoster for SystemInputPoster {
                 MouseButton::Right => (CGMouseButton::Right, CGEventType::RightMouseDown, CGEventType::RightMouseUp),
             };
             let source = source()?;
-            let mut events = vec![(moved(&source, at)?, HOVER)];
+            let moved = moved(&source, at)?;
+            let mut events = Vec::new();
             for number in 1..=count.max(1) {
                 for (kind, pause) in [(down, HOLD), (up, BETWEEN)] {
                     let event = mouse(&source, kind, at, button)?;
@@ -43,6 +47,8 @@ impl InputPoster for SystemInputPoster {
                     events.push((event, pause));
                 }
             }
+            post([(moved, HOVER)]);
+            check_target(at)?;
             post(events);
             Ok(())
         })
@@ -64,7 +70,9 @@ impl InputPoster for SystemInputPoster {
             .ok_or(InputError::Failed)?;
             CGEvent::set_location(Some(&wheel), point(at));
             CGEvent::set_flags(Some(&wheel), CGEventFlags::empty());
-            post([(moved, HOVER), (wheel, BETWEEN)]);
+            post([(moved, HOVER)]);
+            check_target(at)?;
+            post([(wheel, BETWEEN)]);
             Ok(())
         })
     }
@@ -106,6 +114,19 @@ impl InputPoster for SystemInputPoster {
             Ok(())
         })
     }
+}
+
+/// 问系统这时按下鼠标会按到谁，它知道哪些窗口让鼠标穿过。
+fn check_target(at: Point) -> Result<(), InputError> {
+    const LIMIT: Duration = Duration::from_secs(3);
+    let hit = main_loop::run(LIMIT, move |main| {
+        // AppKit 的原点在主屏左下。
+        let height = CGDisplayBounds(CGMainDisplayID()).size.height;
+        let at = NSPoint::new(at.x, height - at.y);
+        NSWindow::windowNumberAtPoint_belowWindowWithWindowNumber(at, 0, main)
+    });
+    let owner = hit.and_then(|window| owner_of(u32::try_from(window).ok()?));
+    if owner.is_some_and(|pid| pid != std::process::id()) { Ok(()) } else { Err(InputError::OwnWindow) }
 }
 
 type Event = CFRetained<CGEvent>;

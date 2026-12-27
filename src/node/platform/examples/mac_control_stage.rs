@@ -184,6 +184,14 @@ mod checks {
         input.click(middle, MouseButton::Left, 2).expect("a double click");
         let seen = stage.events("left", 4);
         check("a double click", seen.last().is_some_and(|last| last == "left up 200 150 2"), format!("{seen:?}"));
+        // 自己的窗口不点；让鼠标穿过的不算在内。
+        may_act(&stage);
+        let own = stage.ask("own");
+        check("a program does not click its own window", own == "own Err(OwnWindow) Err(OwnWindow)", own);
+        let seen = stage.events("left", 1);
+        check("nothing reached it", seen.is_empty(), format!("{seen:?}"));
+        let through = stage.ask("through");
+        check("a window that lets the mouse through is not in the way", through == "through true", through);
         may_act(&stage);
         input.scroll(middle, 0, 3).expect("scrolling");
         let seen = stage.events("scroll", 1);
@@ -226,6 +234,9 @@ mod checks {
 mod fixture {
     use std::cell::OnceCell;
 
+    use amai_node_core::geometry::Point;
+    use amai_node_core::platform::{InputPoster, MouseButton};
+    use amai_node_platform::macos::control::SystemInputPoster;
     use dispatch2::DispatchQueue;
     use objc2::rc::Retained;
     use objc2::{MainThreadMarker, MainThreadOnly, define_class, msg_send};
@@ -342,11 +353,43 @@ mod fixture {
         bar
     }
 
+    /// 窗口与它正中的位置（AppKit 的坐标）。
+    fn own_window() -> (Retained<NSWindow>, NSPoint) {
+        let window = TEXT.with(|text| text.get().and_then(|text| text.window())).expect("the window");
+        let origin = window.frame().origin;
+        (window, NSPoint::new(origin.x + SIZE.0 / 2.0, origin.y + SIZE.1 / 2.0))
+    }
+
     fn answer(command: &str) {
         match command {
             "text" => TEXT.with(|text| {
                 println!("text {:?}", text.get().expect("the text view").string().to_string());
             }),
+            "own" => {
+                let (window, _) = own_window();
+                let frame = window.frame();
+                let primary = NSScreen::screens(window.mtm()).firstObject().expect("a display").frame().size.height;
+                let middle = Point::new(frame.origin.x + SIZE.0 / 2.0, primary - frame.origin.y - SIZE.1 / 2.0);
+                // 确认落点要用主线程：不能在这里等。
+                std::thread::spawn(move || {
+                    let click = SystemInputPoster.click(middle, MouseButton::Left, 1);
+                    println!("own {click:?} {:?}", SystemInputPoster.scroll(middle, 0, 1));
+                });
+            }
+            "through" => {
+                let (window, middle) = own_window();
+                let is_hit = |window: &NSWindow| {
+                    let hit = NSWindow::windowNumberAtPoint_belowWindowWithWindowNumber(middle, 0, window.mtm());
+                    hit == window.windowNumber()
+                };
+                let before = is_hit(&window);
+                window.setIgnoresMouseEvents(true);
+                // 窗口服务器过一会儿才知道。
+                std::thread::sleep(std::time::Duration::from_millis(200));
+                let after = is_hit(&window);
+                window.setIgnoresMouseEvents(false);
+                println!("through {}", before && !after);
+            }
             "modifiers" => {
                 let held = NSEvent::modifierFlags_class() & NSEventModifierFlags::DeviceIndependentFlagsMask;
                 println!("modifiers {}", (held & !NSEventModifierFlags::CapsLock).0);

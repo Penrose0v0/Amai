@@ -221,6 +221,16 @@ async fn nothing_is_clicked_when_our_own_windows_stay_in_the_way() {
     let failure = rig.perform(click(&shot.id, 0, 100)).await.unwrap_err();
     assert_eq!(failure.reason, Reason::Blocked);
     assert_eq!(rig.screen.posted(), ["make way", "come back"]);
+
+    // 让开了，但会收到点击的还是自己的窗口（系统替我们开的对话框）。
+    rig.screen.change(|scene| {
+        scene.makes_way = true;
+        scene.input_error = Some(InputError::OwnWindow);
+        scene.posted.clear();
+    });
+    let failure = rig.perform(click(&shot.id, 0, 100)).await.unwrap_err();
+    assert_eq!(failure.reason, Reason::Blocked);
+    assert_eq!(rig.screen.posted(), ["make way", "come back"]);
 }
 
 #[tokio::test]

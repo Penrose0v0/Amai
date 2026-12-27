@@ -526,6 +526,9 @@ pub enum InputError {
     /// 目标的权限比 Amai 高（Windows）：系统会不出声地丢掉发给它的输入。
     #[error("the target is more privileged")]
     MorePrivileged,
+    /// 会收到点击的是 Amai 自己的窗口，或者查不出是谁的。批准的按钮在自己的窗口里。
+    #[error("the target may be one of our own windows")]
+    OwnWindow,
     /// 键盘在别处：系统的菜单、搜索框等不算前台应用，却收得到按键。
     #[error("the keyboard is elsewhere")]
     Elsewhere,
@@ -543,6 +546,8 @@ pub enum InputError {
 ///
 /// 每个方法要么没有开始，要么做完一整套动作才返回：按下的键与鼠标一定已经松开，换过的输入法已经换回来。
 pub trait InputPoster: Send + Sync {
+    /// 按下之前再确认一次收到它的不是本进程的窗口（[`InputError::OwnWindow`]），滚动也一样：核心已经让自己的窗口让开，
+    /// 但系统替我们开的对话框与菜单不一定在内。
     fn click(&self, at: Point, button: MouseButton, count: u32) -> Result<(), InputError>;
     /// 单位是行，正数向右、向下。
     fn scroll(&self, at: Point, right: i32, down: i32) -> Result<(), InputError>;
