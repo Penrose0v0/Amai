@@ -12,8 +12,8 @@ use objc2::{MainThreadMarker, msg_send, sel};
 use objc2_app_kit::{
     NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSApplication,
     NSApplicationActivationPolicy, NSBitmapImageFileType, NSEventModifierFlags, NSFloatingWindowLevel, NSMenu,
-    NSMenuItem, NSRunningApplication, NSScreen, NSStatusItem, NSWindow, NSWindowButton, NSWindowCollectionBehavior,
-    NSWindowStyleMask, NSWorkspace,
+    NSMenuItem, NSOpenPanel, NSRunningApplication, NSScreen, NSStatusItem, NSWindow, NSWindowButton,
+    NSWindowCollectionBehavior, NSWindowStyleMask, NSWorkspace,
 };
 use objc2_foundation::{NSDictionary, NSPoint, NSSize, NSString, NSUserDefaults};
 use objc2_web_kit::WKWebView;
@@ -294,6 +294,18 @@ pub(super) async fn menu_while(check: &Check, _: &str, change: impl AsyncFn(&Che
     check.on_main(|app| with_status_item(app, |item| item.menu(main_thread()).map(|menu| menu.cancelTracking()))).await;
     let closed = check.within(Duration::from_secs(3), async || (!is_open().await).then_some(())).await.is_some();
     opened && stayed && closed
+}
+
+// MARK: 对话框
+
+/// 取消应用自己打开的选文件夹的对话框，返回它是不是挂在设置窗口上。还没有出现时没有。
+pub(super) fn cancel_dialog_of_settings(app: &AppHandle) -> Option<bool> {
+    let windows = NSApplication::sharedApplication(main_thread()).windows();
+    let dialog = windows.iter().filter_map(|window| window.downcast::<NSOpenPanel>().ok()).find(|it| it.isVisible())?;
+    let owner = dialog.sheetParent();
+    // SAFETY: 发送者可以是空。
+    unsafe { dialog.cancel(None) };
+    Some(owner.is_some() && owner == window(app, Page::Settings))
 }
 
 // MARK: 网页的进程
