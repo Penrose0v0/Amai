@@ -104,9 +104,10 @@ async function pair(address) {
   await laptop.devices.submitJoinCode({ code })
   const joined = await until(async () => (await laptop.joining()).step === JoinStep.DONE)
   check(joined, 'the two are paired', JoinError[(await laptop.joining()).error])
-  // 说完结果，按一下就关掉。
-  await until(() => home.app.press('pairing', 'main > button').then(() => true, () => false))
-  check(await until(async () => !(await home.shows('pairing'))), 'the window goes away')
+  // 说完结果，按一下就关掉。窗口关得快时，「按到了」的答复回不来。
+  const isGone = async () => !(await home.shows('pairing'))
+  check(await until(async () => (await home.app.press('pairing', 'main > button').then(() => true, () => false)) || isGone()), 'the result can be put away')
+  check(await until(isGone), 'the window goes away')
 }
 
 async function usesTheOther(status, address) {

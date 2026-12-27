@@ -112,14 +112,24 @@ pub(crate) fn exit(app: &AppHandle) {
     quit(app);
 }
 
+/// 等 `$1` 结束，打开应用包 `$2`；打不开就再试，最多十秒。
+///
+/// 进程结束后的几十毫秒里，系统还当它在运行：`open` 去激活它，以 -600（procNotFound）失败，什么也没有打开。
+const REOPEN: &str = r#"while /bin/kill -0 "$1" 2>/dev/null; do /bin/sleep 0.1; done
+tries=50; until /usr/bin/open "$2"; do tries=$((tries - 1)); [ $tries -gt 0 ] || exit 1; /bin/sleep 0.2; done"#;
+/// 等 `$1` 结束，运行其余的参数。
+const RERUN: &str = r#"while /bin/kill -0 "$1" 2>/dev/null; do /bin/sleep 0.1; done; shift; exec "$@""#;
+
 /// 等这个进程结束，再用系统的办法打开应用包。不在应用包里时（开发）直接再运行一次。
 pub(super) fn open_after_exit() -> io::Result<()> {
-    const SCRIPT: &str = r#"while /bin/kill -0 "$1" 2>/dev/null; do /bin/sleep 0.1; done; shift; exec "$@""#;
     let mut command = Command::new("/bin/sh");
-    command.args(["-c", SCRIPT, "amai-reopen", &std::process::id().to_string()]);
+    let own = std::process::id().to_string();
     match bundle_path() {
-        Some(bundle) => command.arg("/usr/bin/open").arg(bundle),
-        None => command.arg(std::env::current_exe()?).args(std::env::args_os().skip(1)),
+        Some(bundle) => command.args(["-c", REOPEN, "amai-reopen", &own]).arg(bundle),
+        None => {
+            command.args(["-c", RERUN, "amai-reopen", &own]);
+            command.arg(std::env::current_exe()?).args(std::env::args_os().skip(1))
+        }
     };
     // 自己一个进程组：不随这个进程一起结束。
     command.process_group(0).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
