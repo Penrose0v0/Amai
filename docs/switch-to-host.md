@@ -165,6 +165,10 @@ host-client-architecture.md §8.7、§8.8）。在此之前，从仓库打包的
   新的 `amai-hub` 打开它（推理服务的配置记一条"已忽略"、记忆模型保持 Claude Code、助手读作未配置、向量未配置、完整性检查通过）→
   再用旧的 `amai-host` 打开（照常服务、数量一致、完整性检查通过）。
 
+- 0.5.0 → 0.6.0 的实际升级（2026-12-27）：备份约 1 分钟，替换与核对 2 分 45 秒，数据库从 8 升到 9（设备授权）。与备份逐行比对，
+  记忆、活动、记录没有缺失；令牌与授权都在。之后 0.5.0 打不开这个库；退回时先运行
+  [E31 的 `reverse-0009.sql`](../eval/experiments/E31-upgrade-to-agent/reverse-0009.sql)。
+
 ## 4. 观察期
 
 `observe.sh` 每次追加一行到 `~/Library/Application Support/Amai-observation/samples.jsonl`，只读、不打开数据库文件：

@@ -4,7 +4,7 @@
 
 ## 当前阶段
 
-**助手由 Amai Agent 驱动**（2026-12-27 起，分支 `feat/agent-assistant`，未合并、未发布，ADR-0030 / 0031）：快捷键与面板不变，对话与执行换成独立项目 [Amai Agent](https://github.com/Penrose0v0/amai-agent)（装在本机，或者连接另一台机器上的）；Hub 与 Node 提供实时上下文与设备操控；App 里原来的助手后端移除。见下面的「助手由 Amai Agent 驱动」。
+**助手由 Amai Agent 驱动**（2026-12-27 起，分支 `feat/agent-assistant`，已装在日常使用的机器上，未合并、未发布，ADR-0030 / 0031）：快捷键与面板不变，对话与执行换成独立项目 [Amai Agent](https://github.com/Penrose0v0/amai-agent)（装在本机，或者连接另一台机器上的）；Hub 与 Node 提供实时上下文与设备操控；App 里原来的助手后端移除。见下面的「助手由 Amai Agent 驱动」。
 
 **收尾**（2026-12-24 – 12-25，已完成，分支 `refactor/project-structure`）：权限的类别授权、已知缺陷与统一验收，见下面的「收尾计划」。2026-12-25 v0.4.0 候选版本部署到日常实例，冒烟测试发现的 `get_evidence` 回归已修复并复验，**v0.4.0 已合并 `main` 并发布**（[验收记录 §8.4](audits/2026-12-24-closeout-acceptance.md)）。收尾结束，下一步见「v0.4.0 之后的优先事项」。
 
