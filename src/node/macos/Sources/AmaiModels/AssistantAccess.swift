@@ -1,12 +1,16 @@
 import AmaiCore
 import Foundation
 
-/// 内置助手的访问授权（设置 → 助手）：每个范围一个等级上限，没有上限就是禁止访问（2026-12-07 用户决定，取代按分区勾选）。
+/// 助手（Amai Agent，ADR-0030）的访问授权（设置 → 助手）：每个范围一个等级上限，没有上限就是禁止访问（2026-12-07 用户决定，取代按分区勾选）。
 ///
-/// 与外部 Agent 是同一套机制：设置就是 Hub 授权表里主体 `assistant` 的授权，几台设备上的 App 读写的是同一份（ADR-0026）；
-/// 读取时由存储层按主体 `assistant` 执行——未分类、L3、L4 的内容读不到，上限最高 L2。
+/// 对 Hub 来说它是一个外部 Agent：设置就是 Hub 授权表里 `principal` 的授权，几台设备上的 App 读写的是同一份（ADR-0026）；
+/// 读取时由存储层执行——未分类、L3、L4 的内容读不到，上限最高 L2。
 /// 这里只规定助手可以授权的范围与上限，不改变记忆生成引擎的权限。
 public struct AssistantAccess: Sendable, Equatable {
+    /// 助手作为 MCP 客户端的名称，与它在授权表里的主体。
+    public static let client = "amai-agent"
+    public static let principal = AccessPrincipal.external("mcp:\(client)")
+
     /// 助手可以授权的范围：六个记忆主题、活动记录（时间线与每日总结）、屏幕历史（感知数据）。
     public static let scopes: [AccessScope] = MemoryCategory.topicNames.map { .memory($0) } + [.activity, .observation]
     /// 可以选的上限：L0、L1、L2（L2 要在界面上确认）。
@@ -19,29 +23,11 @@ public struct AssistantAccess: Sendable, Equatable {
         for (scope, level) in ceilings { set(scope, level) }
     }
 
-    /// 新安装的默认值：综合、工作、目标、活动记录、屏幕历史开放到 L1；社交、健康、财务禁止访问。
+    /// 还没有授权过时建议的一份（保存之前要用户确认）：综合、工作、目标、活动记录、屏幕历史开放到 L1；社交、健康、财务禁止访问。
     public static let `default` = AssistantAccess([
         .memory("general"): .personal, .memory("work"): .personal, .memory("goals"): .personal,
         .activity: .personal, .observation: .personal,
     ])
-
-    /// 从旧版的分区勾选迁移（`assistant.memoryCategories`）：勾选的分区开放到 L1，`daily` 对应活动记录；
-    /// 旧版助手总能检索屏幕历史，屏幕历史开放到 L1。不勾的分区禁止访问。
-    ///
-    /// 不会扩大可读范围：旧版助手读的是 L4 以外的全部（包括未分类与 L3）；新的上限最多 L1，L2 要用户自己在设置里确认。
-    /// 一个分区都没勾（或勾的都不认识）时，旧版助手整个不检索、连屏幕历史也不读，迁移后同样什么都不开放。
-    public static func migrating(legacyCategories: [String]) -> AssistantAccess {
-        var access = AssistantAccess()
-        for name in legacyCategories {
-            if name == "daily" {
-                access.set(.activity, .personal)
-            } else if MemoryCategory.topicNames.contains(name) {
-                access.set(.memory(name), .personal)
-            }
-        }
-        if !access.ceilings.isEmpty { access.set(.observation, .personal) }
-        return access
-    }
 
     public func ceiling(_ scope: AccessScope) -> PrivacyLevel? { ceilings[scope] }
 
@@ -51,31 +37,8 @@ public struct AssistantAccess: Sendable, Equatable {
         ceilings[scope] = level.map { min($0, PrivacyLevel.maxDelegated) }
     }
 
-    /// 有授权的记忆主题（按 `MemoryCategory.topicNames` 的顺序）。
-    public var memoryCategories: [String] {
-        MemoryCategory.topicNames.filter { ceilings[.memory($0)] != nil }
-    }
-
-    /// 与 `other` 相比，是否有范围新开放或上限变高（云端助手要据此重新确认发送范围）。
+    /// 与 `other` 相比，是否有范围新开放或上限变高（界面据此先确认）。
     public func widens(from other: AssistantAccess) -> Bool {
         ceilings.contains { scope, level in other.ceilings[scope].map { level > $0 } ?? true }
-    }
-}
-
-extension AssistantAccess: Codable {
-    /// 保存为 `{"memory:work": 1, "activity": 1, …}`：没有出现的范围禁止访问。不认识的范围与等级忽略。
-    public init(from decoder: any Decoder) throws {
-        let raw = try decoder.singleValueContainer().decode([String: Int].self)
-        var access = AssistantAccess()
-        for (key, value) in raw {
-            guard let scope = AccessScope(storageValue: key), let level = PrivacyLevel(rawValue: value) else { continue }
-            access.set(scope, level)
-        }
-        self = access
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-        var container = encoder.singleValueContainer()
-        try container.encode(Dictionary(uniqueKeysWithValues: ceilings.map { ($0.key.storageValue, $0.value.rawValue) }))
     }
 }

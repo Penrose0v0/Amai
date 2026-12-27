@@ -50,8 +50,6 @@ final class AppModel {
     private(set) var hubModelSettings: HubModelSettings? {
         didSet { if let stores = hubModelSettings?.storesImages { hubImagePolicy.update(stores) } }
     }
-    /// 助手现在的访问授权：Hub 授权表的镜像，与 `hubModelSettings` 一起更新（ADR-0026：以 Hub 为准，别的设备上的 App 也可以改）。
-    private(set) var assistantAccess: AssistantAccess?
     /// "保存画面"的开关（以 Hub 为准；Hub 不可达时沿用最近一次已知的值，从未连上过时不保存）。
     @ObservationIgnored let hubImagePolicy: HubImagePolicy
     /// Hub 上已保存的 API Key 的掩码。
@@ -70,20 +68,8 @@ final class AppModel {
     var settingsRequests = 0
     /// 递增时打开主窗口（助手回答里的记忆来源被点击）。
     var mainWindowRequests = 0
-    /// 内置助手（对话面板、全局快捷键）。预览模式与初始化失败时为 nil。
+    /// 助手（对话面板、全局快捷键）与驱动它的 Amai Agent。预览模式与初始化失败时为 nil。
     private(set) var assistant: AssistantController?
-    /// 当前的助手配置。修改通过 `applyAssistant` 进行。
-    /// 助手模型、云端确认、用户输入的检测开关与访问授权以 Hub 为准（Hub 设置的镜像；连不上 Hub 时按"没有选模型"），
-    /// 快捷键在这台设备的配置里。
-    var assistantConfiguration: AssistantConfiguration {
-        var merged = configuration.assistant
-        let hub = hubModelSettings?.assistant
-        merged.agent = hub?.model.map { AssistantModelChoice(source: $0) }
-        merged.cloudAcknowledged = hub?.cloudAcknowledged ?? false
-        merged.screenUserInput = hub?.screenUserInput ?? AssistantConfiguration.default.screenUserInput
-        if let assistantAccess { merged.memoryAccess = assistantAccess }
-        return merged
-    }
     /// 新版本提示与 Homebrew 升级。
     let updates = UpdateController()
     let memoryRoot: URL
@@ -278,7 +264,7 @@ final class AppModel {
             ? startupError == nil && Self.needsOnboarding()
             : CommandLine.arguments.contains("--onboarding-tour")
 
-        if remoteHub != nil { onboarding.steps.removeAll { $0 == .memoryModel || $0 == .assistant } }
+        if remoteHub != nil { onboarding.steps.removeAll { $0 == .memoryModel } }
 
         if let deferredRecognizer {
             Task { await deferredRecognizer.start() }
@@ -297,21 +283,11 @@ final class AppModel {
                 self.restoreCaptureState()
             }
         }
-        if preview == nil, startupError == nil, let hubReadPath {
-            // 助手面板经 Hub 的 AssistantService：屏幕在这台设备上读、经过外发闸门再交出。
-            let assistant = AssistantController(
-                configuration: config.assistant,
-                environment: AssistantController.Environment(
-                    live: coordinator?.live,
-                    openSource: { [weak self] source in self?.openMemorySource(source) },
-                    openSettings: { [weak self] in self?.requestSettings(tab: .assistant) },
-                    hub: HubAssistantSession(client: hubReadPath.client, device: .init(
-                        live: coordinator?.live, screenshot: Self.hubScreenshot(live: coordinator?.live)
-                    )),
-                    hubAssistant: { [weak self] in self?.hubModelSettings?.assistant }
-                )
-            )
+        if preview == nil, startupError == nil, let hubReadPath, let hubDataDirectory {
+            let live = VerifyScreen.reader(config.perception.exclusions) ?? coordinator?.live
+            let assistant = makeAssistant(hub: hubReadPath, tokens: hubDataDirectory, live: live)
             self.assistant = assistant
+            assistant.start()
             // 引导完成之前不注册快捷键。
             if !showsOnboarding { assistant.registerHotKeys() }
             if let coordinator {
@@ -323,9 +299,9 @@ final class AppModel {
                 steps: [
                     .init(name: Self.hubSecretsStep) { [weak self] in try await self?.importKeychainSecretsIntoHub() },
                     .init(name: Self.hubSettingsStep) { [weak self] in try await self?.loadHubSettingsMirror() },
-                    .init(name: Self.hubGrantsStep) { [weak self] in try await self?.initializeAssistantGrants() },
                     .init(name: Self.hubMCPTokensStep) { [weak self] in try await self?.ensureMCPTokens() },
                     .init(name: Self.hubNetworkStep) { [weak self] in try await self?.devices.applyNetwork() },
+                    .init(name: Self.hubAssistantStep) { [weak self] in await self?.assistant?.hubReady() },
                 ],
                 report: { step, attempt, error, retryIn in
                     AmaiLog.logger("app").error(
@@ -341,6 +317,10 @@ final class AppModel {
                 Task { await sync.hubReady() }
             }
             startDevices(sync: sync)
+            // 睡眠期间连接断了、网络可能也换了：唤醒后马上重连，不等下一次重试。
+            NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { assistant.reconnect() }
+            }
         }
         startPolling()
         if managedHub, startupError == nil, let paths, let layout = hubSetting?.connection.managedLayout {
@@ -435,6 +415,7 @@ final class AppModel {
         // 排着的文字写进发件箱，上传停下（没收到结论的记录留在发件箱里，下次启动续传）。
         await hubIngest?.stop()
         devices.stopPolling()
+        await assistant?.stop()
         await connectionMonitor?.stop()
         // 最后停 Hub（SIGTERM，等它优雅关闭）：一体形态下退出 App 即停止全部后台处理。
         await hubReadySync?.stop()
@@ -852,62 +833,58 @@ final class AppModel {
 
     // MARK: - Assistant
 
-    /// 保存助手设置：助手模型、云端确认、用户输入的检测开关与访问授权写到 Hub（界面先显示新的设置，写入失败时恢复原来的
-    /// 并在菜单里提示）；快捷键保存在这台设备的配置文件里。返回错误说明（成功为 nil）。
-    func applyAssistant(_ new: AssistantConfiguration) -> String? {
-        guard let paths, !isMemoryPreview else { return String(localized: "预览模式不能修改设置") }
-        guard let hubReadPath, let current = hubModelSettings, let currentAccess = assistantAccess else {
-            return String(localized: "连不上 Amai Hub。")
-        }
+    /// - Parameter tokens: MCP 令牌所在的目录的上一级（`HubMCPTokens`）。
+    private func makeAssistant(hub: HubReadPath, tokens: URL, live: LiveContextReader?) -> AssistantController {
+        let agent = AgentModel(keychainPrefix: Self.keychainServicePrefix)
+        return AssistantController(hotKey: configuration.assistant.chatHotKey, environment: .init(
+            live: live, agent: agent,
+            access: AgentAccessModel(env: .init(
+                hub: hub, tokens: HubMCPTokens(client: hub.client, hubDataDirectory: tokens, deviceId: remoteHub?.deviceId), agent: agent, devices: devices
+            )),
+            control: DeviceControlModel(env: .init(
+                client: hub.client, live: live, willYieldKeyboard: { [weak self] in self?.assistant?.willYieldKeyboard() }
+            )),
+            archive: HubAssistantArchive(client: hub.client),
+            deviceName: { [weak self] in self?.devices.devices.first(where: \.isCaller)?.name },
+            screensInput: { [weak self] in self?.screensAssistantInput ?? true },
+            openSource: { [weak self] source in self?.openMemorySource(source) },
+            openSettings: { [weak self] in self?.requestSettings(tab: .assistant) }
+        ))
+    }
+
+    /// 聊天快捷键，保存在这台设备的配置文件里。返回错误说明（成功为 nil）。
+    func setChatHotKey(_ hotKey: HotKeyBinding) -> String? {
+        guard let paths else { return nil }
         var updated = configuration
-        updated.assistant.chatHotKey = new.chatHotKey
-        if updated != configuration {
-            do {
-                try ConfigStore.save(updated, to: paths.config)
-            } catch {
-                return String(localized: "保存配置失败：\(String(describing: error))")
-            }
-            configuration = updated
+        updated.assistant.chatHotKey = hotKey
+        do {
+            try ConfigStore.save(updated, to: paths.config)
+        } catch {
+            return String(localized: "保存配置失败：\(String(describing: error))")
         }
-        let section = HubAssistantSettings(
-            model: new.agent?.source, cloudAcknowledged: new.cloudAcknowledged, screenUserInput: new.screenUserInput
-        )
-        let old = current.assistant
-        if section.model != old.model || section.cloudAcknowledged != old.cloudAcknowledged || section.screenUserInput != old.screenUserInput {
-            hubModelSettings?.assistant = section
-            Task {
-                do {
-                    self.hubModelSettings = try await hubReadPath.setAssistant(section)
-                    self.hubSettingsError = nil
-                } catch {
-                    self.hubModelSettings = current
-                    self.hubSettingsError = String(localized: "保存配置失败：\(String(describing: error))")
-                }
-            }
-        }
-        // 只在用户改动时写：别的设备上的 App 也管理同一份授权，不能用这台设备上记着的值盖掉它。
-        if new.memoryAccess != currentAccess {
-            assistantAccess = new.memoryAccess
-            Task {
-                do {
-                    try await hubReadPath.syncAssistantGrants(new.memoryAccess)
-                    self.hubSettingsError = nil
-                } catch {
-                    self.assistantAccess = currentAccess
-                    self.hubSettingsError = String(localized: "保存配置失败：\(String(describing: error))")
-                }
-            }
-        }
-        assistant?.apply(assistantConfiguration)
+        configuration = updated
+        assistant?.use(hotKey)
         return nil
     }
 
-    /// Hub 上从来没有设定过助手授权时（新安装、从旧版接管），给出这台设备配置里的初始值；然后读回 Hub 上的授权。
-    /// 设定过之后以 Hub 为准，这里不再写。连着别的机器上的 Hub 时只读：初始值由那台机器上的 App 给。失败时抛出，由 `HubReadySync` 重试。
-    private func initializeAssistantGrants() async throws {
-        guard let hubReadPath, !isMemoryPreview else { return }
-        if remoteHub == nil { try await hubReadPath.initializeAssistantGrants(configuration.assistant.memoryAccess) }
-        assistantAccess = try await hubReadPath.assistantAccess()
+    /// 用户输入给助手的内容是否也先在本机检查（凭据替换、L4）。在 Hub 的设置里，连着同一个 Hub 的设备共用；连不上时按"检查"。
+    var screensAssistantInput: Bool { hubModelSettings?.screensAssistantInput ?? true }
+
+    func setScreensAssistantInput(_ on: Bool) {
+        guard let hubReadPath, let current = hubModelSettings else {
+            hubSettingsError = String(localized: "连不上 Amai Hub。")
+            return
+        }
+        hubModelSettings?.screensAssistantInput = on
+        Task {
+            do {
+                hubModelSettings = try await hubReadPath.setScreensAssistantInput(on)
+                hubSettingsError = nil
+            } catch {
+                hubModelSettings = current
+                hubSettingsError = String(localized: "保存配置失败：\(String(describing: error))")
+            }
+        }
     }
 
     /// 有授权的 MCP 客户端都有令牌（`HubMCPTokens.ensureTokens`）：从 v0.3.x 接管过来的授权没有令牌。失败时由 `HubReadySync` 重试。
@@ -920,32 +897,8 @@ final class AppModel {
     static let hubSecretsStep = "keychain-import"
     static let hubMCPTokensStep = "mcp-tokens"
     static let hubSettingsStep = "settings-mirror"
-    static let hubGrantsStep = "assistant-grants"
     static let hubNetworkStep = "network-access"
-
-    /// 经 Hub 的助手要"带上屏幕"时：在这台设备上截图，并与进程内的助手一样在交出之前检查（识别文字、涂黑凭据与 L4 的行，
-    /// 前台是密码管理器时整张不发，`EgressImageScreening`）。不能发时只给一句说明，由 Hub 按固定的文字告诉模型。
-    nonisolated static func hubScreenshot(live: LiveContextReader?) -> @Sendable (ScreenScope) async -> HubAssistantSession.Screenshot {
-        { scope in
-            guard let live else { return .init(jpeg: nil, note: "unavailable") }
-            let image: ScreenImage
-            do {
-                image = try await live.screen(scope, maxAge: 2, maxHeight: 1080)
-            } catch LiveContextError.blocked {
-                return .init(jpeg: nil, note: "blocked")
-            } catch LiveContextError.screenRecordingDenied {
-                return .init(jpeg: nil, note: "screen recording denied")
-            } catch {
-                return .init(jpeg: nil, note: "unavailable")
-            }
-            let focus = await live.focus()
-            let context = PrivacyContext(appName: focus.appName, bundleId: focus.bundleId, windowTitle: focus.windowTitle)
-            guard let jpeg = await EgressImageScreening.screen(jpeg: image.jpeg, recognizer: VisionTextRecognizer(), context: context) else {
-                return .init(jpeg: nil, note: "withheld")
-            }
-            return .init(jpeg: jpeg)
-        }
-    }
+    static let hubAssistantStep = "assistant"
 
     /// 助手回答里的记忆来源被点击：在主窗口打开对应的分类，或那一天的活动。
     func openMemorySource(_ source: MemorySource) {
@@ -1198,7 +1151,6 @@ final class AppModel {
         guard let hubReadPath else { return }
         var failure: (any Error)?
         do { hubModelSettings = try await hubReadPath.modelSettings() } catch { failure = error }
-        if let access = try? await hubReadPath.assistantAccess() { assistantAccess = access }
         if let secrets = try? await hubReadPath.secrets() {
             hubAPIKeys = secrets.providers
             embeddingKeyMasked = secrets.embedding

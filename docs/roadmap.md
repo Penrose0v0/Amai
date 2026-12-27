@@ -5,6 +5,7 @@
 ## 当前阶段
 
 **跨平台 Node**（2026-12-26 起，分支 `research/cross-platform-node`）：[ADR-0029](decisions/0029-cross-platform-node.md) 于 2026-12-27 确认，开始完整开发。后端统一用 Rust，macOS 与 Windows 同步，两个平台共用一套网页界面；目标是完整替代现有的 Swift 版，在那之前不合并 `main`，Swift 版照常在 `main` 上开发与发布。架构见 [node-architecture.md](node-architecture.md)，验收依据与进度见[功能对齐清单](node-parity.md)，选型的依据见 Phase 0 的[报告](cross-platform-node-plan.md)。替换的条件、次序与退路见 [node-migration.md](node-migration.md)，还没有执行。
+**助手由 Amai Agent 驱动**（2026-12-27 起，分支 `feat/agent-assistant`，未合并、未发布，ADR-0030 / 0031）：快捷键与面板不变，对话与执行换成独立项目 [Amai Agent](https://github.com/Penrose0v0/amai-agent)（装在本机，或者连接另一台机器上的）；Hub 与 Node 提供实时上下文与设备操控；App 里原来的助手后端移除。见下面的「助手由 Amai Agent 驱动」。
 
 **收尾**（2026-12-24 – 12-25，已完成，分支 `refactor/project-structure`）：权限的类别授权、已知缺陷与统一验收，见下面的「收尾计划」。2026-12-25 v0.4.0 候选版本部署到日常实例，冒烟测试发现的 `get_evidence` 回归已修复并复验，**v0.4.0 已合并 `main` 并发布**（[验收记录 §8.4](audits/2026-12-24-closeout-acceptance.md)）。收尾结束，下一步见「v0.4.0 之后的优先事项」。
 
@@ -528,14 +529,38 @@ HEVC 分段实测（2026-10-20 中午，同参数，质量 0.55，1662×1080）�
 | Claude Code 的上下文里带有登录账户的邮箱，模型可能写进回答 | 评测结果提交之前要检查；产品里同样经 Claude Code 作答的助手与记忆生成是否会写出它，没有查 | 2026-12-25 重录基线时发现，结果里的已移除；待处理 |
 | 评测数据的标注（类别的边界用例与新数据、E11、真实数据集）没有经过用户复核 | 指标的可信度 | 待用户复核 |
 | 通知横幅可能被采集；焦点窗口的内容在没有输入时变化可能漏采 | 感知 | 需要单独设计 |
-| 内置助手一次提问只检索一次 | 多跳问题 | 属于检索算法，本轮不改 |
-| 助手的对话记录不随时间范围删除 | 隐私 | 待用户决定（Q4 第 4、5 步） |
+| 内置助手一次提问只检索一次 | 多跳问题 | 不再存在：助手改由 Amai Agent 驱动，由它自己决定检索几次（ADR-0030） |
+| 助手的对话记录不随时间范围删除 | 隐私 | 待用户决定（Q4 第 4、5 步）。ADR-0030 之后新的对话保存在 Amai Agent 一侧，Hub 里只有以前的；都在「设置 → 助手」删除 |
 | API Key、ChatGPT 订阅两种引擎没有做过带真实模型的完整验证 | 发布说明要写明 | 需要对应的账号 |
 | 应用没有公证 | 安装 | 未定 |
 | 升级后第一次读大的记忆分区约 50 秒（历史数据的一次性定级积压） | 超时较短的 MCP 客户端可能失败一次；每个实例只出现一次 | 2026-12-25 部署时发现；定级已改为并发，随下一个版本发布；见 P2 |
 | 第一次读新的活动或屏幕内容要等按需判定（时间线最长约 23 秒，`get_evidence` 最长 35 秒） | 每次读新内容都有 | 见 P2 |
-| 依据判定之后，时间线里的活动可能对外部 Agent 变为不可读；内置助手附带的依据只列判定过的 | 低；方向是更严 | 2026-12-25 复验时发现；见 P3 的 3a、3b |
+| 依据判定之后，时间线里的活动可能对外部 Agent 变为不可读 | 低；方向是更严 | 2026-12-25 复验时发现；见 P3 的 3a |
 | 其他小问题（退出时最后一段原始缓冲、说明文字右对齐、回滚脚本不处理新迁移） | 低 | 见[验收记录 §8.3](audits/2026-12-24-closeout-acceptance.md) |
+
+### 助手由 Amai Agent 驱动（2026-12-27 起，ADR-0030 / 0031）
+
+分支 `feat/agent-assistant`，与 amai-agent 的分支 `feat/app-integration` 一起开发。两个项目仍然独立：Amai 不启用 Agent 时感知与记忆照常，Agent 没有 Amai 时照常。
+
+| 部分 | 状态 | 说明 |
+|---|---|---|
+| 连接 Agent | 已完成 | `AmaiAgentClient`（平台无关的客户端）：本机走回环地址与令牌；远程走 TLS、证书指纹与配对；断线后自动重连，补齐错过的事件 |
+| 面板 | 已完成 | 流式回答、工具步骤、批准、中断、切换与恢复对话；面板关掉不影响进行中的一轮；移除之前的旧对话只读保留 |
+| 实时上下文 | 已完成 | 面板出现之前读前台窗口、选中的文字与屏幕文字，过设备上的隐私闸门后随问题交出；Agent 自己也能经 Hub 读指定设备的当前上下文 |
+| 两套记忆 | 已完成 | Agent 以外部客户端 `amai-agent` 的身份经 MCP 读个人记忆，授权在「设置 → 助手 / 隐私」；它自己的记忆保存在 Agent 一侧 |
+| 设备操控 | 已完成 | Agent → Hub → 指定的 Node；按设备、按能力授权；命令只能逐次批准；没人回答、超时、断线都算拒绝（ADR-0031） |
+| 引导与设置 | 已完成 | 不启用、装在本机、连接远程三选一；执行层的选择与登录；状态、停用、移除 |
+| 移除原来的助手后端 | 已完成 | 问答管线只留在 Hub 的测试构建里，给 Benchmark 的「问答」一项用（ADR-0030） |
+| 隔离的端到端验收 | 已完成 | [E30](../eval/experiments/E30-agent-assistant/README.md)：模拟的执行层，另有真实模型、Agent 在另一台真机上的流程 |
+| 真机验收 | 进行中 | 见 E30 的说明 |
+
+还没有做的：
+
+- 三种语言的 README 描述的是已发布的 0.4.0（内置助手），与 0.5.0 的改动一起在发布时更新。
+- App 没有调用 `ReportRuntimeHints`：用户正在与助手对话时，Hub 不会推迟记忆生成（0.5.0 也是这样）。
+- 语义检索对外部客户端是否值得、Agent 的回答质量，没有系统的评测；Benchmark 的 Agent QA 评的是 Claude Code 直接接入 MCP，不经 Amai Agent。
+- Benchmark 的「问答」一项测的是已经移除的管线，是否退役由用户决定。
+- Windows / Linux 的 Node 怎样执行设备操控：契约与 Hub 一侧不依赖平台，执行由各自的 Node 实现（[ADR-0031](decisions/0031-device-control.md)）。
 
 ### 待决定：单独的删除在恢复备份之后会重新出现（2026-12-26）
 
@@ -625,7 +650,7 @@ HEVC 分段实测（2026-10-20 中午，同参数，质量 0.55，1662×1080）�
 - [ ] **3a 同一条活动前后可见性不同**：活动先在时间线里可读，它的依据被判定之后，类别并入或等级升高，活动又变为不可读。抽查的 19 次 `get_evidence` 里有 3 次
       （[验收记录 §8.2](audits/2026-12-24-closeout-acceptance.md)）。换个角度看，依据没有判定之前，活动是按不完整的信息开放的。
       要决定：交付活动之前是否先判定它直接引用的内容。更一致，但第一次读更慢，要与 P2 一起设计。
-- [ ] **3b 内置助手与 MCP 的处理不同**：助手检索到记忆时附带的"依据里的活动"没有先判定，只列已经判定过的。改为与 `get_evidence` 相同的处理，并补部分授权的测试。
+- [x] **3b 内置助手与 MCP 的处理不同**：不再适用（2026-12-27）。助手改由 Amai Agent 驱动，与其他外部客户端走同一条 MCP 路径（ADR-0030）。
 - [ ] **3c 长期记忆只看所在分区**：归在目标分区的一条旅行记忆带出了与朋友聊天的细节，没有开放社交的客户端也读得到
       （[验收记录 §5.3](audits/2026-12-24-closeout-acceptance.md)）。符合 ADR-0024。要决定：维持现状，还是让长期记忆也按涉及的类别限制；后者要改 ADR 与数据库。
 - [ ] 把"类别没有判定 × 只开放一部分类别 × 每个工具"的测试（`mcpserver/evidence_test.go`）扩展到同一条内容先后经不同工具读取的情形，确认前后一致。
@@ -689,3 +714,4 @@ HEVC 分段实测（2026-10-20 中午，同参数，质量 0.55，1662×1080）�
 | 2026-12-26 | 跨平台 Node 的 Phase 0（分支 `research/cross-platform-node`，未合并）：审计 macOS Node 与界面、研究参考项目、Go 与 Rust 的对照探针（[E29](../eval/experiments/E29-windows-node-bindings/README.md)），推荐见[报告](cross-platform-node-plan.md)与 [ADR-0029](decisions/0029-cross-platform-node.md)（Proposed）。没有改生产代码。同日经用户同意在其 Windows 台式机上运行：Rust 探针全部成功，Go 探针因手写绑定的内存错误崩溃 |
 | 2026-12-27 | 跨平台 Node 开始完整开发（分支 `research/cross-platform-node`，未合并）：[ADR-0029](decisions/0029-cross-platform-node.md) 由 Proposed 改为 Accepted，并建立[功能对齐清单](node-parity.md)（对照 `main` 的 `acf83a1`），作为替代 Swift 版的验收依据 |
 | 2026-12-27 | 跨平台 Node 的功能全部实现（分支 `research/cross-platform-node`，未合并、未发布）：离线评测与 Swift 版一致，CPU 与能耗约为一半（Swift 去掉评测装置的空转之后），内存相当。还差有人在场的检查、Windows 的补测与 24 小时、7 天的长时间运行。条件与次序见 [node-migration.md](node-migration.md)，逐项状态见[功能对齐清单](node-parity.md) |
+| 2026-12-27 | 助手由 Amai Agent 驱动（分支 `feat/agent-assistant`，未合并）：App 直接连接本机或远程的 Amai Agent，面板与快捷键不变；实时上下文、经 Hub–Node 的设备操控与逐次批准（数据库迁移 `0009`，0.5.0 打不开升级后的数据库）；原来的助手后端移除，旧对话只读保留（[ADR-0030](decisions/0030-assistant-runs-on-amai-agent.md)、[ADR-0031](decisions/0031-device-control.md)、[E30](../eval/experiments/E30-agent-assistant/README.md)） |

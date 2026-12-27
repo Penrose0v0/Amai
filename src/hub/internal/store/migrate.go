@@ -76,6 +76,7 @@ var migrations = []migration{
 	{version: 6, name: "same-information-levels", rewrites: true, apply: applySameInformationLevels},
 	{version: 7, name: "device-tombstones", apply: schemaOnly(applyDeviceTombstones)},
 	{version: 8, name: "mcp-token-device", apply: schemaOnly(applyMCPTokenDevice)},
+	{version: 9, name: "device-grants", apply: schemaOnly(applyDeviceGrants)},
 }
 
 // migrate 在一个事务里完成接管与全部待执行的迁移：失败时数据库与打开之前完全相同。

@@ -60,8 +60,6 @@ public actor PreviewFixture {
 
     public func memory(id: String) -> MemoryRecord? { data.memory(id: id) }
 
-    public func syncAssistantGrants(_ access: AssistantAccess) { data.syncAssistantGrants(access) }
-
     public func statistics() -> StoreStatistics { data.statistics() }
 }
 

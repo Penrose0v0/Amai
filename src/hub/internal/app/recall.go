@@ -5,12 +5,15 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/assistant"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
@@ -19,13 +22,10 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
-// 检索索引（docs/project-structure-plan.md §5）：助手与对外 MCP 用同一套混合检索，每个访问主体一个索引文件——
-// 索引里的记录由主体的授权决定，共用一个文件会互相覆盖。
+// 检索索引（docs/project-structure-plan.md §5）：对外 MCP 的每个客户端一个索引文件，index/recall/<主体标识的散列>.sqlite，
+// 第一次检索时创建——索引里的记录由主体的授权决定，共用一个文件会互相覆盖。
 //
-//   - 助手：index/assistant-recall.sqlite（与之前相同）。
-//   - 对外 MCP 的客户端：index/recall/<主体标识的散列>.sqlite，第一次检索时创建。
-//
-// 都是可重建的缓存：打不开时删掉重建。启动时打开已有的全部文件，删除后的清理（retrieval.Cleaner）覆盖每一个；
+// 是可重建的缓存：打不开时删掉重建。启动时打开已有的全部文件，删除后的清理（retrieval.Cleaner）覆盖每一个；
 // 恢复备份、回滚接管时整个目录一起丢弃。
 
 // recallFile 是一个打开的索引文件。
@@ -40,8 +40,6 @@ type recallIndexes struct {
 	log *slog.Logger
 
 	mu sync.Mutex
-	// assistant 是助手的索引；打不开时为 nil（助手不带记忆回答）。
-	assistant *recallFile
 	// principals 按文件名（principalRecallFileName）。
 	principals map[string]*recallFile
 	closed     bool
@@ -52,9 +50,7 @@ func openRecallFile(ctx context.Context, path string, log *slog.Logger) (*recall
 	file, err := store.OpenRecallIndex(ctx, path, store.RecallIndexOptions{Logger: log})
 	if err != nil {
 		log.Warn("recall index unusable; rebuilding it", "error_type", errorType(err))
-		for _, suffix := range []string{"", "-wal", "-shm"} {
-			_ = os.Remove(path + suffix)
-		}
+		removeRecallFile(path)
 		if file, err = store.OpenRecallIndex(ctx, path, store.RecallIndexOptions{Logger: log}); err != nil {
 			return nil, err
 		}
@@ -62,17 +58,20 @@ func openRecallFile(ctx context.Context, path string, log *slog.Logger) (*recall
 	return &recallFile{file: file, index: retrieval.NewIndex(file, log)}, nil
 }
 
-// openRecallIndexes 打开助手的索引，以及之前已经建过的各个主体的索引。
+func removeRecallFile(path string) {
+	for _, suffix := range []string{"", "-wal", "-shm"} {
+		_ = os.Remove(path + suffix)
+	}
+}
+
+// openRecallIndexes 打开之前已经建过的各个主体的索引。0.5.0 及之前内置助手的那一份已经没有人用，也就没有人在用户删除数据之后
+// 清理它：它是缓存，删掉。
 func openRecallIndexes(ctx context.Context, indexDir string, log *slog.Logger) *recallIndexes {
 	r := &recallIndexes{dir: indexDir, log: log, principals: map[string]*recallFile{}}
-	if file, err := openRecallFile(ctx, filepath.Join(indexDir, store.RecallIndexFileName), log); err != nil {
-		log.Error("recall index unavailable; the assistant answers without memory", "error_type", errorType(err))
-	} else {
-		r.assistant = file
-	}
+	removeRecallFile(filepath.Join(indexDir, store.RecallIndexFileName))
 	entries, err := os.ReadDir(filepath.Join(indexDir, store.PrincipalRecallDirectory))
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		log.Warn("recall indexes of other principals unreadable", "error_type", errorType(err))
+		log.Warn("recall indexes unreadable", "error_type", errorType(err))
 	}
 	for _, entry := range entries {
 		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".sqlite") {
@@ -92,14 +91,6 @@ func openRecallIndexes(ctx context.Context, indexDir string, log *slog.Logger) *
 func principalRecallFileName(principal domain.Principal) string {
 	sum := sha256.Sum256([]byte(principal.Identifier()))
 	return hex.EncodeToString(sum[:8]) + ".sqlite"
-}
-
-// assistantIndex 是助手的索引；没有时为 nil。
-func (r *recallIndexes) assistantIndex() *retrieval.Index {
-	if r == nil || r.assistant == nil {
-		return nil
-	}
-	return r.assistant.index
 }
 
 // forPrincipal 是一个主体的索引，第一次用到时创建。
@@ -133,9 +124,6 @@ func (r *recallIndexes) all() []*retrieval.Index {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var out []*retrieval.Index
-	if r.assistant != nil {
-		out = append(out, r.assistant.index)
-	}
 	for _, file := range r.principals {
 		out = append(out, file.index)
 	}
@@ -149,10 +137,6 @@ func (r *recallIndexes) close() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.closed = true
-	if r.assistant != nil {
-		_ = r.assistant.file.Close()
-		r.assistant = nil
-	}
 	for name, file := range r.principals {
 		_ = file.file.Close()
 		delete(r.principals, name)
@@ -175,11 +159,13 @@ func (h *Hub) scrubDeleted(ctx context.Context, compactFile bool) (int, error) {
 
 // MARK: 对外 MCP 的检索来源
 
-// mcpRecall 给每个对外 MCP 的客户端一个检索来源（assistant.DatabaseSource）：与助手同一套同步、混合检索与按需分类，
-// 只是访问主体是客户端自己（external:mcp:<客户端>）、索引是它自己的文件。设置（向量服务、主时区）、凭据或客户端的授权
-// 变了就重建。客户端的数量就是签发过令牌的数量，不另设上限。
+// mcpRecall 给每个对外 MCP 的客户端一个检索来源（assistant.DatabaseSource：同步、混合检索与按需分类），访问主体是客户端自己
+// （external:mcp:<客户端>）、索引是它自己的文件。设置（向量服务、主时区）、凭据或客户端的授权变了就重建。
+// 客户端的数量就是签发过令牌的数量，不另设上限。
 type mcpRecall struct {
 	h *Hub
+	// secrets 在凭据变化时加一（向量服务的 API Key）。
+	secrets atomic.Int64
 
 	mu      sync.Mutex
 	sources map[string]mcpRecallSource
@@ -208,8 +194,7 @@ func (m *mcpRecall) source(ctx context.Context, principal domain.Principal) (mcp
 	if err != nil {
 		return nil, err
 	}
-	// 凭据（向量服务的 API Key）变化时助手的 epoch 加一：同一个信号。
-	key := strconv.FormatInt(h.assistant.epoch.Load(), 10) + "|" + strconv.FormatInt(snap.Version, 10) + "|" + accessKey(access)
+	key := strconv.FormatInt(m.secrets.Load(), 10) + "|" + strconv.FormatInt(snap.Version, 10) + "|" + accessKey(access)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if cached, ok := m.sources[principal.Identifier()]; ok && cached.key == key {
@@ -227,6 +212,18 @@ func (m *mcpRecall) source(ctx context.Context, principal domain.Principal) (mcp
 	}
 	m.sources[principal.Identifier()] = mcpRecallSource{key: key, source: source}
 	return source, nil
+}
+
+// accessKey 是一份授权在缓存键里的写法。
+func accessKey(access domain.AssistantAccess) string {
+	var parts []string
+	for _, scope := range domain.AssistantScopes() {
+		if level, ok := access.Ceiling(scope); ok {
+			parts = append(parts, fmt.Sprintf("%v=%d", scope, level))
+		}
+	}
+	slices.Sort(parts)
+	return strings.Join(parts, ",")
 }
 
 // all 是用过的各个检索来源（补算向量用）。

@@ -68,19 +68,22 @@ enum MemoryPreviewTour {
     /// 设置里与隐私等级有关的两页（`--memory-preview <目录> --settings-tour <输出目录>`）：助手、隐私；「通用」页，以及「设备」页与配对的界面。
     /// 加上 `-tour-expand-examples YES` 时助手页的"各主题的等级示例"一开始就展开。每页从上到下逐屏截图。
     /// 两页放在检查自己的窗口里（与设置窗口同宽），不切换设置窗口的标签：那会写进与正式安装共用的偏好设置。
-    /// 预览模式里保存不生效；为了让隐私页显示助手的授权，把默认的助手授权写进预览的合成数据（只在内存里）。
+    /// 预览模式里保存不生效；为了让隐私页有授权可看，把建议给助手的那一份写进预览的合成数据（只在内存里）。
     static func runSettings(model: AppModel, output: URL) async {
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         var log: [String] = []
         for _ in 0..<120 where model.isPreparingPreview { try? await Task.sleep(for: .milliseconds(250)) }
-        await model.previewFixture?.syncAssistantGrants(model.assistantConfiguration.memoryAccess)
+        try? await model.previewFixture?.write { data in
+            for (scope, level) in AssistantAccess.default.ceilings {
+                try data.setGrant(principal: AssistantAccess.principal, scope: scope, maxLevel: level, sensitiveConfirmed: false, allowsImages: false)
+            }
+        }
         let waiting = OpenAtLogin(service: .init(state: { .needsApproval }, register: {}, unregister: {}, openSystemSettings: {}))
         let pages: [(String, AnyView)] = [
             ("general", AnyView(GeneralSettingsView(model: model).frame(width: 620, height: 560))),
             ("general-login-approval", AnyView(Form { OpenAtLoginSection(model: waiting) }.formStyle(.grouped).frame(width: 620, height: 260))),
-            // 设置的「助手」页在预览模式下只显示"不可用"；这里放它的前半部分（模型、可读取的内容与等级示例、隐私、保存），
-            // 与引导里是同一组视图，放在同样的 grouped Form 里。后面的检索模型、快捷键、权限、记录几节与等级无关。
-            ("assistant", AnyView(Form { AssistantModelSections(model: model) }.formStyle(.grouped).frame(width: 620, height: 560))),
+            // 设置的「助手」页在预览模式下只显示"不可用"；这里放还没有启用 Agent 时的样子。连着 Agent 时的在隔离实例里看（`VerifyControl`）。
+            ("assistant", AnyView(Form { AgentConnectionSection(agent: .preview) }.formStyle(.grouped).frame(width: 620, height: 360))),
             ("privacy", AnyView(PrivacySettingsView(model: model.privacySettings).frame(width: 620, height: 560))),
         ] + devicePages()
         for (name, view) in pages {
@@ -146,13 +149,19 @@ enum MemoryPreviewTour {
     /// 截下窗口；窗口里有能滚动的区域时从顶部开始逐屏滚动截图（`<name>-p1.png`、`-p2.png`……，相邻两屏有少量重叠）。
     /// 返回每一屏的结果。
     static func captureScrolling(_ window: NSWindow, name: String, output: URL) async -> String {
+        try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         func shot(_ file: String) -> String {
             let p = Process()
             p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
             p.arguments = ["-x", "-o", "-l\(window.windowNumber)", output.appendingPathComponent(file).path]
             try? p.run()
             p.waitUntilExit()
-            return p.terminationStatus == 0 ? "ok" : "截图失败 \(p.terminationStatus)"
+            if p.terminationStatus == 0 { return "ok" }
+            // 锁着屏幕时系统不给截窗口：让视图自己画一遍（没有毛玻璃与窗口边框），足够检查排版。
+            guard let view = window.contentView, let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return "截图失败" }
+            view.effectiveAppearance.performAsCurrentDrawingAppearance { view.cacheDisplay(in: view.bounds, to: image) }
+            do { try image.representation(using: .png, properties: [:])?.write(to: output.appendingPathComponent(file)) } catch { return "截图失败" }
+            return "ok"
         }
         func scrollViews(_ view: NSView) -> [NSScrollView] {
             if let scroll = view as? NSScrollView { return [scroll] }

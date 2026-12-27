@@ -42,6 +42,7 @@ func legacyDatabase(t *testing.T, populate func(s *Store), levels func(db *sql.D
 		"ALTER TABLE context DROP COLUMN app_topics", "ALTER TABLE context DROP COLUMN title_topics", "ALTER TABLE note DROP COLUMN topics",
 		"ALTER TABLE activity DROP COLUMN topics", "ALTER TABLE activity DROP COLUMN topic_parts", "ALTER TABLE activity DROP COLUMN evidence_topics",
 		"ALTER TABLE tombstone DROP COLUMN device_id", "ALTER TABLE mcp_token DROP COLUMN device_id",
+		"DROP TABLE device_grant",
 		"DELETE FROM host_migration WHERE version >= 6",
 	} {
 		_, err := db.Exec(statement)

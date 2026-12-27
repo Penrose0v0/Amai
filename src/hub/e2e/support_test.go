@@ -268,18 +268,15 @@ func (a authInterceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc)
 
 const (
 	fakeModelName = "e2e-model"
-	fakeAnswerOne = "这是假模型"
-	fakeAnswerTwo = "给出的回答。"
+	fakeAnswer    = "这是假模型给出的回答。"
 )
 
 // fakeModelService 是本机（回环地址）上的外部模型服务，说 OpenAI 兼容的协议（POST /v1/chat/completions、/v1/embeddings）。
 // 在回环地址上，所以不要 Key、不需要云端确认（docs/project-structure-plan.md §5）。
-// 对话总是回答两段固定的文字；向量按文字的长度确定地给出。
-//
-// 带工具的请求是记忆生成的运行（助手不带工具）：按脚本回放一次运行（见 memoryGenerationTurn）。
+// 带工具的请求是记忆生成的运行：按脚本回放一次运行（见 memoryGenerationTurn）。不带工具的（按需分类）总是回答一段固定的文字，
+// 解不出分类。向量按文字的长度确定地给出。
 type fakeModelService struct {
 	mu     sync.Mutex
-	chats  int
 	embeds int
 	server *http.Server
 	// URL 是 base URL（`http://127.0.0.1:<端口>/v1`）。
@@ -310,18 +307,12 @@ func startFakeModelService(t *testing.T) *fakeModelService {
 	return fake
 }
 
-// model 是指向这个服务的模型配置（记忆模型与助手共用）。
+// model 是指向这个服务的记忆模型配置。
 func (f *fakeModelService) model() *amaiv1.MemoryModelSettings {
 	return &amaiv1.MemoryModelSettings{
 		Source: amaiv1.ModelSource_MODEL_SOURCE_API_KEY, Provider: amaiv1.ModelProvider_MODEL_PROVIDER_OPENAI,
 		OpenaiModel: fakeModelName, OpenaiBaseUrl: f.URL,
 	}
-}
-
-func (f *fakeModelService) chatCount() int {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.chats
 }
 
 func (f *fakeModelService) embedCount() int {
@@ -501,7 +492,7 @@ func (f *fakeModelService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			respondJSON(w, 404, map[string]any{"error": map[string]string{"message": "model not found: " + call.Model}})
 			return
 		}
-		events := []llm.Event{llm.TextDelta{Text: fakeAnswerOne}, llm.TextDelta{Text: fakeAnswerTwo}}
+		events := []llm.Event{llm.TextDelta{Text: fakeAnswer}}
 		f.mu.Lock()
 		var hold *fakeHold
 		if len(call.Tools) > 0 {
@@ -513,8 +504,6 @@ func (f *fakeModelService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if f.hold != nil && isIncrementalStart {
 				hold, f.hold = f.hold, nil
 			}
-		} else {
-			f.chats++
 		}
 		f.mu.Unlock()
 		if hold != nil {

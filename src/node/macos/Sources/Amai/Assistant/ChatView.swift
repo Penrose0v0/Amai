@@ -2,13 +2,14 @@ import AmaiModels
 import AppKit
 import SwiftUI
 
-/// 聊天面板（移植自 Eira 的 ChatView）：顶部标题与上下文提示、消息列表或空状态、输入行。
+/// 聊天面板（移植自 Eira 的 ChatView）：顶部标题与上下文提示、消息列表或空状态、等待批准的操作、输入行。
 /// 整个面板是一块玻璃（见 ChatWindowController），顶部和底部用渐变保证文字可读。
-/// 与 Eira 的差别：没有浏览器页面读取与 P2P 状态；顶部提示显示感知层实际读到的焦点与所用模型。
+/// 与 Eira 的差别：没有浏览器页面读取与 P2P 状态；顶部提示显示感知层实际读到的焦点与由谁回答。
 struct ChatView: View {
     @Bindable var viewModel: ChatViewModel
     var onOpenSource: (MemorySource) -> Void = { _ in }
     var onOpenSettings: () -> Void = {}
+    var onClose: () -> Void = {}
 
     @State private var showHistory = false
 
@@ -20,11 +21,23 @@ struct ChatView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            if let err = viewModel.errorBanner {
-                errorBanner(err)
+            connectionBanner
+            if let error = viewModel.errorBanner {
+                banner("exclamationmark.triangle.fill", error) {
+                    Button { viewModel.errorBanner = nil } label: {
+                        Image(systemName: "xmark").font(.system(size: 9, weight: .medium)).foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
             }
             content
-            InputCardView(viewModel: viewModel)
+            ActiveLeases(leases: viewModel.leases) { viewModel.stop($0) }
+            ApprovalCards(approvals: viewModel.approvals) { viewModel.decide($0, $1) }
+            if viewModel.isArchive {
+                archiveFooter
+            } else {
+                InputCardView(viewModel: viewModel)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(alignment: .top) {
@@ -53,7 +66,7 @@ struct ChatView: View {
         )
         .background(
             // ESC：关闭面板。
-            Button("") { NSApp.keyWindow?.orderOut(nil) }
+            Button("") { onClose() }
                 .keyboardShortcut(.escape, modifiers: [])
                 .opacity(0)
                 .frame(width: 0, height: 0)
@@ -87,7 +100,7 @@ struct ChatView: View {
                 .help(viewModel.isPinned
                       ? String(localized: "已固定：窗口保持打开。点击取消固定，失去焦点时自动关闭。")
                       : String(localized: "失去焦点时自动关闭。点击固定（保持打开直到按 ESC 或关闭）。"))
-                headerButton("xmark", help: String(localized: "关闭 (esc)")) { NSApp.keyWindow?.orderOut(nil) }
+                headerButton("xmark", help: String(localized: "关闭 (esc)")) { onClose() }
             }
             contextLine
         }
@@ -108,7 +121,7 @@ struct ChatView: View {
         .help(help)
     }
 
-    /// 一行提示：正在看哪个应用 / 窗口、是否有选区，以及所用的模型（云端模型明确标出）。
+    /// 一行提示：正在看哪个应用 / 窗口、是否有选区，以及由谁回答。
     @ViewBuilder
     private var contextLine: some View {
         HStack(spacing: 6) {
@@ -122,7 +135,7 @@ struct ChatView: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
-            } else if viewModel.lastContext?.blockedReason != nil {
+            } else if viewModel.isScreenBlocked {
                 Image(systemName: "eye.slash")
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.orange)
@@ -132,18 +145,19 @@ struct ChatView: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 8)
-            if viewModel.isConfigured {
+            if viewModel.setup == nil {
                 HStack(spacing: 3) {
-                    Image(systemName: viewModel.sendsDataOffDevice ? "cloud" : "desktopcomputer")
-                        .font(.system(size: 9))
-                    Text(verbatim: viewModel.modelLabel)
+                    if viewModel.agent.status == .connecting {
+                        ProgressView().controlSize(.mini)
+                    } else {
+                        Image(systemName: "cloud").font(.system(size: 9))
+                    }
+                    Text(verbatim: viewModel.agentLabel)
                         .font(.system(size: 10))
                         .lineLimit(1)
                 }
                 .foregroundStyle(.secondary)
-                .help(viewModel.sendsDataOffDevice
-                      ? String(localized: "云端模型：对话内容、屏幕上下文和检索到的记忆会发送给该服务。")
-                      : String(localized: "本机的模型服务：内容不离开这台 Mac。"))
+                .help(String(localized: "由 Amai Agent 回答。问题、屏幕上下文和它读到的记忆会发送给它使用的模型服务。"))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -159,64 +173,103 @@ struct ChatView: View {
         return text
     }
 
-    private func errorBanner(_ message: String) -> some View {
+    /// 连不上 Agent 时一直显示；恢复之后自己消失。
+    @ViewBuilder
+    private var connectionBanner: some View {
+        switch viewModel.agent.status {
+        case .offline(let reason):
+            banner("wifi.slash", reason) { Button("重试") { viewModel.agent.state.retryNow() }.controlSize(.small) }
+        case .needsPairing(let reason):
+            banner("lock.trianglebadge.exclamationmark", reason) { Button("打开设置…") { onOpenSettings() }.controlSize(.small) }
+        case .notSetUp, .disabled, .connecting, .connected: EmptyView()
+        }
+    }
+
+    private func banner(_ symbol: String, _ message: String, @ViewBuilder action: () -> some View) -> some View {
         HStack(spacing: 6) {
-            Image(systemName: "exclamationmark.triangle.fill")
+            Image(systemName: symbol)
                 .font(.system(size: 10))
                 .foregroundStyle(.orange)
             Text(verbatim: message)
                 .font(.system(size: 11))
-                .lineLimit(3)
+                .lineLimit(4)
             Spacer()
-            Button {
-                viewModel.errorBanner = nil
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 9, weight: .medium))
-                    .foregroundStyle(.secondary)
-            }
-            .buttonStyle(.plain)
+            action()
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 6)
         .background(Color.orange.opacity(0.08))
     }
 
+    /// 旧的内置助手留下的对话不能接着问：Agent 没有它的上下文。
+    private var archiveFooter: some View {
+        HStack(spacing: 8) {
+            Text("这是以前的内置助手留下的对话，只能查看。")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+            Spacer()
+            Button("新建对话") { viewModel.newSession() }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 16)
+    }
+
     // MARK: - Content
 
     @ViewBuilder
     private var content: some View {
-        if !viewModel.isConfigured {
-            setupState
-        } else if viewModel.messages.isEmpty {
-            emptyState
+        let messages = viewModel.messages
+        if !messages.isEmpty {
+            messageList(messages)
+        } else if let setup = viewModel.setup {
+            setupState(setup)
+        } else if viewModel.isLoading || viewModel.isArchive {
+            ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            messageList
+            emptyState
         }
     }
 
-    /// 还没有选 Agent 模型（或所选模型不可用）时的说明。
-    private var setupState: some View {
+    /// 还没有启用 Amai Agent（或它的执行层还不能用）时的说明。
+    private func setupState(_ setup: ChatViewModel.Setup) -> some View {
         VStack(spacing: 12) {
             Spacer(minLength: 24)
             Image(systemName: "sparkles")
                 .font(.system(size: 26, weight: .light))
                 .foregroundStyle(.tint.opacity(0.85))
-            Text("先为助手选择一个模型")
+            let (title, text) = Self.describe(setup)
+            Text(verbatim: title)
                 .font(.system(size: 16, weight: .medium))
-            // 只在有具体问题时说明（模型没下载、云端未确认等）。
-            if let problem = viewModel.setupMessage {
-                Text(verbatim: problem)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 32)
+            Text(verbatim: text)
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 32)
+            HStack(spacing: 10) {
+                if setup == .disabled {
+                    Button("启用") { Task { await viewModel.agent.setEnabled(true) } }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(viewModel.agent.isWorking)
+                }
+                Button("打开设置…") { onOpenSettings() }
             }
-            Button("打开设置…") { onOpenSettings() }
-                .controlSize(.large)
+            .controlSize(.large)
             Spacer(minLength: 20)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private static func describe(_ setup: ChatViewModel.Setup) -> (title: String, text: String) {
+        switch setup {
+        case .notSetUp:
+            (String(localized: "先设置 Amai Agent"),
+             String(localized: "助手由 Amai Agent 驱动：它能看到你正在看的内容、使用你的记忆，并替你完成任务。可以装在这台 Mac 上，也可以连接另一台机器上的。"))
+        case .disabled:
+            (String(localized: "Amai Agent 已停用"), String(localized: "记录与记忆照常工作。启用之后就能接着用助手。"))
+        case .backend(let name):
+            (String(localized: "还不能使用 \(AgentModel.name(ofBackend: name))"),
+             String(localized: "Amai Agent 用它来思考和执行任务，需要先安装并登录。在设置的「助手」里完成。"))
+        }
     }
 
     private var emptyState: some View {
@@ -249,7 +302,7 @@ struct ChatView: View {
     private func suggestionChip(_ suggestion: Suggestion) -> some View {
         Button {
             viewModel.input = suggestion.prompt
-            viewModel.send(includeMemory: suggestion.usesMemory)
+            viewModel.send()
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: suggestion.icon)
@@ -270,16 +323,14 @@ struct ChatView: View {
         .buttonStyle(.plain)
     }
 
-    private var messageList: some View {
+    private func messageList(_ messages: [ChatItem]) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
-                    ForEach(viewModel.messages) { message in
-                        let isLast = message.id == viewModel.messages.last?.id
+                    ForEach(messages) { message in
                         MessageBubble(
                             message: message, onOpenSource: onOpenSource,
-                            showsActions: !(isLast && viewModel.isStreaming),
-                            onRegenerate: isLast && viewModel.canRegenerate ? { viewModel.regenerate() } : nil
+                            onRegenerate: message.id == messages.last?.id && viewModel.canRegenerate ? { viewModel.regenerate() } : nil
                         )
                         .id(message.id)
                     }
@@ -288,15 +339,16 @@ struct ChatView: View {
                 .padding(.vertical, 14)
             }
             .scrollContentBackground(.hidden)
+            .defaultScrollAnchor(.bottom, for: .initialOffset)
             .mask(scrollFadeMask)
-            .onChange(of: viewModel.messages.last?.content) { _, _ in
-                if let last = viewModel.messages.last {
-                    withAnimation(.easeOut(duration: 0.15)) {
-                        proxy.scrollTo(last.id, anchor: .bottom)
-                    }
-                }
+            // 出现时不滚动：带动画的滚动会取消上面的起始位置。
+            .onChange(of: messages.last) { _, last in
+                guard let last else { return }
+                withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(last.id, anchor: .bottom) }
             }
         }
+        // 换到另一段对话时从它的末尾看起。
+        .id(viewModel.currentSessionId)
     }
 
     private var scrollFadeMask: some View {
@@ -315,16 +367,14 @@ struct ChatView: View {
         let icon: String
         let label: String
         let prompt: String
-        /// 翻译、润色只处理选中的文字，不检索记忆。
-        var usesMemory = true
     }
 
     /// 有选区时建议针对选区，否则建议针对屏幕与记忆。
     private func suggestions() -> [Suggestion] {
         if !(viewModel.focus?.selectedText ?? "").isEmpty {
             return [
-                Suggestion(icon: "character.bubble", label: String(localized: "翻译所选内容"), prompt: String(localized: "请把我选中的内容翻译成中文。"), usesMemory: false),
-                Suggestion(icon: "wand.and.stars", label: String(localized: "润色所选内容"), prompt: String(localized: "请润色我选中的文字：修正语法、错别字和不通顺的地方，保持原来的语言、意思和语气，不添加新内容。只输出润色后的文字。"), usesMemory: false),
+                Suggestion(icon: "character.bubble", label: String(localized: "翻译所选内容"), prompt: String(localized: "请把我选中的内容翻译成中文。")),
+                Suggestion(icon: "wand.and.stars", label: String(localized: "润色所选内容"), prompt: String(localized: "请润色我选中的文字：修正语法、错别字和不通顺的地方，保持原来的语言、意思和语气，不添加新内容。只输出润色后的文字。")),
                 Suggestion(icon: "questionmark.circle", label: String(localized: "解释所选内容"), prompt: String(localized: "请解释我选中的内容。")),
                 Suggestion(icon: "text.alignleft", label: String(localized: "概括所选内容"), prompt: String(localized: "请帮我概括我选中的内容。")),
             ]

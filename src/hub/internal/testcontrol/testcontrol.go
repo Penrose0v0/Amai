@@ -57,9 +57,6 @@ func Install(cfg *app.Config) {
 		counting.Store = st
 		return counting
 	}
-	if model := assistantModelFromEnv(os.Getenv); model != nil {
-		cfg.AssistantModel = model
-	}
 	fakes := fakesFromEnv(os.Getenv)
 	override := principalOverride{}
 	mcpNow, err := mcpClockFromEnv(os.Getenv)
@@ -93,7 +90,7 @@ func Install(cfg *app.Config) {
 // testFakes 是测试构建里不调用模型的替身，由环境变量选择（只在测试构建里被读取）：
 //
 //	AMAI_HUB_TEST_GENERATION_ENGINE=scripted   记忆生成用 BenchScriptExecutor
-//	AMAI_HUB_TEST_ASSISTANT_MODEL=scripted     助手（正式的 AssistantService 与 AskAssistant）用 ScriptedAssistantModel
+//	AMAI_HUB_TEST_ASSISTANT_MODEL=scripted     助手（AskAssistant）用 ScriptedAssistantModel
 //	AMAI_HUB_TEST_CLASSIFIER=scripted          隐私分类（DrainClassificationQueue、读后分类）用 ScriptedClassifier
 //	AMAI_HUB_TEST_MCP_CLASSIFIER=scripted      正式的按需分类（对外 MCP 读取之前的分类）用 ScriptedClassifier
 //

@@ -66,7 +66,7 @@ struct InputCardView: View {
     @ViewBuilder
     private var sendButton: some View {
         if viewModel.isStreaming {
-            Button { viewModel.cancelStreaming() } label: {
+            Button { viewModel.stop() } label: {
                 Image(systemName: "stop.fill")
                     .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(.primary)

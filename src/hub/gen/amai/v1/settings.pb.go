@@ -187,7 +187,7 @@ func (EmbeddingReadiness) EnumDescriptor() ([]byte, []int) {
 	return file_amai_v1_settings_proto_rawDescGZIP(), []int{2}
 }
 
-// 助手此刻能不能用（只读，由助手设置、凭据与推理服务推出）。界面据此显示与进程内实现相同的说明。
+// 已停用：0.5.0 及之前的内置助手能不能用。
 type AssistantReadiness int32
 
 const (
@@ -847,22 +847,17 @@ func (x *BackupSettings) GetDirectory() string {
 	return ""
 }
 
-// 助手的设置。对应 App 的 AssistantConfiguration 里的 agent、cloudAcknowledged、screenUserInput
-// （config.json 的 assistant 段；字段含义相同）。访问授权不在这里（PrivacyService.SyncAssistantGrants）；
+// 助手的设置。助手由 Amai Agent 执行（ADR-0030）：它的执行层、模型与登录是 Agent 自己的设置，不在 Hub 上；
 // 快捷键是设备本机的设置，也不在这里。
 //
-// 修改：update_mask 写 "assistant" 时整段替换（请求里没有这一段等于缺省值）；也可以只写其中一项：
-// "assistant.model"、"assistant.cloud_acknowledged"、"assistant.screen_user_input"。
+// 修改：update_mask 写 "assistant"（请求里没有这一段等于缺省值）或 "assistant.screen_user_input"。
 type AssistantSettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 助手（Agent）模型。不设置表示还没有选：助手不可用，也不会加载任何模型（没有默认值）。
-	// 结构与记忆模型相同，云端来源与记忆模型共用 API Key 与 ChatGPT 登录。
-	// 与记忆模型相互独立：改记忆模型不影响助手。
+	// 已停用：0.5.0 及之前内置助手的模型。Hub 不再给出，写入时忽略。
 	Model *MemoryModelSettings `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
-	// 用户已确认"选用云端模型会把对话内容、屏幕上下文和检索到的记忆发给该服务"。与记忆引擎的确认
-	// （confirmed_cloud_engine）分开。模型是云端来源而没有确认时，助手不可用。
+	// 已停用：内置助手的云端确认。Hub 不再给出，写入时忽略。
 	CloudAcknowledged bool `protobuf:"varint,2,opt,name=cloud_acknowledged,json=cloudAcknowledged,proto3" json:"cloud_acknowledged,omitempty"`
-	// 用户亲手输入给助手的内容是否也经过 L4 检测（凭据替换、"绝不发给云端"的行换成说明）。缺省为 true。
+	// 用户亲手输入给助手的内容是否也经过 L4 检测（凭据替换、"绝不发给云端"的行换成说明）。缺省为 true。检测在设备上进行。
 	// 屏幕上下文与检索到的记忆始终经过检测，不受它影响。
 	ScreenUserInput bool `protobuf:"varint,3,opt,name=screen_user_input,json=screenUserInput,proto3" json:"screen_user_input,omitempty"`
 	unknownFields   protoimpl.UnknownFields
@@ -920,7 +915,7 @@ func (x *AssistantSettings) GetScreenUserInput() bool {
 	return false
 }
 
-// 助手的状态。
+// 已停用：0.5.0 及之前的内置助手的状态。
 type AssistantStatus struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	Readiness AssistantReadiness     `protobuf:"varint,1,opt,name=readiness,proto3,enum=amai.v1.AssistantReadiness" json:"readiness,omitempty"`
@@ -1027,7 +1022,7 @@ type GetSettingsResponse struct {
 	// 最后一次修改的时刻；从未修改过时不设置。
 	UpdateTime   *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
 	MemoryEngine *MemoryEngine          `protobuf:"bytes,4,opt,name=memory_engine,json=memoryEngine,proto3" json:"memory_engine,omitempty"`
-	// 助手此刻能不能用（2026-12-15 追加）。Hub 没有接入助手时不设置。
+	// 已停用（内置助手的状态）：Hub 不再设置。
 	AssistantStatus *AssistantStatus `protobuf:"bytes,5,opt,name=assistant_status,json=assistantStatus,proto3" json:"assistant_status,omitempty"`
 	// 语义检索的状态（2026-12-20 追加）。
 	EmbeddingStatus *EmbeddingStatus `protobuf:"bytes,6,opt,name=embedding_status,json=embeddingStatus,proto3" json:"embedding_status,omitempty"`
@@ -1173,7 +1168,7 @@ type UpdateSettingsResponse struct {
 	Settings     *HostSettings          `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
 	Version      int64                  `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
 	MemoryEngine *MemoryEngine          `protobuf:"bytes,3,opt,name=memory_engine,json=memoryEngine,proto3" json:"memory_engine,omitempty"`
-	// 保存之后助手能不能用（2026-12-15 追加）。
+	// 已停用（内置助手的状态）：Hub 不再设置。
 	AssistantStatus *AssistantStatus `protobuf:"bytes,4,opt,name=assistant_status,json=assistantStatus,proto3" json:"assistant_status,omitempty"`
 	// 保存之后语义检索的状态（2026-12-20 追加）。
 	EmbeddingStatus *EmbeddingStatus `protobuf:"bytes,5,opt,name=embedding_status,json=embeddingStatus,proto3" json:"embedding_status,omitempty"`

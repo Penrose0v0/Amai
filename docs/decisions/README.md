@@ -30,9 +30,9 @@
 | [0007](0007-local-model-selection.md) | 本地模型可在设置中选择，按本机内存推荐 | Superseded by 0023 |
 | [0008](0008-read-only-mcp-server.md) | 统一的只读 Memory API 与 MCP Server | Accepted（开放范围由 0015 扩展，仍然只读；改由 Host 提供、不再直接打开数据库，见 0019，尚未实施） |
 | [0009](0009-remove-memory-kind.md) | 移除记忆条目的依据类型（kind） | Accepted |
-| [0010](0010-assistant-integration.md) | 内置助手（Eira 集成）：统一感知、独立的模型运行时与 Agent | Accepted（扩大了 0004 的云端边界；Agent 循环与记忆工具由 0011 取代） |
-| [0011](0011-assistant-qa-pipeline.md) | 问答管线：后端检索记忆、混合检索、面板唤出时预填充 | Accepted（检索条数与截断由 0012 取代；向量改由外部服务计算，见 0023） |
-| [0012](0012-budgeted-memory-recall.md) | 记忆检索：按 token 预算选取、修正融合与日期解析 | Accepted（性能结论待人工 GT） |
+| [0010](0010-assistant-integration.md) | 内置助手（Eira 集成）：统一感知、独立的模型运行时与 Agent | Accepted（扩大了 0004 的云端边界；Agent 循环与记忆工具由 0011 取代；助手的执行由 0030 取代，交互式读屏继续使用） |
+| [0011](0011-assistant-qa-pipeline.md) | 问答管线：后端检索记忆、混合检索、面板唤出时预填充 | Accepted（检索条数与截断由 0012 取代；向量改由外部服务计算，见 0023；问答管线由 0030 取代，混合检索继续使用） |
+| [0012](0012-budgeted-memory-recall.md) | 记忆检索：按 token 预算选取、修正融合与日期解析 | Accepted（性能结论待人工 GT；按预算选取属于问答管线，由 0030 取代，融合的修正继续使用） |
 | [0013](0013-observation-first-architecture.md) | 感知数据独立于理解：新的模块划分与数据流 | Accepted（分阶段实现，见 refactor-plan.md；进程模型与未脱敏数据的终点由 0019、0020 修订，尚未实施） |
 | [0014](0014-sqlite-primary-store.md) | SQLite 作为三层数据的主存储，Markdown 改为可读导出 | Accepted（v0.3.0 起对所有安装生效，见 0017） |
 | [0015](0015-privacy-levels-and-egress.md) | 隐私分级、后端强制的访问控制与外发边界 | Accepted（自动分类算法未定；等级含义由 0018 修订；L4 语义不变，判定移到设备、Host 复检，见 0020，尚未实施） |
@@ -50,3 +50,5 @@
 | [0027](0027-pairing-confirmed-on-a-paired-device.md) | 新设备的配对在已配对的设备上确认；远程设备上的 Agent 经 Hub 的 TLS 监听访问 MCP | Accepted（2026-12-26） |
 | [0028](0028-parallel-activities.md) | 活动可以同时进行；感知概览按设备分别生成；时长合计按并集 | Accepted（2026-12-26） |
 | [0029](0029-cross-platform-node.md) | 跨平台 Node：后端统一用 Rust，两个平台共享核心与网页界面 | Accepted（2026-12-27；开发中，完成之前 `main` 上仍是 Swift 版） |
+| [0030](0030-assistant-runs-on-amai-agent.md) | 助手由 Amai Agent 执行：面板直接连接 Agent，Hub 不经手对话；移除 Hub 的对话循环 | Accepted（2026-12-27） |
+| [0031](0031-device-control.md) | 外部 Agent 经 Hub 操控设备：设备建立的流、按 Agent × 设备 × 能力授权、逐次批准 | Accepted（2026-12-27） |

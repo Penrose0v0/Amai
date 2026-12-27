@@ -9,8 +9,8 @@ import Network
 // 响应体可以是 Content-Length 或分块传输（Go 的 net/http 在响应超过缓冲区、或处理器中途 Flush 时用分块）。
 
 /// 一次 HTTP 响应的头部。键是小写的头名。
-struct HTTPHead: Sendable {
-    var status: Int
+package struct HTTPHead: Sendable {
+    package var status: Int
     var headers: [String: String]
 
     var isChunked: Bool { headers["transfer-encoding"]?.lowercased().contains("chunked") == true }
@@ -18,7 +18,7 @@ struct HTTPHead: Sendable {
     var closesConnection: Bool { headers["connection"]?.lowercased() == "close" }
 }
 
-final class HTTPConnection: @unchecked Sendable {
+package final class HTTPConnection: @unchecked Sendable {
     private let queue: DispatchQueue
     private let connection: NWConnection
     /// 只在 TLS 时有。
@@ -32,29 +32,29 @@ final class HTTPConnection: @unchecked Sendable {
     private var bodyDone = false
     private(set) var isBroken = false
 
-    init(endpoint: HubEndpoint) {
-        queue = DispatchQueue(label: "amai.host-client.connection")
+    convenience init(endpoint: HubEndpoint) {
         switch endpoint {
-        case .unixSocket(let path):
-            pinned = nil
-            connection = NWConnection(to: .unix(path: path), using: .tcp)
-        case .remote(let address):
-            let pinned = PinnedTLS(fingerprint: address.fingerprint)
-            self.pinned = pinned
-            connection = NWConnection(
-                host: NWEndpoint.Host(address.host), port: NWEndpoint.Port(rawValue: address.port)!, using: pinned.parameters(queue: queue)
-            )
+        case .unixSocket(let path): self.init(to: .unix(path: path), pinned: nil)
+        case .remote(let address): self.init(to: address.endpoint, pinned: PinnedTLS(fingerprint: address.fingerprint))
         }
+    }
+
+    /// `pinned` 为 nil 时是明文：只用于不离开这台机器的连接。
+    package init(to endpoint: NWEndpoint, pinned: PinnedTLS?) {
+        let queue = DispatchQueue(label: "amai.host-client.connection")
+        self.queue = queue
+        self.pinned = pinned
+        connection = NWConnection(to: endpoint, using: pinned?.parameters(queue: queue) ?? .tcp)
     }
 
     deinit { connection.cancel() }
 
-    func cancel() {
+    package func cancel() {
         isBroken = true
         connection.cancel()
     }
 
-    func open() async throws {
+    package func open() async throws {
         let conn = connection
         let pinned = pinned
         try await withTaskCancellationHandler {
@@ -81,7 +81,7 @@ final class HTTPConnection: @unchecked Sendable {
 
     // MARK: 发送
 
-    func send(method: String, path: String, headers: [(String, String)], body: Data) async throws {
+    package func send(method: String, path: String, headers: [(String, String)], body: Data) async throws {
         var head = "\(method) \(path) HTTP/1.1\r\nHost: amai-host\r\n"
         for (name, value) in headers { head += "\(name): \(value)\r\n" }
         head += "Content-Length: \(body.count)\r\n\r\n"
@@ -104,7 +104,7 @@ final class HTTPConnection: @unchecked Sendable {
 
     // MARK: 接收
 
-    func readHead() async throws -> HTTPHead {
+    package func readHead() async throws -> HTTPHead {
         let statusLine = try await line()
         let parts = statusLine.split(separator: " ", maxSplits: 2)
         guard parts.count >= 2, parts[0].hasPrefix("HTTP/1."), let status = Int(parts[1]) else {
@@ -121,7 +121,7 @@ final class HTTPConnection: @unchecked Sendable {
     }
 
     /// 读完整个响应体，上限 `limit` 字节（超过时断开连接并报错，不把无界的数据读进内存）。
-    func readBody(_ head: HTTPHead, limit: Int) async throws -> Data {
+    package func readBody(_ head: HTTPHead, limit: Int) async throws -> Data {
         var body = Data()
         while let piece = try await readBodyPiece(head) {
             body.append(piece)
@@ -213,11 +213,13 @@ final class HTTPConnection: @unchecked Sendable {
 }
 
 /// 回调只恢复一次 continuation。
-final class ResumeOnce: @unchecked Sendable {
+package final class ResumeOnce: @unchecked Sendable {
     private let lock = NSLock()
     private var done = false
 
-    func claim() -> Bool {
+    package init() {}
+
+    package func claim() -> Bool {
         lock.withLock {
             if done { return false }
             done = true

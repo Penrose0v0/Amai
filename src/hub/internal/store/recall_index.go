@@ -16,11 +16,11 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 )
 
-// 助手的检索索引（Swift 的 `index/assistant-recall.sqlite`：Sources/AmaiMemory/MemoryIndexDatabase.swift、
+// 个人记忆的检索索引（来自 Swift 的 `index/assistant-recall.sqlite`：Sources/AmaiMemory/MemoryIndexDatabase.swift、
 // MemoryIndex.swift 里数据库来源用到的部分）。
 //
 // 它是**可重建的缓存**，与主数据库分开存放在独立的文件里：删掉重建不影响主库，打不开或结构对不上时直接删除重建。
-// 里面有记忆与活动的正文、分词与向量——包括为按需分类准备的、助手主体本来读不到的未分类候选，
+// 里面有记忆与活动的正文、分词与向量——包括为按需分类准备的、访问主体本来读不到的未分类候选，
 // 而且没有任何标记区分两者。所以这里的读取不带访问主体、也不做过滤：
 // **调用方拿到命中之后必须按标识回主数据库、以访问主体重新读取，索引里的文字不得交给模型或下游。**
 // internal/retrieval 对外的检索结果因此不带正文。
@@ -28,8 +28,9 @@ import (
 // 与主数据库同一标准的删除保证（缺陷 Q4 的修复）：每个连接开启 secure_delete；用户删除之后
 // RemoveRecordsNotIn + ScrubDeletedContent 把被删内容从文件里清掉（重建全文索引、截断 WAL），清不掉时报错。
 
-// 检索索引在数据目录的 index/ 里：助手的是 RecallIndexFileName；其他访问主体（对外 MCP 的客户端）每个一份，
-// 在 PrincipalRecallDirectory 里（docs/project-structure-plan.md §5：索引里的记录由主体的授权决定，共用一个文件会互相覆盖）。
+// 检索索引在数据目录的 index/ 里：每个访问主体（对外 MCP 的客户端）一份，在 PrincipalRecallDirectory 里
+// （docs/project-structure-plan.md §5：索引里的记录由主体的授权决定，共用一个文件会互相覆盖）。
+// RecallIndexFileName 是 0.5.0 及之前内置助手的那一份：Hub 启动时删掉（internal/app/recall.go）。
 // 恢复备份、回滚接管时这些文件连同目录一起丢弃。
 const (
 	RecallIndexFileName      = "assistant-recall.sqlite"

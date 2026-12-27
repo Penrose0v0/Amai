@@ -227,10 +227,14 @@ struct ObservationUIGrantTests {
         #expect(model.draft?.scope == .activity)
     }
 
-    @Test("grants for a memory topic are stored without images; the assistant's grants are listed separately, read-only")
+    @Test("grants for a memory topic are stored without images; the assistant is one of the agents, its predecessor's grants are not listed")
     func memoryScopeAndAssistant() async throws {
         let store = try await Fixture.seeded()
-        await store.syncAssistantGrants(AssistantAccess([.memory("work"): .personal, .observation: .shareable]))
+        try await store.write { data in
+            for principal in [AssistantAccess.principal, .assistant] {
+                try data.setGrant(principal: principal, scope: .memory("work"), maxLevel: .personal, sensitiveConfirmed: false, allowsImages: false)
+            }
+        }
         let model = PrivacySettingsModel(env: Fixture.settingsEnvironment(store))
         await model.load()
         model.beginAdd()
@@ -241,13 +245,14 @@ struct ObservationUIGrantTests {
             $0.allowsImages = true
         }
         await model.saveDraft()
-        let grant = try #require(model.agentGrants.first)
+        #expect(model.agentGrants.map(\.principal) == ["external:mcp:amai-agent", "external:mcp:claude-desktop"])
+        let grant = try #require(model.agentGrants.last)
         #expect(grant.scope == "memory:finance")
         #expect(!grant.allowsImages)
-        // 助手的授权不算外部 Agent，也不在"其他记录"里；按助手设置里的顺序列出。
-        #expect(model.agentGrants.count == 1)
-        #expect(model.assistantGrants.map(\.scope) == ["memory:work", "observation"])
         #expect(model.otherGrants.isEmpty)
+        // 助手的授权在这里也能撤销。
+        await model.revoke(model.agentGrants[0])
+        #expect(model.agentGrants.map(\.principal) == ["external:mcp:claude-desktop"])
     }
 
     @Test("the note on categories appears only when activity or screen history is open and a category is not")

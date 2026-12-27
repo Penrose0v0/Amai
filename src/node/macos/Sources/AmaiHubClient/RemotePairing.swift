@@ -42,7 +42,7 @@ public struct RemotePairing: Sendable {
     public static let defaultPort: UInt16 = 47800
 
     /// 用户输入的地址（可以不写端口）规范成 `主机:端口`；认不出时为 nil。
-    public static func normalizedAddress(_ typed: String) -> String? {
+    public static func normalizedAddress(_ typed: String, defaultPort: UInt16 = defaultPort) -> String? {
         let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !text.contains(where: { $0.isWhitespace || $0 == "/" }) else { return nil }
         let placeholder = String(repeating: "0", count: 64)

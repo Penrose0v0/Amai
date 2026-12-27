@@ -2,7 +2,7 @@ import AmaiCore
 import AmaiModels
 import SwiftUI
 
-/// 设置里的"隐私"页：记忆生成引擎能处理什么、助手与外部 Agent 的访问授权、感知数据的保留期限、Hub 的定时备份、存储概况。
+/// 设置里的"隐私"页：记忆生成引擎能处理什么、外部 Agent（含助手）的访问授权、感知数据的保留期限、Hub 的定时备份、存储概况。
 ///
 /// 两类主体分开呈现：
 /// - **Amai 自己的记忆生成引擎**（本机模型，或用户选定的云端模型）：选定云端模型即构成授权，它处理除 L4 以外的全部内容。
@@ -10,7 +10,7 @@ import SwiftUI
 /// - **外部 Agent**（MCP 客户端等）：按范围授权。界面上要讲清楚的规则（由数据库保证，ADR-0015）：
 ///   等级不等于授权，没有授权记录就什么都读不到；上限最高 L2，L2 要经过单独的确认；
 ///   未分类、L3、L4 的内容不对它们开放；图像授权默认关闭。
-/// - **内置助手**：与外部 Agent 同一套规则，授权在「助手」设置里修改，这里只读显示。
+///   助手由 Amai Agent 执行，是其中之一；它的授权在「助手」设置里也能修改。
 public struct PrivacySettingsView: View {
     @Bindable var model: PrivacySettingsModel
     @Environment(\.locale) private var locale
@@ -22,7 +22,6 @@ public struct PrivacySettingsView: View {
     public var body: some View {
         Form {
             engineSection
-            assistantSection
             grantsOverview
             ForEach(agents, id: \.self) { identifier in
                 agentSection(identifier)
@@ -87,30 +86,6 @@ public struct PrivacySettingsView: View {
         }
     }
 
-    // MARK: 内置助手
-
-    /// 助手的授权：与外部 Agent 同一套规则，在「助手」设置里修改，这里只读显示。
-    private var assistantSection: some View {
-        Section {
-            if case .loaded = model.phase {
-                if model.assistantGrants.isEmpty {
-                    Text("助手现在读不到任何记忆、活动或屏幕历史。")
-                        .foregroundStyle(.secondary)
-                }
-                ForEach(model.assistantGrants, id: \.scope) { grant in
-                    LabeledContent(GrantPresentation.scope(grant.scope).map(GrantPresentation.scopeName) ?? grant.scope) {
-                        PrivacyLevelBadge(level: grant.maxLevel)
-                    }
-                }
-                topicNote(model.assistantGrants)
-            }
-        } header: {
-            Text("助手的访问授权")
-        } footer: {
-            Text("助手和外部 Agent 用同一套规则：只读得到授权范围里、不超过上限的内容，未分类、L3 和 L4 的内容读不到。在设置的「助手」里修改。")
-        }
-    }
-
     static func engineName(_ engine: MemoryEngineKind) -> String {
         switch engine {
         case .onDevice: String(localized: "本机模型")
@@ -164,6 +139,7 @@ public struct PrivacySettingsView: View {
             Text("外部 Agent 的访问授权")
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
+                Text("助手由 Amai Agent 执行，用同一套规则；它的授权在「助手」设置里也能修改。")
                 Text("上限最高是 L2，开放 L2 需要你单独确认。未分类、L3 和 L4 的内容不会开放给任何外部 Agent。")
                 Text("活动记录和屏幕历史还受类别限制：内容涉及的每个类别都开放了，才读得到。类别由记忆模型在第一次读到之前判断；没有可用的模型时，没有判断过的内容只对开放了全部类别的 Agent 可见。")
             }
@@ -233,7 +209,7 @@ public struct PrivacySettingsView: View {
         } header: {
             Text("其他记录")
         } footer: {
-            Text("这些记录不属于外部 Agent 或助手，在这里只能查看。")
+            Text("这些记录不属于外部 Agent，在这里只能查看。")
         }
     }
 

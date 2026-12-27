@@ -131,12 +131,9 @@ func (h *Hub) cleanRecallIndex(ctx context.Context) error {
 	return err
 }
 
-// embedRecall 给助手与用过检索的对外 MCP 客户端的索引补算向量（每个主体的索引各算各的）。
+// embedRecall 给用过检索的对外 MCP 客户端的索引补算向量（每个主体的索引各算各的）。
 func (h *Hub) embedRecall(ctx context.Context) error {
 	var sources []*assistant.DatabaseSource
-	if source := h.assistant.currentSource(ctx); source != nil && source.HasEmbedder() {
-		sources = append(sources, source)
-	}
 	for _, source := range h.mcpRecall.all() {
 		if source.HasEmbedder() {
 			sources = append(sources, source)

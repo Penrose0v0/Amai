@@ -371,6 +371,23 @@ struct HubClientTests {
         }
     }
 
+    @Test("the stream of approvals is given up when the hub falls silent")
+    func approvalsSilence() async throws {
+        let one = FakeServer.envelope(0, try Amai_V1_WatchApprovalsResponse().serializedData())
+        // 发来一份之后不再有消息，也不断开（对方的电脑睡着了、网络不通）。
+        let server = try FakeServer([
+            { _ in [Data("HTTP/1.1 200 X\r\nContent-Type: application/connect+proto\r\nTransfer-Encoding: chunked\r\n\r\n".utf8),
+                    Data(String(one.count, radix: 16).utf8) + Data("\r\n".utf8) + one + Data("\r\n".utf8)] },
+        ])
+        defer { server.stop() }
+        let (client, _) = Self.client(server)
+        var count = 0
+        await #expect(throws: HubTransportError.timedOut(procedure: "amai.v1.DeviceControlService/WatchApprovals", seconds: 0.4)) {
+            for try await _ in client.watchDeviceApprovals(silence: 0.4) { count += 1 }
+        }
+        #expect(count == 1)
+    }
+
     @Test("plain HTTP keeps non-2xx statuses for the caller")
     func plain() async throws {
         let server = try FakeServer([
@@ -611,4 +628,16 @@ final class Clock: @unchecked Sendable {
     private var current = Date(timeIntervalSince1970: 1_800_000_000)
     var now: Date { lock.withLock { current } }
     func advance(_ seconds: TimeInterval) { lock.withLock { current += seconds } }
+}
+
+@Suite("要用户批准的内容")
+struct VisibleTextTests {
+    @Test("看不见的字符写出来，其余不变", arguments: [
+        ("echo 你好\n\tls -la 👍 é", "echo 你好\n\tls -la 👍 é"),
+        ("a\r\u{1b}[2Kb\u{0}", "a\\u{d}\\u{1b}[2Kb\\u{0}"),
+        ("safe\u{202e}gpj.exe\u{200b}\u{feff}", "safe\\u{202e}gpj.exe\\u{200b}\\u{feff}"),
+        ("x\u{2028}y\u{e000}", "x\\u{2028}y\\u{e000}"),
+        ("❤\u{fe0f} q=\u{e0041}\u{e0100}\u{3164}", "❤\u{fe0f} q=\\u{e0041}\\u{e0100}\\u{3164}"),
+    ])
+    func hiddenCharacters(text: String, shown: String) { #expect(text.showingHiddenCharacters == shown) }
 }

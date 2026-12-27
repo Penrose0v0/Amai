@@ -148,6 +148,56 @@ func TestForward_HubNotRunning(t *testing.T) {
 	expect(t, strings.Contains(stderr.String(), "Amai is not running"), "stderr: %q", stderr)
 }
 
+// 连接断在半路时，请求可能已经送到：读取再送一次，操作设备的不再送，并说明不知道有没有做过。
+// 客户端取消一个请求时，断开它对应的连接（Hub 由此知道不必再等），也不再回复它。
+func TestForward_DeviceOperationsAreSentOnceAndCanBeCancelled(t *testing.T) {
+	arrived, abandoned := make(chan string, 8), make(chan string, 1)
+	hub := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		name := inspectFrame(body).name
+		arrived <- name
+		if name == "control_screen" {
+			<-r.Context().Done()
+			abandoned <- name
+		}
+		panic(http.ErrAbortHandler)
+	}))
+	t.Cleanup(hub.Close)
+	in, frames := io.Pipe()
+	out := &lockedBuffer{}
+	done := make(chan error, 1)
+	go func() {
+		done <- Forward(ctxBg, in, out, ForwardOptions{
+			URL: hub.URL + EndpointPath, Token: "x", Stderr: io.Discard,
+			Reconnect: func(context.Context) (string, error) { return hub.URL + EndpointPath, nil },
+		})
+	}()
+	send := func(frame string) { _, err := frames.Write([]byte(frame + "\n")); noError(t, err) }
+	next := func(from chan string) string {
+		select {
+		case name := <-from:
+			return name
+		case <-time.After(10 * time.Second):
+			t.Fatal("timed out")
+			return ""
+		}
+	}
+	send(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_memory"}}`)
+	expect(t, next(arrived) == "search_memory" && next(arrived) == "search_memory", "a read was not sent again")
+	send(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"run_command"}}`)
+	expect(t, next(arrived) == "run_command", "the command did not arrive")
+	send(`{"jsonrpc":"2.0","id":"three","method":"tools/call","params":{"name":"control_screen"}}`)
+	expect(t, next(arrived) == "control_screen", "the command was sent again")
+	send(`{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":"three"}}`)
+	next(abandoned)
+	noError(t, frames.Close())
+	noError(t, <-done)
+	replies := out.String()
+	expect(t, len(arrived) == 0, "%d more requests", len(arrived))
+	expect(t, strings.Count(replies, "\n") == 2 && strings.Contains(replies, `"id":2`) && strings.Contains(replies, "unknown whether it was done") &&
+		!strings.Contains(replies, "three"), "replies: %s", replies)
+}
+
 // 令牌被拒（不存在、已吊销）：明确的说明，而不是挂起或无声地断开。
 func TestForward_RejectedToken(t *testing.T) {
 	s := openTestStore(t)

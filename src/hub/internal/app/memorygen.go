@@ -21,7 +21,7 @@ import (
 
 // RuntimeHints 是同机的 Node 上报的"运行时提示"（docs/host-client-architecture.md §5.7 的同机资源避让，
 // SessionService.ReportRuntimeHints）：Hub 据此推迟记忆生成。两项各自可以未知（nil，不据此推迟）。
-// Hub 部署在独立机器上时没有人上报，按没有提示处理。Hub 自己的助手正在回答的信号另走 AssistantTurn。
+// Hub 部署在独立机器上时没有人上报，按没有提示处理。
 type RuntimeHints struct {
 	// HeavyWorkAllowed：设备的电源是否允许现在做重活（performance、balanced 为 true；saver、paused 为 false）。
 	HeavyWorkAllowed *bool
@@ -61,9 +61,6 @@ type MemoryGeneration interface {
 	IdentifyPeople(ctx context.Context) (amaiv1.IdentifyPeopleResult, error)
 	// SetRuntimeHints 记下同机 Node 上报的运行时提示。必须尽快返回（在请求的 goroutine 里调用）。
 	SetRuntimeHints(hints RuntimeHints)
-	// AssistantTurn 在 Hub 的助手一轮回答开始（true）与结束（false）时调用：用户正在用助手时推迟重活。
-	// 不依赖 Node 上报。必须尽快返回。
-	AssistantTurn(active bool)
 	// SettingsChanged 在 Hub 的设置保存之后调用（记忆模型、记忆语言、主时区、开关可能变了）。必须尽快返回。
 	SettingsChanged(snapshot store.SettingsSnapshot)
 	// RunNow 立即查看一次：该跑就跑一段（与定时运行互斥），返回结局。管理端点用（诊断、测试）。
@@ -116,7 +113,6 @@ func (noMemoryGeneration) IdentifyPeople(context.Context) (amaiv1.IdentifyPeople
 	return amaiv1.IdentifyPeopleResult_IDENTIFY_PEOPLE_RESULT_UNSPECIFIED, ErrMemoryGenerationUnavailable
 }
 func (noMemoryGeneration) SetRuntimeHints(RuntimeHints)           {}
-func (noMemoryGeneration) AssistantTurn(bool)                     {}
 func (noMemoryGeneration) SettingsChanged(store.SettingsSnapshot) {}
 func (noMemoryGeneration) RunNow(context.Context) (MemoryGenerationTick, error) {
 	return MemoryGenerationTick{}, ErrMemoryGenerationUnavailable

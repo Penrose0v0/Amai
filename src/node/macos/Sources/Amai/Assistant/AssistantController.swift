@@ -1,110 +1,87 @@
-import AmaiModels
 import AmaiHubReadPath
+import AmaiModels
 import AmaiPerception
 import AppKit
 import Foundation
 import Observation
-// 只按需导入：AmaiCore 的 `Observation` 类型会与 @Observable 宏依赖的 Observation 模块同名冲突。
-import enum AmaiCore.AmaiLog
-import struct AmaiCore.FocusSnapshot
 
-/// 内置助手在 App 里的装配点：持有聊天面板与全局快捷键。会话、检索、模型调用与对话记录都在 Hub 的 `AssistantService`
-///（`HubAssistantSession`）；这台设备只读屏幕（经过外发闸门再交出）、显示回答。
+/// 助手在 App 里的装配点：聊天面板与全局快捷键。对话由 Amai Agent 执行（ADR-0030）；
+/// 这台 Mac 读屏幕（经过外发闸门再交出）、显示回答，并把需要批准的操作拿给用户决定。
 @MainActor
 @Observable
 final class AssistantController {
     struct Environment {
         var live: LiveContextReader?
-        var openSource: @MainActor (MemorySource) -> Void
-        var openSettings: @MainActor () -> Void
-        /// 经 Hub 的助手会话。
-        var hub: HubAssistantSession
-        /// Hub 上助手的设置与状态（`AppModel` 里 Hub 设置的镜像）：面板显示的模型名、"会不会发出这台 Mac"、能不能用都按它。
-        /// 连不上 Hub 时为 nil。
-        var hubAssistant: @MainActor () -> HubAssistantSettings? = { nil }
+        var agent: AgentModel
+        var access: AgentAccessModel
+        var control: DeviceControlModel
+        /// 旧的内置助手留下的对话。
+        var archive: HubAssistantArchive
+        /// 这台 Mac 在 Amai 里的名称。
+        var deviceName: @MainActor () -> String?
+        /// 用户输入的内容要不要也经过本地检测（设置里的「检查我输入的内容」）。
+        var screensInput: @MainActor () -> Bool
+        var openSource: (MemorySource) -> Void
+        var openSettings: () -> Void
     }
 
-    private(set) var configuration: AssistantConfiguration
+    private(set) var hotKey: HotKeyBinding
     /// 没能注册的快捷键（被其他应用占用）。
     private(set) var hotKeyProblems: [String] = []
 
+    let chat: ChatViewModel
     @ObservationIgnored private let environment: Environment
     @ObservationIgnored private let hotKeys = HotKeyManager()
-    @ObservationIgnored private(set) lazy var chat = ChatViewModel(assistant: self)
-    @ObservationIgnored private var chatWindow: ChatWindowController?
-    @ObservationIgnored private let log = AmaiLog.logger("assistant")
+    @ObservationIgnored private lazy var panel = ChatWindowController(
+        viewModel: chat, onOpenSource: environment.openSource, onOpenSettings: environment.openSettings
+    )
 
-    init(configuration: AssistantConfiguration, environment: Environment) {
-        self.configuration = configuration
+    init(hotKey: HotKeyBinding, environment: Environment) {
+        self.hotKey = hotKey
         self.environment = environment
+        chat = ChatViewModel(env: environment)
+        watchApprovals()
     }
 
-    var live: LiveContextReader? { environment.live }
-    var hub: HubAssistantSession { environment.hub }
-    var isReady: Bool { hubSetup.ready }
-    var modelLabel: String { hubChoice?.label ?? "" }
-    var sendsDataOffDevice: Bool { hubChoice?.isCloud ?? false }
-    /// 助手不可用时给用户的说明（没选模型时为 nil）。按 Hub 给出的状态。
-    var setupMessage: String? { hubSetup.message }
+    var agent: AgentModel { environment.agent }
+    var access: AgentAccessModel { environment.access }
+    var control: DeviceControlModel { environment.control }
 
-    /// Hub 设置里的助手模型。
-    private var hubChoice: AssistantModelChoice? {
-        guard let hub = environment.hubAssistant(), let model = hub.model else { return nil }
-        return AssistantModelChoice(source: model)
+    // MARK: - 与 Agent、Hub 的连接
+
+    func start() {
+        agent.start()
+        control.start()
     }
 
-    static let cloudNotAcknowledgedMessage = String(localized: "所选模型在云端运行。请先在设置的「助手」中确认发送范围。")
-
-    /// 能不能用、不能用时的说明：没选模型 → 不可用、没有说明；云端没有确认；构造不出模型（`CloudError` 的说法）。
-    /// Hub 没有给出状态（旧版本或连不上）时只按设置判断，其余交给 Hub。
-    private var hubSetup: (ready: Bool, message: String?) {
-        guard let hub = environment.hubAssistant(), let choice = hubChoice else { return (false, nil) }
-        switch hub.readiness {
-        case .ready:
-            return (true, nil)
-        case .noModel:
-            return (false, nil)
-        case .cloudNotAcknowledged:
-            return (false, Self.cloudNotAcknowledgedMessage)
-        case .unavailable(let kind, var detail):
-            if kind == "tool_not_found", detail.isEmpty { detail = String(localized: "未在常见位置找到 claude，请在设置中指定路径") }
-            return (false, HubReadPath.cloudError(kind: kind, detail: detail, provider: choice.source.provider).description)
-        case .unknown:
-            if choice.isCloud, !hub.cloudAcknowledged { return (false, Self.cloudNotAcknowledgedMessage) }
-            return (true, nil)
-        }
+    /// Hub 刚就绪：等着批准的操作、这台 Mac 的操控与授权都从它来。
+    func hubReady() async {
+        control.retryNow()
+        await access.load()
     }
 
-    // MARK: - Configuration
-
-    /// 配置变化后调用（已由调用方保存）。
-    func apply(_ configuration: AssistantConfiguration) {
-        let hotKeysChanged = configuration.chatHotKey != self.configuration.chatHotKey
-        self.configuration = configuration
-        chat.sessionDidChange()
-        if hotKeysChanged { registerHotKeys() }
+    /// 刚从睡眠中醒来。
+    func reconnect() {
+        agent.state.retryNow()
+        control.retryNow()
     }
 
-    // MARK: - Prepare
-
-    /// 面板唤出（或用户换了窗口、上一轮结束）时调用：让 Hub 提前读屏幕上下文并预填充。返回读到的上下文摘要。
-    func prepareSession(focus: FocusSnapshot? = nil, conversation: UUID = UUID()) async -> TurnContextSummary? {
-        do {
-            return try await environment.hub.prepare(session: conversation, focus: focus)
-        } catch {
-            log.notice("hub prepare failed: \(String(describing: type(of: error)), privacy: .public)")
-            return nil
-        }
+    func stop() async {
+        agent.stop()
+        await control.stop()
     }
 
     // MARK: - Hot keys
 
+    func use(_ hotKey: HotKeyBinding) {
+        guard hotKey != self.hotKey else { return }
+        self.hotKey = hotKey
+        registerHotKeys()
+    }
+
     func registerHotKeys() {
-        var problems: [String] = []
-        if !hotKeys.register(id: 1, keyCode: configuration.chatHotKey.keyCode, modifiers: configuration.chatHotKey.modifiers, handler: { [weak self] in self?.toggleChat() }) {
-            problems.append(configuration.chatHotKey.title)
-        }
-        hotKeyProblems = problems
+        let isRegistered = hotKeys.register(id: 1, keyCode: hotKey.keyCode, modifiers: hotKey.modifiers) { [weak self] in self?.toggleChat() }
+        hotKeyProblems = isRegistered ? [] : [hotKey.title]
     }
 
     func unregisterHotKeys() {
@@ -113,45 +90,32 @@ final class AssistantController {
 
     // MARK: - Chat panel
 
-    /// 聊天快捷键。打开面板之前先读一次焦点：只有辅助功能看不到、经菜单复制读到的选区（微信等）
-    /// 才交给聊天框保留（面板打开后的定期刷新只用辅助功能，会读不到它）。
+    /// 聊天快捷键。先读用户正在看的内容再打开面板：面板一出现，键盘就归它了。
     func toggleChat() {
-        let controller = chatController()
-        guard !controller.isVisible else {
-            controller.toggle()
-            return
-        }
+        guard !panel.isVisible else { return panel.toggle() }
         Task {
-            await chat.startNewSessionIfIdle()
-            if let live = environment.live {
-                let focus = await live.focusForChatOpening()
-                if focus.selectionIsCopied, !(focus.selectedText ?? "").isEmpty {
-                    chat.handOver(focus: focus)
-                } else {
-                    chat.discardHandOver()
-                }
-            }
-            controller.toggle()
+            chat.startNewSessionIfIdle()
+            if let live = environment.live { chat.handOver(await live.focusForChatOpening()) }
+            panel.show()
         }
     }
 
-    func showChat() {
-        let controller = chatController()
-        if !controller.isVisible { controller.show() }
+    func showChat() { panel.show() }
+
+    /// Agent 要在用户的应用里输入，面板交出键盘：不是用户点了别处，不收起。
+    func willYieldKeyboard() { panel.willYieldKeyboard() }
+
+    /// 有操作在等用户决定时，面板自己出现（不拿走键盘）；都决定了、用户又没有碰过它，再收起。
+    private func watchApprovals() {
+        let ids = withObservationTracking { Set(chat.approvals.map(\.id)) } onChange: { [weak self] in
+            Task { @MainActor in self?.watchApprovals() }
+        }
+        guard ids != askedAbout else { return }
+        if !ids.subtracting(askedAbout).isEmpty { panel.showForApproval() }
+        if ids.isEmpty { panel.approvalsAreSettled() }
+        askedAbout = ids
     }
 
-    private func chatController() -> ChatWindowController {
-        if let chatWindow { return chatWindow }
-        let controller = ChatWindowController(
-            viewModel: chat,
-            onOpenSource: { [environment] source in environment.openSource(source) },
-            onOpenSettings: { [environment] in environment.openSettings() }
-        )
-        chatWindow = controller
-        return controller
-    }
-
-    func openSettings() {
-        environment.openSettings()
-    }
+    /// 已经为它们显示过面板的：用户自己关掉之后不再弹出来。
+    @ObservationIgnored private var askedAbout: Set<String> = []
 }

@@ -44,6 +44,8 @@ const (
 	DefaultPerDeviceConcurrency = 4
 	// DefaultAnonymousConcurrency：没有认证的请求（握手、配对、挑战、登录）同时在处理的总数上限。
 	DefaultAnonymousConcurrency = 32
+	// standingConcurrency：每台设备一直开着的流的上限。平常是两条；断线后重连时，旧的还没有被发现断开。
+	standingConcurrency = 8
 )
 
 // BlobStore 是图像上传端点用到的存储接口（*store.Store 满足它）。
@@ -77,7 +79,7 @@ type Config struct {
 	Hello  HelloInfo
 	// Status 返回不含内容的诊断状态（doctor 用）；为 nil 时管理端点报告不可用。
 	Status func(ctx context.Context) (any, error)
-	// Register 在内置的处理器之外再挂上别的服务（查询服务、助手 RPC、更多的管理端点）。options 带着与内置服务
+	// Register 在内置的处理器之外再挂上别的服务（查询服务、旧对话记录、更多的管理端点）。options 带着与内置服务
 	// 相同的拦截器（认证、协议版本、并发上限、日志）与上限；普通 HTTP 端点用 Server.Authenticated 或 Server.Admin
 	// 套上同样的门槛。为 nil 时不挂。
 	Register func(mux *http.ServeMux, s *Server, options connect.HandlerOption) error
@@ -103,6 +105,8 @@ type Server struct {
 	now     func() time.Time
 	handler http.Handler
 	limits  *limiter
+	// standing 是一直开着的流（standingProcedures）的并发上限。
+	standing *limiter
 
 	mu        sync.Mutex
 	localLn   net.Listener
@@ -148,7 +152,10 @@ func New(cfg Config) (*Server, error) {
 	if cfg.AnonymousConcurrency <= 0 {
 		cfg.AnonymousConcurrency = DefaultAnonymousConcurrency
 	}
-	s := &Server{cfg: cfg, log: cfg.Logger, now: cfg.Now, limits: newLimiter(cfg.PerDeviceConcurrency, cfg.AnonymousConcurrency)}
+	s := &Server{
+		cfg: cfg, log: cfg.Logger, now: cfg.Now,
+		limits: newLimiter(cfg.PerDeviceConcurrency, cfg.AnonymousConcurrency), standing: newLimiter(standingConcurrency, 0),
+	}
 	s.streams, s.endStreams = context.WithCancel(context.Background())
 	handler, err := s.routes()
 	if err != nil {

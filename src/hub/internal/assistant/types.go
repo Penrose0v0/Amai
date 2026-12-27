@@ -1,4 +1,6 @@
-// Package assistant 是内置助手的后端：记忆检索的编排、提示词组装、模型调用、会话状态与对话记录。
+//go:build amai_testcontrol
+
+// 内置助手的后端：记忆检索的编排、提示词组装、模型调用、会话状态与对话记录。
 //
 // 对应 Swift 的 Sources/AmaiAssistant（AssistantSession、ContextBuilder、MemoryRecall、DateMentions、
 // DatabaseMemorySource、ChatSessionStore、ScreenLook）与 Sources/Amai/Assistant/AssistantController.swift 的装配。
@@ -15,6 +17,7 @@
 // 检索机制、参数与进入模型上下文的每一个字符串都与 Swift 相同（testdata/spec/assistant 的参照向量逐字节核对）。
 //
 // 日志（log/slog）只有数量、耗时与错误的类型名，不含问题、回答、屏幕文字与记忆。
+
 package assistant
 
 import (

@@ -1,4 +1,6 @@
+import enum AmaiCore.AccessPrincipal
 import enum AmaiCore.PrivacyLevel
+import AmaiHubClient
 import AmaiModels
 import AmaiMemoryUI
 import Foundation
@@ -104,6 +106,17 @@ extension MemoryManagementEnvironment {
     }
 }
 
+extension HubReadPath {
+    /// 有没有得到操控设备的授权。Hub 的版本还没有设备操控时当作没有。
+    func hasDeviceGrants(_ principal: AccessPrincipal) async throws -> Bool {
+        do {
+            return try await client.deviceControl().grants.contains { $0.principal == principal.identifier }
+        } catch let error as HubCallError where error.code == .unimplemented {
+            return false
+        }
+    }
+}
+
 extension PrivacySettingsEnvironment {
     /// 授权、统计与保留期限（文字与画面）经 Hub；"是否允许把图像发给云端引擎"与定时备份是 Hub 的设置。
     /// `memoryEngine` 由 App 给出：名称要用 App 的本地化说法。
@@ -126,8 +139,9 @@ extension PrivacySettingsEnvironment {
             removeGrant: { principal, scope in
                 try await hub.removeGrant(principal: principal, scope: scope)
                 guard let mcpTokens, let name = HubMCPTokens.clientName(of: principal) else { return }
-                // 这个客户端没有任何授权了：它的令牌没有用处，吊销（立即生效）并删掉文件。
-                if try await !hub.grants().contains(where: { $0.principal == principal.identifier }) {
+                // 这个客户端没有任何授权了（设备操控另外授权）：它的令牌没有用处，吊销（立即生效）并删掉文件。
+                if try await !hub.grants().contains(where: { $0.principal == principal.identifier }),
+                   try await !hub.hasDeviceGrants(principal) {
                     try await mcpTokens.revokeTokens(for: name)
                 }
             },

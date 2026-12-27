@@ -11,15 +11,12 @@ import (
 
 	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
 	"github.com/Penrose0v0/Amai/src/hub/internal/app/apptest"
-	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
-	"github.com/Penrose0v0/Amai/src/hub/internal/llm/llmtest"
 	"github.com/Penrose0v0/Amai/src/hub/internal/secrets"
-	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
 // 接管之后功能不退化（§8.4 第 4 步）：config.json 里归 Hub 的设置进了设置表，App 钥匙串里的凭据经管理端点的同一个
-// 实现进了 Hub 的凭据存储；记忆生成的引擎可用、助手选得出模型（测试用的假模型，不联网）。
-func TestAdoption_ImportsSettingsAndSecretsSoGenerationAndAssistantWork(t *testing.T) {
+// 实现进了 Hub 的凭据存储；记忆生成的引擎可用（不联网）。
+func TestAdoption_ImportsSettingsAndSecretsSoGenerationWorks(t *testing.T) {
 	root := t.TempDir()
 	dataDir := filepath.Join(root, "store")
 	if err := os.Rename(swiftDatabase(t), dataDir); err != nil {
@@ -41,14 +38,11 @@ func TestAdoption_ImportsSettingsAndSecretsSoGenerationAndAssistantWork(t *testi
 	}
 
 	keys := secrets.NewFile(filepath.Join(t.TempDir(), "secrets"))
-	fake := func(store.HubSettings) (llm.Model, error) {
-		return llmtest.New(llmtest.Turns(llmtest.Say("scripted"))), nil
-	}
 	hub, err := Start(ctxBg, Config{
 		DataDir: dataDir, SocketPath: apptest.LocalEndpoint(t),
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Secrets: keys,
 		AdoptSwiftDatabase: true, Adoption: AdoptionConfig{SwiftRoot: root, MemoryDir: memory},
-		AssistantModel: fake, Jobs: JobsConfig{Disabled: true},
+		Jobs: JobsConfig{Disabled: true},
 		// 即使启动配置的缺省是开启（独立形态显式给出了目录），接管 v0.3.x 之后定时备份也是关闭：v0.3.x 没有定时备份。
 		Backup: BackupConfig{Dir: filepath.Join(root, "backups"), DefaultEnabled: true},
 	})
@@ -71,7 +65,7 @@ func TestAdoption_ImportsSettingsAndSecretsSoGenerationAndAssistantWork(t *testi
 		t.Fatalf("scheduled backup after the adoption: %v", err)
 	}
 
-	// 导入之前：没有 Key，记忆生成的引擎不可用、助手不可用。
+	// 导入之前：没有 Key，记忆生成的引擎不可用。
 	reporter := hub.memgen.(memoryGenerationReporter)
 	readiness := func() amaiv1.MemoryEngineReadiness {
 		if g, ok := hub.memgen.(*schedulerGeneration); ok {
@@ -84,15 +78,6 @@ func TestAdoption_ImportsSettingsAndSecretsSoGenerationAndAssistantWork(t *testi
 	}
 	if got := readiness(); got != amaiv1.MemoryEngineReadiness_MEMORY_ENGINE_READINESS_UNAVAILABLE {
 		t.Fatalf("before the key import: %v", got)
-	}
-	// 不用假模型时按设置真实地选（只构造客户端，不联网）：没有 Key 选不出来。
-	realDeps := func() assistantModelDeps {
-		deps := hub.assistant.modelDeps()
-		deps.testModel = nil
-		return deps
-	}
-	if _, err := selectAssistantModel(ctxBg, snap.Settings, realDeps()); err == nil {
-		t.Fatal("the assistant had a model before the key was imported")
 	}
 
 	// App 读自己的钥匙串交给 Hub（与 POST /v1/admin/secrets/import 同一个实现）。只填空，重复调用不覆盖。
@@ -110,17 +95,6 @@ func TestAdoption_ImportsSettingsAndSecretsSoGenerationAndAssistantWork(t *testi
 
 	if got := readiness(); got != amaiv1.MemoryEngineReadiness_MEMORY_ENGINE_READINESS_READY {
 		t.Fatalf("after the import: %v", got)
-	}
-	if _, err := selectAssistantModel(ctxBg, snap.Settings, realDeps()); err != nil {
-		t.Fatalf("assistant after the import: %v", err)
-	}
-	// 测试构建的假模型：导入的助手选择通过了"选了模型、确认过云端"的检查之后才用它，回答一轮。
-	chosen, err := selectAssistantModel(ctxBg, snap.Settings, hub.assistant.modelDeps())
-	if err != nil || chosen == nil {
-		t.Fatalf("assistant with the fake model: %v", err)
-	}
-	if answer, err := llm.Complete(ctxBg, chosen, llm.Request{}); err != nil || answer != "scripted" {
-		t.Fatalf("answer %q %v", answer, err)
 	}
 }
 

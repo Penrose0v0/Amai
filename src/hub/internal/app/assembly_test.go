@@ -18,8 +18,6 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/auth"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/jobs"
-	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
-	"github.com/Penrose0v0/Amai/src/hub/internal/llm/llmtest"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 	"github.com/Penrose0v0/Amai/src/hub/internal/transport"
 )
@@ -153,27 +151,17 @@ func TestAssembly_SettingsChangesTakeEffectImmediately(t *testing.T) {
 	}
 }
 
-func TestAssembly_AssistantAndQueryGoThroughTheTransport(t *testing.T) {
-	model := llmtest.New(llmtest.Turns(llmtest.Say("你好，")), llmtest.WithIdentifier("test:assembly"))
-	th := startHub(t, func(c *Config) {
-		c.Jobs.Disabled = true
-		c.AssistantModel = func(store.HubSettings) (llm.Model, error) { return model, nil }
-	})
-	// 助手没有默认模型：先选一个本机的外部服务（测试模型取代它）。
-	selectOnDeviceAssistant(t, th.hub.Store)
-	owner := connect.WithInterceptors(headerInterceptor{th.localToken})
-	assistantClient := amaiv1connect.NewAssistantServiceClient(th.local.HTTP, th.local.BaseURL, owner)
-	stream, err := assistantClient.Ask(ctxBg, connect.NewRequest(&amaiv1.AskRequest{SessionId: "s", Question: "在吗"}))
-	if err != nil {
+func TestAssembly_ServicesGoThroughTheTransport(t *testing.T) {
+	th := startHub(t, func(c *Config) { c.Jobs.Disabled = true })
+	// 0.5.0 的内置助手留下的一段对话。
+	now := time.Now()
+	if err := th.hub.chat.Save(ctxBg, store.LocalDeviceID+"/s", store.ChatMessage{
+		ID: "M1", Role: "user", Content: "在吗", SourcesJSON: "[]", CreatedAt: now,
+	}, "在吗", now); err != nil {
 		t.Fatal(err)
 	}
-	var text strings.Builder
-	for stream.Receive() {
-		text.WriteString(stream.Msg().GetTextDelta())
-	}
-	if err := stream.Err(); err != nil || text.String() != "你好，" {
-		t.Fatalf("ask: %q %v", text.String(), err)
-	}
+	owner := connect.WithInterceptors(headerInterceptor{th.localToken})
+	assistantClient := amaiv1connect.NewAssistantServiceClient(th.local.HTTP, th.local.BaseURL, owner)
 	list, err := assistantClient.ListAssistantSessions(ctxBg, connect.NewRequest(&amaiv1.ListAssistantSessionsRequest{}))
 	if err != nil || len(list.Msg.GetSessions()) != 1 || list.Msg.GetSessions()[0].GetId() != "s" {
 		t.Fatalf("sessions %+v %v", list, err)
@@ -192,7 +180,7 @@ func TestAssembly_AssistantAndQueryGoThroughTheTransport(t *testing.T) {
 		t.Fatalf("sync assistant grants: %v", err)
 	}
 
-	// 只有 sensor 角色的设备：助手 PERMISSION_DENIED，查询没有读取主体（UNAUTHENTICATED），图像端点 401。
+	// 只有 sensor 角色的设备：旧对话 PERMISSION_DENIED，查询没有读取主体（UNAUTHENTICATED），图像端点 401。
 	_, sensorToken := th.pairDevice(auth.RoleSensor)
 	sensor := connect.WithInterceptors(headerInterceptor{sensorToken})
 	if _, err := amaiv1connect.NewAssistantServiceClient(th.remote.HTTP, th.remote.BaseURL, sensor).
@@ -214,24 +202,9 @@ func TestAssembly_AssistantAndQueryGoThroughTheTransport(t *testing.T) {
 		SearchMemories(ctxBg, connect.NewRequest(&amaiv1.SearchMemoriesRequest{})); err != nil {
 		t.Fatalf("query for an owner device: %v", err)
 	}
-	// 日志里有助手与查询的请求记录（方法名），没有内容。
+	// 日志里有请求记录（方法名），没有内容。
 	logs := th.logs.String()
-	if !strings.Contains(logs, "/amai.v1.MemoryService/SearchMemories") || strings.Contains(logs, "在吗") || strings.Contains(logs, "你好") {
+	if !strings.Contains(logs, "/amai.v1.MemoryService/SearchMemories") || strings.Contains(logs, "在吗") {
 		t.Fatalf("logs:\n%s", logs)
-	}
-}
-
-// selectOnDeviceAssistant 把助手模型设成本机（回环地址）上的外部模型服务（测试里由测试模型取代它）。
-func selectOnDeviceAssistant(t *testing.T, st *store.Store) {
-	t.Helper()
-	snap, err := st.Settings(ctxBg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := st.UpdateSettings(ctxBg, snap.Version, func(h *store.HubSettings) error {
-		h.Assistant.Agent = json.RawMessage(`{"source":{"mode":"apiKey","provider":"openai","openaiModel":"test","openaiBaseURL":"http://127.0.0.1:9/v1"}}`)
-		return nil
-	}, time.Now()); err != nil {
-		t.Fatal(err)
 	}
 }

@@ -29,6 +29,12 @@ var anonymousProcedures = map[string]bool{
 	amaiv1connect.PairingServiceCompletePairingProcedure:   true,
 }
 
+// standingProcedures 是一直开着的流：不占每台设备的并发位置（否则它们自己就占去一半），另有自己的上限。
+var standingProcedures = map[string]bool{
+	amaiv1connect.DeviceControlServiceAttachProcedure:         true,
+	amaiv1connect.DeviceControlServiceWatchApprovalsProcedure: true,
+}
+
 // limiter 是并发上限：每台设备一个，没有认证的请求共用一个。超出时立即拒绝（可重试），不排队——
 // 排队会让一台设备的积压占住连接与内存。
 type limiter struct {
@@ -118,8 +124,8 @@ func checkProtocolVersion(header http.Header) *connect.Error {
 }
 
 // admit 是每个请求进门时的检查，Connect 的拦截器与普通 HTTP 端点共用：
-// 认证 → 协议版本 → 并发上限。返回带调用方的 context 与释放并发位置的函数。
-func (s *Server) admit(ctx context.Context, header http.Header, anonymous, versionExempt bool) (context.Context, string, func(), *connect.Error) {
+// 认证 → 协议版本 → limits 的并发上限。返回带调用方的 context 与释放并发位置的函数。
+func (s *Server) admit(ctx context.Context, header http.Header, anonymous, versionExempt bool, limits *limiter) (context.Context, string, func(), *connect.Error) {
 	deviceID := ""
 	if !anonymous {
 		caller, err := s.cfg.Auth.Authenticate(bearer(header), auth.PeerFrom(ctx))
@@ -134,7 +140,7 @@ func (s *Server) admit(ctx context.Context, header http.Header, anonymous, versi
 			return ctx, deviceID, nil, err
 		}
 	}
-	release, ok := s.limits.acquire(deviceID)
+	release, ok := limits.acquire(deviceID)
 	if !ok {
 		return ctx, deviceID, nil, connect.NewError(connect.CodeResourceExhausted, errors.New("too many concurrent requests; retry later"))
 	}
@@ -208,7 +214,7 @@ func (i *interceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 		anonymous := anonymousProcedures[procedure]
 		// Hello 不检查版本头：版本不兼容的 Node 也要能问到"Hub 接受的最低版本是多少"。
 		versionExempt := procedure == amaiv1connect.SessionServiceHelloProcedure
-		admitted, id, release, admitErr := s.admit(ctx, req.Header(), anonymous, versionExempt)
+		admitted, id, release, admitErr := s.admit(ctx, req.Header(), anonymous, versionExempt, s.limits)
 		deviceID = id
 		if admitErr != nil {
 			return nil, admitErr
@@ -233,7 +239,11 @@ var errStopping = errors.New("the hub is shutting down")
 func (i *interceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
 	return func(ctx context.Context, conn connect.StreamingHandlerConn) error {
 		procedure := conn.Spec().Procedure
-		admitted, _, release, err := i.server.admit(ctx, conn.RequestHeader(), anonymousProcedures[procedure], false)
+		limits := i.server.limits
+		if standingProcedures[procedure] {
+			limits = i.server.standing
+		}
+		admitted, _, release, err := i.server.admit(ctx, conn.RequestHeader(), anonymousProcedures[procedure], false, limits)
 		if err != nil {
 			return err
 		}

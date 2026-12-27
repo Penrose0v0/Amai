@@ -4,7 +4,7 @@
 >
 > **v0.3.0 起只有一套数据架构（ADR-0017）**：窗口级感知 → 封装与入库 → SQLite 主数据库 → 记忆生成，Markdown 是导出。这套架构来自 2026-11 的底层重构（ADR-0013 / 0014 / 0015；过程、实验与实测数字见 [refactor-plan.md](refactor-plan.md)）。v0.2.1 及更早的管线（整屏截图 → 本地视觉模型抽取 → 同步与整理写 Markdown）已随 Swift 后端删除；v0.2.x 的数据要先由 v0.3.x 在应用内迁移，新版本拒绝直接接管（§2.8，ADR-0022）。
 
-> **Hub–Node 架构（ADR-0019 / 0020 / 0021，名称与仓库结构见 ADR-0022，模型接入见 ADR-0023）**：1 Hub + N Nodes。Hub 是 Go 程序 `amai-hub`（`src/hub`），是唯一打开主数据库的进程；macOS Node 是 Swift 的菜单栏应用（`src/node/macos`），负责感知、封装、发件箱与界面，**不打开主数据库、不调用任何模型**。一体形态下 App 以子进程启动并监管同机的 Hub（§11.1）。原来 Swift 的进程内后端（主数据库、Bridge、记忆生成、助手、隐私分类、云端客户端）与内置的本地推理（MLX、`amai-inference`）已经删除，开关 `hostReadPath` 随之删除（实施记录见 [project-structure-plan.md](project-structure-plan.md)，Host–Client 阶段 0–5 见 [host-client-architecture.md](host-client-architecture.md)）。Host / Client 是 2026-12-20 之前的名字，持久化与线上协议里的旧名保留不改（§11.6）。
+> **Hub–Node 架构（ADR-0019 / 0020 / 0021，名称与仓库结构见 ADR-0022，模型接入见 ADR-0023）**：1 Hub + N Nodes。Hub 是 Go 程序 `amai-hub`（`src/hub`），是唯一打开主数据库的进程；macOS Node 是 Swift 的菜单栏应用（`src/node/macos`），负责感知、封装、发件箱与界面，**不打开主数据库、不调用任何模型**；助手由另一个项目 Amai Agent 执行，App 是它的界面（ADR-0030）。一体形态下 App 以子进程启动并监管同机的 Hub（§11.1）。原来 Swift 的进程内后端（主数据库、Bridge、记忆生成、助手、隐私分类、云端客户端）与内置的本地推理（MLX、`amai-inference`）已经删除，开关 `hostReadPath` 随之删除（实施记录见 [project-structure-plan.md](project-structure-plan.md)，Host–Client 阶段 0–5 见 [host-client-architecture.md](host-client-architecture.md)）。Host / Client 是 2026-12-20 之前的名字，持久化与线上协议里的旧名保留不改（§11.6）。
 
 ## 1. 总览
 
@@ -17,7 +17,7 @@ Perception 感知层                    封装（AmaiSealing）             Inge
 原始缓冲（短期，未脱敏）                                                                     记忆生成（记忆模型）       ▼
                                                                                                                   Markdown 导出（记忆目录）
 
-读取方（每次读取都带访问主体）：主窗口（经 RPC，用户本人）· 内置助手（Hub 的 AssistantService）· 对外 MCP（按客户端授权）
+读取方（每次读取都带访问主体）：主窗口（经 RPC，用户本人）· 外部 Agent（对外 MCP，按客户端授权；驱动助手的 Amai Agent 是其中之一）
 横切：Config · PrivacyPolicy · PowerProfile · 外发闸门（Node 的 EgressGate、Hub 的 llm 闸门）· Logging · Clock
 ```
 
@@ -27,19 +27,18 @@ Perception 感知层                    封装（AmaiSealing）             Inge
 - **读取都带访问主体**（ADR-0015）：用户本人读全部；Amai 自己的引擎读 L4 之外的全部；外部 Agent 必须有授权记录。主体由连接的认证得出，由 Hub 的存储层执行。
 - AGENTS.md 的三层职责在这里的对应：感知层 = Node 的 `AmaiPerception`（含不依赖模型的确定性提取）+ `AmaiSealing`（脱敏与 L4 判定）+ `AmaiHubIngest`（发件箱与上传）；入库是 Hub 的 `internal/ingest` 与 `internal/store`；"把感知数据变成活动记录"（抽取）与长期记忆的生成、维护由 Hub 的同一个记忆生成流程完成（`internal/memorygen`，ADR-0013 第 6 条）。
 
-内置助手（ADR-0010，2026-11-18）在这条后台流水线旁边，是只读的使用方：
+助手（ADR-0030）由独立的 Amai Agent 执行，Amai 提供入口、屏幕、个人记忆与设备：
 
 ```text
-用户（快捷键） → 助手面板（App，Node）
-                    │ 读屏幕：AmaiPerception（交互式读取，与后台采集共用截图 / OCR / AX / 隐私策略）
-                    │ 屏幕上下文与截图在设备上过外发闸门（EgressGate、EgressImageScreening）
-                    ▼ AssistantService（RPC）
-Hub internal/assistant：上下文组装 · 记忆检索（混合检索，按助手的访问主体）· 对话记录 · 模型调用（经 llm 的外发闸门）
-                    │
-       记忆模型之外单独选择的助手模型：API Key / 外部模型服务 · ChatGPT 订阅 · Claude 订阅
+用户（快捷键） → 助手面板（App，Node）◀── WebSocket：对话、工具调用、审批 ──▶ Amai Agent（本机，或另一台机器）
+                    │ 读屏幕：AmaiPerception（交互式读取，与后台采集共用截图 / OCR / AX / 隐私策略）      │ 它的对话、记忆、模型与工具
+                    │ 屏幕上下文与截图先在设备上过外发闸门（EgressGate、EgressImageScreening）             │
+                    │                                                                                      ▼
+                    │ 批准对设备的操作                                     Hub 的对外 MCP：个人记忆（按授权）· 设备（ADR-0031）
+                    └────────────────────────────▶ Hub ◀───────────────────────────────────────────────────┘
 ```
 
-助手不写记忆、不操作其他应用。打开聊天面板之前唯一可能的操作，是辅助功能读不到选区时执行一次目标应用的菜单"拷贝"（随后恢复剪贴板）。详见 §2.6。
+没有启用 Agent 时，面板说明怎样启用，其余功能照常。打开面板之前唯一可能的操作，是辅助功能读不到选区时执行一次目标应用的菜单"拷贝"（随后恢复剪贴板）。详见 §2.6。
 
 ## 2. 模块职责
 
@@ -90,7 +89,7 @@ v0.2.1 及更早的旧抽取层（`AmaiExtraction`：整屏画面 → 本地 VLM
 - **增量运行**：约每 20 分钟一次，把新的屏幕记录整理成活动记录；长期记忆只在有明确依据时写。这段时间没有采到内容（暂停、全被隐私策略跳过）时不调用模型，只由规则写下空白时段。
 - **日终运行**：覆盖完整的一天，生成、更新与合并长期记忆。
 - **引擎**是用户选的记忆模型（三种来源，`memorygen.EngineFactory`，ADR-0023）：Claude 订阅走 `claudecode.ClaudeCodeExecutor`（内部 MCP 入口在回环地址上，一次性令牌），API Key（含外部模型服务）与 ChatGPT 订阅走 `toolloop` 的原生循环，模型先包上外发闸门（`llm.NewGatedModel`）。会把内容发出本机的引擎只有在用户确认过发送范围之后才有读取主数据库的授权；未确认或未配置时不调用模型，只写占位时间线。指向本机地址的外部模型服务的访问主体是 `onDevice`，不需要确认（§2.6）。
-- **调度的约束**：省电档、用户正在用助手时整批推迟（Node 经 `SessionService.ReportRuntimeHints` 上报电源档位与助手的使用，Hub 自己的助手正在回答时也推迟）；运行失败后退避 30 分钟；上一次查看之后系统睡过（合盖期间的短暂后台唤醒）时不启动运行，运行被系统睡眠打断时不计失败、不退避；云端失败不改用其他模型。
+- **调度的约束**：Node 上报省电档或"正在用助手"时整批推迟（`SessionService.ReportRuntimeHints`；现在的 App 没有上报）；运行失败后退避 30 分钟；上一次查看之后系统睡过（合盖期间的短暂后台唤醒）时不启动运行，运行被系统睡眠打断时不计失败、不退避；云端失败不改用其他模型。
 - **导出**：Hub 的后台任务 `export.markdown` 每 10 分钟把主数据库导出到记忆目录（Hub 设置里的 `memoryExportDirectory`，建库或接管时取自 `config.json` 的 `memory.root`；没有变化的文件不重写；被外部修改过的文件不覆盖，数据库里的版本另存到 `.conflicts/`）。用户在主窗口里手动导出 Markdown / JSON 时由 Hub 渲染、Node 落盘（冲突判定相同）。
 - **用户的操作**（新建、编辑、确认、撤下、删除、调整隐私等级、人物的合并与关联）在主窗口里进行，经 `MemoryManagementEnvironment`（App 里由 `AmaiHubReadPath` 实现，调用 Hub 的 RPC）以用户本人的身份写入主数据库；用户改过的内容 Agent 不能改写。
 
@@ -98,7 +97,7 @@ v0.2.1 的 Markdown 整理（`MemoryStore`、`MemorySync`、`Consolidator`，ADR
 
 设计约束：
 - 所有不可重建的数据（含来源关联与隐私等级）在主数据库里；全文索引、向量、检索索引都可删除重建，不是任何信息的唯一来源。
-- 检索索引里有记忆与活动的正文、分词与向量：用户删除记忆、活动或时间段之后，把已删除的记录从**每一个**索引文件（助手的与各 MCP 客户端的）里删掉并清除文件里的残留（`retrieval.Cleaner`，标准与主数据库相同），Hub 启动时也清一次（后台任务 `recall.cleanup`）；这不依赖助手是否启用。助手的对话记录不随删除清理（现有行为，见 `docs/memory.md` §7）。
+- 检索索引里有记忆与活动的正文、分词与向量：用户删除记忆、活动或时间段之后，把已删除的记录从**每一个** MCP 客户端的索引文件里删掉并清除文件里的残留（`retrieval.Cleaner`，标准与主数据库相同），Hub 启动时也清一次（后台任务 `recall.cleanup`）。以前的助手的对话记录不随删除清理（现有行为，见 `docs/memory.md` §7）。
 - 导出的 Markdown 被外部修改时不覆盖。
 
 ### 2.4 App Shell
@@ -108,11 +107,11 @@ v0.2.1 的 Markdown 整理（`MemoryStore`、`MemorySync`、`Consolidator`，ADR
   - 通用：记录状态与暂停 / 继续、界面语言与记忆语言（见 memory.md §3.7）、Markdown 导出的位置与上次导出时间。
   - 感知：采集间隔、显示器、原始缓冲的上限，屏幕录制与辅助功能权限，不记录的内容（密码输入、排除的应用）。采集参数与排除名单在配置文件中修改，这里只读展示。
   - 模型：记忆生成的开关与状态；记忆模型（三种来源并列：API Key 或模型服务（Anthropic、OpenAI 兼容接口，包括本机的 Ollama、llama.cpp 等）、ChatGPT 订阅、Claude 订阅，只显示当前来源的配置，不标注倾向性标签）。设置与账户都在 Hub 上。保存会把内容发出这台 Mac 的来源时，如果还没有对这个模型确认过发送范围，确认与保存是同一步；接口地址在本机时不需要确认（ADR-0023）。
-  - 助手：Agent 模型（无默认值，三种来源同上）、访问授权（六个记忆主题、活动记录、屏幕历史各一个等级上限：禁止访问 / L0 / L1 / L2，附各主题的等级示例）、是否检查用户输入的内容、检索用的向量服务（可选：OpenAI 兼容的 `/embeddings` 接口地址、模型与可空的 API Key；远程地址保存前确认）、快捷键、辅助功能权限、对话记录删除。开放 L2 时单独确认；选用云端模型时确认一次发送范围，范围变大时重新确认。
-  - 隐私：记忆生成引擎与"是否允许把图像发给云端引擎"；助手的访问授权（只读显示，在「助手」里修改）；外部 Agent 的访问授权（按客户端、按范围、带等级上限，授权记忆主题时显示该主题的等级示例；感知数据、活动与记忆的授权都由主数据库强制执行）；感知文本的保留期限与图像的实际保留期限；Hub 的定时备份（默认关闭）；存储概况。
+  - 助手（ADR-0030、0031）：Agent 的连接（安装在这台 Mac 上，或配对另一台机器上的；状态、停用、移除）；执行层的选择与登录、模型、权限方式；它能读取的个人记忆（六个记忆主题、活动记录、屏幕历史各一个等级上限：禁止访问 / L0 / L1 / L2，附各主题的等级示例，保存前确认）；允许 Agent 操作哪些设备（按设备、按能力，默认关闭）；检索用的向量服务（可选：OpenAI 兼容的 `/embeddings` 接口地址、模型与可空的 API Key；远程地址保存前确认）；快捷键；是否检查用户输入的内容；辅助功能权限；对话记录删除。
+  - 隐私：记忆生成引擎与"是否允许把图像发给云端引擎"；外部 Agent（含助手）的访问授权（按客户端、按范围、带等级上限，授权记忆主题时显示该主题的等级示例；感知数据、活动与记忆的授权都由主数据库强制执行）；感知文本的保留期限与图像的实际保留期限；Hub 的定时备份（默认关闭）；存储概况。
   - 运行状态：屏幕采集、感知数据、记忆生成、Markdown 导出的详细指标；菜单中出现异常时的"查看运行状态…"直接打开该页。
   - 高级：文件（Markdown 导出、数据文件夹、配置文件）；升级前的数据（只在确实留有旧数据时出现：显示占用、在访达中显示、确认后删除，见 §2.8）；诊断（重新启动、重新显示首次使用引导）。
-- **首次使用引导**（2026-12-06 按 ADR-0017 重写）：全新安装首次启动时打开，六步——语言（界面语言、记忆语言）→ 会记录什么、数据去向 → 权限（屏幕录制必需、辅助功能可选）→ 记忆模型 → 助手与检索（可选，向量服务可以跳过）→ 开始记录。
+- **首次使用引导**（2026-12-06 按 ADR-0017 重写）：全新安装首次启动时打开，六步——语言（界面语言、记忆语言）→ 会记录什么、数据去向 → 权限（屏幕录制必需、辅助功能可选）→ 记忆模型 → 助手（可选：不启用、装在这台 Mac 上、连接另一台机器上的 Agent）→ 开始记录。
   - 记忆模型一步与设置里是同一个组件：三种来源并列、不预选；选定并"保存并应用"（会发出本机的来源同时确认发送范围）后记忆生成开启，或选"稍后设置"——只保存屏幕记录、不生成记忆，之后在设置的「模型」里选。
   - 完成前不采集：菜单只有"继续设置…"与"退出"；点"开始记录"才写入采集意图并开始。新授予的屏幕录制权限需要重启才生效时，完成时自动重启一次。
   - 判断新用户：`amai.onboardingCompleted` 未设置且从未记录过采集状态（`amai.captureIntent`）。
@@ -148,9 +147,9 @@ v0.2.1 的 Markdown 整理（`MemoryStore`、`MemorySync`、`Consolidator`，ADR
   - 视图都在 `AmaiMemoryUI`，状态与操作在三个视图模型里（`ActivityPageModel`、`MemoryPageModel`、`ObservationBrowserModel`），存储操作以闭包注入（`MemoryManagementEnvironment`、`ObservationBrowserEnvironment` 等，App 里由 `AmaiHubReadPath` 经 RPC 实现，预览与界面测试里由 `AmaiPreviewStore` 实现）；视图不直接接触数据库。
   - 截图都来自隔离预览里的合成数据（`docs/assets/main-window/`）；另有[活动详情 · 英文 · 深色](assets/main-window/activity-inspector-en-dark.png)。
   - 隔离预览（`--memory-preview <目录>`）：不打开任何数据库，主窗口与设置页的闭包接到内存里的合成数据（`src/node/macos/Sources/Amai/Preview/` 的 `PreviewSeed` 生成全部是编出来的内容，包含各种边界情况；target `AmaiPreviewStore` 里的 `PreviewData` 按原来主数据库的规则读写——去重、等级、证据、合并、人物、删除时间段，访问控制不重现，一律是用户本人；`PreviewFixture` 提供 `MemoryManagementEnvironment`、`ObservationBrowserEnvironment`、`PeopleEnvironment` 与 `PrivacySettingsEnvironment`）。预览里的修改只在这次启动里有效，退出后不保留；导出 Markdown / JSON 在预览里不可用；预览不启动、也不连接任何 Hub。`--memory-preview-tour <输出目录>` 依次截取三个页面、各记忆分类、Inspector、空状态与不同窗口大小（`MainWindowTour`；`--tour-appearance light|dark`、`--tour-only <前缀>`），`--tour-only flow` 在真实窗口里走查证据跳转、助手引用跳转、编辑、删除与隐私调整并把结果记进 `tour.log`。`--preview-recording paused|generation-off` 用来看活动页的另外两种状态。`--preview-scale empty|large` 换成空库或数据很多的合成数据（几百条记忆、十几个项目、几十份人物档案），用来检查空状态与大量数据下的排版；`--tour-only flow` 还会检查 Inspector 的连续开合与三个页面的方向键（往窗口发真实的按键）。预览里的设置窗口只有模型页：`-preview-model-source apiKey|chatgptPlan|claudeCode` 直接选中一个来源，`-preview-claude ok|loggedOut|missing` 给出 Claude Code 的检测结果（预览不启动外部程序、不读钥匙串）。
-- 不包含业务逻辑；通过各层公开接口工作（`AppModel` 是装配根）。能否做重活由 `HeavyWorkPolicy`（AmaiPerception）判断；保留期限的清理、时间段删除、启动时的维护与 Markdown 定期导出都在 Hub（§2.7、§11）。留在 `AppModel` 的有：Hub 的监管与每次就绪后的同步（钥匙串凭据的一次性导入、Hub 设置在本机的镜像、助手授权）、菜单问题列表与运行状态的推导、采集意图的持久化。
+- 不包含业务逻辑；通过各层公开接口工作（`AppModel` 是装配根）。能否做重活由 `HeavyWorkPolicy`（AmaiPerception）判断；保留期限的清理、时间段删除、启动时的维护与 Markdown 定期导出都在 Hub（§2.7、§11）。留在 `AppModel` 的有：Hub 的监管与每次就绪后的同步（钥匙串凭据的一次性导入、Hub 设置在本机的镜像、设备操控的重新连接与 Agent 授权的读取）、菜单问题列表与运行状态的推导、采集意图的持久化。
 
-### 2.6 模型接入与内置助手（ADR-0010、ADR-0011、ADR-0023）
+### 2.6 模型接入与助手（ADR-0023、ADR-0030）
 
 **模型接入（Hub 的 `internal/llm`，ADR-0023）**
 
@@ -162,9 +161,9 @@ Amai 不内置模型推理（MLX 与 `amai-inference` 已删除）。所有模�
 | API Key（`apiKey`）：OpenAI 兼容接口，包括**外部模型服务**（自定义地址：Ollama、llama.cpp、LM Studio 等；自定义地址时 API Key 可空） | `llm/openaicompat` | 按地址判定（`domain.IsOnDeviceURL`）：`localhost` 与回环地址（127.0.0.0/8、`::1`）是本机，主体 `onDevice`，请求不经闸门改写、不需要确认；其他地址（包括局域网）与云端相同 |
 | ChatGPT 订阅（`chatgptPlan`，Sign in with ChatGPT，会话只在 Hub） | `llm/chatgptplan` | 云端引擎，经外发闸门，需要确认 |
 | Claude 订阅（`claudeCode`，Hub 所在机器上已登录的 Claude Code CLI） | `claudecode` | 云端引擎 `claude-code:<模型>`；记忆生成经内部 MCP 入口读取，由存储层按访问主体过滤 L4 |
-| 未配置（空值；旧配置里的 `local`、未知取值也读作未配置，不改写） | — | 记忆生成只写占位时间线，助手不可用 |
+| 未配置（空值；旧配置里的 `local`、未知取值也读作未配置，不改写） | — | 记忆生成只写占位时间线 |
 
-- 记忆模型与助手模型分开选择（设置里 `consolidationModel` 与 `assistant.agent`），共用 API Key 与 ChatGPT 登录。凭据只在 Hub 的凭据存储里（钥匙串或文件），界面只看到掩码。
+- 这里接入的模型只用于记忆生成、隐私分类与检索向量；助手用哪个模型由 Amai Agent 决定，它的登录与这里无关。凭据只在 Hub 的凭据存储里（钥匙串或文件），界面只看到掩码。
 - 请求无状态、消息只追加，云端因此命中前缀缓存。`llm.Model` 是 Hub 里对话的统一接口；Node 的 `AmaiCore.ChatModel` 只剩 Benchmark 的 Judge 在用。
 - **向量（可选）**：`retrieval.ServiceEmbedder` + `openaicompat.EmbeddingClient`（OpenAI 兼容的 `POST {base}/embeddings`），配置是地址、模型名与可空的 API Key（Hub 设置的 `embedding` 段，凭据名 `embedding`）。向量按模型标识（`embed:<模型名>`）存放，换模型后自动重算；没有配置、服务不可用或远程服务没有确认时检索只用关键词。远程服务与远程模型一样经过外发闸门，按地址确认，换地址要重新确认。相似度刻度沿用 Qwen3-Embedding 的实测值（已知局限）。
 
@@ -179,40 +178,33 @@ Amai 不内置模型推理（MLX 与 `amai-inference` 已删除）。所有模�
 | `SystemSelectionCopier` | 只在聊天快捷键打开面板之前、且辅助功能读不到选区时调用：只在菜单栏"拷贝"可用时执行它（菜单可用是"有选区"的证据；不发送任何按键）；剪贴板先完整快照、读完立即恢复，只认复制后变化了的剪贴板内容 |
 | `TargetAppTracker` | 记住最近一个不是 Amai 自己的前台应用 |
 | `VisionTextRecognizer` | Apple Vision OCR。契约 `TextRecognizer` 在 AmaiCore，后台采集（逐窗口识别、事后识别）与交互式读取用同一个实现 |
-| OCR 结果复用 | 画面哈希与上一次识别时基本相同、且在 90 秒内，直接返回上次的文字。交互式读取的 OCR 只在助手面板唤出时进行（后台采集的逐窗口识别是另一条路径，见 §2.1） |
+| OCR 结果复用 | 画面哈希与上一次识别时基本相同、且在 90 秒内，直接返回上次的文字。交互式读取的 OCR 只在助手面板唤出，或得到授权的 Agent 读取这台设备时进行（后台采集的逐窗口识别是另一条路径，见 §2.1） |
 
 Amai 自己的窗口从所有截图里抠掉（含后台采集）。用户暂停后台采集时交互式读取仍可用，但最近状态清空并停止积累。
 
-**助手（Hub 的 `internal/assistant` 与 `internal/assistantrpc`；Node 只有面板与读屏）**
+**助手（App 的 `Assistant/` 与 `Agent/`，`AmaiAgentClient`；ADR-0030）**
 
-问答是一条固定的流水线，由后端完成检索与组装，模型只做最后一步，不依赖工具调用（ADR-0011）：
-
-```text
-读屏幕上下文（Node）─┐
-                     ├→ 组装提示词（Hub）→ 助手模型流式生成
-检索记忆（Hub）──────┘
-
-system（固定） → 历史（只追加） → <context> 屏幕上下文 → <memory> 检索到的记忆 → 问题
-```
+对话、模型、工具与审批的规则都在 [Amai Agent](https://github.com/Penrose0v0/amai-agent)（它的 `docs/architecture.md`、`docs/api.md`）。App 里的部分：
 
 | 模块 | 职责 |
 |---|---|
-| `assistant.Service`（经 `AssistantService` 的 `PrepareTurn` / `Ask` 提供） | 一段对话：每轮调用模型一次，消息只追加，出错或取消时撤回这一轮。面板唤出时 Node 读屏幕并交给 `PrepareTurn`，Hub 预热模型、更新检索索引；提交时屏幕文字有没有变化由 Hub 按会话判断 |
-| `assistant.MemoryRecall` | 调用模型之前检索记忆：问题里的日期取那几天的时间线（逐条作为候选），加上混合检索的结果，按 token 预算（默认 4K）依优先级选取并去重（ADR-0012）；限定日期时结果只保留那几天的；给过的条目不重复给。来源是 `assistant.DatabaseSource`（从主数据库检索，按助手的访问主体重新读取，见 memory.md §6.1）；检索是 `retrieval` 的混合检索，索引文件 `index/assistant-recall.sqlite` |
-| `assistant.DateMentions` | 用规则认出问题里的日期（中英日；单独的某天与一段时间） |
-| `assistant.ContextBuilder` | 固定的 system；`<context>` 块（时间、应用 / 窗口、选区、屏幕文字、最近状态）；整条 user 消息的排列。屏幕文字没变不重复，最近状态只带新的 |
-| 截图 | 用户打开"带上屏幕"时，Node 取截图并在设备上经 `EgressImageScreening` 涂黑凭据与 L4 的行后交给 Hub，随消息发给模型；模型不能看图时只依据屏幕文字 |
-| 对话记录 | `index/assistant.sqlite`（Hub 的数据目录里，不可重建）：提问、回答、来源；不含截图与屏幕文字 |
+| `AssistantController` | 全局快捷键（默认 ⌘⇧Space）与面板。唤出前先读焦点与选区（经复制读到的也在这时读），所以读不到面板自己 |
+| `TurnContext` | 随一条提问送出的内容：设备名、应用、窗口、选区、屏幕文字、最近状态，打开"带上屏幕"时还有截图。先经过外发闸门；只用于这一轮，Agent 不保存 |
+| `ChatViewModel`、`AgentConversation` | 一段对话的状态：流式文字、工具步骤、批准、中断、重新生成。断线后补上错过的事件，中途断开不影响 Agent 继续执行 |
+| `ApprovalCards` | 等用户决定的操作：Agent 在它那台机器上的，与经 Hub 对某台设备的（ADR-0031）。有操作在等时面板自己出现 |
+| `AgentModel`、`LocalAgent` | 用哪个 Agent（本机或远程）、连接状态、安装与更新本机的 Agent、它的执行层与登录 |
+| `AgentAccessModel`、`DeviceControlModel` | 它在 Hub 上的两种授权：能读到哪些个人记忆、能对哪台设备做什么。两者分开管理，默认都没有 |
+| `HubAssistantArchive`（`AmaiHubReadPath`） | 0.5.0 及之前的对话：查看与删除 |
 
-外发闸门：屏幕上下文（窗口标题、选区、屏幕文字、最近状态）在离开 Node 之前逐段做凭据替换与本地 L4 检测（`AmaiCore.EgressGate`）；Hub 组装提示词时对屏幕上下文与检索到的记忆再做检测，用户亲手输入的问题按设置 `assistant.screenUserInput`（缺省开）决定；模型是云端或远程服务时请求经 `llm.NewGatedModel`。
+- **外发闸门**：屏幕上下文在离开 Node 之前逐段做凭据替换与本地 L4 检测（`AmaiCore.EgressGate`）；用户亲手输入的问题按设置"检查我输入的内容"（缺省开）同样检查；个人记忆由 Hub 按授权过滤。
+- **记忆**：Agent 经对外 MCP 读，主体是 `external:mcp:amai-agent`。`search_memory` 用混合检索（memory.md §6）。回答附带的来源取自工具实际返回的条目。
+- **连接**：本机用 `~/.amai-agent` 里的本地令牌；远程经 TLS，证书按指纹固定，第一次用验证码配对，令牌存在钥匙串。
 
-今后要加 Agent 能力时，`llm.Model` 的工具调用契约与各来源的实现都在，在这条流水线之上加循环即可；普通问答不需要它。
-
-App 中的 `AssistantController` 负责面板一侧：持有聊天面板与全局快捷键（默认 ⌘⇧Space 打开对话）；面板唤出前读一次焦点（经复制读到的选区交给聊天面板），唤出时经 `AmaiHubReadPath` 的 `HubAssistant` 调用 `PrepareTurn`。助手模型、云端确认与"检查我输入的内容"以 Hub 的设置为准；访问授权与快捷键在本机的 `config.json` 的 `assistant` 段，授权经 `PrivacyService.SyncAssistantGrants` 同步到 Hub。聊天界面移植自 Eira。
+聊天界面移植自 Eira。
 
 原来的问答评测 `AmaiQAEval`（`amai-memory qa-eval`，`docs/qa-eval.md`）已随 Swift 后端删除；问答的评测由统一 Benchmark 覆盖。
 
-统一 Benchmark `AmaiBenchmark`（开发用，`amai-bench`，见 `docs/benchmark.md`；2026-12-13 重新设计）：四个评价维度（完整性、正确性、资源效率、下游有效性）、十五个评价项。用带事实 ID 的合成场景与控制变量的压力实验驱动正式运行的代码——Node 的事件触发、窗口级采集与封装，经协议驱动 Hub 的测试构建（`go build -tags amai_testcontrol`，`TestControlService`）完成摄入、主数据库（概览、检索、访问控制）、记忆生成与助手问答——模拟的只有操作系统一侧；按事实追踪信息漏斗（从屏幕到问答的十级），每个指标标明 Ground Truth 来源，隐私违规是硬性条件，不计算总分。只有 Hub 驱动：进程内驱动与 `legacy` 子命令已删除（ADR-0022），旧的结果文件保留可读。QA 的 Judge 用本机的 Claude Code（`ClaudeCodeJudge`）。App 不链接它。
+统一 Benchmark `AmaiBenchmark`（开发用，`amai-bench`，见 `docs/benchmark.md`；2026-12-13 重新设计）：四个评价维度（完整性、正确性、资源效率、下游有效性）、十五个评价项。用带事实 ID 的合成场景与控制变量的压力实验驱动正式运行的代码——Node 的事件触发、窗口级采集与封装，经协议驱动 Hub 的测试构建（`go build -tags amai_testcontrol`，`TestControlService`）完成摄入、主数据库（概览、检索、访问控制）、记忆生成与问答（QA：0.5.0 的问答流水线，只留在测试构建里；产品的路径由 Agent QA 测量）——模拟的只有操作系统一侧；按事实追踪信息漏斗（从屏幕到问答的十级），每个指标标明 Ground Truth 来源，隐私违规是硬性条件，不计算总分。只有 Hub 驱动：进程内驱动与 `legacy` 子命令已删除（ADR-0022），旧的结果文件保留可读。QA 的 Judge 用本机的 Claude Code（`ClaudeCodeJudge`）。App 不链接它。
 
 ### 2.7 封装、摄入、主数据库与记忆生成（ADR-0013 / 0014 / 0015 / 0016 / 0020 / 0021）
 
@@ -232,7 +224,7 @@ Hub（Go）                                                                     
                                     IngestService：复检 L4 与脱敏版本 → 墓碑 → 幂等 → 去重 → 一个事务；未声明 L4 判定的按 L4 保存
                                     主数据库（internal/store）：感知数据 · 活动 · 记忆 · 笔记 · 人物 · 来源关联 · 图像
                                                                                               ▲ 每次读取都带访问主体
-                记忆生成（internal/memorygen）· 对外 MCP · 内置助手 · 主窗口（经 RPC）· 导出 ─────────┘
+                记忆生成（internal/memorygen）· 对外 MCP · 主窗口（经 RPC）· 导出 ─────────────────────┘
 ```
 
 - **封装（Node）**：采集器把窗口批次（`CaptureBatch`，未脱敏，只在内存里）推给 `AmaiHubIngest.OutboxBatchIngest`，先交给 `AmaiSealing.Sealer` 封装（标题、识别文字、AX 文字逐段凭据脱敏，AX 逐节点与整段两遍；逐块与标题做 L4 规则判定；存储上限与截断），得到不含任何未脱敏内容的 `SealedBatch`（AmaiCore；字段与 `src/proto/amai/v1/ingest.proto` 一一对应，编解码在 `AmaiSealing`）。画面在有界队列里由 `ImageSealing` 封装（放上与窗口对齐的画布 → 按未脱敏的识别原文与密码框永久脱敏 → HEIC 编码，做不成就是 withheld）。未脱敏的内容到此为止。
@@ -248,13 +240,13 @@ Hub（Go）                                                                     
   - **类别授权覆盖长期记忆、活动记录与屏幕历史**（ADR-0024，`store/topics.go`）：内容块、应用名、标题、活动与每天的笔记各有一个类别集合，涉及的每个类别都开放才可读；没有判定的按涉及全部六个类别处理。判定由记忆模型在下游读到之前按需完成（`privacy/topics.go`：两种问法取并集）。活动能按句拆开时只交付已开放的句子。设计与准确率见 [permission-categories-design.md](permission-categories-design.md)。
   - **同一信息取最高的等级**（ADR-0024）：同一条感知数据的识别文字与 AX 文字按文字、数字与位置对应起来，同一窗口里换了位置的同一句话也算；`block.privacy_level` 是对外生效的等级，由 `own_level`（这个块自己得到的）与对应的块算出（`block_levels.go`）。派生数据整条引用感知数据时，只有所写内容能逐词定位才按相关的行继承（`evidence_scope.go`）。`privacy_floor_unclassified = 1` 的活动与记忆等级已作废，等待重新分类。
   - "数据库是记忆的真相"的标记（`cursor` 表的 `memory.truth.database`）存在数据库自己里：全新安装时由 Hub 建库时写下；v0.3.x 的库里已经有（v0.3.x 建库时写下，或由它的应用内迁移在校验通过后写下）。Swift 的库没有这个标记、磁盘上又有 v0.2 的旧数据时，Hub 拒绝接管（§2.8）。
-- **`AmaiSealing`**（Node，只依赖 `AmaiCore`）：`Sealer`（文字的封装）、`DeferredRecognizer`（事后识别）、`ImageSealing` 与 `PermanentRedaction`（图像的永久脱敏与编码）、`EgressImageScreening`（助手截图外发前的遮挡）、`SealedBatch` / `RecognitionCompletion` 与 protobuf 二进制的相互转换（手写的最小线格式实现，与 Go 的生成代码交叉核对过）。L4 的规则检测 `RuleCloudProhibitionDetector` 与凭据规则 `SecretRedactor` 在 `AmaiCore`；Hub 的同一套规则在 `internal/textrules`，两边由 `src/proto/conformance/` 的一致性向量保证相同。
+- **`AmaiSealing`**（Node，只依赖 `AmaiCore`）：`Sealer`（文字的封装）、`DeferredRecognizer`（事后识别）、`ImageSealing` 与 `PermanentRedaction`（图像的永久脱敏与编码）、`EgressImageScreening`（截图交给 Agent 之前的遮挡）、`SealedBatch` / `RecognitionCompletion` 与 protobuf 二进制的相互转换（手写的最小线格式实现，与 Go 的生成代码交叉核对过）。L4 的规则检测 `RuleCloudProhibitionDetector` 与凭据规则 `SecretRedactor` 在 `AmaiCore`；Hub 的同一套规则在 `internal/textrules`，两边由 `src/proto/conformance/` 的一致性向量保证相同。
 - **按需隐私分类（Hub，`internal/privacy`）**：摄入不做 LLM 分类。记忆生成每次运行对实际读到的感知数据分类；对外 MCP 命中未分类内容时先分类再交付（[mcp.md](mcp.md)）。超过 300 个字符的条目分段定级、取最高，缺一段就保持未分类（`segments.go`，ADR-0024）。分类用记忆模型，会发出本机的模型只在它有引擎授权时调用；记忆模型是本机地址上的外部模型服务时同样可用（主体 `onDevice`，不需要授权）；未配置时没有分类器，读到的内容保持未分类。
-- **外发闸门**：凭据替换 + 数据段逐行 L4 检测，失败即不发。Hub 的 `llm.NewGatedModel` 接在助手与记忆生成的原生循环（API Key、外部模型服务、ChatGPT 订阅）上，模型不发出本机时请求原样通过；Node 的 `AmaiCore.EgressGate` 与 `EgressImageScreening` 在屏幕上下文与截图离开设备之前执行（§2.6）。Claude 订阅经内部 MCP 入口读取，由存储层按访问主体过滤 L4。
-- **`internal/toolloop`**：Agent 运行时（预算、参数校验、工具串行、访问主体、写入审计、原生循环、脚本化执行器）。**`internal/claudecode`**：Claude Code 作为执行器时的内部 MCP 入口（回环 HTTP + 一次性令牌，没有转接进程），以及把 `claude -p` 当作单次对话模型（助手、隐私分类）。
+- **外发闸门**：凭据替换 + 数据段逐行 L4 检测，失败即不发。Hub 的 `llm.NewGatedModel` 接在记忆生成的原生循环（API Key、外部模型服务、ChatGPT 订阅）上，模型不发出本机时请求原样通过；Node 的 `AmaiCore.EgressGate` 与 `EgressImageScreening` 在屏幕上下文与截图离开设备之前执行（§2.6）。Claude 订阅经内部 MCP 入口读取，由存储层按访问主体过滤 L4。
+- **`internal/toolloop`**：Agent 运行时（预算、参数校验、工具串行、访问主体、写入审计、原生循环、脚本化执行器）。**`internal/claudecode`**：Claude Code 作为执行器时的内部 MCP 入口（回环 HTTP + 一次性令牌，没有转接进程），以及把 `claude -p` 当作单次对话模型（隐私分类）。
 - **`internal/memorygen`**：见 §2.3。工具目录包括感知数据的概览与检索（`internal/overview`；有几台设备的数据时每台各有自己的时间线与统计，合计按时间的并集，ADR-0028）、活动与记忆的读写、`classify_content` 与人物工具。
 - **人物（ADR-0016，2026-12-06）**：`internal/store` 里人物是一级对象（`person` 等七张表，Swift 时代的迁移 `v6-people` 只新增表）：稳定标识、别名、属性，与任何分区的记忆多对多关联；不按名字去重，合并只有用户能做并且可以撤销，档案归在社交分区的授权下并有自己的等级。记忆生成有人物工具（`search_person`、`get_person`、`create_person`、`update_person`、`link_person_memory`、`unlink_person_memory`、`merge_person`）与由用户发起的"识别人物"运行（`memorygen.ModePeople`，工具只有读记忆、读证据与读写人物）。对外 MCP 与内置助手不暴露人物。
-- **对外 MCP**（Hub，`internal/mcpserver`）：六个只读工具，权限按客户端的授权记录判断（每个客户端一个令牌，主体 `external:mcp:<名称>`）；返回只说明客户端自己的授权，不说明有没有内容被略去，内容块的标识不透明（ADR-0024）；`search_memory` 与助手共用混合检索，每个访问主体一个索引文件 `index/recall/<主体标识的散列>.sqlite`。外部 Agent 启动的 `amai-mcp`（Node 的包里）只把 stdio 转发给 Hub（§11.1，[mcp.md](mcp.md)）。
+- **对外 MCP**（Hub，`internal/mcpserver`）：六个只读的记忆工具，以及只给得到设备授权的客户端的设备工具（ADR-0031）；权限按客户端的授权记录判断（每个客户端一个令牌，主体 `external:mcp:<名称>`）；返回只说明客户端自己的授权，不说明有没有内容被略去，内容块的标识不透明（ADR-0024）；`search_memory` 用混合检索，每个访问主体一个索引文件 `index/recall/<主体标识的散列>.sqlite`。外部 Agent 启动的 `amai-mcp`（Node 的包里）只把 stdio 转发给 Hub（§11.1，[mcp.md](mcp.md)）。
 - **界面**：主窗口的活动、记忆、屏幕记录三个页面（§2.4「主窗口」）与隐私设置页，经 `AmaiHubReadPath` 读写 Hub。
 - **Health / Finance**（refactor-plan §7 D25）：不设"只引用用户本人原话"的类别级限制，按证据、归属与时效判断。
 
@@ -286,9 +278,9 @@ App 不打开主数据库，安装状态由 Hub 判定。一体形态下监管�
 
 | 模块 | 职责 |
 |---|---|
-| Config | Node：`config.json`（App 的 `ConfigStore`）只读写 App 自己的几段——顶层的采集参数与排除列表、`memory`（记忆目录与记忆语言）、`assistant`（访问授权与快捷键）、`observations`（文字识别的占用比例、回填范围等）；`mcp`、记忆模型（`consolidationModel`）、`memoryGeneration`、`extraction` 等段归 Hub（建库或接管时导入一次），App 原样保留不改写，回滚到 v0.3.x 时它们仍然有效。缺字段补默认值、未知键忽略；JSON 损坏或值非法时回退默认值并提示。Hub：设置在主数据库的 `host_settings` 表（一份 JSON 文档加版本号，经 `SettingsService` 读写）；启动配置是 `host.toml`、环境变量 `AMAI_HUB_*` 与命令行（[src/hub/README.md](../src/hub/README.md)） |
+| Config | Node：`config.json`（App 的 `ConfigStore`）只读写 App 自己的几段——顶层的采集参数与排除列表、`memory`（记忆目录与记忆语言）、`assistant`（快捷键）、`observations`（文字识别的占用比例、回填范围等）；`mcp`、记忆模型（`consolidationModel`）、`memoryGeneration`、`extraction` 等段归 Hub（建库或接管时导入一次），App 原样保留不改写，回滚到 v0.3.x 时它们仍然有效。缺字段补默认值、未知键忽略；JSON 损坏或值非法时回退默认值并提示。Hub：设置在主数据库的 `host_settings` 表（一份 JSON 文档加版本号，经 `SettingsService` 读写）；启动配置是 `host.toml`、环境变量 `AMAI_HUB_*` 与命令行（[src/hub/README.md](../src/hub/README.md)） |
 | PrivacyPolicy | 统一判定"当前是否应采集 / 当前数据是否可外发"：安全输入状态、排除应用 / 窗口、无痕窗口、用户暂停、外发开关 |
-| PowerProfile | 根据电源（电池 / 插电）、电量、热状态、低电量模式决定采集档位（例如 Performance / Balanced / Saver / Paused），以广播方式下发给采集；文字识别、记忆生成等重活在省电档与用户使用助手时推迟 |
+| PowerProfile | 根据电源（电池 / 插电）、电量、热状态、低电量模式决定采集档位（例如 Performance / Balanced / Saver / Paused），以广播方式下发给采集；文字识别、记忆生成等重活在省电档推迟 |
 | Storage | 目录布局与生命周期（见第 4 节） |
 | Logging | 结构化日志；**禁止**记录 OCR 文本、转录文本、窗口标题等内容字段；只记录计数、耗时、错误 |
 | Clock | 可注入的时间源，便于测试与回放 |
@@ -344,7 +336,7 @@ MemoryItem（系统区块中的一条记忆，见 memory.md §3.2）
 ├── store/                      Hub 的数据目录（缺省就是这里，独立形态见下）：
 │   ├── amai.sqlite             主数据库：屏幕记录、活动、记忆、笔记、人物、授权、设置（host_settings）
 │   ├── blobs/                  脱敏后的图像
-│   ├── index/                  对话记录 assistant.sqlite（不可重建，只存在这里）；检索索引 assistant-recall.sqlite 与
+│   ├── index/                  assistant.sqlite：0.5.0 及之前的助手的对话（不可重建，只能查看与删除）；检索索引
 │   │                           recall/<主体标识的散列>.sqlite（每个 MCP 客户端一个，可重建）
 │   ├── tombstones.journal      删除的墓碑日志（恢复备份时重放）
 │   ├── identity/、mcp-tokens/  Hub 的 TLS 身份；对外 MCP 客户端的令牌
@@ -375,7 +367,7 @@ MemoryItem（系统区块中的一条记忆，见 memory.md §3.2）
 
 ## 5. 进程与并发模型
 
-- **两个独立的程序**（§11.1）：Node 是菜单栏应用（采集、封装、发件箱与上传、界面、助手面板）；Hub 是 `amai-hub serve`（摄入、主数据库、记忆生成、检索、助手、导出与后台任务）。一体形态下 App 以子进程启动并监管 Hub，退出 App 即停止 Hub。外部 Agent 以 stdio 启动的 `amai-mcp` 是短命的转发进程；App 不在时它可以按需起一个只读的 Hub。Claude Code 作为记忆生成的执行器时由 Hub 启动，经回环地址上的内部 MCP 入口回调，没有转接进程。
+- **两个独立的程序**（§11.1）：Node 是菜单栏应用（采集、封装、发件箱与上传、界面、助手面板）；Hub 是 `amai-hub serve`（摄入、主数据库、记忆生成、检索、对外 MCP、导出与后台任务）；驱动助手的 Amai Agent 是第三个、独立的程序（ADR-0030）。一体形态下 App 以子进程启动并监管 Hub，退出 App 即停止 Hub。外部 Agent 以 stdio 启动的 `amai-mcp` 是短命的转发进程；App 不在时它可以按需起一个只读的 Hub。Claude Code 作为记忆生成的执行器时由 Hub 启动，经回环地址上的内部 MCP 入口回调，没有转接进程。
 - 文字识别、图像脱敏与上传在 Node 的后台任务里执行，不阻塞采集与 UI；记忆生成、导出、保留清理、检索索引的补算在 Hub 的后台任务里（`internal/jobs`）。
 - 各队列有容量上限（未脱敏的画面只在有界队列里；发件箱有条数、字节与天数上限，超出时声明缺口）；识别跟不上时记为待事后识别，不丢窗口记录。Hub 不可达时 Node 照常采集，数据留在发件箱里，恢复后补传。
 - 模型调用带预算、超时与取消；记忆生成失败时游标不动，退避后重试同一段时间。
@@ -401,8 +393,9 @@ MemoryItem（系统区块中的一条记忆，见 memory.md §3.2）
 - [ ] 感知层只做确定性提取（文字识别、AX），没有引入生成模型、主数据库或 Markdown 相关依赖。
 - [ ] `AmaiSealing` 只依赖 `AmaiCore`。未脱敏的数据（`CaptureBatch`）不越过封装：发件箱与 Hub 只接收已封装的批次、图像与 `RecognitionCompletion`；原始缓冲不离开设备。
 - [ ] Node 不打开主数据库、不调用任何模型；只有 Hub 的 `internal/store` 导入 SQLite 驱动并直接读写主数据库；每个读取接口都带访问主体。
-- [ ] Hub 的模型调用只经 `internal/llm`（与 `claudecode`），并且仅用于记忆生成、按需隐私分类、内置助手与检索向量；会把内容发出本机的调用只在用户确认过该来源的发送范围之后发生（ADR-0004 / 0005 / 0010 / 0015 / 0023），经过外发闸门或存储层的 L4 过滤。
-- [ ] 交互式屏幕读取经过与后台采集相同的隐私策略，屏幕上下文在离开设备之前经过外发闸门；助手只读记忆，以下游主体 `assistant` 读取，授权（`assistant.memoryAccess`，每个范围一个等级上限）写在授权表里由存储层执行。
+- [ ] Hub 的模型调用只经 `internal/llm`（与 `claudecode`），并且仅用于记忆生成、按需隐私分类与检索向量；会把内容发出本机的调用只在用户确认过该来源的发送范围之后发生（ADR-0004 / 0005 / 0010 / 0015 / 0023），经过外发闸门或存储层的 L4 过滤。
+- [ ] 交互式屏幕读取经过与后台采集相同的隐私策略，屏幕上下文在离开设备之前经过外发闸门；助手（Amai Agent）与其他外部 Agent 一样，读记忆与操作设备各自要有 Hub 上的授权，由 Hub 执行。
+- [ ] Amai 里没有 Agent Loop，不保存与 Agent 的对话；没有启用 Agent 时感知、记忆与其他功能不受影响（ADR-0030）。
 - [ ] 不读取、不保存其他程序的凭据（Claude Code、Codex 等）；ChatGPT 令牌只经官方 SIWC 获得，存在 Hub 的凭据存储里。
 - [ ] 契约只追加：`buf lint` 与 `buf breaking`（WIRE_JSON）通过；持久化与线上的旧名不改（§11.6）。
 - [ ] 日志中不存在内容字段。
@@ -410,7 +403,7 @@ MemoryItem（系统区块中的一条记忆，见 memory.md §3.2）
 
 ## 8. 实现层约定
 
-仓库结构（ADR-0022）：`src/hub`（Go 模块 `github.com/Penrose0v0/Amai/src/hub`，§11.2；只由 Hub 使用的冻结测试向量在 `src/hub/testdata/spec`）、`src/node/macos`（Swift 包）、`src/node/ios-poc`（iOS 屏幕感知原型）、`src/agent`（未来独立 Agent 的位置，目前只有 README）、`src/proto`（契约，以及 Node 与 Hub 都要满足的一致性向量 `src/proto/conformance`）；`eval/`（Benchmark、实验、合成样本）、`scripts/`（构建、打包、发布、切换）、`docs/`。
+仓库结构（ADR-0022）：`src/hub`（Go 模块 `github.com/Penrose0v0/Amai/src/hub`，§11.2；只由 Hub 使用的冻结测试向量在 `src/hub/testdata/spec`）、`src/node/macos`（Swift 包）、`src/node/ios-poc`（iOS 屏幕感知原型）、`src/agent`（只有 README：Agent 是另一个项目，ADR-0030）、`src/proto`（契约，以及 Node 与 Hub 都要满足的一致性向量 `src/proto/conformance`）；`eval/`（Benchmark、实验、合成样本）、`scripts/`（构建、打包、发布、切换）、`docs/`。
 
 macOS Node 是一个 Swift Package，依赖方向在包层面强制（`src/node/macos/Package.swift`）。外部依赖只有 GRDB（发件箱）与 swift-protobuf。
 
@@ -418,13 +411,15 @@ macOS Node 是一个 Swift Package，依赖方向在包层面强制（`src/node/
 |---|---|---|---|
 | `AmaiCore` | 数据契约（含已封装批次）、时钟、日志、路径与实例（正式 / 开发变体）、外发闸门、凭据与 L4 规则、分词、图像编解码与涂黑 | — | 是 |
 | `AmaiPerception` | 采集、触发、窗口级采集、确定性提取、原始缓冲、隐私策略、电源档位、交互式读取 | Core | 是 |
-| `AmaiSealing` | 封装：凭据脱敏、L4 判定、图像永久脱敏与编码、契约的二进制编解码；事后识别；助手截图外发前的遮挡 | Core | 是 |
+| `AmaiSealing` | 封装：凭据脱敏、L4 判定、图像永久脱敏与编码、契约的二进制编解码；事后识别；截图交给 Agent 之前的遮挡 | Core | 是 |
 | `AmaiProtocol` | `src/proto/amai/v1` 的 swift-protobuf 生成代码（不手改） | — （swift-protobuf） | 是 |
 | `AmaiHubClient` | Hub 的协议客户端：Unix socket 上的 Connect 一元调用与服务端流、设备身份（本地令牌或设备密钥）、错误、超时与取消；Hub 的位置（`HubConnectionSettings`、`ManagedHubLayout`）（host-client-architecture §8.7） | Core、Protocol | 是 |
 | `AmaiHubIngest` | 摄入的 Node 一侧：持久化的有界发件箱（只存已封装的内容）、上传器（`HEAD` / `PUT` 图像、`Submit`、逐条结论、缺口、墓碑）、采集批次与事后识别的接收方 | Core、Sealing、HubClient、Protocol、GRDB | 是 |
+| `AmaiAgentClient` | Amai Agent 的客户端（ADR-0030）：常驻的 WebSocket 与重连、配对、设置、本机 Agent 的安装与服务、执行层的安装与登录。接口由 Agent 定义（它的 `docs/api.md`） | Core、HubClient | 是 |
+| `AmaiDeviceControl` | 设备操控的设备一侧（ADR-0031）：等待 Hub 交来的操作，读取画面、打开应用与文件、运行命令、点击与输入，交回结果 | Core、Perception、Sealing、HubClient、Protocol | 是 |
 | `AmaiHubSupervisor` | 一体形态下启动与监管 `amai-hub`：接管、握手、退避重启、按需 Hub 的交接、清理上一版本遗留的进程（host-client-architecture §8.8） | HubClient | 是 |
 | `AmaiModels` | 界面与 Hub 客户端共用的值类型：感知数据、活动、记忆、人物、授权、导出报告、模型设置与错误 | Core | 是 |
-| `AmaiHubReadPath` | 界面接口（`AmaiMemoryUI` 的闭包）与助手面板、设置的协议实现；导出在设备上落盘 | Core、HubClient、Protocol、MemoryUI、Models | 是 |
+| `AmaiHubReadPath` | 界面接口（`AmaiMemoryUI` 的闭包）与设置的协议实现，以及以前的助手对话的读取与删除；导出在设备上落盘 | Core、HubClient、Protocol、MemoryUI、Models | 是 |
 | `AmaiMemoryUI` | 主窗口三个页面与隐私设置页 | Core、Models | 是 |
 | `AmaiPreviewStore` | 界面接口的内存实现（隔离预览与界面测试），不打开任何数据库 | Core、Models、MemoryUI | 是（只在预览模式下使用） |
 | `AmaiUpgrade` | 列出与删除升级留下的旧数据与备份（`UpgradeRemnants`） | Core、Models | 是 |
@@ -435,7 +430,7 @@ macOS Node 是一个 Swift Package，依赖方向在包层面强制（`src/node/
 | `AmaiImageTesting` | 测试之间共用的图像比较 | Core | 否，只给测试 target |
 
 - 包只面向 macOS 15。iOS 原型（`src/node/ios-poc`，屏幕感知 PoC，见 `references/ios-screen-capture.md`）是独立的 Xcode 工程，不链接这个包。跨平台的新 Node（Rust 核心与共享的网页界面，macOS 与 Windows，ADR-0029）在独立的分支上开发，架构见 [node-architecture.md](node-architecture.md)；能完整替代之前，`main` 上仍是这个 Swift 包。
-- 构建：`swift build --package-path src/node/macos --scratch-path .build`（构建产物在仓库根目录的 `.build/`）；Hub 用 `scripts/build-hub.sh`。`scripts/bundle.sh` 组装 `.app`（缺省是开发变体 "Amai Dev"，`AMAI_VARIANT=official` 是正式身份，见 `docs/switch-to-host.md`；`Contents/MacOS` 里是 `Amai`、`amai-hub`、`amai-mcp`，加 Swift 运行库与签名）。测试统一用 `scripts/test.sh`（AGENTS.md §8.1）。
+- 构建：`swift build --package-path src/node/macos --scratch-path .build`（构建产物在仓库根目录的 `.build/`）；Hub 用 `scripts/build-hub.sh`。`scripts/bundle.sh` 组装 `.app`（缺省是开发变体 "Amai Dev"，`AMAI_VARIANT=official` 是正式身份，见 `docs/switch-to-host.md`；`Contents/MacOS` 里是 `Amai`、`amai-hub`、`amai-mcp`，给出 `AMAI_AGENT_SOURCE` 时还有 `amai-agent`；加 Swift 运行库与签名）。测试统一用 `scripts/test.sh`（AGENTS.md §8.1）。
 - 分发：`scripts/release.sh` 以 Release 配置组装到 `.build/dist/Amai.app`、用 `scripts/verify-bundle.sh` 检查后打包，经 GitHub Releases 与 Homebrew Cask（`Penrose0v0/tap/amai`，`scripts/packaging/homebrew`）分发；版本号唯一来源是 `src/node/macos/Resources/Info.plist`。安装与升级用 `scripts/verify-instance.sh` 在隔离环境里验证，接管用 `scripts/verify-hub-adoption.sh`。见 `docs/release.md`。
 - 日志：Node 统一用 `os.Logger`，subsystem `com.amai.app`（开发变体 `com.amai.app.dev`），category 为模块名；Hub 用 `log/slog`，输出到 `logs/host.log`。内容字段一律不记录。
 - 外部接口（ADR-0008、ADR-0015）：可执行文件 `amai-mcp`（`AmaiMCPServer`）由外部 Agent 以 stdio 启动，是独立的短命进程，不与 App 通信，把进程换成 `amai-hub mcp` 转发给 Hub 的对外 MCP；权限按客户端的授权记录判断，总开关在 Hub 的设置里（`mcp.enabled`，接管时取自 `config.json`）。接入说明见 `docs/mcp.md`。
@@ -463,16 +458,18 @@ macOS Node 是一个 Swift Package，依赖方向在包层面强制（`src/node/
 Amai.app（Swift Node）── 子进程监管（AmaiHubSupervisor）──▶ amai-hub serve（Go Hub，唯一打开主数据库的进程）
   感知 · 封装 · 发件箱 · 界面 · 助手面板 · 交互式读屏                  │ 模型调用：云端 API、本机或远程的 OpenAI 兼容服务、
         │ Unix socket，Connect RPC（protobuf）                          ▲ Claude Code 子进程
-        └───────────────────────────────────────────────────────────────┘
-外部 Agent ──stdio──▶ amai-mcp ──exec──▶ amai-hub mcp（薄转发）──▶ Hub 的对外 MCP（只读，每客户端一个令牌）
+        ├───────────────────────────────────────────────────────────────┘
+        └── WebSocket（本机的令牌，或 TLS 与配对）──▶ Amai Agent（另一个项目；本机的 launchd 服务，或另一台机器）
+外部 Agent（含 Amai Agent）──stdio──▶ amai-mcp ──exec──▶ amai-hub mcp（薄转发）──▶ Hub 的对外 MCP（每客户端一个令牌）
                        App 不在时：转发进程按需起 amai-hub serve --memory-generation=off --exit-when-idle 10m
 ```
 
 | 进程 | 实现 | 职责 |
 |---|---|---|
-| `amai-hub` | Go，`src/hub/cmd/amai-hub`，随 App 打包在 `Contents/MacOS`（`scripts/build-hub.sh`，纯 Go、正式构建不含测试控制与故障注入） | 摄入与复检、去重、主数据库、访问控制、记忆生成、按需隐私分类、人物、检索、助手的检索与模型编排、全部模型调用、对外 MCP、导出、保留与清扫、备份、接管与回滚（`adoption`） |
-| Amai.app | Swift，`src/node/macos` | 采集、封装、发件箱与上传、界面、助手面板（经 `AssistantService`）、交互式读屏与外发闸门、子进程监管 |
+| `amai-hub` | Go，`src/hub/cmd/amai-hub`，随 App 打包在 `Contents/MacOS`（`scripts/build-hub.sh`，纯 Go、正式构建不含测试控制与故障注入） | 摄入与复检、去重、主数据库、访问控制、记忆生成、按需隐私分类、人物、检索、Amai 自己的全部模型调用、对外 MCP、设备操控的授权与转交、导出、保留与清扫、备份、接管与回滚（`adoption`） |
+| Amai.app | Swift，`src/node/macos` | 采集、封装、发件箱与上传、界面、助手面板（经 `AmaiAgentClient` 连接 Amai Agent）、交互式读屏与外发闸门、执行得到授权的设备操作、子进程监管 |
 | `amai-mcp` | Swift 可执行文件 | 把进程换成 `amai-hub mcp --token-file <令牌>`，外部客户端的配置不用改；找不到令牌时以退出码 2 结束 |
+| `amai-agent` | Go，另一个仓库 | 可选。启用本机的 Agent 时由 App 复制到 `~/.amai-agent/bin` 并注册为 launchd 服务，之后与 App 的进程无关：退出 Amai 它照常运行，App 只更新与停止自己安装的那一份（ADR-0030） |
 
 - **监管**：App 启动时清理上次遗留的子进程（包括上一版本的推理服务与改名之前的 `amai-host`）→ `amai-hub adoption run`（已接管时立即返回）→ `serve` → 轮询 `SessionService.Hello` 直到协议版本兼容；
   意外退出按 1、2、5、10、30、60 秒退避重启；App 退出时 SIGTERM（宽限 25 秒），Hub 随之停止。不用 LaunchAgent（理由见 host-client-architecture §8.8）。
@@ -484,6 +481,7 @@ Amai.app（Swift Node）── 子进程监管（AmaiHubSupervisor）──▶ a
   用合成数据在一台与两台机器上验证过两个 Node 进程的上传、断线、补传、各自的删除与吊销（[E23](../eval/experiments/E23-remote-node/README.md)）。正式的 App 可以连接另一台 Mac 上由 App 监管的 Hub（设置的「设备」页；做法与限制见 [remote-app-plan.md](remote-app-plan.md)，双机验收见 [E24](../eval/experiments/E24-remote-app/README.md)）；
   没有界面、单独常驻的 Hub 还不是产品形态。记忆生成不区分设备。
 - **授权**（ADR-0026）：Hub 是账户与授权中心，Node 只代表用户发起管理请求；设备与 Agent 各自授权、各自吊销，没有连带与继承。App 默认同时有 `sensor` 与 `owner`，不区分本机与远程。
+- **设备操控**（ADR-0031）：外部 Agent 经对外 MCP 调用设备工具 → Hub 核对「Agent × 设备 × 能力」的授权，需要时经 `WatchApprovals` 的流请用户批准 → 经设备自己建立的 `Attach` 流交给它执行 → 设备用 `Complete` 交回结果。Hub 不去连设备；设备上的开关关着时没有这条流。操作至多执行一次，等待批准的操作与「10 分钟内允许」只在内存里。
 
 #### 本机通道：连接、发现与停止
 
@@ -530,19 +528,20 @@ Windows 上没有用回环 TCP：任何用户的进程都能连接它，也能�
 | `internal/overview`、`internal/memorygen`、`internal/toolloop`、`internal/claudecode` | 感知概览；记忆生成的工具、提示词、写入校验、计划与调度；Agent 运行时；Claude Code 的执行器、单次对话模型与内部 MCP 入口（回环 HTTP + 一次性令牌） |
 | `internal/privacy` | p6 标准、分类器、唯一的按需分类服务 |
 | `internal/llm`、`internal/secrets` | 模型调用的唯一出口（`anthropic`、`openaicompat`（对话与向量）、`chatgptplan`、`modelconfig`）与外发闸门；凭据存储（钥匙串或文件） |
-| `internal/query`、`internal/assistantrpc`、`internal/assistant`、`internal/retrieval` | 面向界面的查询与管理服务；`AssistantService`；助手的记忆检索与上下文组装；混合检索、外部向量服务（`ServiceEmbedder`）与删除后的索引清理 |
-| `internal/mcpserver`、`internal/export` | 对外只读 MCP（无状态 Streamable HTTP，每客户端一个令牌）与 stdio 转发；Markdown 与 JSON 导出（与 v0.3 的 Swift 实现逐字节相同） |
+| `internal/query`、`internal/assistantrpc`、`internal/assistant`、`internal/retrieval` | 面向界面的查询与管理服务；`AssistantService`（只剩以前的对话的查看与删除）；`search_memory` 的检索来源（以前的对话循环只编译进测试构建，给 Benchmark 的 QA 用）；混合检索、外部向量服务（`ServiceEmbedder`）与删除后的索引清理 |
+| `internal/control` | 设备操控：连着的设备、等待批准的操作、限时允许、转交与等待结果（ADR-0031） |
+| `internal/mcpserver`、`internal/export` | 对外 MCP（无状态 Streamable HTTP，每客户端一个令牌；六个只读的记忆工具，以及只给得到设备授权的客户端的设备工具）与 stdio 转发；Markdown 与 JSON 导出（与 v0.3 的 Swift 实现逐字节相同） |
 | `internal/jobs`、`internal/backup`、`internal/adopt`、`internal/dirlock` | 后台任务调度；备份与恢复（恢复时重放当前的墓碑日志）；接管 v0.3.x 的主数据库与两种回滚；数据目录锁 |
 | `internal/localipc`、`internal/files`、`internal/diskspace` | 平台差别集中的地方：本机通道（Unix socket、命名管道）；文件的替换、删除、落盘与访问控制；卷的剩余空间 |
 | `internal/testcontrol` | 只在 `amai_testcontrol` 构建标签下编译的测试控制服务（Benchmark 用），正式二进制里没有它的符号 |
 
 ### 11.3 Node（Swift）
 
-target 与依赖见 §8。与 Hub 有关的是 `AmaiSealing`（封装，设备侧）、`AmaiProtocol`（生成代码）、`AmaiHubClient`（协议客户端）、`AmaiHubReadPath`（界面接口、助手面板与设置的协议实现）、`AmaiHubIngest`（发件箱与上传）、`AmaiHubSupervisor`（子进程监管）。Node 没有进程内的后端可以退回：连不上 Hub 时界面说明原因，采集照常写进发件箱。
+target 与依赖见 §8。与 Hub 有关的是 `AmaiSealing`（封装，设备侧）、`AmaiProtocol`（生成代码）、`AmaiHubClient`（协议客户端）、`AmaiHubReadPath`（界面接口与设置的协议实现）、`AmaiDeviceControl`（执行 Hub 交来的操作）、`AmaiHubIngest`（发件箱与上传）、`AmaiHubSupervisor`（子进程监管）。Node 没有进程内的后端可以退回：连不上 Hub 时界面说明原因，采集照常写进发件箱。
 
 ### 11.4 契约
 
-`src/proto/amai/v1`（[src/proto/README.md](../src/proto/README.md)）：会话与配对、摄入、感知数据、活动、记忆、笔记、证据、人物、隐私、设置、模型账户、状态与变更、导出、助手，共 14 个服务；
+`src/proto/amai/v1`（[src/proto/README.md](../src/proto/README.md)）：会话与配对、摄入、感知数据、活动、记忆、笔记、证据、人物、隐私、设置、模型账户、状态与变更、导出、助手、设备操控，共 16 个服务；
 图像走 `PUT /v1/blobs/{sha256}` 与 `GET /v1/observations/{id}/image`。Connect RPC（一元调用 `application/proto`，服务端流 `application/connect+proto`）。
 只追加、不改编号与含义，`buf lint` 与 `buf breaking`（WIRE_JSON）检查；访问主体由连接的认证得出，请求里没有主体字段。`testcontrol.proto` 只在测试构建里。
 已移除的本机模型来源在契约里标为 reserved（`MODEL_SOURCE_LOCAL`、`local_model_tag` 等），编号不复用。
@@ -556,13 +555,13 @@ target 与依赖见 §8。与 Hub 有关的是 `AmaiSealing`（封装，设备�
   → 上传 OutboxUploader（先补做待执行的删除 → 图像 HEAD / PUT → Submit → 逐条结论、确认水位、墓碑）
   → Hub IngestService（复检 L4 与脱敏版本、幂等、墓碑、去重、一个事务）→ 主数据库
   → 记忆生成（Hub 的调度器；引擎按设置现取：API Key / 外部模型服务、ChatGPT 订阅、Claude Code）→ 活动与记忆
-  → 读取方：界面（经 RPC）、助手（AssistantService）、对外 MCP（令牌）、Markdown 导出（Hub 的后台任务）
+  → 读取方：界面（经 RPC）、外部 Agent（对外 MCP，令牌；含助手 Amai Agent）、Markdown 导出（Hub 的后台任务）
 ```
 
 - App 不打开主数据库：Hub 是唯一打开它的进程。删除时间段依次删这台设备的原始缓冲、发件箱（与上传互斥，换成缺口）与 Hub 上的数据；Hub 删除之后执行 `VACUUM`。
 - 事后识别的等待队列在发件箱里；补写作为记录上传。原始缓冲的位置与事后识别的裁剪范围留在设备上，不进入契约。
-- 设置的归属：记忆模型、助手模型、向量服务、记忆语言、云端确认、API Key、是否保存画面、保留期限、定时备份以 Hub 为准（API Key 只在 Hub 的凭据存储里，设置页只看到掩码）；
-  采集参数、排除名单、快捷键、助手的授权选择留在本机配置（授权同步到 Hub）。
+- 设置的归属：记忆模型、向量服务、"检查我输入的内容"、外部 Agent 与设备的授权、记忆语言、云端确认、API Key、是否保存画面、保留期限、定时备份以 Hub 为准（API Key 只在 Hub 的凭据存储里，设置页只看到掩码）；
+  采集参数、排除名单、快捷键留在本机配置；用哪个 Agent 在 App 的偏好里，它的令牌在钥匙串里；Agent 自己的设置与对话在 Agent 那里。
 - v0.3.x 的安装第一次启动时由 `amai-hub adoption run` 接管现有的主数据库：预检、备份、演练、原地追加迁移、核对、提交点；可以回滚（`amai-hub adoption rollback`，缺省原地撤回、保留接管后的数据，之后可以用 v0.3.x 打开；host-client-architecture §8.5、§8.8）。
 
 ### 11.6 持久化与线上的名称（不改）
@@ -583,7 +582,7 @@ Host / Client 改称 Hub / Node 时（ADR-0022），代码标识符、Swift targ
 | UserDefaults `hostDataDirectory`、`hostSocket`、`hostAuth`、`hostLaunch` | App 的偏好域（`com.amai.app` / `com.amai.app.dev`） | Hub 的位置，App 与 `amai-mcp` 读；`hostReadPath` 不再读取，残留在偏好里不清除（回滚到 `refactor/host-client` 的构建时它仍然有效） |
 | `/v1/admin/host-settings` | Hub 的管理接口 | 契约里还没有的 Hub 设置 |
 | proto 的字段名与类型全名：`HostSettings`、`host_version`、`client_name`、`min_host_protocol_version`、`min_client_protocol_version` 等 | `src/proto/amai/v1` | JSON 名（`hostVersion`、`clientName`）在线上可见；`buf breaking` 按类型全名比较 |
-| `config.json` 与 Hub 设置里的 `assistant.agent`、`consolidationModel` | 配置与 `host_settings` | 助手模型、记忆模型的键（来自旧架构，为兼容保留） |
+| `config.json` 与 Hub 设置里的 `assistant.agent`、`consolidationModel` | 配置与 `host_settings` | 以前的助手的模型（不再使用，保留原值）、记忆模型的键（来自旧架构，为兼容保留） |
 | `AMAI_HOST_*`、`--host-binary`、`AMAI_MCP_HOST_IDLE` | 外部 MCP 客户端的配置 | 不是持久化的名字，但写在用户的客户端配置里：`amai-mcp` 照样接受，新名优先 |
 | Benchmark 结果里的 `host`（驱动名、指标变体"进程=Host"、`StageResources` 的 JSON 键） | `eval/benchmark/results` | 改了就与已有的运行结果和基线对不上 |
 

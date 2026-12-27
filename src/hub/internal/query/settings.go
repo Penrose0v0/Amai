@@ -35,8 +35,7 @@ func (s settingsService) GetSettings(
 	}
 	return connectResponse(&amaiv1.GetSettingsResponse{
 		Settings: s.settingsToProto(snap.Settings), Version: snap.Version, UpdateTime: tsPtr(snap.UpdatedAt),
-		MemoryEngine: memoryEngine(snap.Settings), AssistantStatus: s.assistantStatus(ctx, snap.Settings),
-		EmbeddingStatus: embeddingStatus(snap.Settings.Embedding),
+		MemoryEngine: memoryEngine(snap.Settings), EmbeddingStatus: embeddingStatus(snap.Settings.Embedding),
 	}), nil
 }
 
@@ -70,7 +69,7 @@ func (s settingsService) UpdateSettings(
 	}
 	return connectResponse(&amaiv1.UpdateSettingsResponse{
 		Settings: s.settingsToProto(snap.Settings), Version: snap.Version, MemoryEngine: memoryEngine(snap.Settings),
-		AssistantStatus: s.assistantStatus(ctx, snap.Settings), EmbeddingStatus: embeddingStatus(snap.Settings.Embedding),
+		EmbeddingStatus: embeddingStatus(snap.Settings.Embedding),
 	}), nil
 }
 
@@ -84,14 +83,6 @@ func embeddingStatus(e store.EmbeddingSettings) *amaiv1.EmbeddingStatus {
 	default:
 		return &amaiv1.EmbeddingStatus{Readiness: amaiv1.EmbeddingReadiness_EMBEDDING_READINESS_READY, Remote: e.Remote()}
 	}
-}
-
-// assistantStatus 是助手此刻能不能用；Hub 没有接入助手时为 nil（不设置）。
-func (s *server) assistantStatus(ctx context.Context, h store.HubSettings) *amaiv1.AssistantStatus {
-	if s.assistant == nil {
-		return nil
-	}
-	return s.assistant(ctx, h)
 }
 
 // afterSettingsSaved 让云端引擎的授权与设置一致，并通知 Hub 的其他部分（例如保留期限立即生效）。
@@ -177,19 +168,13 @@ func applySettingsField(h *store.HubSettings, in *amaiv1.HostSettings, path stri
 	case "cloud_engine_images":
 		h.CloudEngineImages = in.GetCloudEngineImages()
 	case "assistant":
-		assistant, err := assistantFromProto(in.GetAssistant())
-		if err != nil {
-			return err
+		// 整段替换：请求里没有这一段等于缺省值。模型与云端确认属于已经移除的内置助手（ADR-0030），写了也忽略；
+		// 设置表里留着原来的值。
+		if in.GetAssistant() == nil {
+			h.Assistant.ScreenUserInput = store.DefaultAssistantSettings().ScreenUserInput
+		} else {
+			h.Assistant.ScreenUserInput = in.GetAssistant().GetScreenUserInput()
 		}
-		h.Assistant = assistant
-	case "assistant.model":
-		agent, err := assistantModelFromProto(in.GetAssistant().GetModel())
-		if err != nil {
-			return err
-		}
-		h.Assistant.Agent = agent
-	case "assistant.cloud_acknowledged":
-		h.Assistant.CloudAcknowledged = in.GetAssistant().GetCloudAcknowledged()
 	case "assistant.screen_user_input":
 		h.Assistant.ScreenUserInput = in.GetAssistant().GetScreenUserInput()
 	case "embedding":
@@ -265,37 +250,6 @@ func backupFromProto(in *amaiv1.BackupSettings) (keep, hours int, err error) {
 	return keep, hours, nil
 }
 
-// assistantFromProto 是整段替换助手设置时的取值：请求里没有这一段等于缺省值（没有模型、没有确认、检测用户输入）。
-func assistantFromProto(in *amaiv1.AssistantSettings) (store.AssistantSettings, error) {
-	if in == nil {
-		return store.DefaultAssistantSettings(), nil
-	}
-	agent, err := assistantModelFromProto(in.GetModel())
-	if err != nil {
-		return store.AssistantSettings{}, err
-	}
-	return store.AssistantSettings{Agent: agent, CloudAcknowledged: in.GetCloudAcknowledged(), ScreenUserInput: in.GetScreenUserInput()}, nil
-}
-
-// assistantModelFromProto 把契约里的助手模型换成设置表里的写法（AssistantModelChoice 的 JSON）。nil 表示还没有选。
-func assistantModelFromProto(m *amaiv1.MemoryModelSettings) (json.RawMessage, error) {
-	if m == nil {
-		return nil, nil
-	}
-	config, err := modelFromProto(m)
-	if err != nil {
-		var ce *connect.Error
-		if errors.As(err, &ce) {
-			return nil, invalid(strings.Replace(ce.Message(), "memory_model", "assistant.model", 1))
-		}
-		return nil, err
-	}
-	if !config.IsConfigured() {
-		return nil, nil
-	}
-	return json.Marshal(modelconfig.AssistantChoice{Source: config})
-}
-
 // marshalModel 是设置表里记忆模型配置的写法（JSON）。
 func marshalModel(config modelconfig.Configuration) ([]byte, error) { return json.Marshal(config) }
 
@@ -325,7 +279,7 @@ var sourceToProto = map[modelconfig.Mode]amaiv1.ModelSource{
 	modelconfig.ModeClaudeCode:   amaiv1.ModelSource_MODEL_SOURCE_CLAUDE_CODE,
 }
 
-// modelToProto 是契约里的模型设置（记忆模型与助手模型同一种结构）。
+// modelToProto 是契约里的模型设置。
 func modelToProto(config modelconfig.Configuration) *amaiv1.MemoryModelSettings {
 	provider := amaiv1.ModelProvider_MODEL_PROVIDER_ANTHROPIC
 	if config.Provider == modelconfig.ProviderOpenAI {
@@ -338,15 +292,6 @@ func modelToProto(config modelconfig.Configuration) *amaiv1.MemoryModelSettings 
 		ChatgptModel: config.ChatGPTModel, ChatgptReasoningEffort: config.ChatGPTReasoningEffort,
 		ClaudeCodeModel: config.ClaudeCodeModel, ClaudeCodePath: config.ClaudeCodePath,
 	}
-}
-
-// assistantToProto 是契约里的助手设置。没有选模型（或存的选择解不出来）时 model 不设置。
-func assistantToProto(a store.AssistantSettings) *amaiv1.AssistantSettings {
-	out := &amaiv1.AssistantSettings{CloudAcknowledged: a.CloudAcknowledged, ScreenUserInput: a.ScreenUserInput}
-	if choice, ok := modelconfig.ParseAssistantChoice(a.Agent); ok {
-		out.Model = modelToProto(choice.Source)
-	}
-	return out
 }
 
 func (s *server) settingsToProto(h store.HubSettings) *amaiv1.HostSettings {
@@ -369,7 +314,7 @@ func settingsToProto(h store.HubSettings) *amaiv1.HostSettings {
 		ImageRetentionDays: int32Ptr(h.ImageRetentionDays), MemoryGenerationEnabled: h.MemoryGenerationEnabled,
 		ConfirmedCloudEngine: h.ConfirmedCloudEngine, InitialBackfillHours: int32(h.InitialBackfillHours),
 		CloudEngineImages: h.CloudEngineImages,
-		Assistant:         assistantToProto(h.Assistant),
+		Assistant:         &amaiv1.AssistantSettings{ScreenUserInput: h.Assistant.ScreenUserInput},
 		Embedding: &amaiv1.EmbeddingSettings{
 			BaseUrl: h.Embedding.BaseURL, Model: h.Embedding.Model, ConfirmedRemote: h.Embedding.ConfirmedRemote,
 		},

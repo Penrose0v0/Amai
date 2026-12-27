@@ -13,6 +13,7 @@
 #   ./scripts/release.sh                    # Swift 版。要求工作区干净
 #   ./scripts/release.sh --cross-platform   # 跨平台 Node（src/node/app）的 macOS 应用。Windows 的安装包在 Windows 上打，命令在最后打印
 #   ./scripts/release.sh … --allow-dirty    # 本地试打包
+# 两种都要用 AMAI_AGENT_SOURCE 给出要附带的 Amai Agent 的检出（例如 AMAI_AGENT_SOURCE=../amai-agent），也要求干净。
 #
 set -euo pipefail
 
@@ -53,6 +54,10 @@ if [ -n "$(git status --porcelain)" ]; then
         echo "✗ working tree has uncommitted changes; commit first, or pass --allow-dirty for a local test build" >&2
         exit 1
     fi
+fi
+if [ -n "$(git -C "${AMAI_AGENT_SOURCE:?AMAI_AGENT_SOURCE must point to the checkout of amai-agent to ship}" status --porcelain)" ] && [ "${ALLOW_DIRTY}" = 0 ]; then
+    echo "✗ ${AMAI_AGENT_SOURCE} has uncommitted changes" >&2
+    exit 1
 fi
 if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
     echo "⚠︎ tag ${TAG} already exists locally; bump the version with ./scripts/set-version.sh before publishing"

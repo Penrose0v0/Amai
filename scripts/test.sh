@@ -12,7 +12,7 @@
 #
 # 不重复的约定：
 #   - Go 只跑 -race：它已经包含普通的测试，不再另跑一遍不带 -race 的；
-#   - 构建标签 amai_testcontrol / amai_faultinject 只改变用到它们的包（现在是 src/hub 的 cmd/amai-hub 与 internal/testcontrol），
+#   - 构建标签 amai_testcontrol / amai_faultinject 只改变用到它们的包（现在是 src/hub 的 cmd/amai-hub、internal/testcontrol 与 internal/assistant），
 #     带标签的一轮只跑这些包，不把全部包再跑两遍；
 #   - Swift 先编译一次（含测试），再 `--skip-build` 运行。
 #

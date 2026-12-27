@@ -116,6 +116,94 @@
         }
       }
     },
+    "%@ 可以在「%@」上打开应用与文件": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ can open apps and files on “%2$@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ は「%2$@」でアプリとファイルを開けます"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ 可以在「%2$@」上打开应用与文件"
+          }
+        }
+      }
+    },
+    "%@ 可以在「%@」上点击与输入": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ can click and type on “%2$@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ は「%2$@」でクリックと入力ができます"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ 可以在「%2$@」上点击与输入"
+          }
+        }
+      }
+    },
+    "%@ 可以在「%@」上运行命令": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ can run commands on “%2$@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ は「%2$@」でコマンドを実行できます"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ 可以在「%2$@」上运行命令"
+          }
+        }
+      }
+    },
+    "%@ 可以查看「%@」的屏幕": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ can view the screen of “%2$@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ は「%2$@」の画面を見られます"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ 可以查看「%2$@」的屏幕"
+          }
+        }
+      }
+    },
     "%@ 将能读取「%@」里标为 L2 的内容，例如医疗信息、证件号、账户和薪资。它读到的内容会离开这台 Mac，发送给它背后的服务；发出去之后无法收回。": {
       "localizations": {
         "en": {
@@ -132,6 +220,226 @@
         }
       }
     },
+    "%@ 想在「%@」上做一件这个版本的 Amai 不认识的事": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ wants to do something on “%2$@” that this version of Amai doesn't recognize"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ が「%2$@」で、このバージョンの Amai では認識できない操作をしようとしています"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ 想在「%2$@」上做一件这个版本的 Amai 不认识的事"
+          }
+        }
+      }
+    },
+    "%@ 想在「%@」上打开应用": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ wants to open an app on “%2$@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ が「%2$@」でアプリを開こうとしています"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ 想在「%2$@」上打开应用"
+          }
+        }
+      }
+    },
+    "%@ 想在「%@」上打开文件或网址": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ wants to open a file or web address on “%2$@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ が「%2$@」でファイルまたは URL を開こうとしています"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ 想在「%2$@」上打开文件或网址"
+          }
+        }
+      }
+    },
+    "%@ 想在「%@」上按键": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ wants to press keys on “%2$@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ が「%2$@」でキーを押そうとしています"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ 想在「%2$@」上按键"
+          }
+        }
+      }
+    },
+    "%@ 想在「%@」上滚动": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ wants to scroll on “%2$@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ が「%2$@」でスクロールしようとしています"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ 想在「%2$@」上滚动"
+          }
+        }
+      }
+    },
+    "%@ 想在「%@」上点击": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ wants to click on the screen of “%2$@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ が「%2$@」でクリックしようとしています"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ 想在「%2$@」上点击"
+          }
+        }
+      }
+    },
+    "%@ 想在「%@」上输入文字": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ wants to type text on “%2$@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ が「%2$@」でテキストを入力しようとしています"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ 想在「%2$@」上输入文字"
+          }
+        }
+      }
+    },
+    "%@ 想在「%@」上运行命令": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ wants to run a command on “%2$@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ が「%2$@」でコマンドを実行しようとしています"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ 想在「%2$@」上运行命令"
+          }
+        }
+      }
+    },
+    "%@ 想查看「%@」当前的窗口和选中的文字": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ wants to see the current window and selected text on “%2$@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ が「%2$@」の現在のウィンドウと選択中のテキストを見ようとしています"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ 想查看「%2$@」当前的窗口和选中的文字"
+          }
+        }
+      }
+    },
+    "%@ 想查看「%@」的屏幕": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ wants to see the screen of “%2$@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ が「%2$@」の画面を見ようとしています"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ 想查看「%2$@」的屏幕"
+          }
+        }
+      }
+    },
     "%@ 被替换（%@）· 当时在「%@」· %@": {
       "localizations": {
         "en": {
@@ -144,6 +452,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ に置き換え（%@）・当時は「%@」・%@"
+          }
+        }
+      }
+    },
+    "%@截图上的位置 (%lld, %lld)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ at (%2$lld, %3$lld) in the screenshot"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スクリーンショット上の (%2$lld, %3$lld) を%1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@截图上的位置 (%2$lld, %3$lld)"
           }
         }
       }
@@ -166,6 +496,28 @@
           "stringUnit": {
             "state": "new",
             "value": "%1$@（%2$@）"
+          }
+        }
+      }
+    },
+    "%@：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@：%2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@：%2$@"
           }
         }
       }
@@ -214,6 +566,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 分"
+          }
+        }
+      }
+    },
+    "%lld 分钟内不再询问：在「%@」上%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Won't ask again for %1$lld min on “%2$@”: %3$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld 分間は確認しません：「%2$@」で%3$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$lld 分钟内不再询问：在「%2$@」上%3$@"
           }
         }
       }
@@ -537,24 +911,331 @@
         }
       }
     },
-    "Agent 模型": {
+    "Agent 在「%@」上运行任何命令、修改或删除任何文件之前都不再问你。操作其他设备仍然按「设备操控」里的授权。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Agent model"
+            "value": "The agent will no longer ask before running any command or changing or deleting any file on “%@”. Actions on other devices still follow the access under Device Control."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "エージェントのモデル"
+            "value": "エージェントは「%@」で、コマンドの実行やファイルの変更・削除の前に確認しなくなります。ほかのデバイスの操作は、引き続き「デバイス操作」の許可に従います。"
+          }
+        }
+      }
+    },
+    "Agent 想在「%@」上使用一个工具": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The agent wants to use a tool on “%@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントが「%@」でツールを使おうとしています"
+          }
+        }
+      }
+    },
+    "Agent 想在「%@」上修改文件": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The agent wants to change files on “%@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントが「%@」でファイルを変更しようとしています"
+          }
+        }
+      }
+    },
+    "Agent 想在「%@」上删除文件": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The agent wants to delete files on “%@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントが「%@」でファイルを削除しようとしています"
+          }
+        }
+      }
+    },
+    "Agent 想在「%@」上移动文件": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The agent wants to move files on “%@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントが「%@」でファイルを移動しようとしています"
+          }
+        }
+      }
+    },
+    "Agent 想在「%@」上读取它工作目录之外的内容": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The agent wants to read outside its workspace on “%@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントが「%@」で作業フォルダの外を読み取ろうとしています"
+          }
+        }
+      }
+    },
+    "Agent 想在「%@」上运行命令": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The agent wants to run a command on “%@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントが「%@」でコマンドを実行しようとしています"
+          }
+        }
+      }
+    },
+    "Agent 想访问网络": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The agent wants to access the network"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントがネットワークにアクセスしようとしています"
+          }
+        }
+      }
+    },
+    "Agent 正在执行任务，等它结束之后再试。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The agent is working on a task. Try again when it has finished."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントがタスクを実行中です。終わってからもう一度お試しください。"
+          }
+        }
+      }
+    },
+    "Agent 经 Amai 操作你的设备：查看屏幕、打开应用和文件、运行命令、点击与输入。每台设备要在它自己的设置里允许，再在下面选择能做什么。「先问我」的操作会显示在助手面板上，没有人回答就不执行。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The agent operates your devices through Amai: viewing the screen, opening apps and files, running commands, clicking and typing. Allow it in each device's own settings first, then choose below what it may do. Actions set to “Ask me first” appear in the assistant panel and are not carried out if nobody answers."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントは Amai を通じてデバイスを操作します（画面を見る、アプリやファイルを開く、コマンドの実行、クリックと入力）。まず各デバイスの設定で許可し、次に何を許可するかを下で選びます。「先に確認する」にした操作はアシスタントのパネルに表示され、応答がなければ実行されません。"
+          }
+        }
+      }
+    },
+    "Agent 连上之后才知道": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Known once the agent is connected"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントに接続するとわかります"
+          }
+        }
+      }
+    },
+    "Agent 连不上 Amai": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The agent can't reach Amai"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントが Amai に接続できません"
           }
         }
       }
     },
     "Amai": {
       "shouldTranslate": false
+    },
+    "Amai Agent": {
+      "shouldTranslate": false
+    },
+    "Amai Agent 不再接受这台 Mac，需要重新配对。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai Agent no longer accepts this Mac. You need to pair again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai Agent はこの Mac を受け付けなくなりました。もう一度ペアリングしてください。"
+          }
+        }
+      }
+    },
+    "Amai Agent 已停用": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai Agent is disabled"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai Agent は無効になっています"
+          }
+        }
+      }
+    },
+    "Amai Agent 是你的个人助手：能看到你正在看的内容、使用你的记忆，并替你完成任务。现在不想启用可以直接下一步，之后在设置的「助手」里随时启用。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai Agent is your personal assistant. It can see what you're looking at, use your memory and carry out tasks for you. If you don't want it now, just continue; you can enable it at any time in Settings > Assistant."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai Agent はあなたのパーソナルアシスタントです。見ている内容を把握し、あなたの記憶を使い、代わりにタスクを実行できます。今は使わない場合は、そのまま次へ進んでください。設定の「アシスタント」でいつでも有効にできます。"
+          }
+        }
+      }
+    },
+    "Amai Agent 没有启动：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai Agent did not start: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai Agent が起動しませんでした：%@"
+          }
+        }
+      }
+    },
+    "Amai Agent 用它来思考和执行任务，需要先安装并登录。在设置的「助手」里完成。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai Agent uses it to think and carry out tasks. It has to be installed and signed in first, in Settings > Assistant."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai Agent はこれを使って考え、タスクを実行します。先にインストールとログインが必要です。設定の「アシスタント」で行ってください。"
+          }
+        }
+      }
+    },
+    "Amai Agent 用这里选的工具思考和执行任务，用的是它自己的登录，不影响你平时在终端里用的。对话、屏幕上下文和读到的记忆会发送给它的模型服务。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai Agent thinks and carries out tasks with the tool chosen here. It uses its own sign-in, which doesn't affect the one you use in Terminal. The conversation, screen context and the memory it reads are sent to that tool's model service."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai Agent はここで選んだツールで考え、タスクを実行します。専用のログインを使うため、普段ターミナルで使っているログインには影響しません。会話、画面のコンテキスト、読み取った記憶は、そのツールのモデルサービスに送信されます。"
+          }
+        }
+      }
+    },
+    "Amai Agent 的版本与这个 App 不匹配，请更新。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This version of Amai Agent doesn't match this app. Please update."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai Agent のバージョンがこのアプリと合いません。アップデートしてください。"
+          }
+        }
+      }
+    },
+    "Amai Agent（可选）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai Agent (optional)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai Agent（任意）"
+          }
+        }
+      }
     },
     "Amai 不会自动改写、合并、撤下或删除它。": {
       "localizations": {
@@ -1336,22 +2017,6 @@
         }
       }
     },
-    "OpenAI 兼容接口或模型服务": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OpenAI-compatible API or model service"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OpenAI 互換 API またはモデルサービス"
-          }
-        }
-      }
-    },
     "Using ChatGPT plan": {
       "shouldTranslate": false
     },
@@ -1578,6 +2243,22 @@
         }
       }
     },
+    "「%@」开放到了 L2，例如医疗信息、具体的财务数字、证件号和私人事务。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” is open up to L2, for example medical information, specific financial figures, ID numbers and private matters."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」は L2 まで許可されます。医療の情報、具体的な金額、証明書の番号、私的な事柄などが含まれます。"
+          }
+        }
+      }
+    },
     "「%@」想要连接到 Amai": {
       "localizations": {
         "en": {
@@ -1642,6 +2323,28 @@
         }
       }
     },
+    "「%@」：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@”: %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」：%2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "「%1$@」：%2$@"
+          }
+        }
+      }
+    },
     "「用了这个应用」和窗口标题各有自己的等级，都标在「应用 + 窗口标题」这一组上：调整只影响这个应用在这个窗口标题下的记录。": {
       "localizations": {
         "en": {
@@ -1670,22 +2373,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "無期限に保持"
-          }
-        }
-      }
-    },
-    "上一条消息还在生成中。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The previous message is still being answered."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "前のメッセージの回答を生成中です。"
           }
         }
       }
@@ -1930,6 +2617,38 @@
         }
       }
     },
+    "不再使用「%@」上的 Amai Agent？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop using Amai Agent on “%@”?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」の Amai Agent の使用をやめますか？"
+          }
+        }
+      }
+    },
+    "不再使用这个 Agent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop using this agent"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このエージェントの使用をやめる"
+          }
+        }
+      }
+    },
     "不再显示": {
       "localizations": {
         "en": {
@@ -2138,6 +2857,22 @@
         }
       }
     },
+    "个人记忆": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personal Memory"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "個人の記憶"
+          }
+        }
+      }
+    },
     "中敏感：可能造成有限、可以挽回的伤害，例如姓名、联系方式、所属机构、带时间地点的日程、普通的身体状态。助手和外部 Agent 获得授权后可以读取，这是默认的上限。": {
       "localizations": {
         "en": {
@@ -2234,6 +2969,22 @@
         }
       }
     },
+    "之前还有 %lld 步": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Earlier steps: %lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これより前のステップ：%lld"
+          }
+        }
+      }
+    },
     "之后的屏幕记录会上传到那台 Mac。这台 Mac 上现有的记忆留在原处，不会合并过去。": {
       "localizations": {
         "en": {
@@ -2294,22 +3045,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "クラウドモデル · %@"
-          }
-        }
-      }
-    },
-    "云端模型：对话内容、屏幕上下文和检索到的记忆会发送给该服务。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cloud model: the conversation, screen context and retrieved memory are sent to this service."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "クラウドモデル：会話、画面のコンテキスト、検索された記憶がこのサービスに送信されます。"
           }
         }
       }
@@ -2458,6 +3193,22 @@
         }
       }
     },
+    "任务在那台机器上执行。它一直开着的话，合上这台 Mac 任务也不会停。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tasks run on that machine. If it stays on, they keep running even when you close this Mac."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タスクはそのマシンで実行されます。そのマシンがつけたままであれば、この Mac を閉じてもタスクは止まりません。"
+          }
+        }
+      }
+    },
     "位置": {
       "localizations": {
         "en": {
@@ -2602,56 +3353,18 @@
         }
       }
     },
-    "使用「模型」页里已设置的账户。": {
+    "使用": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uses the account set up in the Model tab."
+            "value": "Use"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "「モデル」タブで設定したアカウントを使います。"
-          }
-        }
-      }
-    },
-    "使用云端模型？": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use a cloud model?"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "クラウドモデルを使いますか？"
-          }
-        }
-      }
-    },
-    "使用助手时，以下内容会发送给 %@：你的提问与对话、选中的文字、当前窗口的应用名与屏幕文字、你要求查看屏幕时的截图，以及助手从这些范围读到的内容（括号里是等级上限）：%@。\n\n只在你使用助手时发送；后台的截图与屏幕理解仍然只在本机进行。之后每次使用不再询问，可以随时在这里换成本机的模型服务。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "When you use the assistant, the following is sent to %@: your questions and the conversation, selected text, the current window's app name and on-screen text, screenshots when you ask it to look at the screen, and what the assistant reads from these areas (the level limit is in parentheses): %@.\n\nThis is sent only while you use the assistant; background capture and screen understanding still stay on this Mac. You will not be asked again each time, and you can switch to a model service running on this Mac here at any time."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アシスタントを使うと、次の内容が %@ に送信されます：質問と会話、選択したテキスト、現在のウインドウのアプリ名と画面のテキスト、画面を見るよう頼んだときのスクリーンショット、そしてアシスタントがこれらの範囲から読み取った内容（かっこ内はレベルの上限）：%@。\n\n送信されるのはアシスタントを使っているときだけです。バックグラウンドでの画面の記録と理解はこれまでどおりこの Mac の中だけで行われます。以後は毎回確認しません。いつでもここでこの Mac 上のモデルサービスに切り替えられます。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "new",
-            "value": "使用助手时，以下内容会发送给 %1$@：你的提问与对话、选中的文字、当前窗口的应用名与屏幕文字、你要求查看屏幕时的截图，以及助手从这些范围读到的内容（括号里是等级上限）：%2$@。\n\n只在你使用助手时发送；后台的截图与屏幕理解仍然只在本机进行。之后每次使用不再询问，可以随时在这里换成本机的模型服务。"
+            "value": "使用するツール"
           }
         }
       }
@@ -2668,6 +3381,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "別の Mac の記憶を使う"
+          }
+        }
+      }
+    },
+    "使用另一台机器上的": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use one on another machine"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別のマシンのものを使う"
           }
         }
       }
@@ -2700,6 +3429,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "この Mac の記憶を使う"
+          }
+        }
+      }
+    },
+    "使用这台机器上已有的登录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uses the machine's existing sign-in"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このマシンの既存のログインを使用"
           }
         }
       }
@@ -2880,6 +3625,22 @@
         }
       }
     },
+    "保存模型": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save Model"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルを保存"
+          }
+        }
+      }
+    },
     "保存配置失败：%@": {
       "localizations": {
         "en": {
@@ -3056,6 +3817,22 @@
         }
       }
     },
+    "做事之前": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before acting"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "操作の前に"
+          }
+        }
+      }
+    },
     "停止": {
       "localizations": {
         "en": {
@@ -3104,6 +3881,54 @@
         }
       }
     },
+    "允许 %lld 分钟": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow for %lld min"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 分間許可"
+          }
+        }
+      }
+    },
+    "允许 Amai Agent 读取你的个人记忆？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let Amai Agent read your personal memory?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai Agent に個人の記憶の読み取りを許可しますか？"
+          }
+        }
+      }
+    },
+    "允许一次": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow Once"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今回だけ許可"
+          }
+        }
+      }
+    },
     "允许之后，它可以查看、修改和删除你的全部记忆与屏幕记录，也可以修改设置、移除其他设备。名称是对方自己填的：只有你正在另一台 Mac 上操作时才允许。": {
       "localizations": {
         "en": {
@@ -3136,22 +3961,6 @@
         }
       }
     },
-    "允许助手读取 L2 高敏感内容？": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Let the assistant read L2 (high sensitivity) content?"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アシスタントに L2（機微度が高い）内容の読み取りを許可しますか？"
-          }
-        }
-      }
-    },
     "允许图像": {
       "localizations": {
         "en": {
@@ -3180,6 +3989,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "クラウドのエンジンへの画像の送信を許可"
+          }
+        }
+      }
+    },
+    "允许操作这台 Mac": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow this Mac to be operated"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この Mac の操作を許可"
           }
         }
       }
@@ -3232,18 +4057,34 @@
         }
       }
     },
-    "先为助手选择一个模型": {
+    "先设置 Amai Agent": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a model for the assistant first"
+            "value": "Set up Amai Agent first"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "まずアシスタントのモデルを選んでください"
+            "value": "まず Amai Agent を設定してください"
+          }
+        }
+      }
+    },
+    "先问我": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask me first"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先に確認する"
           }
         }
       }
@@ -3308,6 +4149,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "すべてのアプリ"
+          }
+        }
+      }
+    },
+    "全部直接允许": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow everything"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべて許可"
+          }
+        }
+      }
+    },
+    "全部直接允许？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow everything?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべて許可しますか？"
+          }
+        }
+      }
+    },
+    "关着时，下面的授权对这台 Mac 都不起作用。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "While this is off, the access below has no effect on this Mac."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オフの間は、下の許可はこの Mac には適用されません。"
           }
         }
       }
@@ -3536,6 +4425,22 @@
         }
       }
     },
+    "内容较长，请滚动看完再决定。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is long. Scroll through all of it before you decide."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内容が長いため、最後までスクロールして確認してから決めてください。"
+          }
+        }
+      }
+    },
     "写一条你自己的记忆": {
       "localizations": {
         "en": {
@@ -3564,22 +4469,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "準備ができました"
-          }
-        }
-      }
-    },
-    "出错了，请重试。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Something went wrong. Please try again."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "エラーが発生しました。もう一度お試しください。"
           }
         }
       }
@@ -3740,6 +4629,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "「%@」のプロフィールを削除しますか？"
+          }
+        }
+      }
+    },
+    "删除一条 Agent 的记忆": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete one of the agent's memories"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントの記憶を 1 件削除"
           }
         }
       }
@@ -4064,6 +4969,22 @@
         }
       }
     },
+    "到时间没有回答，按拒绝处理": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Counts as denied if nobody answers in time"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "時間内に応答がなければ拒否として扱います"
+          }
+        }
+      }
+    },
     "刷新": {
       "localizations": {
         "en": {
@@ -4128,54 +5049,6 @@
         }
       }
     },
-    "助手可以回答关于你过去活动的问题，也可以对任意应用里选中的文字做翻译、润色和解释。选一个模型，再为记忆的各个主题、活动记录和屏幕历史选择助手最多能读到哪个隐私等级，点「保存并应用」。展开「各主题的等级示例」可以看到每个等级大致包含什么。检索用的向量服务也是可选的。不想现在决定可以直接下一步，之后在设置的「助手」里选择。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The assistant can answer questions about what you did, and translate, polish or explain text you select in any app. Choose a model, then choose the highest privacy level the assistant may read for each memory topic, the activity timeline and the screen history, and click “Save and Apply”. Expand “Level examples by topic” to see roughly what each level covers. The embedding service for search is optional too. If you don't want to decide now, just continue and choose later under Assistant in Settings."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アシスタントは、これまでの活動についての質問に答えたり、どのアプリでも選択したテキストを翻訳・推敲・説明したりできます。モデルを選び、記憶の各トピック、活動記録、画面の記録ごとに、アシスタントが読み取れる最も高いプライバシーレベルを選んで「保存して適用」を押してください。「トピック別のレベルの例」を開くと、各レベルにおおよそ何が含まれるかを確認できます。検索用のベクトルサービスも任意です。今決めない場合はそのまま次へ進み、あとで設定の「アシスタント」で選べます。"
-          }
-        }
-      }
-    },
-    "助手可以读取的内容": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "What the assistant can read"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アシスタントが読み取れる内容"
-          }
-        }
-      }
-    },
-    "助手和外部 Agent 用同一套规则：只读得到授权范围里、不超过上限的内容，未分类、L3 和 L4 的内容读不到。在设置的「助手」里修改。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The assistant follows the same rules as external agents: it can read only content within the granted areas and at or below the limit, and never unclassified, L3 or L4 content. Change this under Assistant in Settings."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アシスタントは外部エージェントと同じルールに従います。許可された範囲の上限以下の内容だけを読み取れ、未分類、L3、L4 の内容は読み取れません。設定の「アシスタント」で変更できます。"
-          }
-        }
-      }
-    },
     "助手和外部 Agent 读不到": {
       "localizations": {
         "en": {
@@ -4192,66 +5065,66 @@
         }
       }
     },
-    "助手将能读取「%@」里标为 L2 的内容，例如医疗信息、具体的财务数字、证件号和私人事务。L3 和 L4 的内容仍然读不到。": {
+    "助手由 Amai Agent 执行，用同一套规则；它的授权在「助手」设置里也能修改。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The assistant will be able to read content marked L2 in “%@”, such as medical information, specific financial figures, ID numbers and private matters. L3 and L4 content stays unreadable."
+            "value": "The assistant runs on Amai Agent and follows the same rules; its access can also be changed in the Assistant settings."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アシスタントは「%@」で L2 とされた内容（医療の情報、具体的な金額、証明書の番号、私的な事柄など）を読み取れるようになります。L3 と L4 の内容は引き続き読み取れません。"
+            "value": "アシスタントは Amai Agent が実行し、同じルールに従います。アクセス権は「アシスタント」設定でも変更できます。"
           }
         }
       }
     },
-    "助手现在不可用：Amai Hub 上的助手模型没有就绪。": {
+    "助手由 Amai Agent 驱动：它有自己的长期记忆，能使用 Amai 的个人记忆，也能执行任务。不启用时，记录屏幕与整理记忆照常工作。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The assistant isn't available right now: the assistant model on Amai Hub isn't ready."
+            "value": "The assistant runs on Amai Agent: it has its own long-term memory, can use Amai's personal memory and can carry out tasks. While it is disabled, screen recording and memory generation work as usual."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アシスタントは現在利用できません：Amai Hub のアシスタントモデルの準備ができていません。"
+            "value": "アシスタントは Amai Agent で動作します。独自の長期記憶を持ち、Amai の個人の記憶を使い、タスクも実行できます。無効のときも、画面の記録と記憶の生成は通常どおり動作します。"
           }
         }
       }
     },
-    "助手现在读不到任何记忆、活动或屏幕历史。": {
+    "助手由 Amai Agent 驱动：它能看到你正在看的内容、使用你的记忆，并替你完成任务。可以装在这台 Mac 上，也可以连接另一台机器上的。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The assistant currently cannot read any memories, activities or screen history."
+            "value": "The assistant runs on Amai Agent: it can see what you're looking at, use your memory and carry out tasks for you. Install it on this Mac, or connect to one on another machine."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アシスタントは現在、記憶、活動、画面の記録のいずれも読み取れません。"
+            "value": "アシスタントは Amai Agent で動作します。見ている内容を把握し、あなたの記憶を使い、代わりにタスクを実行できます。この Mac にインストールすることも、別のマシンのものに接続することもできます。"
           }
         }
       }
     },
-    "助手的访问授权": {
+    "包括以前的内置助手留下的对话。此操作无法撤销。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Assistant access"
+            "value": "This includes conversations left by the previous built-in assistant. This cannot be undone."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アシスタントのアクセス許可"
+            "value": "以前の内蔵アシスタントの会話も含まれます。この操作は取り消せません。"
           }
         }
       }
@@ -4448,6 +5321,22 @@
         }
       }
     },
+    "双击": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Double-click"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ダブルクリック"
+          }
+        }
+      }
+    },
     "发送 (⌘↩)": {
       "localizations": {
         "en": {
@@ -4592,6 +5481,22 @@
         }
       }
     },
+    "只对话，不做事": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat only, no actions"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話だけで、操作はしない"
+          }
+        }
+      }
+    },
     "只有开放了全部类别的 Agent 能读到。其他 Agent 第一次读到之前，由记忆模型判断。": {
       "localizations": {
         "en": {
@@ -4700,6 +5605,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "任意。アシスタントと外部エージェントが記憶を検索するとき、ベクトルサービスがあれば、質問と記録の言い回しや言語が違っていても見つけられます。ない場合やサービスが一時的に使えない場合は、キーワードのみで検索します。この Mac 上の Ollama、llama.cpp、LM Studio や OpenAI など、OpenAI 互換の /embeddings API に対応しています。モデルを変更するとインデックスは自動的に再構築されます。"
+          }
+        }
+      }
+    },
+    "右键点击": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Right-click"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "右クリック"
           }
         }
       }
@@ -5040,6 +5961,38 @@
         }
       }
     },
+    "向上 %lld 行": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up %lld lines"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上へ %lld 行"
+          }
+        }
+      }
+    },
+    "向下 %lld 行": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Down %lld lines"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下へ %lld 行"
+          }
+        }
+      }
+    },
     "启动": {
       "localizations": {
         "en": {
@@ -5052,6 +6005,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "起動"
+          }
+        }
+      }
+    },
+    "启用": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有効にする"
           }
         }
       }
@@ -5168,6 +6137,50 @@
         }
       }
     },
+    "在「%@」上%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On “%1$@”: %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」で%2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "在「%1$@」上%2$@"
+          }
+        }
+      }
+    },
+    "在「%@」上打开 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open %2$@ on “%1$@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」で %2$@ を開く"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "在「%1$@」上打开 %2$@"
+          }
+        }
+      }
+    },
     "在「%@」上输入验证码": {
       "localizations": {
         "en": {
@@ -5180,6 +6193,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "「%@」でコードを入力してください"
+          }
+        }
+      }
+    },
+    "在「%@」上运行 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run %2$@ on “%1$@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」で %2$@ を実行"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "在「%1$@」上运行 %2$@"
           }
         }
       }
@@ -5200,6 +6235,38 @@
         }
       }
     },
+    "在另一台 Mac 的 Amai 里输入：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Amai on the other Mac, enter: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別の Mac の Amai に入力：%@"
+          }
+        }
+      }
+    },
+    "在后台运行，登录 macOS 时自动启动。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runs in the background and starts when you log in to macOS."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バックグラウンドで動作し、macOS にログインすると自動的に起動します。"
+          }
+        }
+      }
+    },
     "在屏幕记录中查看这段时间": {
       "localizations": {
         "en": {
@@ -5212,6 +6279,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "この時間帯を画面の記録で見る"
+          }
+        }
+      }
+    },
+    "在工作目录里修改文件也直接允许": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also allow changing files in its workspace"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "作業フォルダ内のファイルの変更も許可"
           }
         }
       }
@@ -5264,6 +6347,22 @@
         }
       }
     },
+    "在浏览器里完成登录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish signing in in your browser"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ブラウザでログインを完了してください"
+          }
+        }
+      }
+    },
     "在访达中显示": {
       "localizations": {
         "en": {
@@ -5292,6 +6391,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "その Mac で Amai の設定の「デバイス」を開き、「ほかのデバイスの接続を許可」をオンにして、表示されたアドレスをここに入力してください。"
+          }
+        }
+      }
+    },
+    "在页面里输入这个码：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter this code on the page: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ページにこのコードを入力：%@"
           }
         }
       }
@@ -5632,6 +6747,86 @@
         }
       }
     },
+    "它没有屏幕录制权限，看不到屏幕。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It has no Screen Recording permission and can't see the screen."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面収録の許可がないため、画面を見られません。"
+          }
+        }
+      }
+    },
+    "它没有辅助功能权限，不能点击与输入。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It has no Accessibility permission and can't click or type."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクセシビリティの許可がないため、クリックと入力ができません。"
+          }
+        }
+      }
+    },
+    "它用自己的配置连接着 Amai；保存之后改用这里的授权": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It connects to Amai with its own configuration. After you save, the access here applies instead"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "独自の設定で Amai に接続しています。保存すると、ここの許可に切り替わります"
+          }
+        }
+      }
+    },
+    "它读取个人记忆与操作设备的权限会一并收回。它的对话和记忆留在原处，以后可以再连接。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Its access to your personal memory and to your devices is revoked as well. Its conversations and memory stay where they are, and you can connect again later."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "個人の記憶の読み取りとデバイスの操作の許可も取り消されます。会話と記憶は元の場所に残り、あとでまた接続できます。"
+          }
+        }
+      }
+    },
+    "安装": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インストール"
+          }
+        }
+      }
+    },
     "安装不完整，请重新安装 Amai。": {
       "localizations": {
         "en": {
@@ -5644,6 +6839,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "インストールが不完全です。Amai を再インストールしてください。"
+          }
+        }
+      }
+    },
+    "安装并登录…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install and Sign In…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インストールしてログイン…"
           }
         }
       }
@@ -5712,22 +6923,6 @@
         }
       }
     },
-    "对话、记忆问答和对选中文字的翻译润色都用这个模型。接口地址在本机（localhost）的模型服务不联网；其他服务会收到对话内容。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chat, memory questions and translating or polishing selected text all use this model. A model service at a local address (localhost) stays offline; other services receive the conversation content."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "会話、記憶への質問、選択テキストの翻訳・推敲はすべてこのモデルを使います。この Mac のアドレス（localhost）のモデルサービスはネットワークを使いません。ほかのサービスには会話の内容が送信されます。"
-          }
-        }
-      }
-    },
     "对话历史": {
       "localizations": {
         "en": {
@@ -5760,18 +6955,18 @@
         }
       }
     },
-    "对话记录保存在 Amai 的数据库里，包含你的提问、助手的回答和引用的记忆来源，不保存截图和屏幕文字。它不是记忆的一部分。": {
+    "对话记录保存在 Amai Agent 所在的机器上，包含你的提问、助手的回答和引用的记忆来源，不保存截图和屏幕文字。它不是个人记忆的一部分。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Conversation history is stored in Amai's database: your questions, the assistant's answers and the memory sources it cited. Screenshots and on-screen text are not saved. It is not part of your memory."
+            "value": "Conversations are stored on the machine where Amai Agent runs. They contain your questions, the assistant's answers and the memory sources it cited, but no screenshots or screen text. They are not part of your personal memory."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "会話の履歴は Amai のデータベースに保存されます。質問、アシスタントの回答、引用した記憶の出典が含まれ、スクリーンショットと画面のテキストは保存されません。記憶の一部ではありません。"
+            "value": "会話履歴は Amai Agent が動作しているマシンに保存されます。質問、アシスタントの回答、引用した記憶の出典を含み、スクリーンショットや画面のテキストは保存しません。個人の記憶には含まれません。"
           }
         }
       }
@@ -6004,22 +7199,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "未ログイン"
-          }
-        }
-      }
-    },
-    "尚未选择 Agent 模型": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No agent model chosen yet"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "エージェントのモデルが未選択です"
           }
         }
       }
@@ -6344,6 +7523,22 @@
         }
       }
     },
+    "已停止。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止しました。"
+          }
+        }
+      }
+    },
     "已关闭": {
       "localizations": {
         "en": {
@@ -6356,6 +7551,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "オフ"
+          }
+        }
+      }
+    },
+    "已准备好。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "準備ができています。"
+          }
+        }
+      }
+    },
+    "已删除": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleted"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除しました"
           }
         }
       }
@@ -6426,22 +7653,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "統合済み"
-          }
-        }
-      }
-    },
-    "已启用 · 云端 · %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "On · Cloud · %@"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "有効 · クラウド · %@"
           }
         }
       }
@@ -6782,6 +7993,22 @@
         }
       }
     },
+    "已登录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed in"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ログイン済み"
+          }
+        }
+      }
+    },
     "已登录 %@": {
       "localizations": {
         "en": {
@@ -6938,6 +8165,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "接続先"
+          }
+        }
+      }
+    },
+    "已连接，可以使用 %lld 个工具": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected, tools available: %lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続済み、利用できるツール：%lld"
           }
         }
       }
@@ -7726,6 +8969,22 @@
         }
       }
     },
+    "所在目录：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Working directory: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "作業ディレクトリ：%@"
+          }
+        }
+      }
+    },
     "所有网络": {
       "localizations": {
         "en": {
@@ -7738,22 +8997,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "すべてのネットワーク"
-          }
-        }
-      }
-    },
-    "所选模型在云端运行。请先在设置的「助手」中确认发送范围。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The chosen model runs in the cloud. Confirm what is sent in Settings → Assistant first."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "選んだモデルはクラウドで動作します。先に設定の「アシスタント」で送信範囲を確認してください。"
           }
         }
       }
@@ -7838,6 +9081,22 @@
         }
       }
     },
+    "打开后，你的其他设备配对之后也能使用这个 Agent。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When on, your other devices can use this agent too after pairing."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オンにすると、ほかのデバイスもペアリング後にこのエージェントを使えます。"
+          }
+        }
+      }
+    },
     "打开对话": {
       "localizations": {
         "en": {
@@ -7870,6 +9129,22 @@
         }
       }
     },
+    "打开应用、文件与网址": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open apps, files and web addresses"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリ、ファイル、URL を開く"
+          }
+        }
+      }
+    },
     "打开模型设置…": {
       "localizations": {
         "en": {
@@ -7882,6 +9157,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "モデル設定を開く…"
+          }
+        }
+      }
+    },
+    "打开登录页面": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open the Sign-In Page"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ログインページを開く"
           }
         }
       }
@@ -7962,6 +9253,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "この分類を開く"
+          }
+        }
+      }
+    },
+    "执行层": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Execution Layer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "実行レイヤー"
+          }
+        }
+      }
+    },
+    "执行层还没有安装，请在设置的「助手」里安装。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The execution layer is not installed yet. Install it in Settings > Assistant."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "実行レイヤーがまだインストールされていません。設定の「アシスタント」でインストールしてください。"
+          }
+        }
+      }
+    },
+    "执行层还没有登录，请在设置的「助手」里登录。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The execution layer is not signed in yet. Sign in under Settings > Assistant."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "実行レイヤーがまだログインしていません。設定の「アシスタント」でログインしてください。"
           }
         }
       }
@@ -8186,18 +9525,34 @@
         }
       }
     },
-    "按 %@ 打开对话；先选中文字再打开，可以翻译、润色或解释。": {
+    "拒绝": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Press %@ to open the chat. Select text first to translate, polish or explain it."
+            "value": "Deny"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ で会話を開きます。先にテキストを選択してから開くと、翻訳・推敲・解説ができます。"
+            "value": "拒否"
+          }
+        }
+      }
+    },
+    "按 %@ 打开对话；先选中文字再打开，可以翻译、润色或解释。它也能替你执行任务，需要批准的操作会在对话里问你。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press %@ to open the chat. Select text first to translate, polish or explain it. It can also carry out tasks for you, and asks in the chat when something needs your approval."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ で会話を開きます。先にテキストを選択してから開くと、翻訳・推敲・解説ができます。タスクの実行も任せられます。承認が必要な操作は会話の中で確認します。"
           }
         }
       }
@@ -8234,6 +9589,22 @@
         }
       }
     },
+    "按键": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press keys"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キーを押す"
+          }
+        }
+      }
+    },
     "授权": {
       "localizations": {
         "en": {
@@ -8262,6 +9633,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "許可…"
+          }
+        }
+      }
+    },
+    "授权保存在「%@」上，对连接它的所有设备生效。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This access is stored on “%@” and applies to every device connected to it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "許可は「%@」に保存され、接続しているすべてのデバイスに適用されます。"
           }
         }
       }
@@ -8374,6 +9761,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "後回しにした文字認識を完了できませんでした：元の画面が保存期間を過ぎています。"
+          }
+        }
+      }
+    },
+    "提交": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Submit"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送信"
           }
         }
       }
@@ -8614,6 +10017,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "操作を完了できませんでした（%@）。"
+          }
+        }
+      }
+    },
+    "操作没有完成，请重试。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That didn't go through. Please try again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "操作を完了できませんでした。もう一度お試しください。"
           }
         }
       }
@@ -8954,6 +10373,22 @@
         }
       }
     },
+    "新建对话": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New conversation"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しい会話"
+          }
+        }
+      }
+    },
     "新建对话 (⌘N)": {
       "localizations": {
         "en": {
@@ -8998,6 +10433,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "新しい記憶"
+          }
+        }
+      }
+    },
+    "无法显示它的内容，只能拒绝。更新 Amai 之后可以批准。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Its content can't be shown, so it can only be denied. You can approve it after updating Amai."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内容を表示できないため、拒否しかできません。Amai をアップデートすると承認できます。"
           }
         }
       }
@@ -9062,6 +10513,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ を登録できません。ほかのアプリが使用している可能性があります。別の組み合わせを選んでください。"
+          }
+        }
+      }
+    },
+    "无法确认对方就是你要连接的 Agent，没有完成配对。请检查地址后重新开始。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not confirm that this is the agent you want to connect to, so pairing was not completed. Check the address and start again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続したいエージェントであることを確認できなかったため、ペアリングは完了していません。アドレスを確認して、もう一度やり直してください。"
           }
         }
       }
@@ -9530,6 +10997,22 @@
         }
       }
     },
+    "更新 Agent 的记忆": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update the agent's memory"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントの記憶を更新"
+          }
+        }
+      }
+    },
     "更新于": {
       "localizations": {
         "en": {
@@ -9792,6 +11275,22 @@
         }
       }
     },
+    "有 %lld 段对话没有删除：正在执行，或连接断开了。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversations not deleted: %lld. They are still running, or the connection was lost."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除できなかった会話：%lld 件。実行中か、接続が切れています。"
+          }
+        }
+      }
+    },
     "有 %lld 项没能删除，可以在访达中手动处理。": {
       "localizations": {
         "en": {
@@ -10028,22 +11527,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "未分類は、保存されたばかりの内容の通常の状態です。アシスタントや外部エージェント（MCP クライアントなど）には公開されません。Amai 自身の記憶生成がこれを処理し、整理の際にレベルを付けます。"
-          }
-        }
-      }
-    },
-    "未在常见位置找到 claude，请在设置中指定路径": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "claude wasn't found in the usual locations; set its path in Settings"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "よく使われる場所に claude が見つかりません。設定でパスを指定してください"
           }
         }
       }
@@ -10304,22 +11787,6 @@
         }
       }
     },
-    "未选择（助手不可用）": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not chosen (assistant unavailable)"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未選択（アシスタントは使用不可）"
-          }
-        }
-      }
-    },
     "未配置：只按关键词检索": {
       "localizations": {
         "en": {
@@ -10448,38 +11915,6 @@
         }
       }
     },
-    "本机的模型服务：内容不会离开这台 Mac，可以不填 API Key。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Model service on this Mac: content doesn't leave this Mac, and the API key can be left empty."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "この Mac 上のモデルサービス：内容はこの Mac の外に出ません。API キーは空欄でもかまいません。"
-          }
-        }
-      }
-    },
-    "本机的模型服务：内容不离开这台 Mac。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Model service on this Mac: nothing leaves this Mac."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "この Mac 上のモデルサービス：内容はこの Mac の外に出ません。"
-          }
-        }
-      }
-    },
     "本次启动累计": {
       "localizations": {
         "en": {
@@ -10492,6 +11927,86 @@
           "stringUnit": {
             "state": "translated",
             "value": "今回の起動からの累計"
+          }
+        }
+      }
+    },
+    "本次对话都允许": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow for This Conversation"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この会話では許可"
+          }
+        }
+      }
+    },
+    "本次对话里不再询问：使用 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Won't ask again in this conversation: using %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この会話では今後確認しません：%@ の使用"
+          }
+        }
+      }
+    },
+    "本次对话里不再询问：修改 %@ 中的文件": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Won't ask again in this conversation: changing files in %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この会話では今後確認しません：%@ 内のファイルの変更"
+          }
+        }
+      }
+    },
+    "本次对话里不再询问：访问 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Won't ask again in this conversation: accessing %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この会話では今後確認しません：%@ へのアクセス"
+          }
+        }
+      }
+    },
+    "本次对话里不再询问：运行一模一样的命令": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Won't ask again in this conversation: running exactly the same command"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この会話では今後確認しません：まったく同じコマンドの実行"
           }
         }
       }
@@ -10608,6 +12123,22 @@
         }
       }
     },
+    "来自另一段对话：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From another conversation: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別の会話から：%@"
+          }
+        }
+      }
+    },
     "来自应用的界面结构，可能包括屏幕上看不到的部分。": {
       "localizations": {
         "en": {
@@ -10656,6 +12187,38 @@
         }
       }
     },
+    "查看「%@」的屏幕": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View the screen of “%@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」の画面を見る"
+          }
+        }
+      }
+    },
+    "查看以前的对话": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Look at earlier conversations"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以前の会話を見る"
+          }
+        }
+      }
+    },
     "查看历史对话": {
       "localizations": {
         "en": {
@@ -10688,6 +12251,38 @@
         }
       }
     },
+    "查看可以操作的设备": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "List the devices it can operate"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "操作できるデバイスを確認"
+          }
+        }
+      }
+    },
+    "查看它的窗口与屏幕": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View its windows and screen"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ウィンドウと画面を見る"
+          }
+        }
+      }
+    },
     "查看屏幕记录": {
       "localizations": {
         "en": {
@@ -10700,6 +12295,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "画面の記録を見る"
+          }
+        }
+      }
+    },
+    "查看活动记录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Look at activity records"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活動記録を見る"
+          }
+        }
+      }
+    },
+    "查看窗口与屏幕": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View windows and the screen"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ウィンドウと画面を見る"
+          }
+        }
+      }
+    },
+    "查看记忆的依据": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the evidence for a memory"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶の根拠を確認"
           }
         }
       }
@@ -10844,6 +12487,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "安全な入力（パスワード欄など）を検出している間は記録しません。"
+          }
+        }
+      }
+    },
+    "检索 Agent 的记忆": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search the agent's memory"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントの記憶を検索"
+          }
+        }
+      }
+    },
+    "检索个人记忆": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search personal memory"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "個人の記憶を検索"
+          }
+        }
+      }
+    },
+    "检索屏幕历史": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search screen history"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面の記録を検索"
           }
         }
       }
@@ -11030,6 +12721,22 @@
         }
       }
     },
+    "正在准备…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "準備しています…"
+          }
+        }
+      }
+    },
     "正在升级数据库（%lld%%），完成之前暂时看不到记忆。现在退出的话，下次要从头再来。": {
       "localizations": {
         "en": {
@@ -11042,6 +12749,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "データベースをアップグレードしています（%lld%%）。完了するまで記憶は表示できません。いま終了すると、次回は最初からやり直しになります。"
+          }
+        }
+      }
+    },
+    "正在发送…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sending…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送信しています…"
           }
         }
       }
@@ -11094,6 +12817,22 @@
         }
       }
     },
+    "正在思考…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thinking…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "考えています…"
+          }
+        }
+      }
+    },
     "正在恢复…": {
       "localizations": {
         "en": {
@@ -11110,6 +12849,22 @@
         }
       }
     },
+    "正在执行": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Running"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "実行中"
+          }
+        }
+      }
+    },
     "正在把现有的记录交给 Amai Hub，完成之前暂时看不到记忆。": {
       "localizations": {
         "en": {
@@ -11122,22 +12877,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "既存の記録を Amai Hub に引き継いでいます。完了するまで記憶は表示されません。"
-          }
-        }
-      }
-    },
-    "正在整理回答…": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Writing the answer…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "回答をまとめています…"
           }
         }
       }
@@ -11170,22 +12909,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "確認中…"
-          }
-        }
-      }
-    },
-    "正在检索记忆…": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Searching memory…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "記憶を検索中…"
           }
         }
       }
@@ -11302,6 +13025,22 @@
         }
       }
     },
+    "正在连接 Amai Hub…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecting to Amai Hub…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai Hub に接続しています…"
+          }
+        }
+      }
+    },
     "正在连接…": {
       "localizations": {
         "en": {
@@ -11330,22 +13069,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "再起動しています（%lld 回目）。"
-          }
-        }
-      }
-    },
-    "此操作无法撤销。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This cannot be undone."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "この操作は取り消せません。"
           }
         }
       }
@@ -11388,18 +13111,18 @@
         }
       }
     },
-    "每一项选一个等级上限：助手只读得到不超过上限的内容，选「禁止访问」就完全读不到。L3、L4 和还没有分类的内容助手读不到，这与外部 Agent 的规则相同，由 Amai 的数据库执行。活动记录和屏幕历史里，内容涉及的每个主题都开放了才读得到。还没有分类的内容会在助手用到时先由记忆模型分类（记忆模型是你确认过的云端模型时）。本机与云端模型使用同一份授权，助手只读，不会修改。": {
+    "每一项选一个等级上限：Agent 只读得到不超过上限的内容，选「禁止访问」就完全读不到。L3、L4 和还没有分类的内容它读不到，也不能修改你的记忆。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a level limit for each item: the assistant can read only content at or below the limit, and nothing at all with “No access”. The assistant never reads L3, L4 or not-yet-classified content; these are the same rules as for external agents, enforced by Amai's database. In activities and screen history, content can be read only if every category it touches is open. Content that has not been classified yet is first classified by the memory model when the assistant needs it (when the memory model is a cloud model you have confirmed). Models on this Mac and cloud models share the same access, and the assistant only reads; it never changes anything."
+            "value": "Each item has a highest level: the agent can only read content up to that level, and with “No access” it can't read any of it. It can't read L3, L4 or content that isn't classified yet, and it can't change your memory."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "項目ごとにレベルの上限を選んでください。アシスタントは上限以下の内容だけを読み取れ、「アクセスしない」を選ぶとまったく読み取れません。L3、L4、まだ分類されていない内容はアシスタントには読み取れません。これは外部エージェントと同じルールで、Amai のデータベースが適用します。活動と画面の記録では、内容が関わるカテゴリがすべて許可されている場合にだけ読み取れます。まだ分類されていない内容は、アシスタントが必要としたときに記憶モデルが先に分類します（記憶モデルがあなたの確認済みのクラウドモデルの場合）。この Mac 上のモデルとクラウドモデルは同じ許可を使い、アシスタントは読み取るだけで変更はしません。"
+            "value": "項目ごとにレベルの上限を選びます。エージェントは上限までの内容だけを読み取れ、「アクセスしない」を選ぶとまったく読み取れません。L3、L4、まだ分類されていない内容は読み取れず、記憶を変更することもできません。"
           }
         }
       }
@@ -11708,6 +13431,38 @@
         }
       }
     },
+    "没有得到允许：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not allowed: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "許可されませんでした：%@"
+          }
+        }
+      }
+    },
+    "没有得到回答。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No answer was received."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回答を受け取れませんでした。"
+          }
+        }
+      }
+    },
     "没有找到 Claude Code。请先安装 Claude Code 并用 Claude 订阅登录，然后点「重新检测」；装在不常见的位置时，在下面填写 claude 程序的路径。": {
       "localizations": {
         "en": {
@@ -11864,6 +13619,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "このデータを読むためのアクセス許可がありません。"
+          }
+        }
+      }
+    },
+    "没有运行。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not running."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動作していません。"
+          }
+        }
+      }
+    },
+    "没能把 Agent 的令牌保存到钥匙串。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The agent's token could not be saved to the keychain."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントのトークンをキーチェーンに保存できませんでした。"
+          }
+        }
+      }
+    },
+    "没能把你的决定送到。没有收到决定的操作不会执行。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your decision could not be delivered. The action is not carried out without it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "決定を送信できませんでした。決定が届かない操作は実行されません。"
           }
         }
       }
@@ -12156,6 +13959,22 @@
         }
       }
     },
+    "滚动": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scroll"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スクロール"
+          }
+        }
+      }
+    },
     "点 Amai 图标可以暂停或继续记录、打开 Amai、进入设置。": {
       "localizations": {
         "en": {
@@ -12184,6 +14003,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "「許可する…」をクリックしたあと、システム設定の「画面収録とシステムオーディオ録音」で Amai をオンにしてから、ここに戻ってください。Amai を再度開くよう求められたら「後で」を選んでも構いません。設定を終えると Amai が自動で再起動します。"
+          }
+        }
+      }
+    },
+    "点击": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Click"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリック"
+          }
+        }
+      }
+    },
+    "点击、滚动与键盘输入": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Click, scroll and type"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリック、スクロール、キーボード入力"
           }
         }
       }
@@ -12252,18 +14103,34 @@
         }
       }
     },
-    "现在无法设置助手，可以稍后在设置的「助手」里选择。": {
+    "现在无法设置，可以稍后在设置的「助手」里启用。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The assistant can't be set up right now. You can choose it later under Assistant in Settings."
+            "value": "This can't be set up right now. You can enable it later in Settings > Assistant."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "現在アシスタントを設定できません。あとで設定の「アシスタント」で選べます。"
+            "value": "今は設定できません。あとで設定の「アシスタント」で有効にできます。"
+          }
+        }
+      }
+    },
+    "现在没有连着，或者没有允许操作。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It is not connected now, or it doesn't allow being operated."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在接続されていないか、操作が許可されていません。"
           }
         }
       }
@@ -12348,18 +14215,66 @@
         }
       }
     },
-    "用于读取其他应用的窗口标题和选中的文字。只在你唤起助手时读取，不监听键盘。没有这项权限时对话仍可使用，但读不到选区。屏幕截图沿用已有的屏幕录制权限和「感知」里的排除名单。": {
+    "用了 %lld 次工具": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Used to read window titles and selected text in other apps. Amai reads only when you invoke the assistant and does not monitor the keyboard. Without it, conversations still work but selections cannot be read. Screenshots use the existing Screen Recording permission and the exclusion list in Perception."
+            "value": "Tools used: %lld"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ほかのアプリのウインドウタイトルと選択テキストの取得に使います。アシスタントを呼び出したときだけ取得し、キーボードは監視しません。この許可がなくても会話は使えますが、選択範囲は取得できません。スクリーンショットは既存の画面収録の許可と「キャプチャ」の除外リストに従います。"
+            "value": "ツールの使用：%lld 回"
+          }
+        }
+      }
+    },
+    "用于新的对话": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applies to new conversations"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しい会話に適用されます"
+          }
+        }
+      }
+    },
+    "用于读取其他应用的窗口标题和选中的文字，以及在你允许操作这台 Mac 时点击与输入。不监听键盘。没有这项权限时对话仍可使用，但读不到选区。屏幕截图沿用已有的屏幕录制权限和「感知」里的排除名单。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Used to read window titles and selected text in other apps, and to click and type when you allow this Mac to be operated. It does not monitor the keyboard. Without it, conversations still work but selections cannot be read. Screenshots use the existing Screen Recording permission and the exclusion list in Perception."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほかのアプリのウインドウタイトルと選択テキストの取得、およびこの Mac の操作を許可したときのクリックと入力に使います。キーボードは監視しません。この許可がなくても会話は使えますが、選択範囲は取得できません。スクリーンショットは既存の画面収録の許可と「キャプチャ」の除外リストに従います。"
+          }
+        }
+      }
+    },
+    "用到时才知道": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Known once it is used"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用するとわかります"
           }
         }
       }
@@ -12376,6 +14291,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "自分で指定"
+          }
+        }
+      }
+    },
+    "用的时间太长，没有完成。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It took too long and was not completed."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "時間がかかりすぎたため、完了しませんでした。"
+          }
+        }
+      }
+    },
+    "由 Amai Agent 回答。问题、屏幕上下文和它读到的记忆会发送给它使用的模型服务。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Answered by Amai Agent. Your questions, the screen context and the memory it reads are sent to the model service it uses."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai Agent が回答します。質問、画面のコンテキスト、読み取った記憶は、使用しているモデルサービスに送信されます。"
           }
         }
       }
@@ -12588,6 +14535,22 @@
         }
       }
     },
+    "登录…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign In…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ログイン…"
+          }
+        }
+      }
+    },
     "登录失败：%@": {
       "localizations": {
         "en": {
@@ -12648,6 +14611,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "目標"
+          }
+        }
+      }
+    },
+    "直接允许": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow without asking"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認せずに許可"
           }
         }
       }
@@ -12860,6 +14839,22 @@
         }
       }
     },
+    "禁止": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not allowed"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "許可しない"
+          }
+        }
+      }
+    },
     "禁止访问": {
       "localizations": {
         "en": {
@@ -13064,6 +15059,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "メモは書いたとおりに保存され、変更できるのはあなただけです。"
+          }
+        }
+      }
+    },
+    "等待你的批准": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for your approval"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "承認を待っています"
           }
         }
       }
@@ -13788,22 +15799,6 @@
         }
       }
     },
-    "自定义的接口地址：可以不填 API Key，需要时在「模型」页里填写。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Custom API address: the API key can be left empty; enter it on the Model page if the service needs one."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "カスタムの API アドレス：API キーは空欄でもかまいません。必要な場合は「モデル」ページで入力してください。"
-          }
-        }
-      }
-    },
     "范围": {
       "localizations": {
         "en": {
@@ -13864,6 +15859,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "統合されたプロフィール"
+          }
+        }
+      }
+    },
+    "装在这台 Mac 上": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install on this Mac"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この Mac にインストール"
           }
         }
       }
@@ -13996,6 +16007,22 @@
         }
       }
     },
+    "记住": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remember"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶に保存"
+          }
+        }
+      }
+    },
     "记录": {
       "localizations": {
         "en": {
@@ -14024,6 +16051,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "記録 %lld 件 · テキスト %lld 件"
+          }
+        }
+      }
+    },
+    "记录与记忆照常工作。启用之后就能接着用助手。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording and memory work as usual. Enable it to keep using the assistant."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録と記憶は通常どおり動作しています。有効にすると、アシスタントを続けて使えます。"
           }
         }
       }
@@ -14476,6 +16519,22 @@
         }
       }
     },
+    "设备操控": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device Control"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デバイス操作"
+          }
+        }
+      }
+    },
     "设置…": {
       "localizations": {
         "en": {
@@ -14488,22 +16547,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "設定…"
-          }
-        }
-      }
-    },
-    "设置助手（可选）": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Set up the assistant (optional)"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アシスタントの設定（任意）"
           }
         }
       }
@@ -14860,6 +16903,70 @@
         }
       }
     },
+    "读取「%@」当前的窗口": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read the current window on “%@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」の現在のウィンドウを読み取る"
+          }
+        }
+      }
+    },
+    "读取一条屏幕历史": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read a screen history entry"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面の記録を 1 件読み取る"
+          }
+        }
+      }
+    },
+    "读取个人记忆": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read personal memory"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "個人の記憶を読み取る"
+          }
+        }
+      }
+    },
+    "读取直接允许，其余先问我": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow reading, ask me about the rest"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "読み取りは許可、それ以外は先に確認"
+          }
+        }
+      }
+    },
     "财务": {
       "localizations": {
         "en": {
@@ -14877,6 +16984,22 @@
       }
     },
     "账号": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アカウント"
+          }
+        }
+      }
+    },
+    "账户": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15020,6 +17143,22 @@
         }
       }
     },
+    "输入文字": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type text"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "テキストを入力"
+          }
+        }
+      }
+    },
     "输出被截断（达到 max_tokens）": {
       "localizations": {
         "en": {
@@ -15068,6 +17207,22 @@
         }
       }
     },
+    "运行命令": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run commands"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コマンドを実行"
+          }
+        }
+      }
+    },
     "运行状态": {
       "localizations": {
         "en": {
@@ -15084,6 +17239,22 @@
         }
       }
     },
+    "还不能使用 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ can't be used yet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ はまだ使えません"
+          }
+        }
+      }
+    },
     "还原": {
       "localizations": {
         "en": {
@@ -15096,6 +17267,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "元に戻す"
+          }
+        }
+      }
+    },
+    "还有 %lld 项等待批准": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for approval: %lld more"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほかに %lld 件が承認待ちです"
           }
         }
       }
@@ -15212,6 +17399,22 @@
         }
       }
     },
+    "还没有安装": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not installed"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未インストール"
+          }
+        }
+      }
+    },
     "还没有对话": {
       "localizations": {
         "en": {
@@ -15260,34 +17463,34 @@
         }
       }
     },
-    "还没有设置账户：请先在「模型」页的记忆模型里填写 API Key 或登录。": {
+    "还没有登录": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No account set up yet: first enter an API Key or sign in under Memory model in the Model tab."
+            "value": "Not signed in"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アカウントがまだ設定されていません。先に「モデル」タブの記憶モデルで API キーを入力するか、ログインしてください。"
+            "value": "未ログイン"
           }
         }
       }
     },
-    "还没有选择 Agent 模型。请在设置的「助手」中选择。": {
+    "还没有连接": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No agent model chosen yet. Choose one in Settings → Assistant."
+            "value": "Not connected yet"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "エージェントのモデルが未選択です。設定の「アシスタント」で選んでください。"
+            "value": "まだ接続していません"
           }
         }
       }
@@ -15644,6 +17847,22 @@
         }
       }
     },
+    "这个地址上的不是配对时的 Amai Agent。如果那台机器重装过，请重新配对。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Amai Agent at this address is not the one you paired with. If that machine was reinstalled, pair again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このアドレスにあるのは、ペアリングしたときの Amai Agent ではありません。そのマシンを再インストールした場合は、もう一度ペアリングしてください。"
+          }
+        }
+      }
+    },
     "这个地址上的不是配对时的 Amai Hub。如果那台 Mac 重装过 Amai，请重新配对。": {
       "localizations": {
         "en": {
@@ -15692,6 +17911,38 @@
         }
       }
     },
+    "这个版本的 Amai 没有附带 Amai Agent。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This version of Amai does not include Amai Agent."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このバージョンの Amai には Amai Agent が含まれていません。"
+          }
+        }
+      }
+    },
+    "这个版本的 Amai 没有附带 amai-mcp。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This version of Amai does not include amai-mcp."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このバージョンの Amai には amai-mcp が含まれていません。"
+          }
+        }
+      }
+    },
     "这些屏幕记录只在这台 Mac 上，删除后无法恢复。": {
       "localizations": {
         "en": {
@@ -15708,18 +17959,18 @@
         }
       }
     },
-    "这些记录不属于外部 Agent 或助手，在这里只能查看。": {
+    "这些记录不属于外部 Agent，在这里只能查看。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "These records belong to neither an external agent nor the assistant and can only be viewed here."
+            "value": "These entries don't belong to an external agent; you can only view them here."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "これらの記録は外部エージェントにもアシスタントにも属さず、ここでは表示のみできます。"
+            "value": "これらの記録は外部エージェントのものではなく、ここでは表示のみできます。"
           }
         }
       }
@@ -15794,6 +18045,22 @@
         }
       }
     },
+    "这句话含有密码、验证码一类的字样，没有发出。请换个说法，或在设置里关闭「检查我输入的内容」。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This mentions a password, verification code or similar, so it was not sent. Rephrase it, or turn off “Check what I type” in Settings."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パスワードや確認コードなどの語句が含まれているため、送信しませんでした。言い換えるか、設定で「入力内容をチェックする」をオフにしてください。"
+          }
+        }
+      }
+    },
     "这台 Mac": {
       "localizations": {
         "en": {
@@ -15822,6 +18089,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "この Mac には、まだ移行されていない Amai v0.2 の記憶があります。このバージョンには移行ツールが含まれていません。先に Amai v0.3 をインストールして開き、移行を完了してから、このバージョンにアップグレードしてください。データは一切変更されていません。"
+          }
+        }
+      }
+    },
+    "这台 Mac 会开始接受来自网络的连接，Agent 才能连过来；没有令牌或没有配对的设备什么也读不到。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac will start accepting connections from the network so that the agent can reach it. Devices without a token, or that are not paired, can't read anything."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントが接続できるように、この Mac はネットワークからの接続を受け付けるようになります。トークンのないデバイスやペアリングしていないデバイスは何も読み取れません。"
+          }
+        }
+      }
+    },
+    "这台 Mac 没有能让 Agent 连过来的地址，请检查网络。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac has no address the agent can connect to. Check the network."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この Mac には、エージェントが接続できるアドレスがありません。ネットワークを確認してください。"
           }
         }
       }
@@ -15886,6 +18185,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "これはアプリ切り替えの記録です。その時点で最前面にあったアプリだけを記録しており、画面のテキストはありません。"
+          }
+        }
+      }
+    },
+    "这是以前的内置助手留下的对话，只能查看。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This conversation was left by the previous built-in assistant and can only be viewed."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以前の内蔵アシスタントの会話のため、閲覧だけできます。"
           }
         }
       }
@@ -16274,6 +18589,22 @@
         }
       }
     },
+    "连不上 Amai Agent。它所在的机器可能没有开机、睡眠了，或者不在同一个网络。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't connect to Amai Agent. The machine it runs on may be off, asleep or on a different network."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai Agent に接続できません。動作しているマシンの電源が切れているか、スリープ中か、別のネットワークにある可能性があります。"
+          }
+        }
+      }
+    },
     "连不上 Amai Hub。": {
       "localizations": {
         "en": {
@@ -16338,6 +18669,22 @@
         }
       }
     },
+    "连不上这个地址。请确认那台机器上的 Amai Agent 正在运行，并且允许其他设备连接。如果系统问过是否允许 Amai 查找本地网络上的设备，需要选择允许。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cannot reach this address. Make sure Amai Agent is running on that machine and allows other devices to connect. If macOS asked whether Amai may find devices on your local network, you need to allow it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このアドレスに接続できません。そのマシンで Amai Agent が動作していて、ほかのデバイスの接続を許可していることを確認してください。Amai がローカルネットワーク上のデバイスを検索することについて macOS に尋ねられた場合は、許可する必要があります。"
+          }
+        }
+      }
+    },
     "连接…": {
       "localizations": {
         "en": {
@@ -16398,6 +18745,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "別の Mac の Amai に接続"
+          }
+        }
+      }
+    },
+    "连接另一台机器上的 Amai Agent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect to Amai Agent on Another Machine"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別のマシンの Amai Agent に接続"
           }
         }
       }
@@ -16578,22 +18941,6 @@
         }
       }
     },
-    "通过本机已登录的 Claude Code 调用，使用订阅额度。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Runs through the Claude Code signed in on this Mac and uses your subscription."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "この Mac でログイン済みの Claude Code を通じて呼び出し、サブスクリプションの利用枠を使います。"
-          }
-        }
-      }
-    },
     "那台 Mac 上的 Amai 版本太旧，请先更新。": {
       "localizations": {
         "en": {
@@ -16622,6 +18969,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "その Mac は現在、新しいリクエストを受け付けていません（直前に拒否したか、リクエストが多すぎます）。数分後にもう一度お試しください。"
+          }
+        }
+      }
+    },
+    "那台机器上的 Amai Agent 要正在运行，并且允许其他设备连接。输入它的地址。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amai Agent must be running on that machine and allow other devices to connect. Enter its address."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "そのマシンで Amai Agent が動作していて、ほかのデバイスの接続を許可している必要があります。アドレスを入力してください。"
+          }
+        }
+      }
+    },
+    "那台机器的屏幕上显示着一个验证码，在这里输入。没有接显示器的机器，可以在它的终端里运行 `amai-agent clients pair` 查看。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That machine shows a verification code on its screen. Enter it here. If it has no display, run `amai-agent clients pair` in its terminal to see the code."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "そのマシンの画面に確認コードが表示されています。ここに入力してください。ディスプレイのないマシンでは、ターミナルで `amai-agent clients pair` を実行すると確認できます。"
           }
         }
       }
@@ -16866,6 +19245,22 @@
         }
       }
     },
+    "重新登录…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign In Again…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "もう一度ログイン…"
+          }
+        }
+      }
+    },
     "重新读取这段时间的屏幕记录": {
       "localizations": {
         "en": {
@@ -16878,6 +19273,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "この期間の画面の記録を読み込み直します"
+          }
+        }
+      }
+    },
+    "重新连接": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconnect"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再接続"
           }
         }
       }
@@ -16942,6 +19353,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "もう一度ペアリング"
+          }
+        }
+      }
+    },
+    "重新配对…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pair Again…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "もう一度ペアリング…"
           }
         }
       }
@@ -17122,6 +19549,28 @@
         }
       }
     },
+    "需要时，Agent 会读取这些内容（括号里是等级上限）：%@。读到的内容会发送给 %@ 的模型服务，也可能写进 Agent 自己的对话记录。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When needed, the agent reads the following (highest level in parentheses): %1$@. What it reads is sent to %2$@'s model service and may also be written to the agent's own conversation records."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "必要に応じて、エージェントは次の内容を読み取ります（かっこ内はレベルの上限）：%1$@。読み取った内容は %2$@ のモデルサービスに送信され、エージェント自身の会話履歴に書き込まれることもあります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "需要时，Agent 会读取这些内容（括号里是等级上限）：%1$@。读到的内容会发送给 %2$@ 的模型服务，也可能写进 Agent 自己的对话记录。"
+          }
+        }
+      }
+    },
     "需要注意": {
       "localizations": {
         "en": {
@@ -17182,6 +19631,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ページ"
+          }
+        }
+      }
+    },
+    "页面给出的码（没有就不用填）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code from the page (leave empty if there is none)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ページに表示されたコード（なければ空欄）"
           }
         }
       }
@@ -17330,6 +19795,22 @@
         }
       }
     },
+    "验证码已过期，请重新开始。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The code expired. Please start again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コードの有効期限が切れました。もう一度やり直してください。"
+          }
+        }
+      }
+    },
     "验证码输错的次数太多，请在新设备上重新开始。": {
       "localizations": {
         "en": {
@@ -17410,6 +19891,22 @@
         }
       }
     },
+    "默认": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デフォルト"
+          }
+        }
+      }
+    },
     "（无）": {
       "localizations": {
         "en": {
@@ -17426,22 +19923,6 @@
         }
       }
     },
-    "（模型没有给出回答）": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "(The model gave no answer)"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "（モデルから回答がありませんでした）"
-          }
-        }
-      }
-    },
     "（没有标题）": {
       "localizations": {
         "en": {
@@ -17454,6 +19935,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "（タイトルなし）"
+          }
+        }
+      }
+    },
+    "（没有给出回答）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "(No answer was given)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "（回答がありませんでした）"
+          }
+        }
+      }
+    },
+    "（这里含有密码一类的字样，没有发出）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "(Mentions a password or similar; not sent)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "（パスワードなどの語句を含むため、送信していません）"
           }
         }
       }

@@ -495,6 +495,30 @@ private extension UInt16 {
 
 /// 这台 Mac 在各个网络上的地址。
 enum LocalAddresses {
+    /// 与 `host` 说话时这台 Mac 用的地址。不发出任何东西：连接一个 UDP 套接字只是让系统选好路由。
+    static func facing(_ host: String, port: UInt16) -> String? {
+        var hints = addrinfo(), list: UnsafeMutablePointer<addrinfo>?
+        hints.ai_socktype = SOCK_DGRAM
+        guard getaddrinfo(host, String(port), &hints, &list) == 0, let first = list?.pointee else { return nil }
+        defer { freeaddrinfo(list) }
+        let fd = socket(first.ai_family, SOCK_DGRAM, 0)
+        guard fd >= 0 else { return nil }
+        defer { close(fd) }
+        var own = sockaddr_storage(), size = socklen_t(MemoryLayout<sockaddr_storage>.size)
+        return withUnsafeMutablePointer(to: &own) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { address in
+                guard connect(fd, first.ai_addr, first.ai_addrlen) == 0, getsockname(fd, address, &size) == 0 else { return nil }
+                return numeric(address)
+            }
+        }
+    }
+
+    private static func numeric(_ address: UnsafePointer<sockaddr>) -> String? {
+        var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+        guard getnameinfo(address, socklen_t(address.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 else { return nil }
+        return String(decoding: host.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+    }
+
     /// 已连接的网络接口的 IPv4 地址，最后是 Bonjour 名称（`….local`）。
     static func current() -> [String] {
         var out: [String] = []
@@ -506,11 +530,8 @@ enum LocalAddresses {
                 defer { next = entry.pointee.ifa_next }
                 let flags = Int32(entry.pointee.ifa_flags)
                 guard flags & IFF_UP != 0, flags & IFF_LOOPBACK == 0, let address = entry.pointee.ifa_addr,
-                      address.pointee.sa_family == UInt8(AF_INET)
+                      address.pointee.sa_family == UInt8(AF_INET), let text = numeric(address)
                 else { continue }
-                var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-                guard getnameinfo(address, socklen_t(address.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 else { continue }
-                let text = String(decoding: host.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
                 // 自动分配的本地链路地址（没有连上网络时）输入了也没有用。
                 if !text.hasPrefix("169.254."), !out.contains(text) { out.append(text) }
             }

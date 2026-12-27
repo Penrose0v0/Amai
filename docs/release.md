@@ -20,6 +20,7 @@ brew uninstall --cask amai                  # 卸载（数据保留；--zap 会�
 | `scripts/release.sh` | Release 构建、检查、打包、生成 cask 与发布说明，打印发布命令；**不发布** |
 | `scripts/verify-bundle.sh` | 检查 App 是否完整可分发 |
 | `scripts/build-hub.sh` | 构建随 App 分发的 Go Hub `amai-hub`（正式构建，检查没有测试代码；`bundle.sh` 调用） |
+| `scripts/build-agent.sh` | 从 `AMAI_AGENT_SOURCE`（amai-agent 仓库的检出）构建随 App 附带的 `amai-agent`，版本号取自它自己的仓库（`bundle.sh` 调用，ADR-0030） |
 | `scripts/verify-hub-adoption.sh` | Hub 接管 v0.3.x 主数据库的三种安装情形（全新、从 v0.3.x 升级、升级中途被杀），隔离实例、合成数据 |
 | `scripts/verify-instance.sh` | 在隔离环境里验证全新安装与升级（见「安装与升级的验证」） |
 | `scripts/test.sh` | 全量测试（Swift 与 Go），以及按过滤 / 按包的针对性测试；执行策略见 AGENTS.md §8.1 |
@@ -40,11 +41,12 @@ brew uninstall --cask amai                  # 卸载（数据保留；--zap 会�
 2. 构建并打包（要求工作区干净；本地试打包可加 `--allow-dirty`）：
 
    ```bash
-   ./scripts/release.sh
+   AMAI_AGENT_SOURCE=<amai-agent 的检出> ./scripts/release.sh
    ```
 
    - App 组装在 `.build/dist/Amai.app`，不退出、不替换正在运行的开发版，不读写用户数据。
-   - 依次执行 `AMAI_VARIANT=official bundle.sh release`（Swift 构建、`build-hub.sh` 构建 `amai-hub`、`amai-mcp`、界面翻译、SwiftPM 资源 bundle、Swift 运行库、逐个签名）→ `verify-bundle.sh` → `ditto` 打包。构建需要 `go`。
+   - 依次执行 `AMAI_VARIANT=official bundle.sh release`（Swift 构建、`build-hub.sh` 构建 `amai-hub`、`amai-mcp`、界面翻译、SwiftPM 资源 bundle、Swift 运行库、逐个签名；`build-agent.sh` 构建 `amai-agent`）→ `verify-bundle.sh` → `ditto` 打包。构建需要 `go`。
+   - 发布的包必须带上 `amai-agent`：没有给出 `AMAI_AGENT_SOURCE`，或者那份检出有未提交的改动，脚本直接停下。平时用 `bundle.sh` 打包可以不带，那时引导与设置里只能连接远程的 Agent。
    - 产出 `dist/Amai-X.Y.Z.zip`、`dist/amai.rb`、`dist/RELEASE_NOTES-X.Y.Z.md`（`dist/` 不提交）。发布说明取自 `docs/releases/vX.Y.Z.md`（有的话；v0.3.0 有），否则列出提交记录。
 
    要发布已经在日常实例上验证过的包时，不重新构建：`scripts/switch/build-official.sh` 与 `release.sh` 的构建和检查相同，把它输出的 zip 复制为 `dist/Amai-X.Y.Z.zip`，
@@ -72,6 +74,7 @@ brew uninstall --cask amai                  # 卸载（数据保留；--zap 会�
 |---|---|
 | `Amai` | App（Node：采集、封装、发件箱、界面） |
 | `amai-mcp` | 外部 MCP 的入口：只转发给 Hub（`amai-hub mcp`），同目录找 `amai-hub` |
+| `amai-agent` | Amai Agent（`scripts/build-agent.sh`；独立项目，ADR-0030）。包里的这一份只是安装来源：用户选择"装在这台 Mac 上"时复制到 `~/.amai-agent/bin`，由 launchd 运行；App 更新后在设置里提示更新 |
 | `amai-hub` | Go Hub（`scripts/build-hub.sh`：darwin/arm64、纯 Go、`-trimpath`、版本号与 App 相同；不带 `amai_testcontrol` / `amai_faultinject` 标签，构建后检查） |
 
 2026-12-20 起（项目结构重构，ADR-0022 / 0023）App 只运行 Hub 模式：以子进程启动并监管 `amai-hub`（`AmaiHubSupervisor`），自己不打开主数据库；
@@ -86,7 +89,7 @@ brew uninstall --cask amai                  # 卸载（数据保留；--zap 会�
 
 ## verify-bundle.sh 检查的内容
 
-- 版本号与预期一致；`Amai`、`amai-mcp`、`amai-hub` 都在、为 arm64；`amai-mcp`、`amai-hub` 单独签名有效；
+- 版本号与预期一致；`Amai`、`amai-mcp`、`amai-hub`、`amai-agent` 都在、为 arm64；后三个单独签名有效；
 - 已移除的 `mlx.metallib`、`amai-inference`、`amai-agent-relay` **不在**包里；
 - `zh-Hans` / `en` / `ja` 的界面翻译与权限说明；SwiftPM 资源 bundle 都有 Info.plist；
 - 动态库只链接系统库与 `Contents/Frameworks`，rpath 不含 Xcode 或 `/Users/` 路径；
@@ -94,7 +97,8 @@ brew uninstall --cask amai                  # 卸载（数据保留；--zap 会�
 - `amai-hub` 是正式构建（构建标签、二进制里没有测试控制服务与故障注入、`version` 不报告测试构建），版本与 App 相同；在临时目录里启动
   （凭据存文件、不做定时备份、不运行记忆生成），`SessionService.Hello` 的协议版本与 App 兼容，SIGTERM 后正常退出；
 - `amai-mcp` 冒烟测试：在这个临时 Hub 上签发一个只给检查用的客户端令牌，`amai-mcp` 经它转发（`amai-mcp` → `amai-hub mcp` → Hub）完成 MCP 握手、
-  列出六个只读工具（`search_memory`、`get_timeline`、`get_memory`、`get_evidence`、`search_observations`、`get_observation`），版本号与 App 一致；不碰本机任何真实的 Hub 与数据。
+  列出六个只读工具（`search_memory`、`get_timeline`、`get_memory`、`get_evidence`、`search_observations`、`get_observation`），版本号与 App 一致；不碰本机任何真实的 Hub 与数据；
+- `amai-agent` 在临时数据目录里启动、用自己的令牌回答设置请求，SIGTERM 后正常退出；不下载执行层，不登记后台服务。
 
 ## 安装与升级的验证
 
@@ -148,7 +152,8 @@ v0.3.0 的验证记录在 roadmap.md「v0.3.0 发布准备」。在真实数据�
    - ChatGPT 订阅：浏览器登录、选模型、保存并应用时的确认；
    - Claude 订阅：没装 Claude Code、装了没登录、已登录三种状态下的提示，保存并应用时的确认。
 
-   另外检查助手页（设置与引导）的向量服务：可以跳过；远程地址保存前确认。
+   另外检查「设置 → 助手」里的向量服务：可以不配置；远程地址保存前确认。
+   **助手（Amai Agent）**：引导里三种选择各走一遍——不启用；装在这台 Mac 上（第一次会下载执行层，要联网，随后在浏览器里登录 Claude 或 ChatGPT）；连接另一台机器（填地址，那台机器会显示配对码；没有屏幕时在那里运行 `amai-agent clients pair` 看码）。
 4. **「稍后设置」**：完成引导后只保存屏幕记录；活动页说明记忆生成没有开启；之后在「设置 → 模型」里选好并打开开关，开始生成。
 5. **从 v0.3.x 升级**（先装 v0.3.x 用一会儿，再 `brew upgrade` 或替换 App）：第一次启动由 Hub 接管，之后按原来的状态继续记录、记忆照常生成；原来选了"本地模型"的安装升级后读作未配置，界面提示选择模型。
    另装一次 v0.2.1 的数据（没有升级到 v0.3.x）再装新版本：应当看到"先安装 v0.3"的说明，数据不被改动。
@@ -195,7 +200,7 @@ AMAI_VARIANT=official AMAI_APP_DIR=.build/host-client-bundle/Amai.app AMAI_SWIFT
 
 ### 设置页截图（2026-12-08）
 
-`--memory-preview <目录> --settings-tour <输出目录> [-tour-expand-examples YES] -AppleLanguages '(en)'`：把助手设置的前半部分（模型、可读取的内容与等级示例、隐私）与隐私设置页放在检查自己的窗口里（与设置窗口同宽），从上到下逐屏截图。`--onboarding-tour` 也逐屏截取能滚动的步骤。不切换设置窗口的标签：预览与正式安装共用偏好设置。
+`--memory-preview <目录> --settings-tour <输出目录> [-tour-expand-examples YES] -AppleLanguages '(en)'`：把「设置 → 助手」（没有启用时的样子）与隐私设置页放在检查自己的窗口里（与设置窗口同宽），从上到下逐屏截图。`--onboarding-tour` 也逐屏截取能滚动的步骤。不切换设置窗口的标签：预览与正式安装共用偏好设置。
 
 ## 应用内更新（2026-11-18）
 
