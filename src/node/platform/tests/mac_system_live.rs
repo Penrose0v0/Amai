@@ -189,6 +189,7 @@ fn preferences_are_shared_with_the_defaults_system() {
         ("number", Preference::Integer(-42), "-42"),
         ("text", Preference::Text("一段文字 \"a\"".into()), ""),
         ("list", Preference::List(vec!["ja".into(), "en".into()]), "(\n    ja,\n    en\n)"),
+        ("data", Preference::Data(vec![0, 255, 10]), "{length = 3, bytes = 0x00ff0a}"),
     ];
     for (key, value, printed) in values {
         preferences.set(key, value.clone()).expect("writing a preference");
@@ -199,13 +200,15 @@ fn preferences_are_shared_with_the_defaults_system() {
     }
 
     // 别的程序（包括 Swift 的 `UserDefaults`）写的也读得到，类型照旧区分。
-    for arguments in [["flag", "-bool", "false"], ["number", "-int", "7"], ["text", "-string", "7"]] {
+    let written = [["flag", "-bool", "false"], ["number", "-int", "7"], ["text", "-string", "7"], ["data", "-data", "7b7d"]];
+    for arguments in written {
         let status = Command::new("/usr/bin/defaults").arg("write").arg(&domain.0).args(arguments).status();
         assert!(status.is_ok_and(|status| status.success()));
     }
     assert_eq!(preferences.get("flag"), Some(Preference::Boolean(false)));
     assert_eq!(preferences.get("number"), Some(Preference::Integer(7)));
     assert_eq!(preferences.get("text"), Some(Preference::Text("7".into())));
+    assert_eq!(preferences.get("data"), Some(Preference::Data(b"{}".to_vec())));
 
     preferences.remove("text").expect("removing a preference");
     assert_eq!(preferences.get("text"), None);

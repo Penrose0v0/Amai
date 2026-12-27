@@ -42,6 +42,9 @@ pub mod keys {
     pub const REMOTE_DEVICE: &str = "hostRemoteDevice";
     pub const REMOTE_NAME: &str = "hostRemoteName";
 
+    /// 助手用哪一个 Amai Agent（[`crate::node::agent`]），JSON 编码的一段数据。
+    pub const AGENT: &str = "amai.agent";
+
     pub const CHAT_ATTACH_SCREEN: &str = "Amai.ChatWindow.AttachScreen";
     pub const CHAT_PINNED: &str = "Amai.ChatWindow.Pinned";
     /// `{{x, y}, {宽, 高}}`，屏幕坐标。macOS 上原点在主显示器左下角、y 向上。
@@ -55,6 +58,28 @@ pub enum Preference {
     Integer(i64),
     Text(String),
     List(Vec<String>),
+    /// 一段字节，由用到它的地方自己解读。macOS 的偏好系统有这个类型；写在 JSON 里时是 `{"data": "<Base64>"}`。
+    Data(#[serde(with = "data_in_json")] Vec<u8>),
+}
+
+mod data_in_json {
+    use base64::Engine;
+    use base64::engine::general_purpose::STANDARD;
+    use serde::de::Error;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    #[derive(Serialize, Deserialize)]
+    struct Object {
+        data: String,
+    }
+
+    pub fn serialize<S: Serializer>(data: &[u8], output: S) -> Result<S::Ok, S::Error> {
+        Object { data: STANDARD.encode(data) }.serialize(output)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(input: D) -> Result<Vec<u8>, D::Error> {
+        STANDARD.decode(Object::deserialize(input)?.data).map_err(|_| D::Error::custom("not Base64"))
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -85,6 +110,13 @@ pub trait PreferenceStore: Send + Sync {
     fn number(&self, key: &str) -> Option<i64> {
         match self.get(key)? {
             Preference::Integer(number) => Some(number),
+            _ => None,
+        }
+    }
+
+    fn data(&self, key: &str) -> Option<Vec<u8>> {
+        match self.get(key)? {
+            Preference::Data(data) => Some(data),
             _ => None,
         }
     }
@@ -292,6 +324,7 @@ mod tests {
             ("flag", Preference::Boolean(false)),
             ("number", Preference::Integer(-3)),
             ("list", Preference::List(vec!["ja".into(), "en".into()])),
+            ("data", Preference::Data(vec![0, 255, 10])),
         ];
         let store = JsonPreferences::open(&path).unwrap();
         for (key, value) in &values {
@@ -305,6 +338,8 @@ mod tests {
             (reopened.text("text").as_deref(), reopened.flag("flag"), reopened.number("number")),
             (Some("a \"b\""), Some(false), Some(-3))
         );
+        assert_eq!(reopened.data("data"), Some(vec![0, 255, 10]));
+        assert!(std::fs::read_to_string(&path).unwrap().contains(r#""data": "AP8K""#));
         assert_eq!((reopened.text("flag"), reopened.flag("number"), reopened.number("missing")), (None, None, None));
 
         reopened.remove("text").unwrap();
