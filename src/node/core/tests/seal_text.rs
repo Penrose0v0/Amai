@@ -9,7 +9,7 @@ use amai_node_core::capture::{
     EditableRole, OcrLine, OcrResult, SurfaceScope, TextExtraction,
 };
 use amai_node_core::geometry::{Rect, UnitRect};
-use amai_node_core::rules::{L4_RULES_VERSION, PLACEHOLDER, REDACTION_VERSION, redact_recognized};
+use amai_node_core::rules::{ExactSecrets, L4_RULES_VERSION, PLACEHOLDER, REDACTION_VERSION, redact_recognized};
 use amai_node_core::seal::{SealReport, Sealed};
 use amai_node_core::sealed::{SealedAccessibilityState, SealedFocus, SealedSurface, SealedText, SealedTextState};
 use seal_fixtures::*;
@@ -52,7 +52,7 @@ fn every_vector_is_sealed_exactly_as_the_rules_redact_it() {
         let (input, expected) = (vector["in"].as_str().unwrap(), vector["out"]["text"].as_str().unwrap());
         let sealed = seal(everywhere(input));
         assert_eq!(sealed.window_title.as_deref(), Some(expected));
-        let from_picture = redact_recognized(input).text;
+        let from_picture = redact_recognized(input, &ExactSecrets::of(&[input])).text;
         let lines: Vec<&str> = from_picture.split('\n').filter(|line| !line.is_empty()).collect();
         assert_eq!(texts(&sealed.text), lines);
         let nodes: Vec<&str> = sealed.accessibility.blocks.iter().map(|block| block.text.as_str()).collect();
@@ -201,6 +201,25 @@ fn a_misread_key_is_removed_from_recognized_text_only() {
     let place = |block: usize| sealed.text.blocks[block].bounds.map(|bounds| bounds.y);
     assert_eq!((place(0), place(3)), (Some(0.0), Some(0.05 * 3.0)));
     assert_eq!(sealed.accessibility.blocks[0].text, page);
+}
+
+/// 输入框滚到末尾、左边被别的窗口盖住时，画面上只有密钥的后半截；控件树里有完整的，就认得出来。
+#[test]
+fn the_visible_part_of_a_key_in_the_control_tree_is_removed() {
+    let mut surface = window(TextExtraction::Fresh(recognized("部署说明\nQwErTy12AsDf34ZxCv56UiOp78")));
+    assert_eq!(texts(&seal(surface.clone()).text), ["部署说明", "QwErTy12AsDf34ZxCv56UiOp78"]);
+    let field = node("AXTextField", Some("sk-ant-api03-QwErTy12AsDf34ZxCv56UiOp78"), 20.0);
+    surface.accessibility = snapshot(vec![field]);
+    let sealed = seal(surface.clone());
+    assert_eq!(texts(&sealed.text), ["部署说明", PLACEHOLDER]);
+    assert_eq!(sealed.accessibility.blocks[0].text, PLACEHOLDER);
+    // 沿用上一次的文字时也一样，否则同一个窗口前后存下的内容不同。
+    let (TextExtraction::Fresh(result), AccessibilityExtraction::Fresh(tree)) = (surface.text, surface.accessibility)
+    else {
+        unreachable!()
+    };
+    (surface.text, surface.accessibility) = (TextExtraction::Reused(result), AccessibilityExtraction::Reused(tree));
+    assert_eq!(texts(&seal(surface).text), ["部署说明", PLACEHOLDER]);
 }
 
 /// 跨行的密钥换成一处占位之后，后面的行全错位了：不保存错位的坐标，否则 Hub 会按它们遮错地方。

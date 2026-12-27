@@ -6,13 +6,14 @@
 //!
 //! 1. 命中之后，隔着读错的字符、多余的空格或换行，仍像凭据的部分（[`Page::after`]）；
 //! 2. 前缀读错的凭据：形近的字符归成一个、去掉分隔符之后再比（[`Page::led`]、[`LEADS`]）；
-//! 3. 连接串里的密码，与私钥的正文。它们各有自己的形状。
+//! 3. 连接串里的密码，与私钥的正文。它们各有自己的形状；
+//! 4. 与控件树里的凭据有一段相同的（[`Page::pieces_of`]）。
 //!
 //! 前缀放得宽，就要看主体像不像随机生成的（[`Shape`]）。普通的单词、日期、版本号、驼峰写法的标识符不像，所以留得下来：
 //! 在约 1.4 GB 公开的源码与文档（cargo、Go、npm 的依赖）上，只有这里才换掉的约一千处，除了几十处 base64 与编码表，
 //! 都是测试用的私钥与令牌。
 //!
-//! 左边被切掉、看不到前缀的凭据认不出来：只凭主体，它与散列值、编码过的数据分不开。
+//! 左边被切掉、看不到前缀，控件树里又没有的，认不出来：只凭主体，它与散列值、编码过的数据分不开。
 //!
 //! 与 `redact` 一样，耗时与文字长度成线性：决定一个开头算不算时只看有限的几十个字符，算了才读到头，再从那之后接着找。
 
@@ -21,6 +22,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
+use super::exact::{ExactSecrets, PIECE};
 use super::redact::is_body;
 
 /// 判断一个开头是不是凭据时，主体至多看这么多个字符。
@@ -32,13 +34,15 @@ const KEY_LINE_LENGTH: usize = 160;
 /// 私钥的正文里夹着几行别的内容（屏幕上并排的另一栏）时，仍接着往下看。
 const KEY_LINE_BREAKS: usize = 3;
 
-/// `text` 里现有规则留下的凭据（字节范围，可能重叠）。`known` 是规则已经命中的，从前到后、互不重叠。
-pub(super) fn ranges(text: &str, known: &[Range<usize>]) -> Vec<Range<usize>> {
+/// `text` 里现有规则留下的凭据（字节范围，可能重叠）。`known` 是规则已经命中的，从前到后、互不重叠；`exact` 是同一个
+/// 窗口的控件树里的凭据。
+pub(super) fn ranges(text: &str, known: &[Range<usize>], exact: &ExactSecrets) -> Vec<Range<usize>> {
     let page = Page::new(text);
     let mut found = page.after(known);
     found.extend(page.led());
     found.extend(page.passwords());
     found.extend(page.private_keys());
+    found.extend(page.pieces_of(exact));
     let is_known = |range: &Range<usize>| {
         let next = known.partition_point(|known| known.end < range.end);
         known.get(next).is_some_and(|known| known.start <= range.start)
@@ -247,7 +251,7 @@ enum Gap {
 }
 
 /// 逐字符拆开的一页文字，与它的骨架。除非说明，位置都是第几个字符。
-struct Page<'t> {
+pub(super) struct Page<'t> {
     text: &'t str,
     /// 每个字符的字节位置与它自己。
     chars: Vec<(usize, char)>,
@@ -257,7 +261,7 @@ struct Page<'t> {
 }
 
 impl<'t> Page<'t> {
-    fn new(text: &'t str) -> Self {
+    pub(super) fn new(text: &'t str) -> Self {
         let chars: Vec<_> = text.char_indices().collect();
         let folded = chars.iter().enumerate().filter_map(|(index, &(_, c))| Some((fold(c)?, index)));
         let (skeleton, origin) = folded.unzip();
@@ -418,6 +422,37 @@ impl<'t> Page<'t> {
             shape = shape.plus(self.shape(piece));
         }
         Some((end, shape))
+    }
+
+    // MARK: 控件树里的凭据
+
+    /// 骨架上连着的每一段，只要那些不会出现在别处的：全是数字（卡号），或者大小写、字母与数字来回变。`sk-ant-api` 不算。
+    pub(super) fn distinctive_pieces(&self) -> impl Iterator<Item = [u8; PIECE]> {
+        self.skeleton.as_bytes().windows(PIECE).enumerate().filter_map(|(start, piece)| {
+            let shape = self.shape(self.origin[start]..self.origin[start + PIECE - 1] + 1);
+            let is_distinctive = shape.turns >= 2 || shape.digits == PIECE;
+            (is_distinctive && !piece.contains(&b'\n')).then(|| piece.try_into().expect("a window of this length"))
+        })
+    }
+
+    /// 与控件树里的凭据有一段相同的，连同紧挨着的字符：它们是同一条，只是读错了。
+    fn pieces_of(&self, exact: &ExactSecrets) -> Vec<Range<usize>> {
+        let mut found = Vec::new();
+        let mut from = 0;
+        while !exact.is_empty()
+            && let Some(piece) = self.skeleton.as_bytes().get(from..from + PIECE)
+        {
+            if !exact.contain(piece) {
+                from += 1;
+                continue;
+            }
+            let first = self.origin[from];
+            let start = first - self.chars[..first].iter().rev().take_while(|&&(_, c)| is_body(c)).count();
+            let end = self.extended(self.origin[from + PIECE - 1] + 1, self.chars.len(), is_body);
+            from = self.on_skeleton(end).max(from + 1);
+            found.push(start..end);
+        }
+        found
     }
 
     // MARK: 来源

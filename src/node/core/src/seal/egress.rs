@@ -13,7 +13,7 @@ use super::pixels;
 use crate::capture::OcrResult;
 use crate::geometry::Rect;
 use crate::platform::TextRecognizer;
-use crate::rules::{PrivacyRules, guarded};
+use crate::rules::{ExactSecrets, PrivacyRules, guarded};
 
 /// 拦下的行原位留下的说明，与 Hub 用的相同：模型知道这里有内容但没有给它，不会去猜。
 pub const WITHHELD_LINE: &str = "[withheld by Amai's privacy rules]";
@@ -120,14 +120,16 @@ pub async fn screen_image(
 fn hide_secrets(rules: &PrivacyRules, jpeg: Bytes, text: &OcrResult) -> Result<Bytes, &'static str> {
     let pixels = pixels::decode_jpeg(&jpeg).ok_or("the screenshot cannot be decoded")?;
     let lines: Vec<&str> = text.lines.iter().map(|line| line.text.as_str()).collect();
-    let mut secrets = rules.lines_to_mask(&lines).ok_or("the text could not be checked")?;
+    // 截图可能是整块屏幕，没有哪一个窗口的控件树可以对照。
+    let exact = ExactSecrets::default();
+    let mut secrets = rules.lines_to_mask(&lines, &exact).ok_or("the text could not be checked")?;
     // 只看文字本身：截图上的文字可能来自别的窗口，不套用前台应用的依据。
     secrets.extend((0..lines.len()).filter(|&index| rules.is_prohibited(lines[index], None)));
     if secrets.is_empty() {
         return Ok(jpeg);
     }
     let whole = Rect::new(0.0, 0.0, pixels.width().into(), pixels.height().into());
-    let mut picture = Picture { pixels, coverage: whole, frame: whole, text, secure_fields: &[] };
+    let mut picture = Picture { pixels, coverage: whole, frame: whole, text, exact: &exact, hidden_elements: &[] };
     picture.black_out(&secrets).map_err(|_| "a line to hide has no usable position")?;
     pixels::encode_jpeg(&picture.pixels, JPEG_QUALITY).ok_or("the screenshot could not be encoded")
 }

@@ -25,7 +25,7 @@ mod probe {
     };
     use amai_node_core::geometry::Rect;
     use amai_node_core::platform::{RawWindow, ScreenSource, TextRecognizer, WindowListSource};
-    use amai_node_core::rules::PrivacyRules;
+    use amai_node_core::rules::{ExactSecrets, PrivacyRules};
     use amai_node_core::seal::{ImageSource, Sealer};
     use amai_node_core::sealed::SealedImage;
     use amai_node_platform::windows::images::JpegImages;
@@ -114,7 +114,7 @@ mod probe {
             let sealed = sealer.seal_image(&source);
             let (ms, cpu) = (start.elapsed().as_secs_f64() * 1000.0, cpu() - before);
             let lines: Vec<&str> = result.lines.iter().map(|line| line.text.as_str()).collect();
-            let masked = rules.lines_to_mask(&lines);
+            let masked = rules.lines_to_mask(&lines, &ExactSecrets::default());
             match sealed {
                 SealedImage::Encoded(image) => {
                     std::fs::write(format!("{id}.sealed.jpg"), image.data()).expect("write");

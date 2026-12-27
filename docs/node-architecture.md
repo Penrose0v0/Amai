@@ -42,7 +42,7 @@ src/node/
 |---|---|---|
 | `capture` `sealed` `geometry` `image` | 数据类型 | AmaiCore |
 | `platform` | 适配接口（注入） | 散在 AmaiPerception |
-| `rules` | 凭据脱敏、L4 规则。规格是三种实现（Go、Swift、Rust）共用的一致性向量：`src/proto/conformance/textrules/`；配对的证明在 `src/proto/conformance/pairing/`，上传的线格式在 `src/hub/testdata/spec`。识别出的文字另外认出读错的凭据（`rules::redact_recognized`，只在设备上做，不在共用的规格里；效果见 [benchmark.md](benchmark.md) §7.13） | AmaiCore 的规则、AmaiSealing；后一项 Swift 没有 |
+| `rules` | 凭据脱敏、L4 规则。规格是三种实现（Go、Swift、Rust）共用的一致性向量：`src/proto/conformance/textrules/`；配对的证明在 `src/proto/conformance/pairing/`，上传的线格式在 `src/hub/testdata/spec`。识别出的文字另外认出读错的凭据，以及同一个窗口的控件树里有完整一份、画面上只露出一截的凭据（`rules::redact_recognized`，只在设备上做，不在共用的规格里；效果见 [benchmark.md](benchmark.md) §7.13） | AmaiCore 的规则、AmaiSealing；后一项 Swift 没有 |
 | `seal` | 批次 → 已封装批次；图像遮挡、缩放、编码；助手取屏的出口检查；事后识别 | AmaiSealing、AmaiCore.EgressGate |
 | `perception` | 触发与调度、采集档位、窗口清单与排除、变化检测、裁剪、控件树预算、提取队列、原始缓冲、实时上下文；`coordinator` 管开始、暂停与停止 | AmaiPerception |
 | `outbox` | 发件箱（SQLite）、上传、缺口与墓碑、换下来的发件箱 | AmaiHubIngest |

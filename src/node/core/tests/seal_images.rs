@@ -5,7 +5,7 @@ mod seal_fixtures;
 use std::sync::Arc;
 
 use amai_node_core::capture::{
-    AccessibilityExtraction, AxSnapshot, AxTruncation, CapturedImage, CapturedSurface, OcrLine, OcrResult,
+    AccessibilityExtraction, AxNode, AxSnapshot, AxTruncation, CapturedImage, CapturedSurface, OcrLine, OcrResult,
     SurfaceScope, TextExtraction,
 };
 use amai_node_core::geometry::{Rect, UnitRect};
@@ -105,6 +105,13 @@ fn the_wider_image_rules_apply() {
     let connection = "mongodbtsrv://admin:11kDYNJyoy8Npfnwedb.example.internal:5432/app";
     let image = encoded(&whole(OcrResult { lines: vec![line(connection, 0.1), line("普通", 0.4)] }));
     assert!(is_black(pixel(&image, 200, 37)) && is_gray(pixel(&image, 200, 127)));
+    // 只露出后半截的，凭控件树里完整的那一份认出来。
+    let mut tail = whole(OcrResult { lines: vec![line("…34ZxCv56UiOp78", 0.1), line("普通", 0.4)] });
+    assert!(is_gray(pixel(&encoded(&tail), 200, 37)));
+    let field = node("AXTextField", Some("sk-ant-api03-QwErTy12AsDf34ZxCv56UiOp78"), 20.0);
+    tail.accessibility = snapshot(vec![AxNode { frame: None, ..field }]);
+    let image = encoded(&tail);
+    assert!(is_black(pixel(&image, 200, 37)) && is_gray(pixel(&image, 200, 127)));
 }
 
 /// 涂黑在缩小之前：缩小会把相邻的像素混在一起，边缘不能留下一点原来的内容。
@@ -190,6 +197,33 @@ fn the_canvas_has_a_limit() {
     let about = encoded(&surface).describe();
     assert_eq!(about.width, 8192);
     assert!(about.height > 0 && about.height < 100);
+}
+
+/// 识别没有读到那一行时，按控件树报告的位置遮住文字里含凭据的元素。
+#[test]
+fn an_element_that_holds_a_credential_is_blacked_out_even_when_it_was_not_recognized() {
+    // 元素在画面上：横向 20–220，纵向 60–84。
+    let with_tree = |frame: Option<Rect>, value: &str| {
+        let mut surface = whole(recognized("普通的一行"));
+        surface.accessibility = snapshot(vec![AxNode { frame, ..node("AXTextField", Some(value), 60.0) }]);
+        surface
+    };
+    let field = node("AXTextField", None, 60.0).frame;
+    let image = encoded(&with_tree(field, SECRET));
+    assert_eq!(image.describe().redaction_regions, 1);
+    assert!(is_black(pixel(&image, 21, 61)) && is_black(pixel(&image, 218, 82)));
+    assert!(is_gray(pixel(&image, 120, 50)) && is_gray(pixel(&image, 230, 72)));
+    // 普通的文字、整个编辑区、滚到窗口外面的、没有位置的，都不涂；图像照常保存。
+    let editor = Some(Rect::new(100.0, 100.0, 400.0, 280.0));
+    let scrolled_out = Some(Rect::new(120.0, 900.0, 200.0, 24.0));
+    let unknown = Some(Rect::new(f64::NAN, 160.0, 200.0, 24.0));
+    for (frame, value) in
+        [(field, "普通的文字"), (editor, SECRET), (scrolled_out, SECRET), (unknown, SECRET), (None, SECRET)]
+    {
+        let image = encoded(&with_tree(frame, value));
+        assert_eq!(image.describe().redaction_regions, 0, "{frame:?}");
+        assert!(is_gray(pixel(&image, 120, 72)), "{frame:?}");
+    }
 }
 
 // MARK: 做不成就不保存

@@ -28,6 +28,7 @@ use crate::outbox::{DeferredRecognitionTask, OutboxError, RecognitionTarget};
 use crate::perception::spool::{FrameAvailability, FrameRef, RawSpool};
 use crate::perception::windows::PixelView;
 use crate::platform::{RecognizeError, TextRecognizer};
+use crate::rules::ExactSecrets;
 use crate::sealed::{RecognitionCompletion, SealedText, SealedTextState};
 
 /// 一轮最多取这么多次识别来做。
@@ -312,7 +313,10 @@ impl Crop {
         let image = self.pixels.map(|pixels| {
             // 采集那一刻的密码框位置没有留下来，只按识别出的凭据行遮挡。
             let (coverage, frame) = (self.coverage, task.frame);
-            sealer.seal_picture(Picture { pixels, coverage, frame, text: &text, secure_fields: &[] }, 1.0)
+            sealer.seal_picture(
+                Picture { pixels, coverage, frame, text: &text, exact: &ExactSecrets::default(), hidden_elements: &[] },
+                1.0,
+            )
         });
         let complete = |target: &RecognitionTarget| {
             if is_excluded(target) {

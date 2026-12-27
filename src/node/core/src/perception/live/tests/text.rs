@@ -162,6 +162,19 @@ async fn a_misread_credential_is_redacted_from_recognized_text() {
     assert_eq!(text, format!("the old value was\n{PLACEHOLDER}\n{PLACEHOLDER}\nand it has been rotated"));
 }
 
+/// 画面上只露出密钥的后半截、控件树没有读完：文字来自识别，密钥凭控件树里完整的那一份认出来。
+#[tokio::test(start_paused = true)]
+async fn a_credential_the_control_tree_has_is_redacted_from_recognized_text() {
+    let h = Harness::plain();
+    let mut partial = page_tree(&["api_key = sk-ant-api03-QwErTy12AsDf34ZxCv56UiOp78"]);
+    partial.truncations.push(AxTruncation::TimeLimit);
+    *h.accessibility.tree.lock().unwrap() = Ok(partial);
+    h.recognizer.say("saved\n…34ZxCv56UiOp78");
+    let text = h.read_text(FocusedWindow).await.unwrap();
+    assert!(text.starts_with("saved\n") && text.contains(PLACEHOLDER) && !text.contains("ZxCv"), "{text}");
+    assert_eq!(h.recognizer.calls(), 1);
+}
+
 #[tokio::test(start_paused = true)]
 async fn lines_the_recognizer_is_not_sure_about_are_left_out() {
     let h = Harness::plain();

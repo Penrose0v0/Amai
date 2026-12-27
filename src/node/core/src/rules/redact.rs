@@ -19,6 +19,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 use unicode_properties::{GeneralCategory, UnicodeGeneralCategory};
 
+use super::exact::ExactSecrets;
 use super::misread;
 
 /// 凭据被换成的文字。
@@ -86,18 +87,26 @@ fn merged(mut found: Vec<Range<usize>>) -> Vec<Range<usize>> {
 /// 识别出的文字里会被换掉的范围：[`secret_ranges`]，与读错之后规则认不出的部分（[`misread`]）。
 ///
 /// 后者没有时为 `None`：结果与 [`redact`] 完全相同。
-pub(super) fn recognized_ranges(text: &str) -> Option<Vec<Range<usize>>> {
+pub(super) fn recognized_ranges(text: &str, exact: &ExactSecrets) -> Option<Vec<Range<usize>>> {
     let mut found = secret_ranges(text);
-    let missed = misread::ranges(text, &found);
+    let missed = misread::ranges(text, &found, exact);
     (!missed.is_empty()).then(|| {
         found.extend(missed);
         merged(found)
     })
 }
 
-/// 识别出的文字：在 [`redact`] 之外，再换掉读错之后规则认不出的凭据。
-pub fn redact_recognized(text: &str) -> Redaction<'_> {
-    let Some(ranges) = recognized_ranges(text) else { return redact(text) };
+/// 识别出的文字：在 [`redact`] 之外，再换掉读错之后规则认不出的凭据，与同一个窗口的控件树里的凭据残缺的部分。
+pub fn redact_recognized<'t>(text: &'t str, exact: &ExactSecrets) -> Redaction<'t> {
+    redact_recognized_with(redact, text, exact)
+}
+
+pub(super) fn redact_recognized_with<'t>(
+    redact: fn(&str) -> Redaction<'_>,
+    text: &'t str,
+    exact: &ExactSecrets,
+) -> Redaction<'t> {
+    let Some(ranges) = recognized_ranges(text, exact) else { return redact(text) };
     let mut out = String::with_capacity(text.len());
     let mut copied = 0;
     for range in &ranges {

@@ -13,7 +13,7 @@ use amai_node_core::geometry::Rect;
 use amai_node_core::image::PixelImage;
 use amai_node_core::platform::{EncodeError, ImageEncoder};
 use amai_node_core::rules::{
-    PrivacyRules, is_credential_text, lines_to_mask, recognized_lines_to_mask, redact, redact_recognized,
+    ExactSecrets, PrivacyRules, is_credential_text, lines_to_mask, recognized_lines_to_mask, redact, redact_recognized,
 };
 use amai_node_core::seal::egress::{EgressContext, EgressGate};
 use amai_node_core::seal::{ImageSource, Sealer};
@@ -109,8 +109,10 @@ fn typical_work() {
         screenful.iter().filter(|line| is_credential_text(&redact(line).text)).count()
     });
     time("lines_to_mask", || lines_to_mask(&screenful));
-    time("redact_recognized, whole text", || redact_recognized(&joined).count);
-    time("recognized_lines_to_mask", || recognized_lines_to_mask(&screenful));
+    time("find the secrets of a control tree", || ExactSecrets::of(&screenful));
+    let exact = ExactSecrets::of(&screenful);
+    time("redact_recognized, whole text", || redact_recognized(&joined, &exact).count);
+    time("recognized_lines_to_mask", || recognized_lines_to_mask(&screenful, &exact));
     time("egress gate", || EgressGate::default().screened(&joined, &EgressContext::default()));
 
     let sealer = Sealer::new(PrivacyRules::default(), Arc::new(NoEncoder), "boot-1");

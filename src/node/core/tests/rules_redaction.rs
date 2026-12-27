@@ -2,7 +2,9 @@
 
 use std::time::{Duration, Instant};
 
-use amai_node_core::rules::{PLACEHOLDER, lines_to_mask, recognized_lines_to_mask, redact, redact_recognized};
+use amai_node_core::rules::{
+    ExactSecrets, PLACEHOLDER, lines_to_mask, recognized_lines_to_mask, redact, redact_recognized,
+};
 
 fn redacted(text: &str) -> String {
     redact(text).text.into_owned()
@@ -252,8 +254,10 @@ fn redaction_time_grows_linearly_with_length() {
         let started = Instant::now();
         redact(text);
         lines_to_mask(&[text]);
-        redact_recognized(text);
-        recognized_lines_to_mask(&[text]);
+        // 控件树的文字也可以是任何内容，与画面上的相同时每一段都对得上。
+        let exact = ExactSecrets::of(&[text]);
+        redact_recognized(text, &exact);
+        recognized_lines_to_mask(&[text], &exact);
         let elapsed = started.elapsed();
         let head: String = text.chars().take(24).collect();
         assert!(elapsed < Duration::from_secs(2), "{head}…: {elapsed:?}");

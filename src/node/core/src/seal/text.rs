@@ -1,8 +1,8 @@
 //! 文字的封装：识别出的文字，与控件树里的文字。
 
-use crate::capture::{AxNode, AxSnapshot, OcrLine, OcrResult};
+use crate::capture::{AxNode, AxSnapshot, CapturedSurface, OcrLine, OcrResult};
 use crate::geometry::{Rect, UnitRect};
-use crate::rules::PrivacyRules;
+use crate::rules::{ExactSecrets, PrivacyRules, guarded};
 use crate::sealed::{
     SealedAccessibility, SealedAccessibilityBlock, SealedAccessibilityState, SealedFocus, SealedText, SealedTextBlock,
     SealedTextState,
@@ -15,18 +15,24 @@ const MAX_TEXT_BLOCKS: usize = 20_000;
 const MAX_AX_TEXT_BYTES: usize = 128 * 1024;
 const MAX_AX_BLOCKS: usize = 2_000;
 
-/// 识别出的文字：一行一个块。`app_id` 是内容所属的应用。
+/// 这个窗口的控件树里的凭据，用来认出识别文字里它们残缺的部分；元素的次序与控件树的相同。`None`：没有找成，识别出的
+/// 内容不能保存。
+pub(super) fn exact_secrets(surface: &CapturedSurface) -> Option<ExactSecrets> {
+    let nodes = surface.accessibility.snapshot().map_or(&[][..], |snapshot| &snapshot.nodes);
+    guarded(|| ExactSecrets::of(&nodes.iter().map(|node| node.texts().join("\n")).collect::<Vec<_>>()))
+}
+
+/// 识别出的文字：一行一个块。`app_id` 是内容所属的应用，`exact` 是同一个窗口的控件树里的凭据。
 pub(super) fn seal_text(
     rules: &PrivacyRules,
     app_id: Option<&str>,
     state: SealedTextState,
     result: &OcrResult,
+    exact: &ExactSecrets,
 ) -> SealedText {
     // 整段一起脱敏：跨行的密钥（PEM 私钥）只有连起来才认得出。
     let whole = result.text();
-    let Some(redacted) = rules.redact_recognized(&whole) else {
-        return SealedText { withheld: true, ..SealedText::new(SealedTextState::Failed, "") };
-    };
+    let Some(redacted) = rules.redact_recognized(&whole, exact) else { return withheld_text() };
     let kept = clip(&redacted.text, MAX_TEXT_BYTES);
     let mut truncated = kept.len() < redacted.text.len();
     // 跨行的密钥换成一处占位之后，行就对不上原来的了。不猜哪一行对哪一行，整段都不带位置。
@@ -49,6 +55,11 @@ pub(super) fn seal_text(
     }
     let state = if blocks.is_empty() { SealedTextState::Empty } else { state };
     SealedText { blocks, redaction_count: redacted.count, truncated, ..SealedText::new(state, "") }
+}
+
+/// 检查没有做成，不能保存的文字。
+pub(super) fn withheld_text() -> SealedText {
+    SealedText { withheld: true, ..SealedText::new(SealedTextState::Failed, "") }
 }
 
 fn percentage(line: &OcrLine) -> Option<u8> {

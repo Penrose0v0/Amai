@@ -3,11 +3,12 @@
 //! 参照（`fixtures/ingest-equivalence.json.gz`）与 Swift 版自己的对照用的是同一份：主数据库按表投影成与自增主键无关的行，
 //! 冻结在 Swift 版还在一个进程里直接入库的时候。允许的差异只有：
 //!
-//! - 图像的像素与编码：两边的 JPEG 解码器不同，像素不会逐位相同。尺寸、遮挡了几处、哪些面共用一张仍然比较；
+//! - 图像的像素与编码：两边的 JPEG 解码器不同，像素不会逐位相同。尺寸、遮挡了几处、哪些面共用一张仍然比较。有一张多遮
+//!   一处：控件树里含凭据的那个元素另外按它自己的位置遮；
 //! - `capture.origin`（Hub 统一记自己的来源）、`observation.raw_ref`（原始缓冲的位置只留在设备上）；
 //! - 只识别出空行的面记为没有文字（`empty`），不是 `fresh`；
 //! - 几个面共用一次事后识别时，文字记在最早的那个面的时刻：补写从早到晚发，Swift 版最后才发最早的；
-//! - L4 规则的版本号：参照录制之后升过，对这份内容的结论不变。
+//! - L4 规则与图像脱敏的版本号：参照录制之后升过，对这份内容的结论不变。
 //!
 //! 参照里还有没有判定过 L4 的与脱敏失败的两批（第 6、7 批），这里的封装写不出那样的内容，只比较其余各批用到的行。
 
@@ -588,6 +589,8 @@ fn is_expected(table: &str, column: &str, recorded: &str, stored: &str) -> bool 
         ("observation", "ocr_state") => (recorded, stored) == ("t:fresh", "t:empty"),
         ("content", "first_seen") => (recorded, stored) == (&time(20), &time(10)),
         ("blob", "format") => (recorded, stored) == ("t:heic", "t:jpeg"),
+        ("blob", "redaction_version") => (recorded, stored) == ("i:1", "i:2"),
+        ("blob", "redaction_regions") => (recorded, stored) == ("i:2", "i:3"),
         _ => false,
     }
 }

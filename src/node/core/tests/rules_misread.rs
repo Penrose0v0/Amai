@@ -3,10 +3,13 @@
 
 use std::path::PathBuf;
 
-use amai_node_core::rules::{PLACEHOLDER, lines_to_mask, recognized_lines_to_mask, redact, redact_recognized};
+use amai_node_core::rules::{
+    ExactSecrets, PLACEHOLDER, lines_to_mask, recognized_lines_to_mask, redact, redact_recognized,
+};
 
+/// 没有控件树可以对照。
 fn recognized(text: &str) -> String {
-    redact_recognized(text).text.into_owned()
+    redact_recognized(text, &ExactSecrets::default()).text.into_owned()
 }
 
 /// `text` 里还留着 `secret` 里连着的 8 个字符。
@@ -170,6 +173,51 @@ fn ordinary_text_is_left_as_the_shared_rules_leave_it() {
     }
 }
 
+const TOKEN: &str = "ghp_Vq7Xn2LsRb9KtYc4WmZ8pHd3x5TgJk7Qe2w";
+
+/// 只露出后半截、看不到前缀的，凭控件树里完整的那一份认出来；读错了几个字也认得出。
+#[test]
+fn a_fragment_is_removed_when_the_control_tree_has_the_whole_secret() {
+    let key = KEY.join("\n");
+    let elements = [
+        "部署说明".to_owned(),
+        format!("export GITHUB_TOKEN={TOKEN}"),
+        "postgres://app:Rm8ZEmX79knLOBLz@db.example.internal:5432/app".to_owned(),
+        format!("-----BEGIN RSA PRIVATE KEY-----\n{key}\n-----END RSA PRIVATE KEY-----"),
+        "卡号 4111 1111 1111 1111".to_owned(),
+    ];
+    let exact = ExactSecrets::of(&elements);
+    let after = |text: &str| redact_recognized(text, &exact).text.into_owned();
+    for (text, expected) in [
+        ("tYc4WmZ8pHd3x5TgJk7Qe2w 用完即删", format!("{PLACEHOLDER} 用完即删")),
+        // 大小写、`l`、`0` 与个别字读错，或者中间多出空格：连着八个对得上就够了。
+        ("…Rb9KtYc4WmZ8pHd3x5TqJk 7Qe2w", format!("…{PLACEHOLDER}")),
+        ("app:Rm8ZEmX79kn1OBLzedb.example", format!("app:{PLACEHOLDER}.example")),
+        ("lx9Kq2LmN8vB4tRw7YpD3sFh6JcA1eGu0oIiUyTrE\n$ ls", format!("{PLACEHOLDER}\n$ ls")),
+        ("尾号 1111 1111", format!("尾号 {PLACEHOLDER}")),
+    ] {
+        assert_eq!(recognized(text), text, "the rules alone already cover it");
+        assert_eq!(after(text), expected);
+        assert_eq!(redact(&after(text)).count, 0);
+    }
+    assert_eq!(recognized_lines_to_mask(&["部署说明", "tYc4WmZ8pHd3x5TgJk7Qe2w", "用完即删"], &exact).len(), 1);
+    // 凭据里不特别的部分（前缀、连接串的主机与用户名）与其他文字都不受影响。
+    for text in ["以 ghp_ 开头，BEGIN RSA PRIVATE KEY 是首行", "db.example.internal:5432/app", "11 月 11 日 11:11"]
+    {
+        assert_eq!(after(text), redact(text).text, "{text:?}");
+    }
+}
+
+/// 一条凭据被界面拆进两个元素时，连起来才认得出。
+#[test]
+fn a_secret_split_across_elements_is_known_too() {
+    let exact = ExactSecrets::of(&["-----BEGIN PRIVATE KEY-----", KEY[1], KEY[2], "-----END PRIVATE KEY-----"]);
+    assert_eq!(redact_recognized(&KEY[2][20..], &exact).text, PLACEHOLDER);
+    assert!(ExactSecrets::of(&["部署说明", KEY[1]]).is_empty() && !exact.is_empty());
+    // 调试输出只有数量。
+    assert!(!format!("{exact:?}").contains(&KEY[1][..8]));
+}
+
 fn vector_inputs() -> Vec<String> {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../proto/conformance/textrules/redaction.jsonl");
     let file = std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
@@ -184,7 +232,7 @@ fn vector_inputs() -> Vec<String> {
 #[test]
 fn the_hub_finds_nothing_more() {
     for text in vector_inputs() {
-        let once = redact_recognized(&text);
+        let once = redact_recognized(&text, &ExactSecrets::of(&[&text]));
         let again = redact(&once.text);
         assert_eq!(again.text, once.text, "{text:?}");
         assert!(once.count >= redact(&text).count.min(1), "{text:?}");
@@ -196,7 +244,8 @@ fn the_hub_finds_nothing_more() {
 fn the_picture_hides_at_least_what_the_shared_rules_hide() {
     for text in vector_inputs() {
         let lines: Vec<&str> = text.split('\n').collect();
-        assert!(recognized_lines_to_mask(&lines).is_superset(&lines_to_mask(&lines)), "{text:?}");
+        let masked = recognized_lines_to_mask(&lines, &ExactSecrets::of(&[&text]));
+        assert!(masked.is_superset(&lines_to_mask(&lines)), "{text:?}");
     }
     let page = [
         "今天的安排",
@@ -205,5 +254,6 @@ fn the_picture_hides_at_least_what_the_shared_rules_hide() {
         "rkLlive_ifjkUFfLpqG6JCWJVUyqAEFL",
         "下午三点开会",
     ];
-    assert_eq!(recognized_lines_to_mask(&page).into_iter().collect::<Vec<_>>(), [1, 2, 3]);
+    let masked = recognized_lines_to_mask(&page, &ExactSecrets::default());
+    assert_eq!(masked.into_iter().collect::<Vec<_>>(), [1, 2, 3]);
 }

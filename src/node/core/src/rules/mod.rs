@@ -10,6 +10,7 @@
 //!
 //! 封装与外发检查都经 [`PrivacyRules`] 使用它们：规则自己出错时，它给出最保守的结论。
 
+mod exact;
 mod l4;
 mod mask;
 mod misread;
@@ -19,8 +20,10 @@ use std::collections::BTreeSet;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
+pub use exact::ExactSecrets;
 pub use l4::{L4_RULES_VERSION, L4Rules, is_accepted_with, is_credential_text};
 pub use mask::{lines_to_mask, recognized_lines_to_mask};
+use redact::redact_recognized_with;
 pub use redact::{PLACEHOLDER, Redaction, redact, redact_recognized};
 
 /// 脱敏规则的版本，随每个批次交给 Hub：低于 Hub 要求的批次会被拒绝。规则变了就加一。
@@ -34,12 +37,11 @@ pub const REDACTION_VERSION: u32 = 2;
 pub struct PrivacyRules {
     l4: Arc<L4Rules>,
     redact: fn(&str) -> Redaction<'_>,
-    redact_recognized: fn(&str) -> Redaction<'_>,
 }
 
 impl PrivacyRules {
     pub fn new(l4: L4Rules) -> Self {
-        Self { l4: Arc::new(l4), redact, redact_recognized }
+        Self { l4: Arc::new(l4), redact }
     }
 
     pub fn l4_version(&self) -> &'static str {
@@ -52,8 +54,8 @@ impl PrivacyRules {
     }
 
     /// 同 [`Self::redact`]，用于识别出的文字，见 [`redact_recognized`]。
-    pub fn redact_recognized<'t>(&self, text: &'t str) -> Option<Redaction<'t>> {
-        guarded(|| (self.redact_recognized)(text))
+    pub fn redact_recognized<'t>(&self, text: &'t str, exact: &ExactSecrets) -> Option<Redaction<'t>> {
+        guarded(|| redact_recognized_with(self.redact, text, exact))
     }
 
     /// L4 判定，见 [`L4Rules::is_prohibited`]。`text` 应当是脱敏之后的：判定看到的就是将要保存的内容。
@@ -63,14 +65,14 @@ impl PrivacyRules {
 
     /// 从图像识别出的行里要整行涂黑的，见 [`recognized_lines_to_mask`]。`None`：没有判断出来，这张图像不能保存，也不能
     /// 外发。
-    pub fn lines_to_mask<S: AsRef<str>>(&self, lines: &[S]) -> Option<BTreeSet<usize>> {
-        guarded(|| recognized_lines_to_mask(lines))
+    pub fn lines_to_mask<S: AsRef<str>>(&self, lines: &[S], exact: &ExactSecrets) -> Option<BTreeSet<usize>> {
+        guarded(|| recognized_lines_to_mask(lines, exact))
     }
 
     /// 让脱敏在指定的内容上出错，用来检验"出错就不保存"。
     #[cfg(test)]
     pub(crate) fn with_redactor(redact: fn(&str) -> Redaction<'_>) -> Self {
-        Self { redact, redact_recognized: redact, ..Self::default() }
+        Self { redact, ..Self::default() }
     }
 }
 

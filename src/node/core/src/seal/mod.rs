@@ -22,7 +22,7 @@ pub use image::{IMAGE_REDACTION_VERSION, ImageSource};
 
 use crate::capture::{AccessibilityExtraction, CaptureBatch, CapturedSurface, OcrResult, TextExtraction};
 use crate::platform::ImageEncoder;
-use crate::rules::{PrivacyRules, REDACTION_VERSION, guarded};
+use crate::rules::{ExactSecrets, PrivacyRules, REDACTION_VERSION, guarded};
 use crate::sealed::{
     ImageWithheldReason, LocalOnly, RecognitionCompletion, SealedAccessibility, SealedAccessibilityState, SealedBatch,
     SealedImage, SealedSurface, SealedText, SealedTextState, SealedWindowGeometry,
@@ -111,14 +111,16 @@ impl Sealer {
         guarded(|| picture.seal(&self.rules, self.encoder.as_ref(), scale)).unwrap_or(MASKING_FAILED)
     }
 
-    /// 封装事后识别出的文字，与正常批次走同一条路径。坐标须已换成相对窗口完整范围；`app_id` 是那个面所属的应用。
+    /// 封装事后识别出的文字，与正常批次走同一条路径，只是没有了当时的控件树。坐标须已换成相对窗口完整范围；`app_id`
+    /// 是那个面所属的应用。
     pub fn seal_recognition(
         &self,
         surface_id: Uuid,
         app_id: Option<&str>,
         result: &OcrResult,
     ) -> RecognitionCompletion {
-        self.completion(surface_id, text::seal_text(&self.rules, app_id, SealedTextState::Fresh, result))
+        let exact = ExactSecrets::default();
+        self.completion(surface_id, text::seal_text(&self.rules, app_id, SealedTextState::Fresh, result, &exact))
     }
 
     fn completion(&self, surface_id: Uuid, text: SealedText) -> RecognitionCompletion {
@@ -143,9 +145,14 @@ impl Sealer {
         });
 
         let mut deferral = None;
+        let exact = text::exact_secrets(surface);
+        let seal_text = |state, result| match &exact {
+            Some(exact) => text::seal_text(rules, app_id, state, result, exact),
+            None => text::withheld_text(),
+        };
         let text = match &surface.text {
-            TextExtraction::Fresh(result) => text::seal_text(rules, app_id, SealedTextState::Fresh, result),
-            TextExtraction::Reused(result) => text::seal_text(rules, app_id, SealedTextState::Reused, result),
+            TextExtraction::Fresh(result) => seal_text(SealedTextState::Fresh, result),
+            TextExtraction::Reused(result) => seal_text(SealedTextState::Reused, result),
             TextExtraction::Skipped(reason) => SealedText::new(SealedTextState::Skipped, reason),
             TextExtraction::Failed => SealedText::new(SealedTextState::Failed, ""),
             TextExtraction::Deferred(pending) => {

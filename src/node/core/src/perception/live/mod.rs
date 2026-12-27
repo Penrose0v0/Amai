@@ -43,7 +43,7 @@ use crate::platform::{
     AccessibilityReader, AxReadLimits, AxTarget, EncodeError, PermissionSource, Platform, ScreenSource,
     SecureInputDetector, SelectionSource, TextRecognizer, WindowListSource,
 };
-use crate::rules::{Redaction, guarded, redact, redact_recognized};
+use crate::rules::{ExactSecrets, Redaction, guarded, redact, redact_recognized};
 
 /// 送去识别文字的截图最高这么多像素。
 const TEXT_IMAGE_HEIGHT: u32 = 1440;
@@ -441,7 +441,8 @@ impl LiveContext {
             /// 画面没变。
             Same(LastText),
             Text(String),
-            Unread(Result<Bytes, EncodeError>),
+            /// 要识别的画面，与控件树里的凭据。
+            Unread(Result<Bytes, EncodeError>, ExactSecrets),
         }
         let Shot { image, scope, captured_at, .. } = shot;
         let last = self.state().last_text.clone();
@@ -456,14 +457,17 @@ impl LiveContext {
                 last.fingerprint.layout_distance(&fingerprint) <= SAME_LAYOUT_DISTANCE
                     && last.fingerprint.is_same_screen(&fingerprint)
             };
+            let tree = tree.as_ref();
+            let complete =
+                || tree.and_then(|(tree, frame)| elements::complete_text(tree, &image, frame, SCREEN_TEXT_LIMIT));
             let found = if let Some(last) = last.filter(is_same) {
                 Found::Same(last)
-            } else if let Some(text) =
-                tree.and_then(|(tree, frame)| elements::complete_text(&tree, &image, &frame, SCREEN_TEXT_LIMIT))
-            {
+            } else if let Some(text) = complete() {
                 Found::Text(clipped(redact(&text), SCREEN_TEXT_LIMIT))
             } else {
-                Found::Unread(encoded(&image, TEXT_IMAGE_HEIGHT))
+                let texts = tree.map(|(tree, _)| tree.nodes.iter().map(|node| node.texts().join("\n")).collect());
+                let exact = ExactSecrets::of::<String>(&texts.unwrap_or_else(Vec::new));
+                Found::Unread(encoded(&image, TEXT_IMAGE_HEIGHT), exact)
             };
             (fingerprint, found)
         })
@@ -473,9 +477,9 @@ impl LiveContext {
         let (source, text) = match found {
             Found::Same(last) => ("the last read", last),
             Found::Text(text) => ("the control tree", fresh(text)),
-            Found::Unread(jpeg) => {
+            Found::Unread(jpeg, exact) => {
                 let jpeg = jpeg.map_err(|_| LiveContextError::unavailable("encode failed"))?;
-                let text = self.recognize(jpeg, SCREEN_TEXT_LIMIT).await;
+                let text = self.recognize(jpeg, &exact, SCREEN_TEXT_LIMIT).await;
                 let text = text.ok_or_else(|| LiveContextError::unavailable("recognition failed"))?;
                 ("recognition", fresh(text))
             }
@@ -513,7 +517,7 @@ impl LiveContext {
             state.recent.unread()
         };
         for (id, jpeg) in unread {
-            if let Some(text) = self.recognize(jpeg, RECENT_TEXT_LIMIT).await {
+            if let Some(text) = self.recognize(jpeg, &ExactSecrets::default(), RECENT_TEXT_LIMIT).await {
                 self.state().recent.set_text(id, text);
             }
         }
@@ -521,13 +525,13 @@ impl LiveContext {
     }
 
     /// 识别不了、脱敏没有做成时为 `None`，与画面上没有文字（空的结果）不同。
-    async fn recognize(&self, jpeg: Bytes, limit: usize) -> Option<String> {
+    async fn recognize(&self, jpeg: Bytes, exact: &ExactSecrets, limit: usize) -> Option<String> {
         let result =
             tokio::time::timeout(RECOGNITION_LIMIT, self.sources.recognizer.recognize(jpeg)).await.ok()?.ok()?;
         let is_certain = |confidence: Option<f32>| confidence.is_none_or(|value| value >= MINIMUM_CONFIDENCE);
         let lines: Vec<_> = result.lines.iter().filter(|line| is_certain(line.confidence)).collect();
         let text = lines.into_iter().map(|line| line.text.as_str()).collect::<Vec<_>>().join("\n");
-        guarded(|| clipped(redact_recognized(&text), limit))
+        guarded(|| clipped(redact_recognized(&text, exact), limit))
     }
 }
 

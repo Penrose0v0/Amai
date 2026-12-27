@@ -1,7 +1,8 @@
 //! 图像的封装：解码 → 凭据所在的行与密码框涂黑 → 与窗口对齐并缩小 → 编码。
 //!
 //! 图像里的凭据依据两样东西定位：这张画面自己的识别结果（[`PrivacyRules::lines_to_mask`]，整行涂黑），以及控件树报告的
-//! 密码框。能发现的失败一律不保存。识别把凭据读错到规则认不出时，这里发现不了——这是规则路线的上限（E5），换识别引擎后要重测。
+//! 密码框与文字里含凭据的元素。能发现的失败一律不保存。识别没有读到、错得太多、或者只露出后半截的凭据，控件树里也没有时
+//! 这里发现不了——这是规则路线的上限（E5），换识别引擎后要重测。
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -11,18 +12,25 @@ use ring::digest::{SHA256, digest};
 use uuid::Uuid;
 
 use super::pixels::{self, PixelRect};
+use super::text::exact_secrets;
 use crate::capture::{CapturedSurface, OcrResult, SurfaceScope, TextExtraction};
 use crate::geometry::{Rect, UnitRect};
 use crate::image::PixelImage;
 use crate::platform::ImageEncoder;
-use crate::rules::PrivacyRules;
+use crate::rules::{ExactSecrets, PrivacyRules};
 use crate::sealed::{EncodedImage, ImageDescription, ImageRedactionState, ImageWithheldReason, SealedImage};
 
 /// 图像永久脱敏规则的版本，随图像入库：哪些行要涂黑、密码框的来源或外扩的量变化时加一，存储据此找出要按新规则重查的图像。
-pub const IMAGE_REDACTION_VERSION: u32 = 1;
+///
+/// 1 是 Swift 版。2 另外涂掉识别读错的凭据，与同一个窗口的控件树里的凭据：残缺的部分、文字里含凭据的元素。
+pub const IMAGE_REDACTION_VERSION: u32 = 2;
 
 /// 涂黑时四周多遮的量，相对窗口的宽、高。识别框常常贴着字的边。
 const PADDING: f64 = 0.004;
+
+/// 文字里含凭据的元素不超过窗口的这一份时整个涂黑。编辑器、终端里整篇文字往往是一个元素，涂掉它画面就没有内容了，
+/// 只涂识别出的行。
+const MAX_SECRET_ELEMENT: f64 = 0.1;
 
 /// 存储用的清晰度：整块显示器缩到这个像素高度时的比例。识别文字要用更高的分辨率，保存不需要。
 const STORED_DISPLAY_HEIGHT: f64 = 1080.0;
@@ -36,7 +44,9 @@ pub struct ImageSource {
     coverage: Rect,
     frame: Rect,
     text: OcrResult,
-    secure_fields: SecureFields,
+    /// 控件树里的凭据。`None`：没有找成。
+    exact: Option<ExactSecrets>,
+    hidden_elements: HiddenElements,
 }
 
 impl ImageSource {
@@ -44,6 +54,8 @@ impl ImageSource {
     pub fn of(surface: &CapturedSurface) -> Option<Self> {
         let (SurfaceScope::Window, TextExtraction::Fresh(text)) = (surface.scope, &surface.text) else { return None };
         let (image, window) = (surface.image.as_ref()?, surface.window.as_ref()?);
+        let exact = exact_secrets(surface);
+        let hidden_elements = HiddenElements::of(surface, &window.frame, exact.as_ref());
         Some(Self {
             surface_id: surface.id,
             jpeg: image.jpeg.clone(),
@@ -51,7 +63,8 @@ impl ImageSource {
             coverage: window.image_coverage?,
             frame: window.frame,
             text: text.clone(),
-            secure_fields: SecureFields::of(surface),
+            exact,
+            hidden_elements,
         })
     }
 
@@ -66,9 +79,12 @@ impl ImageSource {
 
     pub(super) fn seal(&self, rules: &PrivacyRules, encoder: &dyn ImageEncoder) -> SealedImage {
         // 先看有没有遮不了的密码框，不用白白解码。
-        if self.secure_fields.has_unlocated {
+        if self.hidden_elements.has_unlocated {
             return SealedImage::Withheld(ImageWithheldReason::UnlocatedSecret);
         }
+        let Some(exact) = &self.exact else {
+            return SealedImage::Withheld(ImageWithheldReason::MaskingFailed);
+        };
         let Some(pixels) = pixels::decode_jpeg(&self.jpeg) else {
             return SealedImage::Withheld(ImageWithheldReason::EncodingFailed);
         };
@@ -77,7 +93,8 @@ impl ImageSource {
             coverage: self.coverage,
             frame: self.frame,
             text: &self.text,
-            secure_fields: &self.secure_fields.frames,
+            exact,
+            hidden_elements: &self.hidden_elements.frames,
         }
         .seal(rules, encoder, STORED_DISPLAY_HEIGHT / f64::from(self.display_pixel_height.max(1)))
     }
@@ -89,21 +106,30 @@ impl fmt::Debug for ImageSource {
     }
 }
 
-/// 控件树里读到的密码框。没读到树、没读完树时只有已经找到的那些（可能一个也没有）：图像仍按识别出的凭据行遮挡，
-/// "没有确认过密码框"记在 `SealedSurface::secure_fields_checked` 里。密码框在画面上本来只显示圆点，这是额外的一层。
-#[derive(Clone)]
-struct SecureFields {
+/// 控件树里要遮住的元素：密码框，与文字里含凭据的（识别漏读了那一行也遮得住）。没读到树、没读完树时只有已经找到的那些
+/// （可能一个也没有）：图像仍按识别出的凭据行遮挡，"没有确认过密码框"记在 `SealedSurface::secure_fields_checked` 里。
+/// 密码框在画面上本来只显示圆点，这是额外的一层。
+#[derive(Clone, Default)]
+struct HiddenElements {
     frames: Vec<Rect>,
     /// 有密码框不知道在哪里。
     has_unlocated: bool,
 }
 
-impl SecureFields {
-    fn of(surface: &CapturedSurface) -> Self {
-        let snapshot = surface.accessibility.snapshot();
+impl HiddenElements {
+    fn of(surface: &CapturedSurface, window: &Rect, exact: Option<&ExactSecrets>) -> Self {
+        let Some(snapshot) = surface.accessibility.snapshot() else { return Self::default() };
+        let holders = exact.map(ExactSecrets::holders).unwrap_or_default();
+        // 与密码框不同，元素不在窗口里是常事（滚到了外面），不说明坐标对不上。
+        let small = |frame: &Rect| {
+            is_finite(frame)
+                && frame.intersects(window)
+                && frame.width * frame.height <= MAX_SECRET_ELEMENT * window.width * window.height
+        };
+        let elements = holders.iter().filter_map(|&index| snapshot.nodes[index].frame).filter(small);
         Self {
-            frames: snapshot.map(|snapshot| snapshot.secure_field_frames.clone()).unwrap_or_default(),
-            has_unlocated: snapshot.is_some_and(|snapshot| snapshot.has_unlocated_secure_field),
+            frames: snapshot.secure_field_frames.iter().copied().chain(elements).collect(),
+            has_unlocated: snapshot.has_unlocated_secure_field,
         }
     }
 }
@@ -117,7 +143,10 @@ pub(super) struct Picture<'a> {
     pub frame: Rect,
     /// 从这张画面识别出的文字，坐标相对 `frame`。
     pub text: &'a OcrResult,
-    pub secure_fields: &'a [Rect],
+    /// 同一个窗口的控件树里的凭据。
+    pub exact: &'a ExactSecrets,
+    /// 控件树里要遮住的元素。
+    pub hidden_elements: &'a [Rect],
 }
 
 impl Picture<'_> {
@@ -136,7 +165,7 @@ impl Picture<'_> {
         scale: f64,
     ) -> Result<EncodedImage, ImageWithheldReason> {
         let lines: Vec<&str> = self.text.lines.iter().map(|line| line.text.as_str()).collect();
-        let secrets = rules.lines_to_mask(&lines).ok_or(ImageWithheldReason::MaskingFailed)?;
+        let secrets = rules.lines_to_mask(&lines, self.exact).ok_or(ImageWithheldReason::MaskingFailed)?;
         // 在原来的分辨率上涂黑，之后再缩小：缩小会把相邻的像素混在一起，反过来做，边缘会留下一点原来的内容。
         let regions = self.black_out(&secrets)?;
         let image = pixels::on_window_canvas(&self.pixels, &self.coverage, &self.frame, scale)
@@ -162,20 +191,20 @@ impl Picture<'_> {
         ))
     }
 
-    /// 把密码框与 `lines` 这些行涂黑，返回涂了几处。有一处说不清在哪里就整张作废。
+    /// 把要遮住的元素与 `lines` 这些行涂黑，返回涂了几处。有一处说不清在哪里就整张作废。
     pub fn black_out(&mut self, lines: &BTreeSet<usize>) -> Result<u32, ImageWithheldReason> {
         if ![self.frame, self.coverage].iter().all(|rect| is_finite(rect) && !rect.is_empty()) {
             return Err(ImageWithheldReason::MaskingFailed);
         }
         let mut regions = Vec::new();
-        for field in self.secure_fields {
+        for element in self.hidden_elements {
             // 只有露出来的密码框才会被记下。它不在窗口里，说明控件树与画面对不上，不知道该遮哪里。
-            if !is_finite(field) || !field.intersects(&self.frame) {
+            if !is_finite(element) || !element.intersects(&self.frame) {
                 return Err(ImageWithheldReason::UnlocatedSecret);
             }
             // 窗口跨两块显示器时，画面可能不含它所在的那一半。
-            if field.intersects(&self.coverage) {
-                regions.push(*field);
+            if element.intersects(&self.coverage) {
+                regions.push(*element);
             }
         }
         for &index in lines {

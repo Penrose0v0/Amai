@@ -27,7 +27,7 @@ use amai_node_core::perception::spool::{RawSpool, SpoolSettings};
 use amai_node_core::perception::system_state::CaptureGate;
 use amai_node_core::perception::trigger::{CaptureHandler, CaptureRequest, TriggerConfig, TriggerInputs, TriggerLoop};
 use amai_node_core::platform::{FrameCodec, Platform, RecognizeError, TextRecognizer};
-use amai_node_core::rules::{PrivacyRules, REDACTION_VERSION};
+use amai_node_core::rules::{ExactSecrets, PrivacyRules, REDACTION_VERSION};
 use amai_node_core::seal::Sealer;
 use amai_node_core::wire;
 use buffa::Message;
@@ -88,7 +88,8 @@ impl Implementation for Product {
 
     fn redact(&self, texts: Vec<String>) -> Result<(u32, Vec<String>), String> {
         // 评测问的是正常内容会不会被改动，按识别出的文字的那套问：它是产品里认得最宽的。
-        let redacted = texts.iter().map(|text| Some(self.rules.redact_recognized(text)?.text.into_owned()));
+        let exact = ExactSecrets::default();
+        let redacted = texts.iter().map(|text| Some(self.rules.redact_recognized(text, &exact)?.text.into_owned()));
         let redacted: Option<Vec<String>> = redacted.collect();
         Ok((REDACTION_VERSION, redacted.ok_or("a text could not be redacted")?))
     }
