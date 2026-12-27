@@ -27,7 +27,9 @@
 //   scripts/node/takeover/bundle-swift.sh                                      # .build/node-test/swift/Amai Test takeover.app
 //   AMAI_VARIANT=test-takeover scripts/node/bundle-macos.sh release            # .build/node-test/Amai Test takeover.app
 //   (cd src/node && cargo build -p amai-node-probe)
-//   scripts/node/verify-takeover.mjs <Swift 版> <新的应用> --probe <amai-node-probe> [--keep]
+//   scripts/node/verify-takeover.mjs <Swift 版> <新的应用> --probe <amai-node-probe> [--back <另一份 Swift 版>] [--keep]
+//
+// --back 是第 3 步换回去的那一份，不写时就是第 1 步的：正在用的那一版换上来，退回带着新 Hub 的那一版。
 //
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -44,10 +46,10 @@ import { addLibrary, addRecords, expectedRecords } from './synthetic.mjs'
 
 const { positionals, values: options } = parseArgs({
   allowPositionals: true,
-  options: { probe: { type: 'string' }, keep: { type: 'boolean' } },
+  options: { probe: { type: 'string' }, back: { type: 'string' }, keep: { type: 'boolean' } },
 })
 if (positionals.length !== 2 || !options.probe) {
-  console.error('usage: verify-takeover.mjs <Swift app> <new app> --probe <amai-node-probe> [--keep]')
+  console.error('usage: verify-takeover.mjs <Swift app> <new app> --probe <amai-node-probe> [--back <Swift app>] [--keep]')
   process.exit(2)
 }
 
@@ -61,9 +63,10 @@ const { SecretName, SettingsService } = await contract('amai/v1/settings_pb')
 const { PrivacyLevel } = await contract('amai/v1/common_pb')
 
 const [swift, rust] = positionals.map((path) => new Installation(resolve(path)))
+const back = options.back ? new Installation(resolve(options.back)) : swift
 const IDENTIFIER = 'com.amai.app.test-takeover'
-if (swift.identifier !== IDENTIFIER || rust.identifier !== IDENTIFIER) {
-  console.error(`✗ both apps have to be packaged as ${IDENTIFIER}`)
+if ([swift, rust, back].some(({ identifier }) => identifier !== IDENTIFIER)) {
+  console.error(`✗ the apps have to be packaged as ${IDENTIFIER}`)
   process.exit(2)
 }
 const { data } = rust
@@ -93,10 +96,10 @@ const HANDED_OVER = 'amai.hostSecretsImportedFor'
 
 /** Hub 认得第几版 L4 规则。 */
 const rulesOf = ({ programs }) => Number(/L4 rules rules-(\d+)/.exec(execFileSync(join(programs, 'amai-hub'), ['version'], { encoding: 'utf8' }))[1])
-const isOlderHub = rulesOf(swift) < rulesOf(rust)
+const isOlderHub = rulesOf(back) < rulesOf(rust)
 
-/** 两份都附带 Amai Agent 时才核对助手。 */
-const hasAgent = [swift, rust].every(({ programs }) => existsSync(join(programs, 'amai-agent')))
+/** 都附带 Amai Agent 时才核对助手。 */
+const hasAgent = [swift, rust, back].every(({ programs }) => existsSync(join(programs, 'amai-agent')))
 
 let installed
 
@@ -106,7 +109,7 @@ let installed
 function requirements() {
   step('the two packages')
   const requirement = ({ path }) => execFileSync('codesign', ['-d', '-r-', path], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
-  same('they meet the same signing requirement', requirement(rust), requirement(swift))
+  for (const app of new Set([swift, back])) same('they meet the same signing requirement', requirement(rust), requirement(app))
 }
 
 /** Swift 版：升级 v0.3 的库，收下记录，带着没有送出的退出。返回它在 Hub 上的标识。 */
@@ -203,8 +206,8 @@ async function takeOver(device) {
 
 /** 换回 Swift 版。 */
 async function goBack(device) {
-  step('back to the Swift app')
-  install(swift)
+  step(`back to the Swift app ${back.version}${back === swift ? '' : ', the one with the new Hub'}`)
+  install(back)
   const app = new SwiftApp()
   const status = await app.launch()
   check(!status.onboarding && status.capture.state !== 'running' && preference('amai.captureIntent') === 'paused', 'it is set up and paused', JSON.stringify(status.capture))
