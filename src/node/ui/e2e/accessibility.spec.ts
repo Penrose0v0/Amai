@@ -4,11 +4,11 @@
  */
 import type { Locator, Page } from '@playwright/test'
 import axe from 'axe-core'
-import { expect, tabKey, tabTo, test } from './app'
+import { expect, mockAgent, tabKey, tabTo, test } from './app'
 
 const SETTINGS = { width: 620, height: 560 }
 /** 标签的位置。 */
-const TABS = { privacy: 4, devices: 5, status: 6 }
+const TABS = { assistant: 3, privacy: 4, devices: 5, status: 6 }
 /** 「隐私」页里打开等级说明的按钮。 */
 const LEVELS = '查看: 等级说明'
 
@@ -20,9 +20,9 @@ const OPTIONS: axe.RunOptions = {
 /** 深色里不同的只有颜色。 */
 const DARK: axe.RunOptions = { runOnly: ['color-contrast'] }
 
-/** `within`：打开的菜单只查它自己。那时焦点只在菜单里移动，盖住的内容不读出、但仍然是控件。 */
-async function expectAccessible(page: Page, within = 'html') {
-  await expect(page.locator('.animate-spin')).toHaveCount(0)
+/** `within`：打开的菜单只查它自己。那时焦点只在菜单里移动，盖住的内容不读出、但仍然是控件。`spinning`：内容齐了以后仍在转的有几个。 */
+async function expectAccessible(page: Page, within = 'html', spinning = 0) {
+  await expect(page.locator('.animate-spin')).toHaveCount(spinning)
   await page.evaluate(axe.source)
   const problems = await page.evaluate(
     async ([selector, options, dark]) => {
@@ -154,14 +154,43 @@ test.describe('controls have names, roles and states', () => {
         [TABS.privacy, '添加授权…'],
         [TABS.privacy, LEVELS],
         [TABS.devices, '连接…'],
+        [TABS.assistant, '连接…'],
       ] as const) {
         await tabs.nth(index).click()
+        if (index === TABS.assistant) {
+          await expect(page.getByRole('switch').first()).toBeVisible()
+          await (await mockAgent(page)).evaluate((agent) => agent.become('none'))
+        }
         await page.getByRole('button', { name, exact: true }).click()
         await expect(page.getByRole('dialog')).toBeVisible()
         await expectAccessible(page)
         await page.keyboard.press('Escape')
         await expect(page.getByRole('dialog')).toHaveCount(0)
       }
+    })
+  })
+
+  test.describe('the assistant settings', () => {
+    test.use({ viewport: SETTINGS })
+
+    test('in every state of the agent', async ({ open }) => {
+      const page = await open('settings.html', { agent: 'none' })
+      await page.getByRole('tab').nth(TABS.assistant).click()
+      await expect(page.getByRole('switch').first()).toBeVisible()
+      const agent = await mockAgent(page)
+      await expectAccessible(page)
+      for (const scenario of ['local', 'remote', 'disabled', 'offline', 'unpaired'] as const) {
+        await agent.evaluate((agent, scenario) => agent.become(scenario), scenario)
+        await expect(page.getByRole('switch')).toHaveCount(scenario === 'local' ? 4 : 3)
+        await expectAccessible(page)
+      }
+      // 正在登录执行层，要把页面给出的码交回来。
+      await agent.evaluate((agent) => {
+        agent.become('local')
+        agent.set({ backendSetup: { backend: 'claude', pageUrl: 'https://example.com/login', pageCode: 'WXYZ-1234', asksForCode: true } })
+      })
+      await expect(page.getByRole('link')).toBeVisible()
+      await expectAccessible(page, '[role="tabpanel"] section:nth-of-type(2)', 1)
     })
   })
 

@@ -43,9 +43,7 @@ export class MockAgent {
 
   constructor(scenario: string | null, { fresh, empty }: { fresh: boolean; empty: boolean }) {
     const supported = platform() !== 'windows'
-    this.state = new Cell(
-      create(AgentStateSchema, { status: AgentStatus.NOT_SET_UP, canInstall: supported, platformSupported: supported, memory: { status: MemoryLinkStatus.UNSPECIFIED } }),
-    )
+    this.state = new Cell(create(AgentStateSchema, { canInstall: supported, platformSupported: supported }))
     this.become(SCENARIOS.find((known) => known === scenario) ?? (fresh ? 'none' : supported ? 'local' : 'remote'))
     if (this.state.value.status === AgentStatus.NOT_SET_UP || empty) return
     this.#grant('mock-device', DeviceCapability.VIEW, DeviceGrantMode.ALLOW)
@@ -62,7 +60,8 @@ export class MockAgent {
 
   /** 换一种状况，从头开始。 */
   become(scenario: AgentScenario): void {
-    this.set({ status: AgentStatus.NOT_SET_UP, enabled: false, local: false, place: '', settings: undefined, statusProblem: undefined, problem: undefined, reachableAddresses: [] })
+    const { canInstall, platformSupported } = this.state.value
+    this.state.set(create(AgentStateSchema, { status: AgentStatus.NOT_SET_UP, canInstall, platformSupported }))
     this.linkMemory({ status: MemoryLinkStatus.UNSPECIFIED })
     if (scenario === 'none') return
     this.connected(scenario === 'local' ? undefined : OTHER_MACHINE.name)

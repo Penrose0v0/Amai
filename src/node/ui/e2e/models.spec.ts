@@ -1,5 +1,5 @@
 /**
- * 设置里「模型」与「助手」两页要有真的排版、焦点与键盘才看得出来的部分；其余在两页旁边的组件测试里。
+ * 设置里「模型」一页要有真的排版、焦点与键盘才看得出来的部分；其余在它旁边的组件测试里。
  *
  * 设置窗口的大小是固定的，测试就用那个大小。
  */
@@ -21,7 +21,6 @@ const nameOf = ({ lang, theme, platform, remote }: Parameters) => [lang, theme, 
 
 /** 标签与下拉选择里各项的位置与语言无关。 */
 const MODEL_TAB = 2
-const ASSISTANT_TAB = 3
 const SOURCES = { apiKey: 0, chatGPT: 1, claudeCode: 2 }
 const OPENAI = 1
 
@@ -98,23 +97,6 @@ for (const parameters of LOOKS) {
     await expect(page.getByRole('dialog')).toBeInViewport({ ratio: 1 })
     await page.screenshot({ path: info.outputPath('details.png'), animations: 'disabled' })
   })
-
-  test(`the assistant page fits its window: ${nameOf(parameters)}`, async ({ open }, info) => {
-    const page = await open('settings.html', parameters)
-    const look = looker(page, info)
-    await showTab(page, ASSISTANT_TAB)
-    await expect(select(page, 2)).toBeVisible()
-    await panel(page).getByRole('button', { expanded: false }).last().click()
-    await look('assistant')
-
-    // 换一个服务、同时开放两个 L2 的主题：确认的说明最长的时候。
-    await pick(page, 0, 1)
-    await pick(page, 5, 3)
-    await pick(page, 6, 3)
-    await submit(page).click()
-    await expect(dialog(page)).toBeVisible()
-    await look('confirm')
-  })
 }
 
 /** WebKit 与 macOS 的其他应用一样，缺省时 Tab 只停在输入框上；按住 Option 才经过每一个控件。 */
@@ -165,26 +147,4 @@ test('a model is set up with the keyboard alone', async ({ open }) => {
   await tabTo(page, button(page, '确认并应用'))
   await page.keyboard.press('Enter')
   await expect(page.getByText('已应用：API Key · Anthropic · example-small')).toBeVisible()
-})
-
-test('more access for the assistant is confirmed with the keyboard alone', async ({ open }) => {
-  const page = await open('settings.html', { platform: 'macos' })
-  await showTab(page, ASSISTANT_TAB)
-  const health = page.getByRole('combobox', { name: '健康' })
-  await expect(health).toBeVisible()
-  await tabTo(page, health)
-  await page.keyboard.press('Enter')
-  await expect(page.getByRole('option', { name: '禁止访问' })).toBeFocused()
-  await page.keyboard.press('End')
-  await expect(page.getByRole('option').last()).toBeFocused()
-  await page.keyboard.press('Enter')
-  await tabTo(page, button(page, '保存并应用'))
-  await page.keyboard.press('Enter')
-  await expect(dialog(page)).toContainText('「健康」里标为 L2 的内容')
-  await expect(button(page, '取消')).toBeFocused()
-  await tabTo(page, button(page, '确认并应用'))
-  await page.keyboard.press('Enter')
-  await expect(dialog(page)).toHaveCount(0)
-  await expect(page.getByText('已启用 · 云端 · Using ChatGPT plan · example-large')).toBeVisible()
-  await expect(button(page, '保存并应用')).toBeDisabled()
 })

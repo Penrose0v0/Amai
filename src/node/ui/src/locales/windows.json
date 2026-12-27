@@ -385,9 +385,9 @@
   "ja": "Amai Agent はこの PC を受け付けなくなりました。もう一度ペアリングしてください。"
  },
  "任务在那台机器上执行。它一直开着的话，合上这台 Mac 任务也不会停。": {
-  "zh-Hans": "任务在那台机器上执行。它一直开着的话，合上这台电脑 任务也不会停。",
-  "en": "Tasks run on that machine. If it stays on, they keep running even when you close this PC.",
-  "ja": "タスクはそのマシンで実行されます。そのマシンがつけたままであれば、この PC を閉じてもタスクは止まりません。"
+  "zh-Hans": "任务在那台机器上执行。它一直开着的话，这台电脑关机之后任务也不会停。",
+  "en": "Tasks run on that machine. If it stays on, they keep running even after you shut down this PC.",
+  "ja": "タスクはそのマシンで実行されます。そのマシンがつけたままであれば、この PC の電源を切ってもタスクは止まりません。"
  },
  "允许操作这台 Mac": {
   "zh-Hans": "允许操作这台电脑",
@@ -395,27 +395,27 @@
   "ja": "この PC の操作を許可"
  },
  "关着时，下面的授权对这台 Mac 都不起作用。": {
-  "zh-Hans": "关着时，下面的授权对这台电脑 都不起作用。",
+  "zh-Hans": "关着时，下面的授权对这台电脑都不起作用。",
   "en": "While this is off, the access below has no effect on this PC.",
   "ja": "オフの間は、下の許可はこの PC には適用されません。"
  },
  "在另一台 Mac 的 Amai 里输入：{0}": {
-  "zh-Hans": "在另一台电脑 的 Amai 里输入：{0}",
+  "zh-Hans": "在另一台电脑的 Amai 里输入：{0}",
   "en": "In Amai on the other computer, enter: {0}",
   "ja": "別の PC の Amai に入力：{0}"
  },
  "装在这台 Mac 上": {
-  "zh-Hans": "装在这台电脑 上",
+  "zh-Hans": "装在这台电脑上",
   "en": "Install on this PC",
   "ja": "この PC にインストール"
  },
  "这台 Mac 会开始接受来自网络的连接，Agent 才能连过来；没有令牌或没有配对的设备什么也读不到。": {
-  "zh-Hans": "这台电脑 会开始接受来自网络的连接，Agent 才能连过来；没有令牌或没有配对的设备什么也读不到。",
+  "zh-Hans": "这台电脑会开始接受来自网络的连接，Agent 才能连过来；没有令牌或没有配对的设备什么也读不到。",
   "en": "This PC will start accepting connections from the network so that the agent can reach it. Devices without a token, or that are not paired, can't read anything.",
   "ja": "エージェントが接続できるように、この PC はネットワークからの接続を受け付けるようになります。トークンのないデバイスやペアリングしていないデバイスは何も読み取れません。"
  },
  "这台 Mac 没有能让 Agent 连过来的地址，请检查网络。": {
-  "zh-Hans": "这台电脑 没有能让 Agent 连过来的地址，请检查网络。",
+  "zh-Hans": "这台电脑没有能让 Agent 连过来的地址，请检查网络。",
   "en": "This PC has no address the agent can connect to. Check the network.",
   "ja": "この PC には、エージェントが接続できるアドレスがありません。ネットワークを確認してください。"
  },
