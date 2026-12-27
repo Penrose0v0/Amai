@@ -176,6 +176,7 @@ name = "amai-node-platform"
 version = "0.5.0"
 dependencies = [
  "amai-node-core",
+ "base64 0.22.1",
  "block2",
  "bytes",
  "dispatch2",

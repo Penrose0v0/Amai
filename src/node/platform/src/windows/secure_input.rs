@@ -112,7 +112,7 @@ impl SystemSecureInputDetector {
 }
 
 /// 接收输入的是用户自己的桌面。
-fn is_user_desktop_active() -> bool {
+pub(super) fn is_user_desktop_active() -> bool {
     struct Desktop(HDESK);
     impl Drop for Desktop {
         fn drop(&mut self) {

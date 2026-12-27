@@ -4,6 +4,7 @@ mod accessibility;
 mod apartment;
 mod apps;
 mod clipboard;
+pub mod control;
 mod controls;
 mod d3d;
 pub mod device;
@@ -81,7 +82,7 @@ pub fn platform() -> Platform {
         selection: Arc::new(SystemSelectionSource::default()),
         secrets: Arc::new(CredentialSecretStore),
         apps: Arc::new(SystemAppCatalog::default()),
-        control: amai_node_core::control::inert(),
+        control: control::sources(),
         pipes: Arc::new(SystemPipeConnector),
     }
 }
