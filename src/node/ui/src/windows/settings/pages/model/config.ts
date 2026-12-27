@@ -1,4 +1,4 @@
-/** 模型设置的取值与名称，以及"会不会把内容发到别处"。记忆模型与助手的模型用同一种设置。 */
+/** 模型设置的取值与名称，以及"会不会把内容发到别处"。 */
 import { ModelProvider, ModelSource, SecretName, type MemoryModelSettings } from '@/gen/amai/v1/settings_pb'
 import { t } from '@/lib/i18n'
 

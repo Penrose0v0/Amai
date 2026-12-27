@@ -55,5 +55,5 @@ test('the pages whose settings are kept by the hub on another device say so', as
     await waitFor(() => expect(within(page).getAllByRole('heading')).not.toHaveLength(0))
     if (within(page).queryByText(/^这些设置保存在「Demo Hub」上，对连接它的所有设备生效/)) pages.push(name)
   }
-  expect(pages).toEqual(['模型', '助手', '隐私'])
+  expect(pages).toEqual(['模型', '隐私'])
 })

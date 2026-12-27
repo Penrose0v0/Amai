@@ -6,6 +6,7 @@ import type { MessageInitShape } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { type PrivacyLevel } from '@/gen/amai/v1/common_pb'
 import type { AccessGrant, SetGrantRequestSchema } from '@/gen/amai/v1/privacy_pb'
+import { AGENT_PRINCIPAL } from '@/lib/agent'
 import { errorText } from '@/lib/errors'
 import { formatList } from '@/lib/format'
 import { t } from '@/lib/i18n'
@@ -15,7 +16,8 @@ import { DEFAULT_CEILING, privacyLevelName } from '@/lib/privacy'
 export type Grant = Omit<AccessGrant, '$typeName' | '$unknown'>
 
 // 主体与范围在契约里的写法
-const ASSISTANT = 'assistant'
+/** 以前的内置助手：已经由 Amai Agent 取代，没有程序再以它读取。 */
+const FORMER_ASSISTANT = 'assistant'
 const EXTERNAL = 'external:'
 /** 名称就是启动 `amai-mcp` 时 `--client` 后面的名字。 */
 const MCP_CLIENT = 'external:mcp:'
@@ -48,33 +50,34 @@ export function topicOf(scope: string): MemoryTopic | undefined {
 }
 
 export function agentName(principal: string): string {
+  return principal === AGENT_PRINCIPAL ? 'Amai Agent' : clientName(principal)
+}
+
+/** 标识里的名称，也是新增授权时要填的那个。 */
+function clientName(principal: string): string {
   return principal.slice(principal.startsWith(MCP_CLIENT) ? MCP_CLIENT.length : EXTERNAL.length)
 }
 
 export function agentKind(principal: string): string {
+  if (principal === AGENT_PRINCIPAL) return t('助手')
   return principal.startsWith(MCP_CLIENT) ? t('MCP 客户端') : t('外部 Agent')
 }
 
 export interface GrantGroups {
-  /** 内置助手的授权：在「助手」里修改，顺序也与那里一致。 */
-  assistant: Grant[]
   agents: { principal: string; grants: Grant[] }[]
-  /** 不属于以上两类的记录。它们的含义不由这一页决定。 */
+  /** 不属于外部 Agent 的记录。它们的含义不由这一页决定。 */
   others: Grant[]
 }
 
 export function groupGrants(grants: readonly Grant[]): GrantGroups {
   const agents = new Map<string, Grant[]>()
-  const groups: GrantGroups = { assistant: [], agents: [], others: [] }
+  const groups: GrantGroups = { agents: [], others: [] }
   for (const grant of grants) {
-    if (grant.principal === ASSISTANT) groups.assistant.push(grant)
-    else if (grant.principal.startsWith(EXTERNAL) && grant.principal !== EXTERNAL) agents.set(grant.principal, [...(agents.get(grant.principal) ?? []), grant])
+    if (grant.principal === FORMER_ASSISTANT) continue
+    if (grant.principal.startsWith(EXTERNAL) && grant.principal !== EXTERNAL) agents.set(grant.principal, [...(agents.get(grant.principal) ?? []), grant])
     else groups.others.push(grant)
   }
   groups.agents = [...agents].map(([principal, grants]) => ({ principal, grants }))
-  const order = [...TOPIC_SCOPES, ACTIVITY, OBSERVATION]
-  const position = ({ scope }: Grant) => (order.includes(scope) ? order.indexOf(scope) : order.length)
-  groups.assistant.sort((a, b) => position(a) - position(b))
   return groups
 }
 
@@ -117,7 +120,7 @@ export function newDraft(grants: readonly Grant[], principal?: string): GrantDra
   const taken = new Set(grants.filter((grant) => grant.principal === principal).map(({ scope }) => scope))
   return {
     kind: principal === undefined || principal.startsWith(MCP_CLIENT) ? 'mcp' : 'other',
-    name: principal === undefined ? '' : agentName(principal),
+    name: principal === undefined ? '' : clientName(principal),
     scope: GRANT_SCOPES.find((scope) => !taken.has(scope)) ?? OBSERVATION,
     maxLevel: DEFAULT_CEILING,
     allowsImages: false,
@@ -126,7 +129,7 @@ export function newDraft(grants: readonly Grant[], principal?: string): GrantDra
 
 export function editingDraft(grant: Grant): GrantDraft {
   const { principal, scope, maxLevel, allowsImages } = grant
-  return { editing: grant, kind: principal.startsWith(MCP_CLIENT) ? 'mcp' : 'other', name: agentName(principal), scope, maxLevel, allowsImages }
+  return { editing: grant, kind: principal.startsWith(MCP_CLIENT) ? 'mcp' : 'other', name: clientName(principal), scope, maxLevel, allowsImages }
 }
 
 /** 草稿对应的主体；名称没有填或不合法时为 undefined。 */

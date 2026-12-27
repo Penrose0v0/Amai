@@ -11,7 +11,7 @@ describe('steps', () => {
     ['of a new device', { permissions: permissions(PermissionState.NOT_GRANTED) }, 'welcome privacy permission memoryModel assistant done'],
     ['where nothing has to be granted', { permissions: permissions(PermissionState.NOT_REQUIRED) }, 'welcome privacy memoryModel assistant done'],
     ['before the permissions were read', {}, 'welcome privacy permission memoryModel assistant done'],
-    ['of a device that uses a hub elsewhere', { permissions: permissions(PermissionState.GRANTED), hub: { remote: true } }, 'welcome privacy permission done'],
+    ['of a device that uses a hub elsewhere', { permissions: permissions(PermissionState.GRANTED), hub: { remote: true } }, 'welcome privacy permission assistant done'],
   ])('%s', (_case, init, steps) => {
     expect(stepsFor(status(init)).join(' ')).toBe(steps)
   })
@@ -19,7 +19,7 @@ describe('steps', () => {
   test('go back and forth, and stop at both ends', () => {
     const steps = stepsFor(status({ hub: { remote: true } }))
     const at = (step: (typeof steps)[number]) => ({ step, memoryModel: 'later' }) as const
-    expect(moved(steps, at('permission'), 1)).toEqual(at('done'))
+    expect(moved(steps, at('permission'), 1)).toEqual(at('assistant'))
     expect(moved(steps, at('permission'), -1)).toEqual(at('privacy'))
     expect(moved(steps, at('welcome'), -1)).toEqual(at('welcome'))
     expect(moved(steps, at('done'), 1)).toEqual(at('done'))
@@ -27,7 +27,7 @@ describe('steps', () => {
 
   test('start over when the one it stopped at is gone', () => {
     const steps = stepsFor(status({ hub: { remote: true } }))
-    expect(within(steps, { step: 'assistant', memoryModel: 'applied' })).toEqual({ step: 'welcome', memoryModel: 'undecided' })
+    expect(within(steps, { step: 'memoryModel', memoryModel: 'applied' })).toEqual({ step: 'welcome', memoryModel: 'undecided' })
   })
 })
 

@@ -1,13 +1,13 @@
 /** Hub 的管理面：授权与保留期限、设置与密钥、模型账号、配对与设备、运行状态。 */
 import { clone, create } from '@bufbuild/protobuf'
 import { Code, ConnectError, type ServiceImpl } from '@connectrpc/connect'
+import { AgentStatus } from '@/gen/amai/node/v1/agent_pb'
 import { Platform } from '@/gen/amai/node/v1/node_pb'
 import { PrivacyLevel } from '@/gen/amai/v1/common_pb'
 import type { ModelAccountService } from '@/gen/amai/v1/model_accounts_pb'
 import { type PairingService, PairingState } from '@/gen/amai/v1/pairing_pb'
 import type { PrivacyService } from '@/gen/amai/v1/privacy_pb'
 import {
-  AssistantReadiness,
   EmbeddingReadiness,
   type HostSettings,
   HostSettingsSchema,
@@ -17,6 +17,7 @@ import {
   type SettingsService,
 } from '@/gen/amai/v1/settings_pb'
 import { ChangeKind, MemoryEngineReadiness, type StatusService } from '@/gen/amai/v1/status_pb'
+import { AGENT_PRINCIPAL } from '@/lib/agent'
 import { claudeCode, connectionResult, DEFAULT_OPENAI_URL, engineOf, isOnDevice, modelProblem } from '../domain/models'
 import { stamp } from '../records'
 import type { MockWorld } from '../world'
@@ -57,7 +58,7 @@ export function hubServices(world: MockWorld) {
     ...(fresh ? {} : { confirmedCloudEngine: 'chatgpt-plan:example-large' }),
     initialBackfillHours: 24,
     cloudEngineImages: false,
-    assistant: fresh ? { screenUserInput: true } : { model, cloudAcknowledged: true, screenUserInput: true },
+    assistant: { screenUserInput: true },
     backup: {
       enabled: true,
       keep: 7,
@@ -74,15 +75,6 @@ export function hubServices(world: MockWorld) {
     const engine = engineOf(model)
     return engine ? { ...engine, confirmed: engine.cloud && settings.confirmedCloudEngine === engine.principalName } : { cloud: false, principalName: '', confirmed: false }
   }
-  const assistantStatus = () => {
-    if (world.assistant.problem) return world.assistant.problem
-    const model = settings.assistant?.model
-    const engine = engineOf(model)
-    if (!model || !engine) return { readiness: AssistantReadiness.NO_MODEL }
-    if (engine.cloud && !settings.assistant?.cloudAcknowledged) return { readiness: AssistantReadiness.CLOUD_NOT_ACKNOWLEDGED }
-    const problem = modelProblem(model, hasSecret)
-    return problem ? { readiness: AssistantReadiness.UNAVAILABLE, failureKind: problem.kind, failureDetail: problem.detail } : { readiness: AssistantReadiness.READY }
-  }
   const embeddingStatus = () => {
     const { baseUrl = '', model = '', confirmedRemote = '' } = settings.embedding ?? {}
     if (baseUrl === '' || model === '') return { readiness: EmbeddingReadiness.NOT_CONFIGURED, remote: false }
@@ -94,7 +86,6 @@ export function hubServices(world: MockWorld) {
     version,
     updateTime: stamp(now),
     memoryEngine: described(),
-    assistantStatus: assistantStatus(),
     embeddingStatus: embeddingStatus(),
   })
   const settingsChanged = () => {
@@ -177,7 +168,20 @@ export function hubServices(world: MockWorld) {
   const grants = new Map<string, { principal: string; scope: string; maxLevel: PrivacyLevel; sensitiveConfirmed: boolean; allowsImages: boolean }>()
   const grant = (principal: string, scope: string, maxLevel: PrivacyLevel, sensitiveConfirmed = false, allowsImages = false) =>
     grants.set(`${principal}\n${scope}`, { principal, scope, maxLevel, sensitiveConfirmed, allowsImages })
-  for (const scope of ['observation', 'activity', 'memory:general', 'memory:work', 'memory:goals', 'memory:social']) grant('assistant', scope, PrivacyLevel.L1)
+  /** 一个主体的授权，换成给出的这些。 */
+  const accessGrants = {
+    of: (principal: string) => [...grants.values()].filter((row) => row.principal === principal).map(({ scope, maxLevel }) => ({ scope, level: maxLevel })),
+    replace(principal: string, ceilings: readonly { scope: string; level: PrivacyLevel }[]) {
+      for (const [key, row] of grants) if (row.principal === principal) grants.delete(key)
+      for (const { scope, level } of ceilings) grant(principal, scope, level, level === PrivacyLevel.L2)
+      store.changed([ChangeKind.GRANT, principal])
+    },
+  }
+  // 以前的内置助手留下的：不再起作用，只用来给 Amai Agent 建议一份。
+  if (!fresh) for (const scope of ['observation', 'activity', 'memory:general', 'memory:work', 'memory:goals', 'memory:social']) grant('assistant', scope, PrivacyLevel.L1)
+  if (world.agent.state.value.status !== AgentStatus.NOT_SET_UP) {
+    for (const scope of ['observation', 'activity', 'memory:general', 'memory:work', 'memory:goals']) grant(AGENT_PRINCIPAL, scope, PrivacyLevel.L1)
+  }
   if (world.options.scale !== 'empty') {
     for (const scope of ['activity', 'memory:general', 'memory:work']) grant('external:claude-code', scope, PrivacyLevel.L1)
     grant('external:mcp:claude-desktop', 'observation', PrivacyLevel.L1, false, true)
@@ -186,7 +190,7 @@ export function hubServices(world: MockWorld) {
     grant('engine:chatgpt:example-large', 'engine', PrivacyLevel.L3)
   }
 
-  const privacyService: ServiceImpl<typeof PrivacyService> = {
+  const privacyService: Partial<ServiceImpl<typeof PrivacyService>> = {
     listGrants: () => ({ grants: [...grants.values()].sort((a, b) => (a.principal + a.scope < b.principal + b.scope ? -1 : 1)) }),
     setGrant({ principal, scope, maxLevel, sensitiveConfirmed, allowsImages }) {
       if (principal !== 'assistant' && !/^external:.+/.test(principal)) throw new ConnectError('unknown principal', Code.InvalidArgument)
@@ -254,13 +258,6 @@ export function hubServices(world: MockWorld) {
       else settings.textRetentionDays = textRetentionDays
       settingsChanged()
       return { settingsVersion: version }
-    },
-    syncAssistantGrants({ ceilings, onlyIfUnset }) {
-      if (onlyIfUnset && [...grants.values()].some((row) => row.principal === 'assistant')) return { applied: false }
-      for (const [key, row] of grants) if (row.principal === 'assistant') grants.delete(key)
-      for (const { scope, maxLevel } of ceilings) grant('assistant', scope, maxLevel, maxLevel === PrivacyLevel.L2)
-      store.changed([ChangeKind.GRANT, 'assistant'])
-      return { applied: true }
     },
   }
 
@@ -375,10 +372,10 @@ export function hubServices(world: MockWorld) {
     },
   }
 
-  return { settingsService, modelAccountService, privacyService, pairingService, statusService }
+  return { settingsService, modelAccountService, privacyService, pairingService, statusService, accessGrants }
 }
 
-/** 按 FieldMask 的一条路径（`assistant.cloud_acknowledged`）把值抄过去。未设置的 optional 字段是"清除"。 */
+/** 按 FieldMask 的一条路径（`assistant.screen_user_input`）把值抄过去。未设置的 optional 字段是"清除"。 */
 function copyPath(from: HostSettings, to: HostSettings, path: string): void {
   const names = path.split('.').map((name) => name.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase()))
   let source = from as unknown as Record<string, unknown>

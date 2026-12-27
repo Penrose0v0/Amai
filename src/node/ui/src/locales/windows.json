@@ -74,11 +74,6 @@
   "en": "No activities yet today. Resume recording from the Amai menu in the system tray and new activities will appear here.",
   "ja": "今日のアクティビティはまだありません。システムトレイの Amai メニューから記録を再開すると、新しいアクティビティがここに表示されます。"
  },
- "使用助手时，以下内容会发送给 {0}：你的提问与对话、选中的文字、当前窗口的应用名与屏幕文字、你要求查看屏幕时的截图，以及助手从这些范围读到的内容（括号里是等级上限）：{1}。\n\n只在你使用助手时发送；后台的截图与屏幕理解仍然只在本机进行。之后每次使用不再询问，可以随时在这里换成本机的模型服务。": {
-  "zh-Hans": "使用助手时，以下内容会发送给 {0}：你的提问与对话、选中的文字、当前窗口的应用名与屏幕文字、你要求查看屏幕时的截图，以及助手从这些范围读到的内容（括号里是等级上限）：{1}。\n\n只在你使用助手时发送；后台的截图与屏幕理解仍然只在本机进行。之后每次使用不再询问，可以随时在这里换成本机的模型服务。",
-  "en": "When you use the assistant, the following is sent to {0}: your questions and the conversation, selected text, the current window's app name and on-screen text, screenshots when you ask it to look at the screen, and what the assistant reads from these areas (the level limit is in parentheses): {1}.\n\nThis is sent only while you use the assistant; background capture and screen understanding still stay on this PC. You will not be asked again each time, and you can switch to a model service running on this PC here at any time.",
-  "ja": "アシスタントを使うと、次の内容が {0} に送信されます：質問と会話、選択したテキスト、現在のウインドウのアプリ名と画面のテキスト、画面を見るよう頼んだときのスクリーンショット、そしてアシスタントがこれらの範囲から読み取った内容（かっこ内はレベルの上限）：{1}。\n\n送信されるのはアシスタントを使っているときだけです。バックグラウンドでの画面の記録と理解はこれまでどおりこの PC の中だけで行われます。以後は毎回確認しません。いつでもここでこの PC 上のモデルサービスに切り替えられます。"
- },
  "使用另一台 Mac 上的记忆": {
   "zh-Hans": "使用另一台电脑上的记忆",
   "en": "Use the memory on another computer",
@@ -138,11 +133,6 @@
   "zh-Hans": "对方没有允许这台电脑连接。",
   "en": "The other computer did not allow this PC to connect.",
   "ja": "相手の PC で接続が許可されませんでした。"
- },
- "对话、记忆问答和对选中文字的翻译润色都用这个模型。接口地址在本机（localhost）的模型服务不联网；其他服务会收到对话内容。": {
-  "zh-Hans": "对话、记忆问答和对选中文字的翻译润色都用这个模型。接口地址在本机（localhost）的模型服务不联网；其他服务会收到对话内容。",
-  "en": "Chat, memory questions and translating or polishing selected text all use this model. A model service at a local address (localhost) stays offline; other services receive the conversation content.",
-  "ja": "会話、記憶への質問、選択テキストの翻訳・推敲はすべてこのモデルを使います。この PC のアドレス（localhost）のモデルサービスはネットワークを使いません。ほかのサービスには会話の内容が送信されます。"
  },
  "屏幕记录与记忆都保存在本机。只有当你选择云端模型时，生成记忆所需的屏幕文字才会发送给你选的服务；密码、密钥和密码管理器里的内容不会发送。选择在这台 Mac 上运行的模型服务时，没有内容离开这台 Mac。": {
   "zh-Hans": "屏幕记录与记忆都保存在本机。只有当你选择云端模型时，生成记忆所需的屏幕文字才会发送给你选的服务；密码、密钥和密码管理器里的内容不会发送。选择在这台电脑上运行的模型服务时，没有内容离开这台电脑。",
@@ -233,21 +223,6 @@
   "zh-Hans": "本机模型",
   "en": "Model on this PC",
   "ja": "この PC 上のモデル"
- },
- "本机的模型服务：内容不会离开这台 Mac，可以不填 API Key。": {
-  "zh-Hans": "本机的模型服务：内容不会离开这台电脑，可以不填 API Key。",
-  "en": "Model service on this PC: content doesn't leave this PC, and the API key can be left empty.",
-  "ja": "この PC 上のモデルサービス：内容はこの PC の外に出ません。API キーは空欄でもかまいません。"
- },
- "本机的模型服务：内容不离开这台 Mac。": {
-  "zh-Hans": "本机的模型服务：内容不离开这台电脑。",
-  "en": "Model service on this PC: nothing leaves this PC.",
-  "ja": "この PC 上のモデルサービス：内容はこの PC の外に出ません。"
- },
- "每一项选一个等级上限：助手只读得到不超过上限的内容，选「禁止访问」就完全读不到。L3、L4 和还没有分类的内容助手读不到，这与外部 Agent 的规则相同，由 Amai 的数据库执行。活动记录和屏幕历史里，内容涉及的每个主题都开放了才读得到。还没有分类的内容会在助手用到时先由记忆模型分类（记忆模型是你确认过的云端模型时）。本机与云端模型使用同一份授权，助手只读，不会修改。": {
-  "zh-Hans": "每一项选一个等级上限：助手只读得到不超过上限的内容，选「禁止访问」就完全读不到。L3、L4 和还没有分类的内容助手读不到，这与外部 Agent 的规则相同，由 Amai 的数据库执行。活动记录和屏幕历史里，内容涉及的每个主题都开放了才读得到。还没有分类的内容会在助手用到时先由记忆模型分类（记忆模型是你确认过的云端模型时）。本机与云端模型使用同一份授权，助手只读，不会修改。",
-  "en": "Choose a level limit for each item: the assistant can read only content at or below the limit, and nothing at all with “No access”. The assistant never reads L3, L4 or not-yet-classified content; these are the same rules as for external agents, enforced by Amai's database. In activities and screen history, content can be read only if every category it touches is open. Content that has not been classified yet is first classified by the memory model when the assistant needs it (when the memory model is a cloud model you have confirmed). Models on this PC and cloud models share the same access, and the assistant only reads; it never changes anything.",
-  "ja": "項目ごとにレベルの上限を選んでください。アシスタントは上限以下の内容だけを読み取れ、「アクセスしない」を選ぶとまったく読み取れません。L3、L4、まだ分類されていない内容はアシスタントには読み取れません。これは外部エージェントと同じルールで、Amai のデータベースが適用します。活動と画面の記録では、内容が関わるカテゴリがすべて許可されている場合にだけ読み取れます。まだ分類されていない内容は、アシスタントが必要としたときに記憶モデルが先に分類します（記憶モデルがあなたの確認済みのクラウドモデルの場合）。この PC 上のモデルとクラウドモデルは同じ許可を使い、アシスタントは読み取るだけで変更はしません。"
  },
  "没能把这台 Mac 的密钥保存到钥匙串，没有完成配对。": {
   "zh-Hans": "没能把这台电脑的密钥保存到凭据管理器，没有完成配对。",
@@ -394,11 +369,6 @@
   "en": "Connect to Amai on Another Computer",
   "ja": "別の PC の Amai に接続"
  },
- "通过本机已登录的 Claude Code 调用，使用订阅额度。": {
-  "zh-Hans": "通过本机已登录的 Claude Code 调用，使用订阅额度。",
-  "en": "Runs through the Claude Code signed in on this PC and uses your subscription.",
-  "ja": "この PC でログイン済みの Claude Code を通じて呼び出し、サブスクリプションの利用枠を使います。"
- },
  "那台 Mac 上的 Amai 版本太旧，请先更新。": {
   "zh-Hans": "那台电脑上的 Amai 版本太旧，请先更新。",
   "en": "Amai on that computer is too old. Update it first.",
@@ -408,5 +378,70 @@
   "zh-Hans": "那台电脑暂时不接受新的请求（刚拒绝过，或请求太多）。几分钟后再试。",
   "en": "That computer is not accepting new requests for now (it just declined one, or there were too many). Try again in a few minutes.",
   "ja": "その PC は現在、新しいリクエストを受け付けていません（直前に拒否したか、リクエストが多すぎます）。数分後にもう一度お試しください。"
+ },
+ "Amai Agent 不再接受这台 Mac，需要重新配对。": {
+  "zh-Hans": "Amai Agent 不再接受这台电脑，需要重新配对。",
+  "en": "Amai Agent no longer accepts this PC. You need to pair again.",
+  "ja": "Amai Agent はこの PC を受け付けなくなりました。もう一度ペアリングしてください。"
+ },
+ "任务在那台机器上执行。它一直开着的话，合上这台 Mac 任务也不会停。": {
+  "zh-Hans": "任务在那台机器上执行。它一直开着的话，这台电脑关机之后任务也不会停。",
+  "en": "Tasks run on that machine. If it stays on, they keep running even after you shut down this PC.",
+  "ja": "タスクはそのマシンで実行されます。そのマシンがつけたままであれば、この PC の電源を切ってもタスクは止まりません。"
+ },
+ "允许操作这台 Mac": {
+  "zh-Hans": "允许操作这台电脑",
+  "en": "Allow this PC to be operated",
+  "ja": "この PC の操作を許可"
+ },
+ "关着时，下面的授权对这台 Mac 都不起作用。": {
+  "zh-Hans": "关着时，下面的授权对这台电脑都不起作用。",
+  "en": "While this is off, the access below has no effect on this PC.",
+  "ja": "オフの間は、下の許可はこの PC には適用されません。"
+ },
+ "在另一台 Mac 的 Amai 里输入：{0}": {
+  "zh-Hans": "在另一台电脑的 Amai 里输入：{0}",
+  "en": "In Amai on the other computer, enter: {0}",
+  "ja": "別の PC の Amai に入力：{0}"
+ },
+ "装在这台 Mac 上": {
+  "zh-Hans": "装在这台电脑上",
+  "en": "Install on this PC",
+  "ja": "この PC にインストール"
+ },
+ "这台 Mac 会开始接受来自网络的连接，Agent 才能连过来；没有令牌或没有配对的设备什么也读不到。": {
+  "zh-Hans": "这台电脑会开始接受来自网络的连接，Agent 才能连过来；没有令牌或没有配对的设备什么也读不到。",
+  "en": "This PC will start accepting connections from the network so that the agent can reach it. Devices without a token, or that are not paired, can't read anything.",
+  "ja": "エージェントが接続できるように、この PC はネットワークからの接続を受け付けるようになります。トークンのないデバイスやペアリングしていないデバイスは何も読み取れません。"
+ },
+ "这台 Mac 没有能让 Agent 连过来的地址，请检查网络。": {
+  "zh-Hans": "这台电脑没有能让 Agent 连过来的地址，请检查网络。",
+  "en": "This PC has no address the agent can connect to. Check the network.",
+  "ja": "この PC には、エージェントが接続できるアドレスがありません。ネットワークを確認してください。"
+ },
+ "用于读取其他应用的窗口标题和选中的文字，以及在你允许操作这台 Mac 时点击与输入。不监听键盘。没有这项权限时对话仍可使用，但读不到选区。屏幕截图沿用已有的屏幕录制权限和「感知」里的排除名单。": {
+  "zh-Hans": "用于读取其他应用的窗口标题和选中的文字，以及在你允许操作这台电脑时点击与输入。不监听键盘。屏幕截图沿用「感知」里的排除名单。",
+  "en": "Used to read window titles and selected text in other apps, and to click and type when you allow this PC to be operated. It does not monitor the keyboard. Screenshots use the exclusion list in Perception.",
+  "ja": "ほかのアプリのウインドウタイトルと選択テキストの取得、およびこの PC の操作を許可したときのクリックと入力に使います。キーボードは監視しません。スクリーンショットは「キャプチャ」の除外リストに従います。"
+ },
+ "助手由 Amai Agent 驱动：它能看到你正在看的内容、使用你的记忆，并替你完成任务。可以装在这台 Mac 上，也可以连接另一台机器上的。": {
+  "zh-Hans": "助手由 Amai Agent 驱动：它能看到你正在看的内容、使用你的记忆，并替你完成任务。在这台电脑上使用时，要连接另一台机器上的 Amai Agent。",
+  "en": "The assistant runs on Amai Agent: it can see what you're looking at, use your memory and carry out tasks for you. To use it on this PC, connect to an Amai Agent on another machine.",
+  "ja": "アシスタントは Amai Agent で動作します。見ている内容を把握し、あなたの記憶を使い、代わりにタスクを実行できます。この PC で使うには、別のマシンの Amai Agent に接続してください。"
+ },
+ "在后台运行，登录 macOS 时自动启动。": {
+  "zh-Hans": "在后台运行，登录 Windows 时自动启动。",
+  "en": "Runs in the background and starts when you sign in to Windows.",
+  "ja": "バックグラウンドで動作し、Windows にサインインすると自動的に起動します。"
+ },
+ "没能把 Agent 的令牌保存到钥匙串。": {
+  "zh-Hans": "没能把 Agent 的令牌保存到凭据管理器。",
+  "en": "The agent's token could not be saved to Credential Manager.",
+  "ja": "エージェントのトークンを資格情報マネージャーに保存できませんでした。"
+ },
+ "连不上这个地址。请确认那台机器上的 Amai Agent 正在运行，并且允许其他设备连接。如果系统问过是否允许 Amai 查找本地网络上的设备，需要选择允许。": {
+  "zh-Hans": "连不上这个地址。请确认那台机器上的 Amai Agent 正在运行，并且允许其他设备连接。如果那台机器的系统或防火墙询问过是否允许它使用网络，需要选择允许。",
+  "en": "Cannot reach this address. Make sure Amai Agent is running on that machine and allows other devices to connect. If its system or firewall asked whether it may use the network, you need to allow it.",
+  "ja": "このアドレスに接続できません。そのマシンで Amai Agent が動作していて、ほかのデバイスの接続を許可していることを確認してください。そのマシンのシステムやファイアウォールにネットワークの使用について尋ねられた場合は、許可する必要があります。"
  }
 }

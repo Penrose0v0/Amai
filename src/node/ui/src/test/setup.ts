@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterEach, beforeEach, vi } from 'vitest'
+import { resetAgentState } from '@/lib/agent'
 import { resetApps } from '@/lib/apps'
 import { setLocale } from '@/lib/i18n'
 import { resetNodeStatus } from '@/lib/node-status'
@@ -31,6 +32,7 @@ afterEach(() => {
   cleanup()
   resetNodeStatus()
   resetApps()
+  resetAgentState()
   localStorage.clear()
   sessionStorage.clear()
   vi.useRealTimers()

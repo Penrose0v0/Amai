@@ -154,7 +154,7 @@ test.describe('onboarding', () => {
       const progress = page.getByRole('progressbar')
       await expect(progress).toBeVisible()
       const steps = Number(await progress.getAttribute('aria-valuemax'))
-      expect(steps).toBe((parameters.platform === 'windows' ? 5 : 6) - (parameters.remote ? 2 : 0))
+      expect(steps).toBe((parameters.platform === 'windows' ? 5 : 6) - (parameters.remote ? 1 : 0))
       for (let step = 1; step <= steps; step += 1) {
         await expect(progress).toHaveAttribute('aria-valuenow', String(step))
         await expect(page.getByRole('heading', { level: 1 })).toBeInViewport()
@@ -198,10 +198,10 @@ test.describe('onboarding', () => {
     await page.keyboard.press('Enter')
     await expect(dialog).toHaveCount(0)
 
-    // 重新启动之后还在第一步，少了在那台设备上设置的两步。
+    // 重新启动之后还在第一步，少了在那台设备上设置的记忆模型那一步。
     await expect(page.getByRole('heading', { level: 1, name: '欢迎使用 Amai' })).toBeVisible()
     await expect(page.getByText('已连接到')).toBeVisible()
-    await expect(steps).toHaveAttribute('aria-valuemax', '4')
+    await expect(steps).toHaveAttribute('aria-valuemax', '5')
     await page.screenshot({ path: info.outputPath('connected.png') })
   })
 
@@ -234,7 +234,7 @@ test.describe('onboarding', () => {
     await expect(title('选择记忆模型')).toBeFocused()
     await tabTo(page, button(page, '稍后设置'))
     await page.keyboard.press('Enter')
-    await expect(title('设置助手（可选）')).toBeFocused()
+    await expect(title('Amai Agent（可选）')).toBeFocused()
     await tabTo(page, button(page, '下一步'))
     await page.keyboard.press('Enter')
     await expect(title('准备好了')).toBeFocused()

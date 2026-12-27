@@ -8,13 +8,13 @@ import { call, invalidate, rpcQuery } from './rpc'
 
 const query = () => rpcQuery(SettingsService.method.getSettings, {})
 
-/** 当前的设置，以及由它推出的状态（记忆引擎、助手、向量服务）。别的设备改了也会跟着更新。 */
+/** 当前的设置，以及由它推出的状态（记忆引擎、向量服务）。别的设备改了也会跟着更新。 */
 export function useHubSettings() {
   return useQuery(query())
 }
 
 export interface HubSettingsChange {
-  /** 要改的字段，写法同 `UpdateSettingsRequest.update_mask`：`memory_generation_enabled`、`assistant.model`。 */
+  /** 要改的字段，写法同 `UpdateSettingsRequest.update_mask`：`memory_generation_enabled`、`assistant.screen_user_input`。 */
   paths: readonly string[]
   settings: MessageInitShape<typeof HostSettingsSchema>
 }

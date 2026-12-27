@@ -18,5 +18,6 @@
   },
   "填写的内容不符合要求。": { "en": "Something you entered is not valid.", "ja": "入力した内容が正しくありません。" },
   "请求太频繁，请稍后再试。": { "en": "Too many requests. Please try again in a moment.", "ja": "リクエストが多すぎます。しばらくしてからもう一度お試しください。" },
-  "Amai Hub 没有允许这次操作。": { "en": "Amai Hub did not allow this.", "ja": "Amai Hub がこの操作を許可しませんでした。" }
+  "Amai Hub 没有允许这次操作。": { "en": "Amai Hub did not allow this.", "ja": "Amai Hub がこの操作を許可しませんでした。" },
+  "出错了，请重试。": { "en": "Something went wrong. Please try again.", "ja": "エラーが発生しました。もう一度お試しください。" }
 }

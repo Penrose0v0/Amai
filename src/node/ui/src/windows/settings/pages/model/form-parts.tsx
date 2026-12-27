@@ -1,4 +1,4 @@
-/** 模型、助手与向量服务几个表单共用的小部件。 */
+/** 模型与向量服务的表单共用的小部件。 */
 import { Info } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { FormContent, FormRow } from '@/components/form'

@@ -1,8 +1,7 @@
-/** 谁能读到 Amai 里的内容：内置助手（只读）、外部 Agent（在这里授权、修改、撤销），以及授权表里的其他记录。 */
+/** 谁能读到 Amai 里的内容：外部 Agent（助手用的 Amai Agent 也是其中之一），以及授权表里的其他记录。 */
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { FormContent, FormRow, FormSection } from '@/components/form'
-import { PrivacyBadge } from '@/components/privacy'
 import { InlineError } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/feedback'
@@ -29,7 +28,7 @@ export function AccessSections() {
 }
 
 function Access({ grants }: { grants: readonly Grant[] }) {
-  const { assistant, agents, others } = groupGrants(grants)
+  const { agents, others } = groupGrants(grants)
   const [draft, setDraft] = useState<GrantDraft>()
   const addButton = useRef<HTMLButtonElement>(null)
   const locate = useMutation(rpcMutation(DeviceService.method.locateAgent))
@@ -43,11 +42,11 @@ function Access({ grants }: { grants: readonly Grant[] }) {
 
   return (
     <>
-      <AssistantSection grants={assistant} />
       <FormSection
         title={t('外部 Agent 的访问授权')}
         footer={
           <>
+            <p>{t('助手由 Amai Agent 执行，用同一套规则；它的授权在「助手」设置里也能修改。')}</p>
             <p>{t('上限最高是 L2，开放 L2 需要你单独确认。未分类、L3 和 L4 的内容不会开放给任何外部 Agent。')}</p>
             <p>
               {t(
@@ -134,27 +133,9 @@ function GrantRow({ grant, busy, onEdit, onRevoke }: { grant: Grant; busy: boole
   )
 }
 
-/** 助手与外部 Agent 用同一套规则。这里只显示，在「助手」里修改。 */
-function AssistantSection({ grants }: { grants: readonly Grant[] }) {
-  return (
-    <FormSection
-      title={t('助手的访问授权')}
-      footer={<p>{t('助手和外部 Agent 用同一套规则：只读得到授权范围里、不超过上限的内容，未分类、L3 和 L4 的内容读不到。在设置的「助手」里修改。')}</p>}
-    >
-      {grants.length === 0 ? <FormContent className="text-muted-foreground">{t('助手现在读不到任何记忆、活动或屏幕历史。')}</FormContent> : null}
-      {grants.map(({ scope, maxLevel }) => (
-        <FormRow key={scope} label={scopeName(scope) ?? scope}>
-          <PrivacyBadge level={maxLevel} />
-        </FormRow>
-      ))}
-      <TopicNote grants={grants} />
-    </FormSection>
-  )
-}
-
 function OtherSection({ grants }: { grants: readonly Grant[] }) {
   return (
-    <FormSection title={t('其他记录')} footer={<p>{t('这些记录不属于外部 Agent 或助手，在这里只能查看。')}</p>}>
+    <FormSection title={t('其他记录')} footer={<p>{t('这些记录不属于外部 Agent，在这里只能查看。')}</p>}>
       {grants.map(({ principal, scope, maxLevel }) => (
         <FormRow
           key={`${principal}\n${scope}`}

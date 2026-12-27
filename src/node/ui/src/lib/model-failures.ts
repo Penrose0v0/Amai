@@ -1,4 +1,4 @@
-/** 模型调用与检测失败的原因给用户看的说明。类别见契约的 `ModelCallFailure.kind`，助手的状态与回答的失败用同一套。 */
+/** 模型调用与检测失败的原因给用户看的说明。类别见契约的 `ModelCallFailure.kind`。 */
 import { Code, ConnectError } from '@connectrpc/connect'
 import { errorText, isHubUnreachable } from './errors'
 import { t } from './i18n'

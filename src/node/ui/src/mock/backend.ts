@@ -6,15 +6,18 @@
  * - `lang`（zh-Hans、en、ja）、`platform`（macos、windows）、`theme`（light、dark）：界面的样子；
  * - `region`（例如 GB-u-hc-h23）：系统的地区与时制，缺省按语言的习惯；
  * - `scale`（normal、empty、large）：内容多少；
- * - `delay`（毫秒）：每次调用等多久；`offline=1`：连不上 Hub；`onboarding=1`：第一次运行；`remote=1`：Hub 在另一台设备上。
+ * - `delay`（毫秒）：每次调用等多久；`offline=1`：连不上 Hub；`onboarding=1`：第一次运行；`remote=1`：Hub 在另一台设备上；
+ * - `agent`（none、local、remote、disabled、connecting、offline、unpaired）：助手用的 Amai Agent 在哪里、怎么样了。
  */
 import { Code, ConnectError, createRouterTransport, type Interceptor } from '@connectrpc/connect'
+import { AgentService } from '@/gen/amai/node/v1/agent_pb'
 import { AssistantService as NodeAssistantService } from '@/gen/amai/node/v1/assistant_pb'
 import { DeviceService } from '@/gen/amai/node/v1/devices_pb'
 import { ExportService } from '@/gen/amai/node/v1/export_pb'
 import { NodeService, RecordingState } from '@/gen/amai/node/v1/node_pb'
 import { ActivityService } from '@/gen/amai/v1/activity_pb'
 import { AssistantService } from '@/gen/amai/v1/assistant_pb'
+import { DeviceControlService } from '@/gen/amai/v1/device_control_pb'
 import { EvidenceService } from '@/gen/amai/v1/evidence_pb'
 import { MemoryService } from '@/gen/amai/v1/memory_pb'
 import { ModelAccountService } from '@/gen/amai/v1/model_accounts_pb'
@@ -31,6 +34,7 @@ import { matchLocale } from '@/lib/i18n'
 import { setPlatform } from '@/lib/platform'
 import { renderScreen } from './screen'
 import type { Scale } from './seed'
+import { agentServices } from './services/agent'
 import { assistantServices } from './services/assistant'
 import { activityService, evidenceService, memoryService, noteService, observationService } from './services/content'
 import { hubServices, pause } from './services/hub'
@@ -45,20 +49,23 @@ export function createMockBackend(params: URLSearchParams): Backend & { world: M
   if (theme) document.documentElement.dataset.theme = theme
   const platform = params.get('platform')
   if (platform === 'macos' || platform === 'windows') setPlatform(platform)
+  const onboardingRequired = params.has('onboarding')
   const world = new MockWorld({
     locale: matchLocale(params.get('lang') ?? navigator.language),
     region: params.get('region') ?? undefined,
     scale: SCALES.find((scale) => scale === params.get('scale')) ?? 'normal',
     delay: Number(params.get('delay') ?? 0),
     now: new Date(),
+    fresh: onboardingRequired,
+    agent: params.get('agent'),
   })
-  const onboardingRequired = params.has('onboarding')
   world.node.set({ ...world.node.value, remote: params.has('remote'), onboardingRequired, recording: onboardingRequired ? RecordingState.PAUSED : RecordingState.RUNNING })
   if (params.has('offline')) world.setReachable(false)
   window.amaiMock = world
 
   const hub = hubServices(world)
   const node = nodeServices(world)
+  const agent = agentServices(world, hub)
   const assistant = assistantServices(world)
   const transport = createRouterTransport(
     ({ service }) => {
@@ -73,10 +80,12 @@ export function createMockBackend(params: URLSearchParams): Backend & { world: M
       service(ModelAccountService, hub.modelAccountService)
       service(PairingService, hub.pairingService)
       service(StatusService, hub.statusService)
+      service(DeviceControlService, agent.deviceControlService)
       service(AssistantService, assistant.assistantService)
       service(NodeService, node.nodeService)
       service(DeviceService, node.deviceService)
       service(ExportService, node.exportService)
+      service(AgentService, agent.agentService)
       service(NodeAssistantService, assistant.nodeAssistantService)
     },
     { transport: { interceptors: [network(world)] } },

@@ -27,12 +27,15 @@ async function openPrivacy(params?: Record<string, string>) {
 }
 
 describe('who can read what', () => {
-  test('the assistant and other records are shown but not changed here', async () => {
+  test('the assistant is one of the agents; other records are shown but not changed here', async () => {
     await openPrivacy()
-    const assistant = section('助手的访问授权')
-    expect(assistant).toHaveTextContent(/记忆 · 综合.*记忆 · 工作.*记忆 · 目标.*记忆 · 社交.*活动记录.*感知数据/)
-    expect(assistant).toHaveTextContent('没有开放的类别：健康和财务。')
-    expect(within(assistant).queryByRole('button')).toBeNull()
+    const assistant = section('Amai Agent · 助手external:mcp:amai-agent')
+    expect(assistant).toHaveTextContent('没有开放的类别：社交、健康和财务。')
+    expect(within(assistant).getByRole('button', { name: '修改: 活动记录' })).toBeEnabled()
+    expect(section('外部 Agent 的访问授权')).toHaveTextContent('助手由 Amai Agent 执行，用同一套规则；它的授权在「助手」设置里也能修改。')
+    // 以前的内置助手留下的授权不再起作用，不列出来。
+    expect(await grantsOf('assistant')).not.toHaveLength(0)
+    expect(section('其他记录')).not.toHaveTextContent('assistant')
     expect(section('其他记录')).toHaveTextContent('engine:chatgpt:example-large · Amai 的记忆生成上限 L3 极高')
     expect(within(section('其他记录')).queryByRole('button')).toBeNull()
     expect(section(DESKTOP)).toHaveTextContent('没有开放任何记忆类别')
@@ -40,7 +43,7 @@ describe('who can read what', () => {
   })
 
   test('says so when nobody has access', async () => {
-    const { user } = await openPrivacy({ scale: 'empty' })
+    const { user } = await openPrivacy({ scale: 'empty', agent: 'none' })
     expect(section('外部 Agent 的访问授权')).toHaveTextContent('还没有任何授权：外部 Agent 现在读不到任何数据。')
     expect(screen.queryByRole('region', { name: '其他记录' })).toBeNull()
     await user.click(button('添加授权…'))
@@ -54,7 +57,7 @@ describe('who can read what', () => {
   })
 
   test('grants that cannot be read are not shown as "nobody has access"', async () => {
-    const { user, world } = await renderWithMock(<PrivacyPage />, { scale: 'empty' })
+    const { user, world } = await renderWithMock(<PrivacyPage />, { scale: 'empty', agent: 'none' })
     world.fail(PrivacyService.method.listGrants, new ConnectError('disk', Code.Internal))
     expect(await screen.findByText('无法读取授权：出错了，请重试。')).toBeVisible()
     expect(screen.queryByText(/还没有任何授权/)).toBeNull()

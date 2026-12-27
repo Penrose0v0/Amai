@@ -3,11 +3,11 @@
  *
  * 页面在过程中报了错（控制台的错误、没有接住的异常），测试就算失败：界面看上去正常时，这是唯一能发现它们的地方。
  */
-import { expect, test as base, type Locator, type Page } from '@playwright/test'
+import { expect, test as base, type JSHandle, type Locator, type Page } from '@playwright/test'
 
 export const NOW = new Date('2026-12-04T18:00:00+09:00')
 
-export type Parameters = Partial<Record<'lang' | 'region' | 'theme' | 'platform' | 'scale' | 'delay' | 'offline' | 'remote' | 'onboarding', string>>
+export type Parameters = Partial<Record<'lang' | 'region' | 'theme' | 'platform' | 'scale' | 'delay' | 'offline' | 'remote' | 'onboarding' | 'agent', string>>
 
 interface Fixtures {
   /** 打开一个入口，例如 `open('index.html', { lang: 'ja' })`。语言缺省是中文、浅色。 */
@@ -70,3 +70,14 @@ export async function tabTo(page: Page, target: Locator) {
   }
   throw new Error(`Tab never reached ${target.toString()}`)
 }
+
+/** 页面里 `amaiMock.agent` 用到的部分，见 src/mock/agent.ts。 */
+export interface MockAgent {
+  readonly state: { readonly value: { readonly canInstall: boolean; readonly settings?: object } }
+  become: (scenario: string) => void
+  set: (change: object) => void
+  linkMemory: (link: object) => void
+}
+
+export const mockAgent = (page: Page): Promise<JSHandle<MockAgent>> =>
+  page.evaluateHandle(() => (window as unknown as { amaiMock: { agent: MockAgent } }).amaiMock.agent)

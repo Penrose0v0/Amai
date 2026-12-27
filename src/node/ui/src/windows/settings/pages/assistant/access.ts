@@ -1,6 +1,6 @@
-/** 助手可以读取的内容：每个范围一个等级上限。保存在 Hub 的授权表里（主体 `assistant`），由 Hub 在读取时执行。 */
+/** 助手（Amai Agent）可以读取的内容：每个范围一个等级上限。保存在 Hub 的授权表里，由 Hub 在读取时执行。 */
+import type { MemoryCeiling } from '@/gen/amai/node/v1/agent_pb'
 import { PrivacyLevel } from '@/gen/amai/v1/common_pb'
-import type { AccessGrant } from '@/gen/amai/v1/privacy_pb'
 import { formatList } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { MEMORY_TOPICS, categoryName, type MemoryTopic } from '@/lib/memory-categories'
@@ -16,17 +16,12 @@ export const NO_ACCESS = PrivacyLevel.UNSPECIFIED
 /** 每个范围都有一项。 */
 export type AssistantAccess = Readonly<Record<AssistantScope, PrivacyLevel>>
 
-function accessBy(level: (scope: AssistantScope) => PrivacyLevel): AssistantAccess {
-  return Object.fromEntries(ASSISTANT_SCOPES.map((scope) => [scope, level(scope)])) as AssistantAccess
+export function accessOf(ceilings: readonly MemoryCeiling[]): AssistantAccess {
+  return Object.fromEntries(ASSISTANT_SCOPES.map((scope) => [scope, ceilings.find((ceiling) => ceiling.scope === scope)?.level ?? NO_ACCESS])) as AssistantAccess
 }
 
-export function assistantAccess(grants: readonly AccessGrant[]): AssistantAccess {
-  return accessBy((scope) => grants.find((grant) => grant.principal === 'assistant' && grant.scope === scope)?.maxLevel ?? NO_ACCESS)
-}
-
-/** 两份授权都允许的部分。 */
-export function commonAccess(a: AssistantAccess, b: AssistantAccess): AssistantAccess {
-  return accessBy((scope) => Math.min(a[scope], b[scope]))
+export function ceilingsOf(access: AssistantAccess): { scope: AssistantScope; level: PrivacyLevel }[] {
+  return ASSISTANT_SCOPES.filter((scope) => access[scope] !== NO_ACCESS).map((scope) => ({ scope, level: access[scope] }))
 }
 
 /** 有没有哪个范围是新开放的，或上限变高了。 */
