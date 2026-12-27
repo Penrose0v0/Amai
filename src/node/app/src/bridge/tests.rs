@@ -314,6 +314,7 @@ fn pages_showing_foreign_content_are_narrowed() {
         "/amai.node.v1.AssistantService/DecideApproval",
         "/amai.node.v1.AgentService/WatchAgent",
         "/amai.node.v1.AgentService/RetryAgent",
+        "/amai.node.v1.AgentService/SetAgentEnabled",
     ] {
         assert!(Page::Assistant.may_call(path), "{path}");
     }
