@@ -152,8 +152,8 @@ impl Verification {
     /// 系统的窗口清单里有几个窗口是自己的，其中几个照正式的规则不会被采集。清单里别人的窗口当场丢掉，什么也不留。
     fn own_windows(&self) -> Value {
         let rules = ExclusionRules::configured(&ExclusionConfiguration::default_for(Os::CURRENT), [&self.own_app_id]);
-        let Ok(list) = system::windows().snapshot() else { return Value::Null };
-        let own: Vec<_> = list.windows.iter().filter(|window| window.pid == std::process::id()).collect();
+        let Some(list) = system::windows() else { return Value::Null };
+        let own: Vec<_> = list.iter().filter(|window| window.pid == std::process::id()).collect();
         let excluded = own.iter().filter(|window| rules.windows.decide(window) != WindowDecision::Allowed).count();
         json!({ "listed": own.len(), "excluded": excluded })
     }

@@ -1,3 +1,4 @@
+use amai_node_core::platform::{RawWindow, WindowListSource};
 use amai_node_platform::windows::windows::DesktopWindows;
 use tauri::webview::PlatformWebview;
 use webview2_com::CapturePreviewCompletedHandler;
@@ -8,8 +9,8 @@ use windows::Win32::UI::Shell::SHCreateMemStream;
 use windows::Win32::UI::WindowsAndMessaging::IsWindowVisible;
 use windows::core::{Error, HRESULT, Result};
 
-pub(super) fn windows() -> DesktopWindows {
-    DesktopWindows::new()
+pub(super) fn windows() -> Option<Vec<RawWindow>> {
+    Some(DesktopWindows::new().snapshot().ok()?.windows)
 }
 
 pub(super) fn is_visible(webview: &PlatformWebview) -> bool {

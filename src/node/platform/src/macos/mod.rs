@@ -52,7 +52,7 @@ pub use secrets::KeychainSecretStore;
 pub use selection::SystemSelectionSource;
 pub use system_events::SystemNotificationSource;
 pub use vision::VisionTextRecognizer;
-pub use windows::SystemWindowListSource;
+pub use windows::{SystemWindowListSource, windows as windows_on_screen};
 
 /// 这个程序属于哪个实例。
 pub fn instance(environment: Environment) -> Instance {

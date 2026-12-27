@@ -1,4 +1,5 @@
-use amai_node_platform::macos::SystemWindowListSource;
+use amai_node_core::platform::RawWindow;
+use amai_node_platform::macos::windows_on_screen;
 use block2::RcBlock;
 use objc2::AnyThread;
 use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImage};
@@ -6,8 +7,9 @@ use objc2_foundation::{NSDictionary, NSError};
 use objc2_web_kit::WKWebView;
 use tauri::webview::PlatformWebview;
 
-pub(super) fn windows() -> SystemWindowListSource {
-    SystemWindowListSource
+/// 检查常在锁着屏幕、显示器睡着时进行，所以不经过要有活动屏幕的那份清单。
+pub(super) fn windows() -> Option<Vec<RawWindow>> {
+    windows_on_screen()
 }
 
 /// 问网页视图自己在哪个窗口里：助手的页面在面板里，不在 Tauri 建的那个窗口里。

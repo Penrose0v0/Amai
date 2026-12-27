@@ -35,7 +35,8 @@ struct Owner {
     name: Option<String>,
 }
 
-fn windows() -> Option<Vec<RawWindow>> {
+/// 屏幕上的窗口，从前到后。显示器睡着时也读得到，那时没有活动的屏幕，[`SystemWindowListSource`] 会说没有屏幕。
+pub fn windows() -> Option<Vec<RawWindow>> {
     let options = CGWindowListOption::OptionOnScreenOnly | CGWindowListOption::ExcludeDesktopElements;
     let list = CGWindowListCopyWindowInfo(options, kCGNullWindowID)?;
     // SAFETY: 系统文档：数组的每一项都是窗口信息字典。
