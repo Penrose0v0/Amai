@@ -14,8 +14,8 @@
 
 1. **先换 Hub。** 新的 Node 用 `rules-3` 封装，规则较旧的 Hub（v0.4.0，以及日常实例上的 0.6.0，都是 `rules-2`）一条也不收，全部记录留在设备上等它更新
    （设备页写明原因，更新后自动补传）。建议先发一个带新 Hub 的 Swift 版：它同时解决换回的问题。
-2. 在隔离的实例上原地换一次再换回：`scripts/node/verify-takeover.mjs`。2026-12-27 对日常实例的那一份（`452baba`）与集成分支上的 Swift 版各跑过一次，都通过；替换之前用最终的
-   两份再跑一次。
+2. 在隔离的实例上原地换一次再换回：`scripts/node/verify-takeover.mjs`。2026-12-27 对 0.5.0（`452baba`）、集成分支上的 Swift 版与
+   0.6.0（`feat/agent-assistant`，含助手的连接与设备操控）各跑过一次，都通过；替换之前用最终的两份再跑一次。
 3. 用日常数据库的副本升级一次（做法见 [E28](../eval/experiments/E28-daily-copy-rehearsal/README.md)）。
 4. 换掉日常实例。**先退出 Swift 版**：它不认识新版的 `app.lock`，两个同时开着会同时采集。
 5. 用一段时间没有问题之后，合并 `main`、发布（步骤见 [release.md](release.md)「跨平台 Node 的发布」），最后移除 `src/node/macos`。移除之前先搬走 `src/node/core` 的测试用到的
@@ -66,20 +66,23 @@
 | 权限的引导 | 新的标识从没有授权开始，依次授予，按"重新启动 Amai" | E3、U7 |
 | 同一个标识换应用 | 先装 Swift 版并授权，换成新版：不再要求授权 | Z8 |
 | 登录、睡眠与显示器 | 打开"登录时启动"后注销再登录；合盖睡眠再唤醒；拔插显示器 | U4、S3、S7 |
+| 设备操控 | 给终端辅助功能与屏幕录制权限：`cargo run -p amai-node-platform --example mac_control_stage`（只操作它自己的窗口；`-- --look` 只看状态）。再在应用里允许操作这台设备，请 Agent 截一次屏、打开一个文件与一个网址、在合成的窗口里点击与输入；锁上屏再试，应当拒绝 | P9、P10、P12 |
+| 批准面板 | 在别的应用里打字时让 Agent 请求批准：面板出现，键盘留在原处 | A29 |
 | 读屏 | 打开 VoiceOver 走一遍主窗口、设置与助手 | J2 |
 | 登录 ChatGPT | 在设置里登录一次并问一个问题 | F6 |
 | Homebrew | 发布时真的升级一次 | U6 |
 
 ### Windows
 
-台式机从 2026-12-27 08:17 起离线，那之后的改动（屏幕截取的超时与换设备、半透明窗口、剪贴板、退出与注销时的收尾、托盘图标、按行增量识别之后的 CPU）只在 Mac 上编译与静态检查过。
+台式机从 2026-12-27 08:17 起离线，那之后的改动（屏幕截取的超时与换设备、半透明窗口、剪贴板、退出与注销时的收尾、托盘图标、按行增量识别之后的 CPU，以及助手经 Amai Agent 与设备操控的全部代码）只在 Mac 上编译与静态检查过。
 **恢复之后先补跑自动的检查**，在解锁的桌面会话里运行；那台机器满载时会死机，构建限制在几个并行、低优先级：
 
 1. `cargo clippy` 与 `cargo test`：`core`、`platform`、`probe`、`mcp`、`app`。
 2. `cargo test -p amai-node-platform --test win_screen_desktop --test win_system_desktop --test win_private_browsing -- --ignored --test-threads=1`；`cargo test -p amai-node-probe --test win_secure_input -- --ignored`。
-3. `examples/win_screen_soak --minutes 3.3`（release），看句柄与内存；`amai-node-probe serve --record`（release）记录合成桌面 15 分钟，看 CPU 有没有低于单核 5%。
-4. 界面接真 Node：`npm run e2e:node`；外壳：`amai-shell-demo --check`。
-5. 打 release 安装包，依次 `verify-bundle-windows.mjs`、`measure-instance.mjs`、`verify-instance.mjs --beside`、`verify-pairing.mjs`、`tour-instance.mjs`、`verify-update-windows.mjs`（最后一个要人按两次"更新"）。
+3. `cargo test -p amai-node-platform --lib windows::control`；`cargo test -p amai-node-platform --test win_control_desktop -- --ignored --test-threads 1`（只操作它自己的窗口）。
+4. `examples/win_screen_soak --minutes 3.3`（release），看句柄与内存；`amai-node-probe serve --record`（release）记录合成桌面 15 分钟，看 CPU 有没有低于单核 5%。
+5. 界面接真 Node：`npm run e2e:node`（助手的几项要一个别的机器上的 `amai-agent`，经 `AMAI_AGENT_AT` 给出）；外壳：`amai-shell-demo --check`。
+6. 打 release 安装包，依次 `verify-bundle-windows.mjs`、`measure-instance.mjs`、`verify-instance.mjs --beside`、`verify-pairing.mjs`、`tour-instance.mjs`、`verify-update-windows.mjs`（最后一个要人按两次"更新"）。
    §3 里标"没有量"的数字在这时填上。
 
 然后是要人在场的：
@@ -91,6 +94,7 @@
 | 第二块屏幕与不同的缩放 | 接上后各开几个窗口，拔掉再接回 | S1、S3、S7、A13 |
 | 管理员窗口与 UAC、远程桌面 | 打开一次用户账户控制的提示、连一次远程桌面，看不采集也不报错 | V8、R7 |
 | 全屏应用上打开助手 | 全屏的视频与演示 | A11 |
+| 设备操控 | 同 macOS；另外确认管理员权限的窗口与用户账户控制的提示上不能点击与输入 | P9、P10、P12 |
 | 讲述人 | 走一遍主窗口、设置与助手 | J2 |
 | 注销再登录 | 打开"登录时启动"，看有没有自己打开 | U4 |
 | 登录 ChatGPT、连接真实的 Claude Code | 各一次 | F6、Z7 |
