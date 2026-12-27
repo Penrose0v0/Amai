@@ -15,11 +15,15 @@ const MAX_TEXT_BLOCKS: usize = 20_000;
 const MAX_AX_TEXT_BYTES: usize = 128 * 1024;
 const MAX_AX_BLOCKS: usize = 2_000;
 
-/// 这个窗口的控件树里的凭据，用来认出识别文字里它们残缺的部分；元素的次序与控件树的相同。`None`：没有找成，识别出的
-/// 内容不能保存。
+/// 这个窗口的控件树里有的、以前有过的凭据，用来认出识别文字里它们残缺的部分；元素的次序与这一次的控件树相同。`None`：
+/// 没有找成，识别出的内容不能保存。
 pub(super) fn exact_secrets(surface: &CapturedSurface) -> Option<ExactSecrets> {
-    let nodes = surface.accessibility.snapshot().map_or(&[][..], |snapshot| &snapshot.nodes);
-    guarded(|| ExactSecrets::of(&nodes.iter().map(|node| node.texts().join("\n")).collect::<Vec<_>>()))
+    let mut exact = match surface.accessibility.snapshot() {
+        Some(tree) => guarded(|| tree.secrets())?,
+        None => ExactSecrets::default(),
+    };
+    exact.include(&surface.known_secrets);
+    Some(exact)
 }
 
 /// 识别出的文字：一行一个块。`app_id` 是内容所属的应用，`exact` 是同一个窗口的控件树里的凭据。

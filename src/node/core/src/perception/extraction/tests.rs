@@ -76,6 +76,7 @@ fn pending(window_id: u32, image: u64) -> PendingWindow {
         image: Some(PixelView::whole(PixelImage::filled(40, 20, RED))),
         coverage: FRAME,
         accessibility: AccessibilityExtraction::Skipped("none".into()),
+        known_secrets: ExactSecrets::default(),
     }
 }
 
@@ -102,7 +103,8 @@ fn deferral(surface: &CapturedSurface) -> &DeferredRecognition {
 #[tokio::test]
 async fn batches_arrive_complete_and_in_order() {
     let rig = Rig::new(FakeRecognizer::new());
-    rig.submit(1, vec![pending(7, A), pending(8, A)]);
+    let known_secrets = ExactSecrets::of(&["sk-ant-api03-QwErTy12AsDf34ZxCv56UiOp78"]);
+    rig.submit(1, vec![PendingWindow { known_secrets: known_secrets.clone(), ..pending(7, A) }, pending(8, A)]);
     let mut skipped = batch(2);
     skipped.surfaces.clear();
     skipped.skip_reason = Some("secureInput".into());
@@ -118,6 +120,7 @@ async fn batches_arrive_complete_and_in_order() {
     assert_eq!(first.iter().map(|surface| surface.window_id).collect::<Vec<_>>(), [None, Some(7), Some(8)]);
     assert_eq!(first[1].text, TextExtraction::Fresh(text(1)));
     assert_eq!(first[1].window_title.as_deref(), Some("Untitled"));
+    assert_eq!((&first[1].known_secrets, first[2].known_secrets.is_empty()), (&known_secrets, true));
     let image = first[1].image.as_ref().unwrap();
     assert_eq!(image.display_pixel_height, 1600);
     assert!(image.jpeg.starts_with(&[0xFF, 0xD8]));

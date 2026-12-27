@@ -10,6 +10,7 @@ use jiff::Timestamp;
 use uuid::Uuid;
 
 use crate::geometry::{Rect, UnitRect};
+use crate::rules::ExactSecrets;
 
 /// 一次感知的全部产物：同一时刻的若干个"面"共用一个批次标识。
 #[derive(Clone, Debug, PartialEq)]
@@ -145,6 +146,8 @@ pub struct CapturedSurface {
     pub raw_ref: Option<String>,
     pub window: Option<WindowSurface>,
     pub accessibility: AccessibilityExtraction,
+    /// 这个窗口的控件树里出现过的凭据。这一次没有读到树时，画面上残缺的那一截仍然认得出来。
+    pub known_secrets: ExactSecrets,
     /// 识别文字所用的画面。只有这一批**重新识别**过文字的窗口才带：图像与文字必须出自同一张图，永久脱敏才有依据。
     pub image: Option<CapturedImage>,
 }
@@ -164,6 +167,7 @@ impl CapturedSurface {
             raw_ref: None,
             window: None,
             accessibility: AccessibilityExtraction::Skipped("none".into()),
+            known_secrets: ExactSecrets::default(),
             image: None,
         }
     }
@@ -406,6 +410,11 @@ impl AxSnapshot {
 
     pub fn text(&self) -> String {
         self.nodes.iter().flat_map(AxNode::texts).collect::<Vec<_>>().join("\n")
+    }
+
+    /// 文字里的凭据，元素的次序与 [`Self::nodes`] 相同。
+    pub fn secrets(&self) -> ExactSecrets {
+        ExactSecrets::of(&self.nodes.iter().map(|node| node.texts().join("\n")).collect::<Vec<_>>())
     }
 }
 

@@ -4,8 +4,10 @@
 //!（[`AxChanges`]）与应用的预算（[`AxBudget`]）决定。
 //!
 //! 读完要核对焦点没有变：变了，读到的可能已经是另一个窗口、另一个状态，不能与这张图配在一起。
+//!
+//! 所以控件树不是每次都有，而画面上可能还留着凭据残缺的一截：在里面见过的凭据跟着窗口（[`WindowTrees::known_secrets`]）。
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -13,10 +15,11 @@ use super::changes::{AxChanges, AxPlan, AxReadBudget, ChangeLimits, WindowObserv
 use super::inventory::WindowInfo;
 use crate::ax::AxBudget;
 use crate::blocking::BlockingLane;
-use crate::capture::{AccessibilityExtraction, AxCapture, AxUnavailable};
+use crate::capture::{AccessibilityExtraction, AxCapture, AxSnapshot, AxUnavailable};
 use crate::clock::Clock;
 use crate::perception::fingerprint::ScreenFingerprint;
 use crate::platform::{AccessibilityReader, AxReadLimits, AxTarget};
+use crate::rules::{ExactSecrets, guarded};
 
 /// 只有数量与耗时。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -46,6 +49,7 @@ pub struct WindowTrees {
     clock: Arc<dyn Clock>,
     changes: AxChanges,
     budget: AxBudget,
+    secrets: HashMap<u32, ExactSecrets>,
     pub stats: AccessibilityStats,
 }
 
@@ -59,8 +63,15 @@ impl WindowTrees {
 
     /// `lane` 与别处读控件树的共用，同一时刻只有一次读取在打扰别的应用。
     pub fn new(reader: Arc<dyn AccessibilityReader>, lane: Arc<BlockingLane>, clock: Arc<dyn Clock>) -> Self {
-        let changes = AxChanges::new(ChangeLimits::default());
-        Self { reader, lane, clock, changes, budget: AxBudget::default(), stats: AccessibilityStats::default() }
+        Self {
+            reader,
+            lane,
+            clock,
+            changes: AxChanges::new(ChangeLimits::default()),
+            budget: AxBudget::default(),
+            secrets: HashMap::new(),
+            stats: AccessibilityStats::default(),
+        }
     }
 
     /// 结果与 `windows` 一一对应。`is_paired`：截图之后到现在，前台应用与焦点窗口都没有变；没有新读取时不会去问。
@@ -136,6 +147,7 @@ impl WindowTrees {
             results[index] = match capture {
                 Ok(snapshot) => {
                     self.stats.fresh += 1;
+                    self.remember_secrets(info.window_id, &snapshot);
                     AccessibilityExtraction::Fresh(snapshot)
                 }
                 Err(reason) => {
@@ -160,22 +172,38 @@ impl WindowTrees {
         read.unwrap_or(Err(AxUnavailable::TimedOut))
     }
 
+    /// 这个窗口在屏幕上的这段时间里，控件树里出现过的凭据。
+    pub fn known_secrets(&self, window_id: u32) -> ExactSecrets {
+        self.secrets.get(&window_id).cloned().unwrap_or_default()
+    }
+
+    fn remember_secrets(&mut self, window_id: u32, tree: &AxSnapshot) {
+        // 没有找成的不在这里处理：封装时对同一棵树再找一次，找不成就不保存。
+        let Some(mut secrets) = guarded(|| tree.secrets()) else { return };
+        let known = self.secrets.entry(window_id).or_default();
+        secrets.include(known);
+        *known = secrets;
+    }
+
     /// 清掉已经不在屏幕上的窗口。
     pub fn prune(&mut self, visible: &HashSet<u32>) {
         self.changes.prune(visible);
+        self.secrets.retain(|window_id, _| visible.contains(window_id));
     }
 
     /// 丢掉读到过的内容。各应用读起来有多慢仍然记着。
     pub fn reset(&mut self) {
         self.changes.reset();
+        self.secrets.clear();
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::fixtures::{FakeTrees, excluding, inventory, window};
+    use super::super::fixtures::{FakeTrees, excluding, inventory, tree, window};
     use super::*;
     use crate::geometry::Rect;
+    use crate::rules::redact_recognized;
 
     struct Rig {
         trees: Arc<FakeTrees>,
@@ -290,6 +318,40 @@ mod tests {
         assert_eq!(rig.read(&[2], Some(false)).await, ["reused", "unpaired"]);
         assert_eq!(rig.read(&[], Some(true)).await, ["reused", "fresh"]);
         assert_eq!((rig.windows.stats.fresh, rig.windows.stats.unpaired), (3, 3));
+    }
+
+    /// 画面没变时沿用上次识别的文字，而这一次可能没有读到树：在里面见过的凭据仍然认得出来，直到窗口离开屏幕。
+    #[tokio::test]
+    async fn credentials_seen_in_a_window_stay_known() {
+        const KEYS: [&str; 2] = ["sk-ant-api03-QwErTy12AsDf34ZxCv56UiOp78", "ghp_aB3dE5gH7jK9mN1pQ3sT5vW7xY9zA1bC3dE5"];
+        // 窗口认不认得出两条各自的后半截。
+        let known = |rig: &Rig, window_id| {
+            let secrets = rig.windows.known_secrets(window_id);
+            KEYS.map(|key| redact_recognized(&key[20..], &secrets).count == 1)
+        };
+        let mut rig = Rig::new(&["a", "b"], 1);
+        rig.trees.set(1, Ok(tree(KEYS[0])));
+        // 焦点变了的那一次读到的不算。
+        assert_eq!(rig.read(&[], Some(false)).await, ["unpaired"; 2]);
+        assert_eq!(known(&rig, 1), [false, false]);
+        assert_eq!(rig.read(&[], Some(true)).await, ["fresh"; 2]);
+        assert_eq!((known(&rig, 1), known(&rig, 2)), ([true, false], [false, false]));
+        // 树里换了一条，画面上的可能还是上一条。
+        rig.trees.set(1, Ok(tree(KEYS[1])));
+        assert_eq!(rig.read(&[1], Some(true)).await, ["fresh", "reused"]);
+        rig.trees.set(1, Err(AxUnavailable::Unresponsive));
+        assert_eq!(rig.read(&[1], Some(true)).await, ["Unresponsive", "reused"]);
+        assert_eq!((known(&rig, 1), known(&rig, 2)), ([true, true], [false, false]));
+
+        rig.windows.prune(&HashSet::from([1]));
+        assert_eq!(known(&rig, 1), [true, true]);
+        rig.windows.prune(&HashSet::from([2]));
+        assert_eq!(known(&rig, 1), [false, false]);
+        rig.trees.set(1, Ok(tree(KEYS[0])));
+        assert_eq!(rig.read(&[], Some(true)).await, ["fresh"; 2]);
+        assert_eq!(known(&rig, 1), [true, false]);
+        rig.windows.reset();
+        assert_eq!(known(&rig, 1), [false, false]);
     }
 
     #[tokio::test]

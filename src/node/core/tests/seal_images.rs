@@ -112,6 +112,10 @@ fn the_wider_image_rules_apply() {
     tail.accessibility = snapshot(vec![AxNode { frame: None, ..field }]);
     let image = encoded(&tail);
     assert!(is_black(pixel(&image, 200, 37)) && is_gray(pixel(&image, 200, 127)));
+    // 这一次没有读到树，而以前在里面见过。
+    tail.known_secrets = tail.accessibility.snapshot().unwrap().secrets();
+    tail.accessibility = AccessibilityExtraction::Skipped("budget".into());
+    assert!(is_black(pixel(&encoded(&tail), 200, 37)));
 }
 
 /// 涂黑在缩小之前：缩小会把相邻的像素混在一起，边缘不能留下一点原来的内容。

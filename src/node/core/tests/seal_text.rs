@@ -218,7 +218,11 @@ fn the_visible_part_of_a_key_in_the_control_tree_is_removed() {
     else {
         unreachable!()
     };
+    let known_secrets = tree.secrets();
     (surface.text, surface.accessibility) = (TextExtraction::Reused(result), AccessibilityExtraction::Reused(tree));
+    assert_eq!(texts(&seal(surface.clone()).text), ["部署说明", PLACEHOLDER]);
+    // 这一次没有读到树，而以前在里面见过。
+    (surface.known_secrets, surface.accessibility) = (known_secrets, AccessibilityExtraction::Skipped("budget".into()));
     assert_eq!(texts(&seal(surface).text), ["部署说明", PLACEHOLDER]);
 }
 

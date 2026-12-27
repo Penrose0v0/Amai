@@ -465,8 +465,7 @@ impl LiveContext {
             } else if let Some(text) = complete() {
                 Found::Text(clipped(redact(&text), SCREEN_TEXT_LIMIT))
             } else {
-                let texts = tree.map(|(tree, _)| tree.nodes.iter().map(|node| node.texts().join("\n")).collect());
-                let exact = ExactSecrets::of::<String>(&texts.unwrap_or_else(Vec::new));
+                let exact = tree.map(|(tree, _)| tree.secrets()).unwrap_or_default();
                 Found::Unread(encoded(&image, TEXT_IMAGE_HEIGHT), exact)
             };
             (fingerprint, found)

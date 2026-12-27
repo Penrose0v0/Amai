@@ -13,6 +13,7 @@ use crate::perception::windows::{
     DisplayMapping, PixelView, WindowExclusionPass, WindowInventory, crop_window, downscaled,
 };
 use crate::platform::{FrontmostApp, ScreenCapture, WindowListSnapshot};
+use crate::rules::ExactSecrets;
 
 /// 涂黑、裁剪之后的一次截图，还没有写入。
 pub(super) struct Shot {
@@ -86,6 +87,7 @@ impl Prepared {
                 image: Some(crop.view),
                 coverage: crop.coverage,
                 accessibility: AccessibilityExtraction::Skipped("none".into()),
+                known_secrets: ExactSecrets::default(),
             })
         });
         let (displays, windows) = (displays.collect(), windows.collect());

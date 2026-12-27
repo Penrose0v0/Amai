@@ -32,6 +32,7 @@ use crate::capture::{
 use crate::geometry::Rect;
 use crate::image::PixelImage;
 use crate::platform::{RecognizeError, TextRecognizer};
+use crate::rules::ExactSecrets;
 
 /// 批次的下游：封装成可以离开这台设备的形式，放进发件箱。
 pub trait BatchSink: Send + Sync {
@@ -132,6 +133,8 @@ pub(super) struct PendingWindow {
     /// 画面覆盖的范围（全局坐标）。
     pub coverage: Rect,
     pub accessibility: AccessibilityExtraction,
+    /// 见 [`CapturedSurface::known_secrets`]。
+    pub known_secrets: ExactSecrets,
 }
 
 enum Message {
@@ -410,7 +413,7 @@ impl Worker {
                 }
             }
         };
-        let PendingWindow { info, surface_id, coverage, accessibility, .. } = window;
+        let PendingWindow { info, surface_id, coverage, accessibility, known_secrets, .. } = window;
         Ok(CapturedSurface {
             display_id: info.display_id,
             window_id: Some(window_id),
@@ -430,6 +433,7 @@ impl Worker {
                 image_coverage: Some(coverage),
             }),
             accessibility,
+            known_secrets,
             image: attached,
             ..CapturedSurface::new(surface_id, SurfaceScope::Window)
         })

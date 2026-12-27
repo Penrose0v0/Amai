@@ -12,8 +12,11 @@ use super::redact::secret_ranges;
 /// 有这么多个字符相同，就是同一条凭据的一部分。
 pub(super) const PIECE: usize = 8;
 
+/// 算上以前见过的，至多这么多段：约六十条凭据。
+const MAX_PIECES: usize = 2_000;
+
 /// 一个窗口的控件树里的凭据。只在内存里，不会写到任何地方。
-#[derive(Clone, Default)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct ExactSecrets {
     /// 每条凭据的每一段，形近的字符已经归成一个。
     pieces: HashSet<[u8; PIECE]>,
@@ -36,6 +39,12 @@ impl ExactSecrets {
             }
         }
         Self { pieces, holders }
+    }
+
+    /// 把以前见过的凭据也算上，到上限为止。[`Self::holders`] 仍是自己那份文字里的次序。
+    pub fn include(&mut self, earlier: &Self) {
+        let room = MAX_PIECES.saturating_sub(self.pieces.len());
+        self.pieces.extend(earlier.pieces.iter().take(room));
     }
 
     /// 哪几个元素自己的文字里就有凭据：在 [`Self::of`] 的 `texts` 里的次序。

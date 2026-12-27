@@ -590,7 +590,10 @@ impl ScreenCapturer {
         let windows = windows
             .into_iter()
             .zip(accessibility)
-            .map(|(window, tree)| PendingWindow { accessibility: tree, ..window })
+            .map(|(window, accessibility)| {
+                let known_secrets = trees.known_secrets(window.info.window_id);
+                PendingWindow { accessibility, known_secrets, ..window }
+            })
             .collect::<Vec<_>>();
         let focused = windows.iter().find(|window| window.info.is_focused);
         let window_title = focused.and_then(|window| window.info.title.clone());
