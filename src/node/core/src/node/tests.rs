@@ -441,6 +441,21 @@ async fn recording_pauses_even_when_the_choice_cannot_be_saved() {
     node.stop().await;
 }
 
+/// 界面一显示"已暂停"用户就关掉窗口、退出应用：请求没有等到答复，选择照样记住，下次打开不会又在记录。
+#[tokio::test(flavor = "multi_thread")]
+async fn a_pause_is_remembered_when_nobody_waits_for_the_answer() {
+    let device = Installation::without_hub().has_chosen(CaptureIntent::Running);
+    let node = device.open().await;
+    until_status(&node, "recording", |status| recording(status) == State::Running).await;
+    tokio::select! {
+        biased;
+        _ = until_status(&node, "a pause", |status| recording(status) == State::Paused) => {}
+        () = async { let _ = set_recording(&node, false).await; std::future::pending().await } => {}
+    }
+    assert_eq!(capture_intent(&*device.preferences), Some(CaptureIntent::Paused));
+    node.stop().await;
+}
+
 /// 从设置里再看一遍引导，记录照常，菜单也照实显示；走完之后窗口关掉。
 #[tokio::test(flavor = "multi_thread")]
 async fn seeing_the_introduction_again_changes_nothing() {

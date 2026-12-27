@@ -53,8 +53,11 @@ impl Recording {
             self.remember(CaptureIntent::Running)?;
             capture.start().await;
         } else {
+            // 停下要等正在进行的那一次采集，界面在那之前就显示已暂停：等完再记，用户这时关掉窗口或退出，选择就丢了。
+            // 没有记住也照样停下。
+            let remembered = self.remember(CaptureIntent::Paused);
             capture.pause().await;
-            self.remember(CaptureIntent::Paused)?;
+            remembered?;
         }
         Ok(capture.state().borrow().recording.clone())
     }
