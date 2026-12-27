@@ -135,7 +135,7 @@ function ExclusionsSection({ settings }: { settings: GetPerceptionSettingsRespon
       <FormRow label={t('密码输入')} description={t('检测到安全输入（例如密码框）时不记录。')}>
         {t('自动跳过')}
       </FormRow>
-      <FormRow label={t('无痕窗口')} description={t('按窗口标题识别浏览器的无痕窗口，可能认不出来：不想被记录时，请先暂停记录。可以在配置文件里关闭这一项。')}>
+      <FormRow label={t('无痕窗口')} description={t('按浏览器给窗口的名称识别无痕窗口，可能认不出来：不想被记录时，请先暂停记录。可以在配置文件里关闭这一项。')}>
         {settings ? (settings.excludesPrivateWindows ? t('不记录') : t('会记录')) : null}
       </FormRow>
       {settings?.excludedApps.map((name) => (

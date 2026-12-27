@@ -75,7 +75,7 @@ describe('what is not recorded', () => {
     const { user, world } = await renderWithMock(<PerceptionPage />)
     const excluded = within(section('不记录的内容'))
     expect(await excluded.findByText('Bitwarden')).toBeInTheDocument()
-    expect(excluded.getByText(/按窗口标题识别浏览器的无痕窗口，可能认不出来/)).toBeInTheDocument()
+    expect(excluded.getByText(/按浏览器给窗口的名称识别无痕窗口，可能认不出来/)).toBeInTheDocument()
     expect(excluded.getByText('标题里有「Payroll」的窗口')).toBeInTheDocument()
     expect(excluded.getAllByText('不记录')).toHaveLength(7)
     await user.click(excluded.getByRole('button', { name: '显示配置文件' }))
