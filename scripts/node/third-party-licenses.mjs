@@ -2,12 +2,12 @@
 //
 // 汇总随应用分发的第三方软件与它们的许可，写成一个文本文件，放进安装包。
 //
-//   scripts/node/third-party-licenses.mjs --target <Rust 目标三元组> --hub <amai-hub> --out <文件>
+//   scripts/node/third-party-licenses.mjs --target <Rust 目标三元组> --go <Go 程序> [--go …] --out <文件>
 //
 // 三个来源，都以这一次要分发的东西为准：
 //   - Rust：amai-node-app 与 amai-mcp 在这个平台上的依赖（Cargo.lock 里的版本）。不含构建时与测试时的依赖，也不含过程宏：
 //     它们不进入程序。
-//   - Go：amai-hub 这个可执行文件自己记录的模块清单（`go version -m`）。
+//   - Go：amai-hub 与 amai-agent 这些可执行文件自己记录的模块清单（`go version -m`）。
 //   - npm：界面的生产依赖（package-lock.json 里没有标成 dev 的）。
 //
 // 有包声明的许可不在 ALLOWED 里、或者找不到许可文字又没有标准文字可用时，以非零状态退出：新的依赖带来新的条款时要有人看过，
@@ -16,16 +16,16 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const { values: options } = parseArgs({
-  options: { target: { type: 'string' }, hub: { type: 'string' }, out: { type: 'string' } },
+  options: { target: { type: 'string' }, go: { type: 'string', multiple: true }, out: { type: 'string' } },
 })
-if (!options.target || !options.hub || !options.out) {
-  console.error('usage: third-party-licenses.mjs --target <triple> --hub <amai-hub> --out <file>')
+if (!options.target || !options.go || !options.out) {
+  console.error('usage: third-party-licenses.mjs --target <triple> --go <Go program> [--go …] --out <file>')
   process.exit(2)
 }
 
@@ -98,15 +98,16 @@ function recognizeText(text) {
   return ''
 }
 
-function goPackages() {
-  const listed = run('go', ['version', '-m', options.hub]).split('\n').map((line) => line.trim().split('\t'))
+/** 一个 Go 程序里的模块。 */
+function goPackages(program) {
+  const listed = run('go', ['version', '-m', program]).split('\n').map((line) => line.trim().split('\t'))
   const modules = []
   for (const [kind, path, version] of listed) {
     if (kind === 'dep') modules.push({ path, version })
     // "=>" 是上一行的替换：程序里实际用的是它。
     if (kind === '=>') Object.assign(modules.at(-1), { path, version })
   }
-  if (modules.length === 0) throw new Error(`${options.hub} lists no modules`)
+  if (modules.length === 0) throw new Error(`${program} lists no modules`)
   return modules.map(({ path, version }) => {
     const { Dir: directory } = JSON.parse(run('go', ['mod', 'download', '-json', `${path}@${version}`], join(root, 'src/hub')))
     const texts = textsIn(directory)
@@ -174,7 +175,7 @@ const byName = (one, other) => one.name.localeCompare(other.name, 'en') || one.v
 const sections = [
   ['Runtimes and libraries', runtimes()],
   ['Rust packages', rustPackages().sort(byName)],
-  ['Go modules (amai-hub)', goPackages().sort(byName)],
+  ...options.go.map((program) => [`Go modules (${basename(program).replace(/\.exe$/, '')})`, goPackages(program).sort(byName)]),
   ['JavaScript packages (the interface)', npmPackages().sort(byName)],
 ]
 const packages = sections.flatMap(([, entries]) => entries)

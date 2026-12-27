@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 //
-// 检查要分发的 amai-hub 与 amai-mcp：是正式构建、版本与应用一致，并且真的能一起工作。macOS 与 Windows 通用，由各自的
+// 检查要分发的 amai-hub、amai-mcp 与 amai-agent：是正式构建、版本与应用一致，并且真的能一起工作。macOS 与 Windows 通用，由各自的
 // verify 脚本调用，也可以单独运行：
 //
 //   scripts/node/check-programs.mjs <程序所在的目录> <版本号>
@@ -9,12 +9,14 @@
 //   - `Hello` 握手：协议版本与这个应用兼容，报告的版本号相同；
 //   - amai-mcp 经它完成 MCP 的初始化，列出只读的工具（amai-mcp → amai-hub mcp → Hub）；
 //   - 请它正常退出。
+// amai-agent 在的时候也启动它（同样在临时目录里，不装执行层、不登记后台服务）：答得出它的设置，然后正常退出。
 // 不读写本机任何真实的 Hub 与数据。每一项打印一行，有一项不对就以非零状态退出。
 //
 import { spawn, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
+import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -30,6 +32,7 @@ const windows = process.platform === 'win32'
 const suffix = windows ? '.exe' : ''
 const hub = join(directory, `amai-hub${suffix}`)
 const mcp = join(directory, `amai-mcp${suffix}`)
+const agent = join(directory, `amai-agent${suffix}`)
 
 // macOS 的 socket 路径最长 104 字节，用户的临时目录太深。
 const work = mkdtempSync(join(windows ? tmpdir() : '/tmp', 'amai-check-'))
@@ -47,6 +50,7 @@ const environment = {
 try {
   checkBuild()
   await checkTogether()
+  if (existsSync(agent)) await checkAgent()
 } catch (error) {
   fail(String(error?.message ?? error))
 } finally {
@@ -163,4 +167,46 @@ async function checkMcp(token) {
     program.stdin.end()
     await Promise.race([new Promise((resolve) => program.on('exit', resolve)), sleep(5000).then(() => program.kill('SIGKILL'))])
   }
+}
+
+async function checkAgent() {
+  const version = spawnSync(agent, ['--version'], { encoding: 'utf8' }).stdout?.trim().split(' ').at(-1)
+  const home = join(work, 'agent')
+  mkdirSync(home)
+  const port = await freePort()
+  writeFileSync(join(home, 'config.toml'), `[server]\nlisten = "127.0.0.1:${port}"\n`)
+  const running = spawn(agent, ['--home', home, 'serve'], { env: { ...environment, HOME: work }, stdio: ['ignore', 'ignore', 'pipe'] })
+  let log = ''
+  running.stderr.on('data', (chunk) => (log += chunk))
+  const exited = new Promise((resolve) => running.on('exit', (code, signal) => resolve(code ?? signal)))
+  const settings = async () => {
+    // 刚启动时还没有令牌，或者还不认得它。
+    const token = readFileSync(join(home, 'credentials/api-token'), 'utf8').trim()
+    const response = await fetch(`http://127.0.0.1:${port}/v1/settings`, { headers: { Authorization: `Bearer ${token}` } })
+    return response.ok ? response.json() : undefined
+  }
+  let answer
+  for (let waited = 0; waited < 300 && !answer && running.exitCode === null; waited += 1) {
+    answer = await settings().catch(() => undefined)
+    if (!answer) await sleep(100)
+  }
+  if (version && answer?.version === version) ok(`amai-agent ${version} answers`)
+  else fail(`amai-agent ${version ?? '?'} did not answer: ${JSON.stringify(answer)} (${log.trim().split('\n').at(-1)})`)
+  running.kill('SIGTERM')
+  const code = await Promise.race([exited, sleep(30_000).then(() => 'still running after 30 s')])
+  if (code === 0) ok('amai-agent stopped cleanly when asked')
+  else {
+    running.kill('SIGKILL')
+    fail(`amai-agent did not stop cleanly: ${code}`)
+  }
+}
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const server = createServer().on('error', reject)
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address()
+      server.close(() => resolve(port))
+    })
+  })
 }

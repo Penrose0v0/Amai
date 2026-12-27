@@ -5,22 +5,24 @@
 #   - 包里只有该有的文件；三个程序是 arm64、最低系统版本与 Info.plist 一致，只链接系统的库，没有 rpath，也没有构建机器的路径；
 #   - 编进去的是真正的界面，不是外壳的测试页面；第三方许可在；
 #   - 签名完整。给出 --like 时，签名的指定要求（系统授权、钥匙串条目靠它认应用）与那一份逐字相同；
-#   - amai-hub、amai-mcp 的版本与联通（scripts/node/check-programs.mjs）。
-# 只在临时目录里启动 amai-hub 与 amai-mcp，不启动应用本身。
+#   - amai-hub、amai-mcp 的版本与联通，amai-agent 能启动（scripts/node/check-programs.mjs）。
+# 只在临时目录里启动 amai-hub、amai-mcp 与 amai-agent，不启动应用本身。
 #
 # 用法：
-#   scripts/node/verify-bundle-macos.sh <App> [--like <现有的 App>] [--debug]
+#   scripts/node/verify-bundle-macos.sh <App> [--like <现有的 App>] [--debug] [--without-agent]
+#       --without-agent   打包时没有给出 AMAI_AGENT_SOURCE：能用，但不能发布
 #       --debug   开发构建：二进制里有构建机器的路径，不算失败
 #
 set -euo pipefail
 
-APP="${1:?usage: verify-bundle-macos.sh <App> [--like <App>] [--debug]}"
+APP="${1:?usage: verify-bundle-macos.sh <App> [--like <App>] [--debug] [--without-agent]}"
 shift
-LIKE="" DEBUG=0
+LIKE="" DEBUG=0 PROGRAMS=(amai-agent amai-hub amai-mcp)
 while [ $# -gt 0 ]; do
     case "$1" in
         --like) LIKE="$2"; shift 2 ;;
         --debug) DEBUG=1; shift ;;
+        --without-agent) PROGRAMS=(amai-hub amai-mcp); shift ;;
         *) echo "unknown argument $1" >&2; exit 2 ;;
     esac
 done
@@ -71,18 +73,18 @@ if [ -d "${SWIFT}" ]; then cmp -s "${RES}/AppIcon.icns" "${SWIFT}/AppIcon.icns" 
 # 只有这些：旧的推理程序、测试程序或随手放进去的东西都会在这里露出来。
 listing() { (cd "$1" && find . -mindepth 1 -maxdepth 1 | sed 's|^\./||' | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//'); }
 check "Contents" "$(listing "${APP}/Contents")" "Info.plist MacOS Resources _CodeSignature"
-check "Contents/MacOS" "$(listing "${MACOS}")" "Amai amai-hub amai-mcp"
+check "Contents/MacOS" "$(listing "${MACOS}")" "Amai ${PROGRAMS[*]}"
 check "Contents/Resources" "$(listing "${RES}")" "AppIcon.icns ThirdPartyLicenses.txt en.lproj ja.lproj zh-Hans.lproj"
 
 MINIMUM="$(/usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' "${APP}/Contents/Info.plist")"
-for exe in Amai amai-mcp amai-hub; do
+for exe in Amai "${PROGRAMS[@]}"; do
     program="${MACOS}/${exe}"
     [ -x "${program}" ] || { fail "missing executable ${exe}"; continue; }
     check "${exe} architecture" "$(lipo -archs "${program}")" arm64
-    # amai-hub 由 Go 链接，最低版本由 Go 决定，只要不高于应用自己的。
+    # Go 的程序由 Go 链接，最低版本由 Go 决定，只要不高于应用自己的。
     minos="$(vtool -show-build "${program}" | awk '$1 == "minos" {print $2}')"
     if [ "$(printf '%s\n%s\n' "${minos}" "${MINIMUM}" | sort -V | tail -1)" = "${MINIMUM}" ]; then
-        [ "${exe}" = amai-hub ] || [ "${minos}" = "${MINIMUM}" ] && ok "${exe} runs on macOS ${minos} and later" || fail "${exe} is built for macOS ${minos}, not ${MINIMUM}"
+        [ "${exe}" = amai-hub ] || [ "${exe}" = amai-agent ] || [ "${minos}" = "${MINIMUM}" ] && ok "${exe} runs on macOS ${minos} and later" || fail "${exe} is built for macOS ${minos}, not ${MINIMUM}"
     else fail "${exe} needs macOS ${minos}, the app claims ${MINIMUM}"; fi
     outside="$(otool -L "${program}" | tail -n +2 | awk '{print $1}' | grep -vE '^(/usr/lib/|/System/Library/)' || true)"
     [ -z "${outside}" ] && ok "${exe} links only system libraries" || fail "${exe} links ${outside}"
@@ -113,13 +115,13 @@ requirement() { codesign -d -r- "$1" 2>/dev/null | sed -n 's/^designated => //p'
 if codesign --verify --strict --deep "${APP}" 2>/dev/null; then
     ok "code signature: $(codesign -dvv "${APP}" 2>&1 | awk -F= '/^Authority=/{print $2; exit}' | sed -E 's/: .*/: …/')"
 else fail "code signature invalid"; fi
-for exe in amai-mcp amai-hub; do
+for exe in "${PROGRAMS[@]}"; do
     codesign --verify --strict "${MACOS}/${exe}" 2>/dev/null && ok "${exe} signed" || fail "${exe} signature invalid"
 done
 if [ -n "${LIKE}" ]; then
     [ "$(requirement "${APP}")" = "$(requirement "${LIKE}")" ] && ok "same designated requirement as ${LIKE##*/}: permissions carry over" \
         || fail "the designated requirement differs from ${LIKE}: the system will ask for its permissions again"
-    for exe in amai-mcp amai-hub; do
+    for exe in "${PROGRAMS[@]}"; do
         if [ ! -f "${LIKE}/Contents/MacOS/${exe}" ]; then echo "  · ${LIKE##*/} is older and has no ${exe} to compare with"
         elif [ "$(requirement "${MACOS}/${exe}")" = "$(requirement "${LIKE}/Contents/MacOS/${exe}")" ]; then ok "same designated requirement for ${exe}"
         else fail "the designated requirement of ${exe} differs: keychain items will ask again"; fi

@@ -18,7 +18,7 @@
 //   test-<名字>      "Amai Test <名字>"      → .build\node-test
 //
 // 没有装 Go 的机器：在别的机器上编好 Hub、生成许可汇总，用两个选项给出。Hub 的编译命令见下面的 buildHub，汇总用
-//   scripts/node/third-party-licenses.mjs --target x86_64-pc-windows-msvc --hub <amai-hub.exe> --out <文件>
+//   scripts/node/third-party-licenses.mjs --target x86_64-pc-windows-msvc --go <amai-hub.exe> --out <文件>
 //
 // 代码签名（AMAI_SIGN_COMMAND）：一行命令，%1 是要签的文件，例如
 //   signtool sign /sha1 <证书指纹> /fd sha256 /td sha256 /tr <时间戳服务> %1
@@ -170,7 +170,7 @@ function collect(programs) {
   copyFileSync(join(programs, 'amai-mcp.exe'), join(stage, `amai-mcp-${TARGET}.exe`))
   const licenses = join(stage, 'ThirdPartyLicenses.txt')
   if (options.licenses) copyFileSync(resolve(options.licenses), licenses)
-  else run(process.execPath, [join(root, 'scripts/node/third-party-licenses.mjs'), '--target', TARGET, '--hub', hub, '--out', licenses])
+  else run(process.execPath, [join(root, 'scripts/node/third-party-licenses.mjs'), '--target', TARGET, '--go', hub, '--out', licenses])
 }
 
 function buildHub(out) {

@@ -7,6 +7,8 @@
 #   Contents/MacOS/Amai        外壳与核心；界面（src/node/ui/dist）编在里面
 #   Contents/MacOS/amai-hub    Go Hub（scripts/build-hub.sh），由应用启动与监管
 #   Contents/MacOS/amai-mcp    外部 Agent 以 stdio 启动的只读入口，在同一个目录里找 amai-hub
+#   Contents/MacOS/amai-agent  Amai Agent（scripts/build-agent.sh，另一个仓库），应用把它装进用户的数据目录。给出 AMAI_AGENT_SOURCE
+#                              时才有；没有的包不能在这台 Mac 上安装 Agent，只能连接别处的。发布时必须给出
 #   Contents/Resources         图标、Info.plist 里各项说明的三种语言、第三方软件的许可
 #
 # 变体（AMAI_VARIANT）：
@@ -20,6 +22,7 @@
 #
 # 其他环境变量：
 #   AMAI_APP_DIR          输出位置。旧应用用着的几个位置（.build/Amai.app、.build/dev、/Applications）一律拒绝。
+#   AMAI_AGENT_SOURCE     amai-agent 仓库的检出
 #   AMAI_SIGN_IDENTITY    签名身份；不写时依次找 "Apple Development"、"Amai Local Dev"，都没有时 ad-hoc
 #   AMAI_CODESIGN_FLAGS   每一次 codesign 的附加参数，例如公证需要的 "--options runtime --timestamp"
 #   CARGO_TARGET_DIR、CARGO_BUILD_JOBS  照 cargo 的含义
@@ -85,6 +88,17 @@ BIN_DIR="${CARGO_TARGET_DIR:-src/node/target}/${CONFIG}"
 HUB=".build/node-hub/amai-hub"
 ./scripts/build-hub.sh "${HUB}" "${VERSION}"
 
+HELPERS=(amai-mcp amai-hub)
+GO_PROGRAMS=(--go "${HUB}")
+AGENT=".build/node-hub/amai-agent"
+if [ -n "${AMAI_AGENT_SOURCE:-}" ]; then
+    ./scripts/build-agent.sh "${AGENT}"
+    HELPERS+=(amai-agent)
+    GO_PROGRAMS+=(--go "${AGENT}")
+else
+    echo "⚠︎ AMAI_AGENT_SOURCE is not set: this build cannot install Amai Agent on this Mac"
+fi
+
 # 先在旁边组装、签名好，最后才替换：中途失败时原来的那份还在。
 STAGE="$(dirname "${APP_DIR}")/.new/$(basename "${APP_DIR}")"
 echo "→ assembling"
@@ -93,9 +107,10 @@ mkdir -p "${STAGE}/Contents/MacOS" "${STAGE}/Contents/Resources"
 trap 'rm -rf "$(dirname "${STAGE}")"' EXIT
 cp "${BIN_DIR}/amai" "${STAGE}/Contents/MacOS/Amai"
 cp "${BIN_DIR}/amai-mcp" "${HUB}" "${STAGE}/Contents/MacOS/"
+if [ -n "${AMAI_AGENT_SOURCE:-}" ]; then cp "${AGENT}" "${STAGE}/Contents/MacOS/"; fi
 cp src/node/app/icons/icon.icns "${STAGE}/Contents/Resources/AppIcon.icns"
 cp -R src/node/app/bundle/macos/*.lproj "${STAGE}/Contents/Resources/"
-node scripts/node/third-party-licenses.mjs --target aarch64-apple-darwin --hub "${HUB}" \
+node scripts/node/third-party-licenses.mjs --target aarch64-apple-darwin "${GO_PROGRAMS[@]}" \
     --out "${STAGE}/Contents/Resources/ThirdPartyLicenses.txt" </dev/null
 
 PLIST="${STAGE}/Contents/Info.plist"
@@ -123,7 +138,7 @@ fi
 echo "→ signing (${IDENTITY%%:*})"
 read -r -a CODESIGN_FLAGS <<< "${AMAI_CODESIGN_FLAGS:-}"
 # 先签里面的程序，最后签整个包。
-for item in "${STAGE}/Contents/MacOS/amai-mcp" "${STAGE}/Contents/MacOS/amai-hub" "${STAGE}"; do
+for item in "${HELPERS[@]/#/${STAGE}/Contents/MacOS/}" "${STAGE}"; do
     codesign --force ${CODESIGN_FLAGS[@]+"${CODESIGN_FLAGS[@]}"} --sign "${IDENTITY}" "${item}"
 done
 
