@@ -16,10 +16,12 @@ const answers = (page: Page) => page.getByRole('log')
 const lastAnswer = (page: Page) => answers(page).locator('> :last-child')
 const input = (page: Page) => page.getByRole('textbox')
 
-/** 问一个问题，等它开始回答。 */
+/** 上一轮结束之后问一个问题，等它开始回答。 */
 async function ask(page: Page, question: string) {
+  await expect(button(page, '停止')).toBeHidden({ timeout: 30_000 })
   await input(page).fill(question)
   await input(page).press('Enter')
+  await expect(input(page)).toHaveValue('')
   await expect(lastAnswer(page)).toContainText(question)
 }
 
@@ -49,7 +51,8 @@ async function pair(node: RunningNode, agent: RunningAgent): Promise<Page> {
   return page
 }
 
-test.use({ nodeOptions: { record: true } })
+// 终端排在第四个：照缺省的节奏要将近两分钟才轮到。
+test.use({ nodeOptions: { record: true, pace: 1500 } })
 
 test('without an agent the panel says so and leads to the settings', async ({ node }) => {
   const page = await node.summonAssistant()
@@ -61,6 +64,7 @@ test.describe('with an agent on another machine', () => {
   test.skip(!isAgentAvailable, 'AMAI_AGENT_BIN, AMAI_AGENT_MOCK and AMAI_AGENT_RUNTIME are not set')
 
   test('a question carries what is on the screen, without the credentials on it', async ({ node, agent }) => {
+    test.setTimeout(240_000)
     await pair(node, agent)
     // 合成的桌面轮到终端、并且写出假凭据那一行时再打开面板。
     const visible = /正在看 Terminal · .+ · 已选中文字/
@@ -68,7 +72,8 @@ test.describe('with an agent on another machine', () => {
     await expect(async () => {
       page = await node.summonAssistant()
       await expect(page.getByText(visible)).toBeVisible({ timeout: 1000 })
-      await expectAnswer(page, 'SEEN ANTHROPIC_API_KEY', 'yes')
+      // 写着假凭据的那一行整行换成了一句说明。
+      await expectAnswer(page, 'SEEN withheld by Amai', 'yes')
     }).toPass({ timeout: 180_000 })
     await expectAnswer(page, 'SEEN sk-ant-', 'no')
     await expectAnswer(page, 'SEEN Active app: Terminal', 'yes')
@@ -156,6 +161,7 @@ test.describe('with an agent on another machine', () => {
     await expect(page.getByRole('button', { name: /^(允许|拒绝)/ })).toHaveCount(2)
     await button(page, '允许一次').click()
     await expect(button(page, '停止')).toBeHidden({ timeout: 30_000 })
-    await expect(lastAnswer(page)).toContainText('from-here')
+    // 批准之后真的交到了这台设备上；这里的设备什么也不执行（验证工具用的是 control::inert）。
+    await expect(lastAnswer(page)).toContainText('The command could not be started.')
   })
 })

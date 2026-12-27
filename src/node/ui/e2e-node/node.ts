@@ -2,6 +2,7 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -155,6 +156,15 @@ interface Fixtures {
   node: RunningNode
 }
 
+/** 接受其他设备与别的机器上的 Agent 时，只在回环地址上监听，不向网络开放任何东西；端口各不相同，几个测试可以同时运行。 */
+async function ownNetwork(): Promise<Record<string, unknown>> {
+  const server = createServer().listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const { port } = server.address() as AddressInfo
+  await once(server.close(), 'close')
+  return { hubNetworkHost: '127.0.0.1', hubNetworkPort: port }
+}
+
 export const test = base.extend<Fixtures>({
   nodeOptions: [{}, { option: true }],
   startNode: async ({ context }, use) => {
@@ -168,7 +178,7 @@ export const test = base.extend<Fixtures>({
           // 没有保存画面的记录、停下的 Hub，浏览器都会报"取不到"；界面怎样说明由各个测试核对。
           if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) problems.push(message.text())
         })
-        const node = new RunningNode(page, options)
+        const node = new RunningNode(page, { ...options, preferences: { ...(await ownNetwork()), ...options.preferences } })
         nodes.push(node)
         await node.start()
         return node

@@ -7,8 +7,8 @@
 
 | | 已验证 | 有意不同 | 不适用 | 已实现未验证 | 未开始 |
 |---|---|---|---|---|---|
-| macOS | 200 | 10 | 0 | 30 | 33 |
-| Windows | 198 | 16 | 10 | 16 | 33 |
+| macOS | 227 | 10 | 0 | 36 | 0 |
+| Windows | 198 | 16 | 12 | 47 | 0 |
 
 ## 2.1 感知：触发与调度
 
@@ -209,30 +209,30 @@
 | A4 | 已实现未验证 | 有意不同 | platform/src/macos/clipboard.rs 的单元测试；platform/src/windows/clipboard.rs 的真机测试（WM_COPY）；platform/src/macos/clipboard.rs：contents_that_cannot_be_restored_are_not_touched（含通用剪贴板） |  |
 | A5 | 已验证 | 已验证 | core/src/perception/live/tests/text.rs、screen.rs、privacy.rs | Windows 的识别没有置信度，不按 0.3 丢行（§4） |
 | A6 | 有意不同 | 有意不同 | core/src/perception/live/recent.rs；live/tests/recent.rs、background.rs | 去掉了切换应用 1.5 秒后的额外截图（已知差异）；至多 5 个、5 分钟、相近的合并、1,200 字、暂停与删除时清空都相同并有测试 |
-| A7 | 未开始 | 未开始 |  |  |
+| A7 | 已验证 | 已实现未验证 | core/tests/seal_egress.rs（与 Hub 共用的向量）；core/src/node/screen_context.rs：everything_read_from_the_screen_is_checked_before_it_leaves；core/src/node/assistant/conversation/tests.rs：secrets_are_taken_out_of_a_question_unless_the_user_says_otherwise、a_question_takes_along_what_is_on_the_screen；ui/e2e-node/assistant.spec.ts（真的 Node、Hub 与 `amai-agent`，两种浏览器引擎）：a question carries what is on the screen, without the credentials on it | Windows 上只编译与静态检查过（台式机离线） |
 | A8 | 已实现未验证 | 已验证 | core/src/node/assistant.rs：a_blocked_screen_is_reported_and_not_sent、a_checked_screenshot_is_attached_only_when_asked_for、a_secret_on_the_screenshot_is_blacked_out_or_the_screenshot_is_withheld；service/assistant.rs panel_options_change_one_at_a_time_and_are_remembered；seal_egress a_recognition_that_takes_too_long_is_not_waited_for；Windows 真机 win_screen_desktop：a_single_window_is_captured_without_what_covers_it、excluded_windows_never_reach_the_image | macOS 的合成窗口截图没有在真机上做（显示器休眠、屏幕锁着，mac_screen_live 只跑了 1 项） |
 | A9 | 已实现未验证 | 有意不同 | platform/src/macos/selection.rs：only_chromium_is_switched_on、web_engines_are_told_apart_by_their_frameworks；Windows 经 IAccessible2 预先打开（WebView2 实测 7.2 ms） | macOS 没有在 Chrome 与 VS Code 上确认；Windows 其实做了预热，清单 §4 写的"不做"已过时 |
 | A10 | 已实现未验证 | 有意不同 | core/src/config/hot_key.rs；core/src/node/settings.rs the_hot_key_is_registered_after_onboarding_and_survives_a_restart；app/src/hot_key.rs；外壳检查：注册、打开与关闭、被别的应用占用时说明、换一个后恢复（两个平台） | macOS 的按下是直接送给处理函数的，没有真的按过；Windows 是四种预设（理由在 config/hot_key.rs 的注释），真机上真的按过 |
 | A11 | 已实现未验证 | 已实现未验证 | app/src/panel/{macos,windows}.rs；外壳检查 problems_of_panel（不激活、浮在上面、能进全屏空间、固定深色） | macOS：锁屏时查不了键盘焦点，全屏应用里没有试，也没有系统为浅色、深色的两张截图。Windows：面板按设计会到前台、收起时把前台还回去（§4），全屏应用里没有试 |
 | A12 | 已实现未验证 | 已实现未验证 | e2e/assistant.spec.ts "closes with Escape and with its button when pinned / not pinned"；Windows 真机：离开约 0.4 秒后关闭、固定后不关、再按快捷键关闭、前台还给原来的应用 | "焦点在 Amai 的其他窗口时不关"两个平台都只有代码（app/src/panel.rs:79 的 system::has_focus），没有检查；macOS 锁屏时试不了失去焦点 |
 | A13 | 已实现未验证 | 已实现未验证 | app/src/placement.rs 的单元测试；外壳检查 "the panel comes back where it was"（两个平台） | 双屏、多个桌面、拔掉外接屏没有在真机上试 |
-| A14 | 未开始 | 未开始 |  |  |
-| A15 | 未开始 | 未开始 |  |  |
+| A14 | 已验证 | 已实现未验证 | core/src/node/assistant.rs：the_screen_is_read_when_the_panel_opens_and_when_the_window_changes；core/src/node/assistant/conversation/tests.rs：a_question_takes_along_what_is_on_the_screen | Windows 上只编译与静态检查过（台式机离线） |
+| A15 | 已验证 | 已实现未验证 | ui/src/windows/assistant/assistant-window.test.tsx：says who answers and where, and what that means、says that an excluded app was not read as soon as it opens、while the agent cannot be reached；ui/e2e/assistant.spec.ts | Windows 上只编译与静态检查过（台式机离线） |
 | A16 | 已实现未验证 | 已验证 | e2e/assistant.spec.ts："the input grows with the text up to six lines, then scrolls"、"a word is chosen in the input method without sending anything"；assistant-window.test "Return that confirms a word of the input method does not send"；Windows 真机：中文、日文输入法 13 项通过 | macOS 的中文、日文输入法没有在 WKWebView 里试过 |
-| A17 | 未开始 | 未开始 |  |  |
-| A18 | 未开始 | 未开始 |  |  |
-| A19 | 未开始 | 未开始 |  |  |
-| A20 | 未开始 | 未开始 |  |  |
-| A21 | 未开始 | 未开始 |  |  |
-| A22 | 未开始 | 未开始 |  |  |
+| A17 | 已验证 | 已实现未验证 | core/src/node/assistant/conversation/tests.rs：only_what_changed_is_sent_again；ui/src/windows/assistant/use-following.test.tsx；ui/src/windows/assistant/assistant-window.test.tsx：while an answer is being written the next question can be typed but waits | Windows 上只编译与静态检查过（台式机离线） |
+| A18 | 已验证 | 已实现未验证 | core/tests/agent.rs（真的 `amai-agent`，执行层是模拟的）：questions_are_withdrawn_before_they_leave_and_turns_stopped_after；ui/e2e-node/assistant.spec.ts（真的 Node、Hub 与 `amai-agent`，两种浏览器引擎）：answers can be stopped, and conversations outlive the app | Windows 上只编译与静态检查过（台式机离线） |
+| A19 | 已验证 | 已实现未验证 | core/tests/agent.rs（真的 `amai-agent`，执行层是模拟的）：asking_again_regenerating_and_coming_back；ui/e2e-node/assistant.spec.ts（真的 Node、Hub 与 `amai-agent`，两种浏览器引擎）：同上 | Windows 上只编译与静态检查过（台式机离线） |
+| A20 | 已验证 | 已实现未验证 | ui/src/windows/assistant/assistant-window.test.tsx：suggestions 三例；ui/e2e/assistant.spec.ts | Windows 上只编译与静态检查过（台式机离线） |
+| A21 | 已验证 | 已实现未验证 | core/tests/agent.rs（真的 `amai-agent`，执行层是模拟的）：a_running_turn_continues_while_another_conversation_is_shown；core/src/node/assistant/conversation/tests.rs：a_new_conversation_starts_after_the_panel_was_closed_for_a_while（假时钟）、both_histories_are_listed_together_and_can_be_opened_and_deleted；ui/src/windows/assistant/assistant-window.test.tsx：earlier conversations 七例；ui/e2e-node/assistant.spec.ts（真的 Node、Hub 与 `amai-agent`，两种浏览器引擎） | Windows 上只编译与静态检查过（台式机离线） |
+| A22 | 已验证 | 已实现未验证 | core/tests/agent.rs（真的 `amai-agent`，执行层是模拟的）：deleted_conversations_are_gone_and_identifiers_cannot_point_elsewhere；core/src/node/assistant/conversation/tests.rs：both_histories_are_listed_together_and_can_be_opened_and_deleted、old_transcripts_become_questions_with_answers；ui/src/windows/settings/pages/assistant.test.tsx：all conversations 两例 | Windows 上只编译与静态检查过（台式机离线） |
 | A23 | 已验证 | 已验证 | e2e/assistant.spec.ts "the memories an answer used open in the main window"；assistant-window.test "lists the memories it used, and opens them in the main window"；core/src/service/assistant.rs sources_open_in_the_main_window | 多于 8 条时可以展开全部 |
 | A24 | 有意不同 | 有意不同 | answer.test；blocks.test；e2e/assistant.spec.ts "formulas are set with the fonts of the app; nothing is loaded from elsewhere" | 列表按列表排、公式排版（已知差异），其余相同 |
-| A25 | 未开始 | 未开始 |  |  |
-| A26 | 未开始 | 未开始 |  |  |
-| A27 | 未开始 | 未开始 |  |  |
-| A28 | 未开始 | 未开始 |  |  |
-| A29 | 未开始 | 未开始 |  |  |
-| A30 | 未开始 | 未开始 |  |  |
+| A25 | 已验证 | 已实现未验证 | core/src/node/assistant/conversation/tests.rs：questions_that_cannot_be_asked_say_why；ui/src/windows/assistant/assistant-window.test.tsx：when the assistant cannot be used；ui/e2e-node/assistant.spec.ts（真的 Node、Hub 与 `amai-agent`，两种浏览器引擎）：without an agent the panel says so and leads to the settings | Windows 上只编译与静态检查过（台式机离线） |
+| A26 | 已验证 | 已实现未验证 | core/tests/agent.rs（真的 `amai-agent`，执行层是模拟的）：what_is_in_doubt_when_the_connection_ends_is_settled_after_reconnecting、an_unreachable_agent_is_waited_for_a_while；core/src/node/assistant/conversation/tests.rs：a_copied_selection_is_used_once；ui/src/windows/assistant/assistant-window.test.tsx：a question that was not asked comes back 两例；core/tests/agent_client.rs：logs_hold_neither_tokens_nor_conversations | Windows 上只编译与静态检查过（台式机离线） |
+| A27 | 已验证 | 已实现未验证 | ui/src/windows/assistant/tool-steps.test.tsx；ui/src/windows/assistant/assistant-window.test.tsx：shows the tools while they are used, and folds them away afterwards | Windows 上只编译与静态检查过（台式机离线） |
+| A28 | 已验证 | 已实现未验证 | core/src/node/approvals/tests.rs：only_what_can_be_shown_completely_can_be_allowed（每一层不认识的字段）、what_cannot_be_shown_can_only_be_denied、questions_of_the_agent_are_answered_with_their_own_choices；core/src/node/tests/agent.rs：operations_on_this_device_wait_for_the_user（真的 Hub）；ui/src/windows/assistant/approvals.test.tsx；ui/e2e-node/assistant.spec.ts（真的 Node、Hub 与 `amai-agent`，两种浏览器引擎）：nothing runs before the user allows it | 看不全的操作核心也不许批准，不只靠界面。Windows 上只编译与静态检查过（台式机离线） |
+| A29 | 已实现未验证 | 已实现未验证 | core/src/node/approvals/tests.rs：the_panel_is_shown_once_for_each_new_question；外壳真窗口检查 `amai-shell-demo --check approvals`（锁着屏时） | 缺：解锁的屏幕上正在别处打字时出现，看键盘留在原处。Windows 上只编译与静态检查过（台式机离线） |
+| A30 | 已验证 | 已实现未验证 | core/src/node/tests/agent.rs：operations_on_this_device_wait_for_the_user（一段时间内允许、收回）；ui/src/windows/assistant/approvals.test.tsx：an allowance for a while is listed until it is stopped | Windows 上只编译与静态检查过（台式机离线） |
 
 ## 2.13 界面：主窗口与通用交互
 
@@ -317,8 +317,8 @@
 | F6 | 已实现未验证 | 已实现未验证 | model.test「ChatGPT plan」7 项（假的登录流：等待、超时、取消、退出、Hub 在另一台时的说明、套餐提示只出现一次） | 真的登录要用户本人操作，还没有做过。模型从列表里选，不能手填 |
 | F7 | 已验证 | 已验证 | model.test「Claude Code」3+4 项（没安装、没登录、不是订阅登录、可以用；程序路径与模型标识）; Hub TestModelAccounts_DetectClaudeCode | 不显示"测试连接" |
 | F8 | 已验证 | 已验证 | assistant.test「the embedding service」4 项; e2e-node/settings（真 Hub，这次补的；Windows 上用 Edge 也通过）（打开、远程地址先问、停用） |  |
-| F9 | 未开始 | 未开始 |  |  |
-| F10 | 未开始 | 未开始 |  |  |
+| F9 | 已验证 | 已实现未验证 | ui/src/windows/settings/pages/assistant.test.tsx；ui/e2e/agent.spec.ts；ui/e2e-node/assistant.spec.ts（真的 Node、Hub 与 `amai-agent`，两种浏览器引擎） | Windows 上只编译与静态检查过（台式机离线） |
+| F10 | 已验证 | 已实现未验证 | ui/src/windows/settings/pages/privacy.test.tsx；ui/e2e-node/settings.spec.ts：is let in by a grant and shut out when it is revoked；core/tests/agent_access.rs | Windows 上只编译与静态检查过（台式机离线） |
 | F11 | 有意不同 | 有意不同 | privacy.test「how long observations are kept」5、「the memory engine」3、「backups and storage」3; e2e-node/settings（真 Hub，这次补的；Windows 上用 Edge 也通过）「what is kept is counted, and kept for a limited time only after a confirmation」 | 图像的期限也可以在这一页改（Swift 只读），两种天数都限 1–3650，缩短前同样确认 |
 | F12 | 已验证 | 已验证 | devices.test「letting other devices connect」8、「the paired devices」4; core ready_sync/network_access 4 项; e2e-node/devices 两项（真的两个 Node；第一项在 Windows 上用 Edge 也通过，第二项是这次补的）; platform 的 device（本机地址） | Hub 不归这个 Node 管时整段不出现（Swift 是停用的开关） |
 | F13 | 已实现未验证 | 已验证 | pairing-window.test 12 项; approval.test; e2e/devices「the pairing window fits its window」; core hub/pairing/requests 3 项; Windows 真机：shell 的 pairing 10 项（不抢键盘、每个请求各一个窗口、关掉就不再弹出）；verify-pairing.mjs（bacaa1ec）：两份打好的应用真的配对，确认窗口由请求弹出、回答后关闭（22 项） | macOS 缺：正在别处打字时弹出，不抢焦点（检查时屏幕锁着）。Windows 只出现在当前的虚拟桌面（没有公开的接口） |
@@ -331,10 +331,10 @@
 
 | 编号 | macOS | Windows | 依据 | 说明与还缺的 |
 |---|---|---|---|---|
-| E1 | 未开始 | 未开始 |  |  |
-| E2 | 未开始 | 未开始 |  |  |
+| E1 | 已验证 | 已实现未验证 | ui/src/windows/onboarding/onboarding-window.test.tsx；ui/e2e-node/recording.spec.ts：a new user records, finds, and erases what was on the screen | Windows 上只编译与静态检查过（台式机离线） |
+| E2 | 已验证 | 已实现未验证 | ui/src/windows/onboarding/onboarding-window.test.tsx | Windows 上只编译与静态检查过（台式机离线） |
 | E3 | 已实现未验证 | 不适用 | onboarding-window.test「permissions」3 项; core node/upkeep; platform permission | 真的授权要用户本人在系统设置里做，还没有做过。缺权限时每 2 秒读一次（Swift 0.7 秒），都有了之后每 30 秒 |
-| E4 | 未开始 | 未开始 |  |  |
+| E4 | 已验证 | 已实现未验证 | ui/src/windows/onboarding/onboarding-window.test.tsx；ui/e2e/accessibility.spec.ts：every step | Windows 上只编译与静态检查过（台式机离线） |
 
 ## 2.20 系统集成
 
@@ -389,21 +389,21 @@
 
 | 编号 | macOS | Windows | 依据 | 说明与还缺的 |
 |---|---|---|---|---|
-| P1 | 未开始 | 未开始 |  |  |
-| P2 | 未开始 | 未开始 |  |  |
-| P3 | 未开始 | 未开始 |  |  |
-| P4 | 未开始 | 未开始 |  |  |
-| P5 | 未开始 | 未开始 |  |  |
-| P6 | 未开始 | 未开始 |  |  |
-| P7 | 未开始 | 未开始 |  |  |
+| P1 | 已验证 | 已实现未验证 | core/tests/agent.rs（真的 `amai-agent`，执行层是模拟的）：pairs_over_tls_and_trusts_only_the_certificate_seen_then、a_changed_token_is_reported_and_the_right_one_works_again、what_is_in_doubt_when_the_connection_ends_is_settled_after_reconnecting；core/tests/agent_client.rs：logs_hold_neither_tokens_nor_conversations | Windows 上只编译与静态检查过（台式机离线） |
+| P2 | 已实现未验证 | 不适用 | core/tests/chosen_agent.rs：the_bundled_agent_is_installed_stopped_and_started_again、an_agent_the_user_runs_on_this_device_is_used_as_it_is | Amai Agent 现在不能在 Windows 上运行（§4.2） |
+| P3 | 已验证 | 已实现未验证 | core/tests/chosen_agent.rs：pairing_with_an_agent_on_another_machine、a_pairing_that_cannot_be_saved_leaves_nothing_behind、an_agent_that_no_longer_knows_this_device_needs_pairing_again；ui/e2e-node/assistant.spec.ts（真的 Node、Hub 与 `amai-agent`，两种浏览器引擎）（先输错一次验证码） | Windows 上只编译与静态检查过（台式机离线） |
+| P4 | 已验证 | 已实现未验证 | core/tests/agent_client.rs：a_backend_is_installed_and_signed_in_step_by_step；core/tests/chosen_agent.rs：settings_change_one_at_a_time_and_take_effect、a_backend_is_set_up_and_becomes_the_default_when_the_old_one_does_not_work；ui/src/windows/settings/pages/assistant.test.tsx：what the agent runs on | 没有真的登录过执行层（要用户的账号）。Windows 上只编译与静态检查过（台式机离线） |
+| P5 | 已验证 | 已实现未验证 | core/tests/agent_access.rs：the_agent_on_this_device_reads_what_the_user_allows、an_agent_elsewhere_reaches_the_hub_over_the_network；ui/e2e-node/assistant.spec.ts（真的 Node、Hub 与 `amai-agent`，两种浏览器引擎）：the agent reads the memory it was given, and operates the device it was allowed to | Windows 上只编译与静态检查过（台式机离线） |
+| P6 | 已验证 | 已实现未验证 | core/tests/chosen_agent.rs：the_bundled_agent_is_installed_stopped_and_started_again；ui/src/windows/settings/pages/assistant.test.tsx：it can be turned off、letting it go is confirmed | Windows 上只编译与静态检查过（台式机离线） |
+| P7 | 已实现未验证 | 不适用 | core/src/node/agent/connection.rs：the_connection_saved_by_the_installed_version_is_taken_over、what_is_saved_is_what_the_installed_version_writes | Windows 没有 Swift 版的数据 |
 
 ## 2.25 设备操控
 
 | 编号 | macOS | Windows | 依据 | 说明与还缺的 |
 |---|---|---|---|---|
-| P8 | 未开始 | 未开始 |  |  |
-| P9 | 未开始 | 未开始 |  |  |
-| P10 | 未开始 | 未开始 |  |  |
-| P11 | 未开始 | 未开始 |  |  |
-| P12 | 未开始 | 未开始 |  |  |
-| P13 | 未开始 | 未开始 |  |  |
+| P8 | 已验证 | 已实现未验证 | core/src/control/link/tests.rs（9 例）；core/src/node/tests/device_control.rs：真的 Hub，从 MCP 调用到交回结果，2 例；ui/e2e-node/assistant.spec.ts（真的 Node、Hub 与 `amai-agent`，两种浏览器引擎） | Windows 上只编译与静态检查过（台式机离线） |
+| P9 | 已实现未验证 | 已实现未验证 | core/src/control/desktop/tests.rs：titles_and_secrets_leave_the_device_only_after_the_gate、system_dialogs_excluded_windows_and_a_locked_screen_are_off_limits、a_screenshot_is_scaled_to_what_models_see_and_positions_map_back_to_the_screen | 缺：经设备操控截真的屏幕（锁着屏，要解锁）。Windows 上只编译与静态检查过（台式机离线） |
+| P10 | 已实现未验证 | 已实现未验证 | core/src/control/opener/tests.rs（7 例）；platform/src/macos/control/workspace.rs：files_are_what_the_system_says_they_are、the_system_knows_its_own_applications | 缺：真的打开应用、文件与网址。Windows 上只编译与静态检查过（台式机离线） |
+| P11 | 已验证 | 已实现未验证 | core/src/control/device/tests.rs：a_command_out_of_time_reports_what_it_printed_and_a_cancelled_one_has_really_ended、command_output_passes_the_gate_and_bad_requests_do_not_start；platform/src/macos/control/commands.rs（真的 zsh：退出码、环境变量、结束整个进程组） | Windows 用 Windows PowerShell 5.1（§4.2）；Windows 上只编译与静态检查过（台式机离线） |
+| P12 | 已实现未验证 | 已实现未验证 | core/src/control/desktop/tests.rs（位置、窗口变了、终端、密码框、自己的窗口、系统的授权框）；platform/src/macos/control/input.rs（只建立事件，不发出） | 比 Swift 多一层：发出之前再问一次系统那一点上是谁的窗口，是自己的就不点。缺：真的点击与输入（`examples/mac_control_stage`，要解锁与辅助功能权限）。Windows 上只编译与静态检查过（台式机离线） |
+| P13 | 已验证 | 已实现未验证 | ui/src/windows/settings/pages/assistant.test.tsx：operating devices 四例；ui/e2e/agent.spec.ts；ui/e2e-node/assistant.spec.ts（真的 Node、Hub 与 `amai-agent`，两种浏览器引擎） | Windows 上只编译与静态检查过（台式机离线） |

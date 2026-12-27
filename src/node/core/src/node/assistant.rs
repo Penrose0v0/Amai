@@ -81,8 +81,8 @@ impl Assistant {
         self.panel.subscribe()
     }
 
-    /// 有回答正在生成：外壳不能在这时丢掉隐藏着的面板页面。
-    pub fn is_answering(&self) -> bool {
+    /// 有回答正在生成。
+    fn is_answering(&self) -> bool {
         self.chosen.agent().is_busy()
     }
 

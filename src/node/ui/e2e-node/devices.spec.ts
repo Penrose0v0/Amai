@@ -1,8 +1,6 @@
 /** 两台设备，各是一个完整的 Node：一台的 Hub 接受另一台，屏幕记录都存到一处（ADR-0026、ADR-0027）。 */
-import { once } from 'node:events'
-import { createServer, type AddressInfo } from 'node:net'
 import type { Page } from '@playwright/test'
-import { button, expect, showPage, showTab, test, type NodeOptions, type RunningNode } from './node'
+import { button, expect, showPage, showTab, test, type RunningNode } from './node'
 
 const LAPTOP = '出门带的笔记本'
 const NOTE = '出门之前写下的一句'
@@ -10,15 +8,6 @@ const note = (page: Page) => page.getByRole('main', { name: '活动' }).getByRol
 const records = (page: Page) => page.locator('[data-record]')
 /** 笔记本的设备页上，它正在用的另一台设备上的 Hub。 */
 const remote = (page: Page) => page.getByRole('region', { name: /^「.+」上的 Amai$/ })
-
-/** 接受其他设备的一台。只在回环地址上监听，不向网络开放任何东西；端口各不相同，几个测试可以同时运行。 */
-async function homeOptions(): Promise<NodeOptions> {
-  const server = createServer().listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  const { port } = server.address() as AddressInfo
-  await once(server.close(), 'close')
-  return { preferences: { hubNetworkHost: '127.0.0.1', hubNetworkPort: port } }
-}
 
 async function openDevices(node: RunningNode): Promise<Page> {
   const page = await node.open('settings.html')
@@ -80,7 +69,7 @@ async function removeLaptop(home: RunningNode): Promise<void> {
 }
 
 test('another device joins, its records arrive, and it can be removed', async ({ startNode }) => {
-  const home = await startNode(await homeOptions())
+  const home = await startNode({})
   const laptop = await startNode({ name: LAPTOP, record: true })
   const address = await acceptDevices(home)
 
@@ -108,7 +97,7 @@ test('another device joins, its records arrive, and it can be removed', async ({
 })
 
 test('a device finds the other hub at its new address, goes back to its own, and pairs again', async ({ startNode }) => {
-  const home = await startNode(await homeOptions())
+  const home = await startNode({})
   const laptop = await startNode({ name: LAPTOP, record: true })
   const address = await acceptDevices(home)
   // 改用另一台的之前，自己的 Hub 里已经有内容。

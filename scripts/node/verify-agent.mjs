@@ -33,6 +33,7 @@ if (positionals.length !== 1 || !options['agent-source'] || !options.probe) {
 
 const { AgentPairingStep, AgentProblemKind, AgentService, AgentStatus, MemoryLinkStatus } = await contract('amai/node/v1/agent_pb')
 const { ApprovalChoice, AskOutcome, AssistantService, ExchangeStatus } = await contract('amai/node/v1/assistant_pb')
+const { DeviceService } = await contract('amai/node/v1/devices_pb')
 const { DeviceControlState, NodeService } = await contract('amai/node/v1/node_pb')
 const { DeviceCapability, DeviceControlService, DeviceGrantMode } = await contract('amai/v1/device_control_pb')
 const { ObservationService } = await contract('amai/v1/observation_pb')
@@ -304,6 +305,8 @@ async function pair() {
   same('the code connects to it', [AgentStatus[state.status], state.local, state.place !== ''], ['CONNECTED', false, true])
   same('it answers over TLS', await answer('hello from afar'), 'echo: hello from afar')
 
+  // 给它个人记忆时 Hub 要接受别的机器的连接。「另一台机器」就在这台上，只开在回环地址上。
+  await app.client(DeviceService).setNetworkAccess({ enabled: true, host: '127.0.0.1' })
   await allow(PrivacyLevel.L1)
   const { memory } = await agentWhen(({ memory }) => memory.status === MemoryLinkStatus.CONNECTED)
   same('it reaches the Hub over the network', MemoryLinkStatus[memory.status], 'CONNECTED')
