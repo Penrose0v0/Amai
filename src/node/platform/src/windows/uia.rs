@@ -12,14 +12,15 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use amai_node_core::geometry::Point;
-use windows::Win32::Foundation::{HWND, POINT};
+use windows::Win32::Foundation::{E_NOINTERFACE, E_NOTIMPL, HWND, POINT, RPC_E_DISCONNECTED};
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::{
     AutomationElementMode_Full, CUIAutomation8, IUIAutomation2, IUIAutomationCacheRequest, IUIAutomationCondition,
     IUIAutomationElement, IUIAutomationTextPattern, IUIAutomationTreeWalker, TextPatternRangeEndpoint_End, TreeScope,
-    TreeScope_Children, TreeScope_Descendants, TreeScope_Element, UIA_E_TIMEOUT, UIA_IsPasswordPropertyId,
-    UIA_IsReadOnlyAttributeId, UIA_PROPERTY_ID, UIA_TextPatternId,
+    TreeScope_Children, TreeScope_Descendants, TreeScope_Element, UIA_E_ELEMENTNOTAVAILABLE, UIA_E_INVALIDOPERATION,
+    UIA_E_NOTSUPPORTED, UIA_E_TIMEOUT, UIA_IsPasswordPropertyId, UIA_IsReadOnlyAttributeId, UIA_PROPERTY_ID,
+    UIA_TextPatternId,
 };
 use windows::core::BSTR;
 
@@ -39,11 +40,21 @@ pub(super) enum Failure {
     Unresponsive,
     /// 元素已经不在了，或者它不支持所问的。
     Gone,
+    /// 元素还在，应用答不出来。
+    Broken,
 }
 
 impl From<windows::core::Error> for Failure {
     fn from(error: windows::core::Error) -> Self {
-        if error.code().0 as u32 == UIA_E_TIMEOUT { Self::Unresponsive } else { Self::Gone }
+        let code = error.code();
+        match code.0 as u32 {
+            UIA_E_TIMEOUT => Self::Unresponsive,
+            UIA_E_ELEMENTNOTAVAILABLE | UIA_E_NOTSUPPORTED | UIA_E_INVALIDOPERATION => Self::Gone,
+            // 成功却没有给出对象：没有这样东西。
+            _ if code.is_ok() => Self::Gone,
+            _ if [E_NOTIMPL, E_NOINTERFACE, RPC_E_DISCONNECTED].contains(&code) => Self::Gone,
+            _ => Self::Broken,
+        }
     }
 }
 
@@ -260,7 +271,7 @@ fn optional<T>(result: windows::core::Result<T>) -> Fetched<Option<T>> {
     match result.map_err(Failure::from) {
         Ok(value) => Ok(Some(value)),
         Err(Failure::Unresponsive) => Err(Failure::Unresponsive),
-        Err(Failure::Gone) => Ok(None),
+        Err(Failure::Gone | Failure::Broken) => Ok(None),
     }
 }
 

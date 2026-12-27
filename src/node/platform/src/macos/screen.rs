@@ -1,7 +1,7 @@
 //! 截图：ScreenCaptureKit 的单帧接口。
 //!
 //! 用 `SCScreenshotManager` 而不是持续的流：不触发系统的录屏指示器，两次采集之间也不占资源。
-//! 被排除的应用由系统在合成时去掉，它们的像素不进入本进程。
+//! 被排除的应用与窗口由系统在合成时去掉，它们的像素不进入本进程。
 
 use std::collections::BTreeSet;
 use std::sync::Mutex;
@@ -122,17 +122,18 @@ fn start_displays(
     }
     let excluded = excluded_applications(&applications, &request.excluded_app_ids);
     let excluded = NSArray::from_retained_slice(&excluded);
+    let excepted = NSArray::from_retained_slice(&excluded_windows(&windows, request));
 
     let frames = displays
         .iter()
         .map(|display| {
-            // SAFETY: 参数都是有效对象；没有例外的窗口。
+            // SAFETY: 参数都是有效对象。
             let filter = unsafe {
                 SCContentFilter::initWithDisplay_excludingApplications_exceptingWindows(
                     SCContentFilter::alloc(),
                     &display,
                     &excluded,
-                    &NSArray::new(),
+                    &excepted,
                 )
             };
             // SAFETY: 只读属性。
@@ -170,6 +171,28 @@ fn excluded_applications(
         .iter()
         // SAFETY: 只读属性。
         .filter(|app| app_ids.contains(&unsafe { app.bundleIdentifier() }.to_string().to_lowercase()))
+        .collect()
+}
+
+/// 要单独去掉的窗口。
+///
+/// 过滤器里"例外"的意思取决于窗口属于谁：应用在排除名单里的，例外的窗口反而会显示；不在名单里的，例外的窗口不显示。
+/// 所以只给后一种，前一种已经随应用一起去掉。
+fn excluded_windows(windows: &NSArray<SCWindow>, request: &ScreenCaptureRequest) -> Vec<Retained<SCWindow>> {
+    let ids: BTreeSet<u32> = request.exclusions.excluded_windows.iter().map(|window| window.window_id).collect();
+    if ids.is_empty() {
+        return Vec::new();
+    }
+    let app_ids: BTreeSet<String> = request.excluded_app_ids.iter().map(|id| id.to_lowercase()).collect();
+    let is_removed_with_its_app = |window: &SCWindow| {
+        // SAFETY: 只读属性。
+        let owner = unsafe { window.owningApplication().map(|app| app.bundleIdentifier()) };
+        owner.is_some_and(|id| app_ids.contains(&id.to_string().to_lowercase()))
+    };
+    windows
+        .iter()
+        // SAFETY: 只读属性。
+        .filter(|window| ids.contains(&unsafe { window.windowID() }) && !is_removed_with_its_app(window))
         .collect()
 }
 

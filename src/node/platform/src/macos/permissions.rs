@@ -15,16 +15,16 @@ pub struct SystemPermissionSource;
 
 impl PermissionSource for SystemPermissionSource {
     fn status(&self, permission: Permission) -> PermissionStatus {
-        let is_granted = match permission {
+        let is_granted = autoreleasepool(|_| match permission {
             Permission::ScreenRecording => CGPreflightScreenCaptureAccess(),
             Permission::Accessibility => is_accessibility_trusted(),
-        };
+        });
         if is_granted { PermissionStatus::Granted } else { PermissionStatus::Denied }
     }
 
     /// 屏幕录制的提示系统只弹一次，之后要用户自己到系统设置里打开。
     fn request(&self, permission: Permission) -> bool {
-        match permission {
+        autoreleasepool(|_| match permission {
             Permission::ScreenRecording => CGRequestScreenCaptureAccess(),
             Permission::Accessibility => {
                 // SAFETY: 读取系统提供的常量。
@@ -33,7 +33,7 @@ impl PermissionSource for SystemPermissionSource {
                 // SAFETY: 选项的键与值都是文档规定的类型。
                 unsafe { AXIsProcessTrustedWithOptions(Some(options.as_opaque())) }
             }
-        }
+        })
     }
 
     fn open_settings(&self, permission: Permission) {

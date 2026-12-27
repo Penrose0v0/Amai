@@ -433,6 +433,8 @@ pub enum AxTruncation {
     TextLimit,
     /// 读到一半目标应用不再回应。
     Unresponsive,
+    /// 有的元素还在，却读不出来。
+    Unreadable,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

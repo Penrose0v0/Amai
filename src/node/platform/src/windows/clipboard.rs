@@ -7,7 +7,8 @@
 //! - 恢复的内容标明不进剪贴板历史与云剪贴板：原来的那一份当时已经记过了。
 //!
 //! 避免不了的：目标应用短暂放上去的那一份没有办法替它标明，剪贴板工具可能记下它；原来放上内容的应用会知道剪贴板易了主
-//! （Excel 复制区域外的虚线会消失）。
+//! （Excel 复制区域外的虚线会消失）。原来的内容里有的格式要由放上来的应用现做，取单独一种要多久管不住：取完发现超过
+//! [`SAVE_LIMIT`] 才放弃，这期间别的应用用不了剪贴板。已知会很久的（远程桌面）一开始就不做。
 
 use std::ops::Deref;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -27,7 +28,7 @@ use super::focus::Focus;
 use super::messages::{HiddenWindow, WindowKind};
 use super::selection::has_content;
 use super::windows::creator_of;
-use super::{controls, uia};
+use super::{controls, process, uia};
 
 /// 应用把内容放上剪贴板的时限。
 const COPY_LIMIT: Duration = Duration::from_millis(300);
@@ -168,6 +169,9 @@ impl Saved {
         if clipboard.owner().is_some_and(|owner| !controls::is_responding(owner)) {
             return Err("the owner of the clipboard is not responding");
         }
+        if clipboard.owner().is_some_and(is_remote) {
+            return Err("the clipboard belongs to a remote desktop");
+        }
         let formats = clipboard.formats().ok_or("the clipboard cannot be listed")?;
         let is_ours = formats.iter().any(|format| name(*format) == RESTORED);
         // 先看有没有存不了的：取内容可能要让放上来的应用现做，用不上就不去麻烦它。
@@ -210,7 +214,8 @@ impl Saved {
             return Copied::NotYet;
         }
         let Some(clipboard) = Clipboard::open(window, limit) else { return Copied::NotYet };
-        if clipboard.owner().map(creator_of) != Some(source) {
+        // 没有主人的也算是它放的：有的控件不带窗口就打开剪贴板。它刚答过复制，不恢复的话用户的内容就丢了。
+        if clipboard.owner().is_some_and(|owner| creator_of(owner) != source) {
             return Copied::ByOthers;
         }
         let text = clipboard.text();
@@ -227,6 +232,14 @@ impl Saved {
             None => Copied::Nothing,
         }
     }
+}
+
+/// 内容在远程桌面的另一端：每取一种都要经网络传过来，可以是几十秒。
+fn is_remote(owner: HWND) -> bool {
+    process::executable(creator_of(owner)).is_some_and(|path| {
+        path.file_name()
+            .is_some_and(|name| ["rdpclip.exe", "mstsc.exe"].iter().any(|remote| name.eq_ignore_ascii_case(remote)))
+    })
 }
 
 const BITMAP: u32 = CF_BITMAP.0 as u32;

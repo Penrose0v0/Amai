@@ -81,7 +81,7 @@ impl SelectionSource for SystemSelectionSource {
 
 /// 本进程的窗口不能在后台线程上查询，见 [`super::ax`]。
 fn can_query(pid: u32) -> bool {
-    pid != std::process::id() && is_accessibility_trusted()
+    pid != std::process::id() && autoreleasepool(|_| is_accessibility_trusted())
 }
 
 fn window_title(app: &Element) -> Option<String> {

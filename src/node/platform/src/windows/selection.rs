@@ -195,7 +195,7 @@ fn focused_place(client: &Client, requests: &Requests, focus: Focus) -> Fetched<
     let element = match client.focused(&requests.element) {
         Ok(element) => element,
         Err(Failure::Unresponsive) => return Err(Failure::Unresponsive),
-        Err(Failure::Gone) => return Ok(None),
+        Err(Failure::Gone | Failure::Broken) => return Ok(None),
     };
     // 问的过程中换了窗口的话，答的是另一个窗口里的。
     Ok((Focus::now() == Some(focus)).then_some(Focused::Element(element)))
@@ -260,6 +260,9 @@ fn search_around(client: &Client, requests: &Requests, focused: Element, deadlin
         }
         // SAFETY: 元素与请求都在当前线程上。
         let Ok(parent) = (unsafe { walker.GetParentElementBuildCache(&current, &requests.element) }) else { break };
+        if is_password(&parent) {
+            return Ok(Found::Secure);
+        }
         if let Some(found) = selection_in(&parent)? {
             return Ok(found);
         }

@@ -56,7 +56,7 @@
 
 | 检查 | 怎样做 | 清单 |
 |---|---|---|
-| 真实的截图与窗口 | 屏幕亮着、已授权屏幕录制：`cargo test -p amai-node-platform --test mac_screen_live -- --ignored --test-threads 1`；再用 release 的 `examples/mac_screen_soak --minutes 10 --interval-ms 500 --screen` 看内存与句柄 | S1–S11、X3 |
+| 真实的截图与窗口（含半透明窗口下面被排除的窗口） | 屏幕亮着、已授权屏幕录制：先 `cargo build -p amai-node-platform --examples`，再 `cargo test -p amai-node-platform --test mac_screen_live -- --ignored --test-threads 1`；再用 release 的 `examples/mac_screen_soak --minutes 10 --interval-ms 500 --screen` 看内存与句柄 | S1–S11、X3 |
 | 读别的应用 | 给终端辅助功能权限：`cargo run -p amai-node-platform --example mac_system_ax`，分别加 `-- --front`、`-- --selection`、`-- --app com.google.Chrome` | R7、A3、A4、A9 |
 | 无痕窗口 | Safari、Chrome、Edge、Firefox 各开一个，在里面打开地址栏的建议、下拉列表与右键菜单，看时间线里有没有 | X4 |
 | 快捷键与面板 | 先跑 `cargo run -p amai-node-app --features demo --bin amai-shell-demo -- --check panel hot-key pairing`；再真的按快捷键（选中一段文字时）；在全屏应用上、第二块屏幕上打开；中文与日文输入法；在别处打字时弹出不抢焦点 | A1、A8–A13、A16、F13、T4 |
@@ -73,6 +73,7 @@
 | 检查 | 怎样做 | 清单 |
 |---|---|---|
 | 锁屏、睡眠、换网络 | 记录进行中锁屏几分钟、合盖或睡眠、断开再连上网络，回来后看有没有空白、有没有自动补传 | B9、O5 |
+| 截图与窗口 | 登录的桌面上：`cargo test -p amai-node-platform --test win_screen_desktop -- --ignored --test-threads 1`，其中半透明窗口下面被排除的窗口那一项还没有在真机上跑过 | X3 |
 | 第二块屏幕与不同的缩放 | 接上后各开几个窗口，拔掉再接回 | S1、S3、S7、A13 |
 | 管理员窗口与 UAC、远程桌面 | 打开一次用户账户控制的提示、连一次远程桌面，看不采集也不报错 | V8、R7 |
 | 全屏应用上打开助手 | 全屏的视频与演示 | A11 |

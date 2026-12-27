@@ -1,7 +1,7 @@
 //! 合成窗口：截图测试只截它。
 //!
 //! 每个参数一个窗口：`标题,x,y,宽,高,内容[,选项…]`，坐标是全局坐标（主屏左上为原点，点），内容是 `page` 或 `#rrggbb`。
-//! 选项：`shadow` 带阴影，`floating` 放在浮动面板的层上。
+//! 选项：`shadow` 带阴影，`floating` 放在浮动面板的层上，`glass` 背景透明、只铺三成的颜色（窗口的不透明度仍是 1）。
 //! 窗口编号逐行打印到标准输出。标准输入上一行一个命令：`page N` 换内容，`quit` 或输入结束时退出。
 //! 窗口不激活、不接收鼠标事件，不打断正在使用电脑的人。
 
@@ -38,6 +38,8 @@ mod stage {
     enum Content {
         Page,
         Solid([u8; 3]),
+        /// 由窗口的背景画。
+        Nothing,
     }
 
     struct Ivars {
@@ -66,6 +68,7 @@ mod stage {
                         let size = self.bounds().size;
                         page::fill([0.0, 0.0, size.width, size.height], color);
                     }
+                    Content::Nothing => {}
                 }
             }
         }
@@ -102,6 +105,15 @@ mod stage {
             window.setLevel(NSFloatingWindowLevel);
         }
         window.setBackgroundColor(Some(&NSColor::whiteColor()));
+        let content = match content {
+            Content::Solid(color) if options.contains(&"glass") => {
+                let [red, green, blue] = color.map(|value| f64::from(value) / 255.0);
+                window.setOpaque(false);
+                window.setBackgroundColor(Some(&NSColor::colorWithSRGBRed_green_blue_alpha(red, green, blue, 0.3)));
+                Content::Nothing
+            }
+            content => content,
+        };
         window.setHasShadow(options.contains(&"shadow"));
         // 出现时的缩放动画会让最初几帧的位置与大小都不对。
         window.setAnimationBehavior(NSWindowAnimationBehavior::None);

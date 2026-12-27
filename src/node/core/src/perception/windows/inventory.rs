@@ -6,7 +6,7 @@ use std::ops::RangeInclusive;
 use super::privacy::{WindowDecision, WindowExclusionReason, WindowPrivacyPolicy};
 use super::region;
 use crate::geometry::{DisplayGeometry, Point, Rect};
-use crate::platform::{ExclusionPlan, RawWindow, VisibleWindow, WindowListSnapshot};
+use crate::platform::{ExcludedWindow, ExclusionPlan, RawWindow, VisibleWindow, WindowListSnapshot};
 
 /// 哪些窗口值得单独成为一个"面"。
 #[derive(Clone, Debug, PartialEq)]
@@ -82,7 +82,8 @@ pub struct WindowInventory {
     pub windows: Vec<WindowInfo>,
     /// 被排除的窗口在屏幕上的可见区域。只有几何，没有任何应用与标题信息。
     pub excluded_regions: Vec<Rect>,
-    pub excluded_window_count: u32,
+    /// 屏幕上被排除的窗口，含完全被盖住的。
+    pub excluded_windows: Vec<ExcludedWindow>,
     pub displays: Vec<DisplayGeometry>,
     /// 前台应用最靠前的那个窗口被排除了。此时没有焦点窗口，而且原因不是"前台应用没有窗口"：
     /// 交互式读屏据此拒绝读取，而不是改读别的窗口或整块屏幕。
@@ -106,7 +107,7 @@ impl WindowInventory {
         let mut inventory = Self {
             windows: Vec::new(),
             excluded_regions: Vec::new(),
-            excluded_window_count: 0,
+            excluded_windows: Vec::new(),
             displays: displays.clone(),
             frontmost_window_excluded: false,
             allowed: Vec::new(),
@@ -120,7 +121,7 @@ impl WindowInventory {
             }
             if !filter.layers.contains(&raw.layer) || raw.alpha < filter.minimum_alpha {
                 if raw.alpha > 0.0 && is_known_excluded(privacy, raw, apps_removed_by_system) {
-                    inventory.exclude(&raw.frame, &occluders);
+                    inventory.exclude(raw, &occluders);
                 }
                 continue;
             }
@@ -131,7 +132,7 @@ impl WindowInventory {
             }
             let is_frontmost = frontmost_pid == Some(raw.pid);
             if privacy.decide(raw) != WindowDecision::Allowed {
-                inventory.exclude(&raw.frame, &occluders);
+                inventory.exclude(raw, &occluders);
                 if is_frontmost && !focus_decided {
                     inventory.frontmost_window_excluded = true;
                     focus_decided = true;
@@ -180,14 +181,14 @@ impl WindowInventory {
         inventory
     }
 
-    /// 记下一个被排除的窗口要涂黑的范围。半透明的窗口挡不住下面的内容：只有完全不透明的上层窗口才算遮挡。
-    fn exclude(&mut self, frame: &Rect, occluders: &[(Rect, f64)]) {
-        let mut visible = region::clip_to_displays(frame, &self.displays);
+    /// 记下一个被排除的窗口与它要涂黑的范围。半透明的窗口挡不住下面的内容：只有完全不透明的上层窗口才算遮挡。
+    fn exclude(&mut self, raw: &RawWindow, occluders: &[(Rect, f64)]) {
+        let mut visible = region::clip_to_displays(&raw.frame, &self.displays);
         for (occluder, _) in occluders.iter().filter(|(_, alpha)| *alpha >= OPAQUE_ALPHA) {
             visible = region::subtract(&visible, occluder);
         }
         self.excluded_regions.extend(visible);
-        self.excluded_window_count += 1;
+        self.excluded_windows.push(ExcludedWindow { window_id: raw.window_id, frame: raw.frame });
     }
 
     pub fn focused_window(&self) -> Option<&WindowInfo> {
@@ -210,7 +211,7 @@ impl WindowInventory {
 
     /// 交给截图的平台实现：哪里不能进入画面，哪些窗口可以。
     pub fn exclusion_plan(&self) -> ExclusionPlan {
-        ExclusionPlan { excluded_regions: self.excluded_regions.clone(), allowed: self.allowed.clone() }
+        ExclusionPlan { excluded_windows: self.excluded_windows.clone(), allowed: self.allowed.clone() }
     }
 }
 
@@ -298,7 +299,7 @@ mod tests {
         // 截图的平台实现要把小窗口也画进去：它是允许采集的。
         let plan = inventory.exclusion_plan();
         assert_eq!(plan.allowed.iter().map(|window| window.window_id).collect::<Vec<_>>(), [3, 1]);
-        assert!(plan.excluded_regions.is_empty());
+        assert!(plan.excluded_windows.is_empty());
     }
 
     #[test]
@@ -385,7 +386,7 @@ mod tests {
         let list = [window(1, Rect::new(100.0, 100.0, 300.0, 300.0)), vault, whole_screen(3)];
         let inventory = inventory(&list, Some(300), &excluding([VAULT]));
         assert_eq!(ids(&inventory), [1, 3]);
-        assert_eq!(inventory.excluded_window_count, 1);
+        assert_eq!(inventory.excluded_windows.len(), 1);
         // 自己的范围减去盖在它上面的窗口。
         assert_eq!(region::area(&inventory.excluded_regions), 400.0 * 400.0 - 100.0 * 200.0);
         // 点在被排除的窗口上：不归给它下面的窗口。
@@ -411,6 +412,17 @@ mod tests {
         let covered = inventory(&[translucent, vault(below), whole_screen(3)], None, &excluding([VAULT]));
         assert_eq!(covered.excluded_regions, [below]);
         assert!(!region::contains(&covered.windows[1].visible_region, Point::new(100.0, 100.0)));
+    }
+
+    /// 盖住它的窗口可能背景透明，清单里看不出来：截图的平台实现仍然要知道它在那里。
+    #[test]
+    fn excluded_windows_are_kept_out_of_the_picture_even_when_completely_covered() {
+        let below = Rect::new(200.0, 200.0, 300.0, 300.0);
+        let vault = RawWindow { app_id: Some(VAULT.into()), ..window(2, below) };
+        let inventory = inventory(&[whole_screen(1), vault], None, &excluding([VAULT]));
+        assert!(inventory.excluded_regions.is_empty());
+        let expected = [ExcludedWindow { window_id: 2, frame: below }];
+        assert_eq!(inventory.exclusion_plan().excluded_windows, expected);
     }
 
     #[test]

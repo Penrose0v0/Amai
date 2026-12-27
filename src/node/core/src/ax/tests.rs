@@ -27,6 +27,7 @@ enum Answer {
     #[default]
     Normal,
     Failed,
+    Broken,
     Unresponsive,
 }
 
@@ -51,6 +52,7 @@ impl<'a> AxTreeSource for &'a Tree {
         match &self.window {
             AxFetch::Value(window) => AxFetch::Value(window.as_ref()),
             AxFetch::Failed => AxFetch::Failed,
+            AxFetch::Broken => AxFetch::Broken,
             AxFetch::Unresponsive => AxFetch::Unresponsive,
         }
     }
@@ -70,6 +72,7 @@ impl<'a> AxTreeSource for &'a Tree {
                 is_focused: element.is_focused,
             }),
             Answer::Failed => AxFetch::Failed,
+            Answer::Broken => AxFetch::Broken,
             Answer::Unresponsive => AxFetch::Unresponsive,
         }
     }
@@ -317,11 +320,25 @@ fn an_unreadable_window_is_reported_with_its_reason() {
     for (answer, reason) in [
         (AxFetch::Unresponsive, AxUnavailable::Unresponsive),
         (AxFetch::Failed, AxUnavailable::WindowNotFound),
+        (AxFetch::Broken, AxUnavailable::WindowNotFound),
         (AxFetch::Value(None), AxUnavailable::WindowNotFound),
         // 窗口本身不回应：什么都没有读到。
         (AxFetch::Value(Some(Node { answer: Answer::Unresponsive, ..Node::default() })), AxUnavailable::Unresponsive),
     ] {
         assert_eq!(read(&Tree { window: answer, ..window(vec![]) }), reason);
+    }
+}
+
+/// 里面可能有密码框：读到的照样用，但不能当作整个窗口都检查过。
+#[test]
+fn an_element_that_exists_but_cannot_be_read_makes_the_tree_incomplete() {
+    let line = |value: &str, y| text(value, at(120.0, y));
+    let unreadable = |answer| Node { answer, ..line("hidden", 170.0) };
+    for (answer, truncations) in [(Answer::Failed, vec![]), (Answer::Broken, vec![AxTruncation::Unreadable])] {
+        let tree = window(vec![line("one", 150.0), unreadable(answer), line("two", 190.0)]);
+        let snapshot = read_within(&tree, AxReadLimits::default());
+        assert_eq!(values(&snapshot), ["one", "two"]);
+        assert_eq!(snapshot.truncations, truncations);
     }
 }
 

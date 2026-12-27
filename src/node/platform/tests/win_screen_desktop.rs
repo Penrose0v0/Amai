@@ -15,7 +15,8 @@ use amai_node_core::image::PixelImage;
 use amai_node_core::perception::privacy::{ExcludedApps, ExclusionRules};
 use amai_node_core::perception::windows::{WindowFilter, WindowInventory, WindowPrivacyRule};
 use amai_node_core::platform::{
-    ExclusionPlan, RawWindow, ScreenCapture, ScreenCaptureError, ScreenCaptureRequest, ScreenSource, VisibleWindow,
+    ExcludedWindow, ExclusionPlan, RawWindow, ScreenCapture, ScreenCaptureError, ScreenCaptureRequest, ScreenSource,
+    VisibleWindow,
 };
 use amai_node_platform::windows::screen::GraphicsCapture;
 use futures::executor::block_on;
@@ -35,7 +36,7 @@ const FULL: u32 = 2160;
 
 fn capture(stage: &Stage, source: &GraphicsCapture, exclusions: ExclusionPlan) -> ScreenCapture {
     // 要排除什么的时候，画面由我们自己的窗口拼成，不会带进别的内容。
-    if exclusions.excluded_regions.is_empty() {
+    if exclusions.excluded_windows.is_empty() {
         stage.assert_only_ours();
     }
     let request = ScreenCaptureRequest {
@@ -45,6 +46,11 @@ fn capture(stage: &Stage, source: &GraphicsCapture, exclusions: ExclusionPlan) -
         ..ScreenCaptureRequest::default()
     };
     block_on(source.capture_displays(request)).expect("capture")
+}
+
+/// 一个并不存在的被排除窗口：只为让那块屏幕走拼接。
+fn excluded(frame: Rect) -> Vec<ExcludedWindow> {
+    vec![ExcludedWindow { window_id: 0, frame }]
 }
 
 /// 主屏的画面。主屏从 (0, 0) 开始，画面坐标就是全局坐标。
@@ -106,7 +112,7 @@ fn excluded_windows_never_reach_the_image() {
     assert_eq!(titles, ["Above", "Minutes ＳＥＣＲＥＴ", "Below"], "front to back");
     let listed = |window: &Window| stage.listed(window);
     let plan = ExclusionPlan {
-        excluded_regions: vec![Rect::new(500.0, 400.0, 400.0, 200.0), Rect::new(500.0, 600.0, 200.0, 100.0)],
+        excluded_windows: vec![ExcludedWindow { window_id: secret.id(), frame: Rect::new(500.0, 400.0, 400.0, 300.0) }],
         allowed: vec![
             visible(&listed(&above), &[Rect::new(700.0, 600.0, 500.0, 300.0)]),
             visible(&listed(&below), &[Rect::new(200.0, 200.0, 400.0, 200.0), Rect::new(200.0, 400.0, 300.0, 100.0)]),
@@ -122,6 +128,22 @@ fn excluded_windows_never_reach_the_image() {
     // 被排除窗口的位置、没有允许的窗口的地方都是黑的。
     assert_eq!(mismatches(&image, (500, 400, 900, 600), |_, _| BLACK), 0);
     assert_eq!(count(&image, CURTAIN), 0);
+}
+
+/// 盖住它的窗口可能背景透明，从清单里看不出来：完全盖住的也不能用整屏的画面。
+#[test]
+#[ignore = "needs a signed-in desktop"]
+fn a_completely_covered_excluded_window_keeps_the_display_composed() {
+    let stage = Stage::set();
+    let secret =
+        Window::open(Spec { title: "Secret", frame: (400, 300, 200, 150), fill: Fill::Solid(RED), ..Spec::default() });
+    let _cover = Window::open(Spec { title: "Cover", frame: (300, 200, 500, 400), ..Spec::default() });
+    let plan = plan_with_a_rule(&stage, "secret");
+    assert_eq!(plan.excluded_windows.iter().map(|window| window.window_id).collect::<Vec<_>>(), [secret.id()]);
+    let image = main_display(&stage, &capture(&stage, &GraphicsCapture::new(), plan));
+    assert_eq!(mismatches(&image, (300, 200, 800, 600), |x, y| coordinate_color(x - 300, y - 200)), 0);
+    // 整屏的画面里会有幕布。
+    assert_eq!(count(&image, CURTAIN) + count(&image, RED), 0);
 }
 
 /// 逐个打开带系统边框的几种窗口，`check` 得到拼出来的画面与窗口在里面的范围（左、上、右、下）。
@@ -146,7 +168,7 @@ fn with_framed_windows(
         let listed = stage.listed(&window);
         // 任取一个被排除的区域，让这块屏幕走拼接。
         let plan = ExclusionPlan {
-            excluded_regions: vec![Rect::new(0.0, f64::from(stage.height) - 8.0, 8.0, 8.0)],
+            excluded_windows: excluded(Rect::new(0.0, f64::from(stage.height) - 8.0, 8.0, 8.0)),
             allowed: vec![visible(&listed, &[listed.frame])],
         };
         let composed = main_display(stage, &capture(stage, source, plan));
@@ -213,9 +235,9 @@ fn protected_windows() -> (Window, Window, Window) {
 }
 
 /// 允许截不让截图的那个窗口。
-fn allowing(stage: &Stage, absent: &Window, excluded_regions: Vec<Rect>) -> ExclusionPlan {
+fn allowing(stage: &Stage, absent: &Window, excluded_windows: Vec<ExcludedWindow>) -> ExclusionPlan {
     let allowed = vec![visible(&stage.listed(absent), &[Rect::new(400.0, 350.0, 200.0, 150.0)])];
-    ExclusionPlan { excluded_regions, allowed }
+    ExclusionPlan { excluded_windows, allowed }
 }
 
 #[test]
@@ -229,7 +251,7 @@ fn protected_windows_hide_nothing_and_show_nothing() {
     assert_eq!(stage.listed(&blank).alpha, 1.0);
 
     let source = GraphicsCapture::new();
-    let plan = allowing(&stage, &absent, vec![Rect::new(0.0, 0.0, 10.0, 10.0)]);
+    let plan = allowing(&stage, &absent, excluded(Rect::new(0.0, 0.0, 10.0, 10.0)));
     let composed = main_display(&stage, &capture(&stage, &source, plan));
     assert_eq!(count(&composed, RED) + count(&composed, GREEN) + count(&composed, CURTAIN), 0);
     for window in [&absent, &blank] {
@@ -305,7 +327,7 @@ fn a_hung_window_keeps_its_identity_and_does_not_hold_up_the_capture() {
 
         let region = |window: &RawWindow| -> VisibleWindow { visible(window, &[window.frame]) };
         let plan = ExclusionPlan {
-            excluded_regions: vec![Rect::new(0.0, 0.0, 4.0, 4.0)],
+            excluded_windows: excluded(Rect::new(0.0, 0.0, 4.0, 4.0)),
             allowed: vec![region(listed[0]), region(&stage.listed(&other))],
         };
         let capturing = Instant::now();

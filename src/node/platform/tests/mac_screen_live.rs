@@ -17,7 +17,8 @@ use std::time::{Duration, Instant};
 use amai_node_core::geometry::Rect;
 use amai_node_core::image::PixelImage;
 use amai_node_core::platform::{
-    RawWindow, ScreenCapture, ScreenCaptureError, ScreenCaptureRequest, ScreenSource, WindowListError, WindowListSource,
+    ExcludedWindow, ExclusionPlan, RawWindow, ScreenCapture, ScreenCaptureError, ScreenCaptureRequest, ScreenSource,
+    WindowListError, WindowListSource,
 };
 use amai_node_platform::macos::{ScreenCaptureKitSource, SystemWindowListSource};
 use mac_screen_support::stage::{ASLEEP, Stage, unavailable};
@@ -168,6 +169,51 @@ async fn excluded_application_never_appears_in_display_capture() {
         }
     }
     drop(secret);
+}
+
+/// 按标题规则排除的窗口被背景透明的窗口完全盖住：清单里两个窗口都是不透明的，要由系统按窗口去掉。
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "shows synthetic windows and needs the screen recording permission"]
+async fn an_excluded_window_does_not_show_through_a_translucent_one() {
+    needs_screen!();
+    let bundle_id = "com.amai.node-test.mac-screen.translucent";
+    let stage = Stage::launch_app(
+        bundle_id,
+        &[
+            "Amai synthetic beneath,300,200,500,400,#1ec8a0",
+            "Amai synthetic secret,400,300,300,200,#ff00aa",
+            "Amai synthetic glass,300,200,500,400,#ffffff,glass",
+        ],
+    );
+    let listed = SystemWindowListSource.snapshot().expect("window list").windows;
+    let find = |id: u32| listed.iter().find(|window| window.window_id == id).expect("listed");
+    let [_, secret, glass] = stage.windows[..] else { panic!("three windows") };
+    assert_eq!(find(glass).alpha, 1.0, "nothing in the list tells that it is translucent");
+
+    let source = ScreenCaptureKitSource;
+    // 应用本身也在名单里时，窗口随应用一起去掉：不能因为又列了一次反而显示出来。
+    let capture = async |windows: &[u32], apps: &[&str]| {
+        let excluded_windows =
+            windows.iter().map(|id| ExcludedWindow { window_id: *id, frame: find(*id).frame }).collect();
+        let request = ScreenCaptureRequest {
+            excluded_app_ids: apps.iter().map(|id| (*id).to_owned()).collect(),
+            exclusions: ExclusionPlan { excluded_windows, allowed: Vec::new() },
+            target_height: FULL,
+            frontmost_pid: Some(stage.pid),
+        };
+        let capture = source.capture_displays(request).await.expect("capture");
+        let main = capture.focus_display_id.expect("focus display");
+        let image = capture.frames.into_iter().find(|frame| frame.display_id == main).expect("main display").image;
+        let scale = f64::from(image.width()) / CGDisplayPixelsWide(main) as f64;
+        // 被排除的窗口的中央，与只有底下那个窗口的地方。
+        [(550.0, 400.0), (350.0, 250.0)].map(|(x, y)| images::pixel(&image, x * scale, y * scale))
+    };
+    let [covered, bare] = capture(&[], &[]).await;
+    assert!(!images::is_close(covered, bare, 20), "it shows through: {covered:?} and {bare:?}");
+    let [covered, bare] = capture(&[secret], &[]).await;
+    assert!(images::is_close(covered, bare, 3), "it is gone: {covered:?} and {bare:?}");
+    let [covered, _] = capture(&[secret], &[bundle_id]).await;
+    assert!(!images::is_close(covered, [255, 0, 170], 60), "removed with its application: {covered:?}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

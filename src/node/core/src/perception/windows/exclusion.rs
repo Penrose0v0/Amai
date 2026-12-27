@@ -13,8 +13,9 @@ use std::sync::Arc;
 use super::image::{DisplayMapping, blackout};
 use super::inventory::{WindowFilter, WindowInfo, WindowInventory};
 use super::privacy::WindowPrivacyPolicy;
+use crate::geometry::Rect;
 use crate::image::PixelImage;
-use crate::platform::{ScreenCapture, ScreenCaptureRequest, WindowListSnapshot};
+use crate::platform::{RawWindow, ScreenCapture, ScreenCaptureRequest, WindowListSnapshot};
 
 pub struct WindowExclusionPass {
     /// 截图之前的清单。
@@ -24,6 +25,8 @@ pub struct WindowExclusionPass {
     frontmost_pid: Option<u32>,
     apps_removed_by_system: bool,
     excluded_app_ids: BTreeSet<String>,
+    /// 截图之前屏幕上有窗口的应用，标识是小写的。
+    apps_on_screen: BTreeSet<String>,
 }
 
 /// 一块显示器涂黑之后的画面，尺寸与截到的相同。
@@ -60,7 +63,9 @@ impl WindowExclusionPass {
             window.app_id.as_deref().filter(|app_id| is_excluded(app_id, window.app_name.as_deref()))
         });
         let excluded_app_ids = privacy.excluded_apps.ids.iter().chain(on_screen).map(str::to_owned).collect();
-        Self { inventory, filter, privacy, frontmost_pid, apps_removed_by_system, excluded_app_ids }
+        let apps_on_screen =
+            before.windows.iter().filter_map(|window| window.app_id.as_deref()).map(str::to_lowercase).collect();
+        Self { inventory, filter, privacy, frontmost_pid, apps_removed_by_system, excluded_app_ids, apps_on_screen }
     }
 
     pub fn capture_request(&self, target_height: u32) -> ScreenCaptureRequest {
@@ -77,9 +82,10 @@ impl WindowExclusionPass {
         let now_excluded = self.privacy.excluded_ids(after);
         let is_allowed = |window: &&WindowInfo| !now_excluded.contains(&window.window_id);
         let windows = self.inventory.windows.iter().filter(is_allowed).cloned().collect();
+        let appeared = self.appeared_too_late(after);
         let after =
             WindowInventory::build(after, self.frontmost_pid, &self.filter, &self.privacy, self.apps_removed_by_system);
-        let excluded = [self.inventory.excluded_regions.as_slice(), &after.excluded_regions].concat();
+        let excluded = [self.inventory.excluded_regions.as_slice(), &after.excluded_regions, &appeared].concat();
         let mut result = RedactedScreens { windows, ..Default::default() };
         for frame in captured.frames {
             let mut image = frame.image;
@@ -102,18 +108,35 @@ impl WindowExclusionPass {
         }
         result
     }
+
+    /// 被排除的应用在截图期间才弹出的窗口。
+    ///
+    /// 由系统去掉应用时，它在系统的名单里才去得掉，而名单只有截图那一刻屏幕上有窗口的应用。平时靠它，
+    /// 浮动窗口就不再涂黑（否则下面的内容也没有了）；刚刚才出现的，不知道系统来不来得及，一律涂黑。
+    fn appeared_too_late(&self, after: &WindowListSnapshot) -> Vec<Rect> {
+        if !self.apps_removed_by_system {
+            return Vec::new();
+        }
+        let is_new = |window: &&RawWindow| {
+            let id = window.app_id.as_deref();
+            window.alpha > 0.0
+                && self.privacy.excluded_apps.contains(id, window.app_name.as_deref())
+                && !id.is_some_and(|id| self.apps_on_screen.contains(&id.to_lowercase()))
+        };
+        after.windows.iter().filter(is_new).map(|window| window.frame).collect()
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::geometry::{DisplayGeometry, Rect};
+    use crate::geometry::DisplayGeometry;
     use crate::perception::privacy::ExcludedApps;
     use crate::perception::windows::fixtures::{
         BLACK, DESKTOP, MAIN, SECRET, VAULT, canvas, count, excluding, pixel, window,
     };
     use crate::perception::windows::{PixelRect, WindowPrivacyRule};
-    use crate::platform::{CapturedFrame, RawWindow};
+    use crate::platform::CapturedFrame;
 
     /// 主屏左上方的显示器：全局坐标为负。
     const LEFT: DisplayGeometry = DisplayGeometry { display_id: 2, bounds: Rect::new(-1600.0, -200.0, 1600.0, 900.0) };
@@ -203,6 +226,24 @@ mod tests {
             // 朝屏幕内的三条边各多涂一个像素。
             assert_eq!(count(&display.image, BLACK), 151 * 202);
         }
+    }
+
+    /// 系统按应用去掉窗口，靠的是它自己那一刻的名单：截图期间才弹出浮动窗口的应用可能不在里面。
+    #[test]
+    fn a_panel_that_an_excluded_app_opens_during_the_capture_is_blacked_out() {
+        let panel = RawWindow { layer: 3, ..vault(100.0, 100.0) };
+        let small = RawWindow { layer: 3, window_id: 8, frame: Rect::new(600.0, 600.0, 40.0, 40.0), ..panel.clone() };
+        let blacked_out = |before: &[RawWindow]| {
+            let before = screen(&[MAIN], before);
+            let privacy = Arc::new(excluding([VAULT]));
+            let pass = WindowExclusionPass::begin(&before, None, WindowFilter::default(), privacy, true);
+            let captured = capture(vec![frame(&MAIN, &[(100, 100)])]);
+            let redacted = pass.redact(captured, &screen(&[MAIN], &[panel.clone(), small.clone()]));
+            count(&redacted.displays[0].image, SECRET) == 0
+        };
+        assert!(blacked_out(&[]));
+        // 早就在屏幕上的由系统去掉，位置上是下面的内容，不涂。
+        assert!(!blacked_out(std::slice::from_ref(&small)));
     }
 
     /// 排除名单里只有名字时，系统的"排除应用"不认得它：普通层之外的小窗也必须抹掉。

@@ -607,7 +607,7 @@ impl ScreenCapturer {
             screens,
             displays,
             windows,
-            excluded_window_count: inventory.excluded_window_count,
+            excluded_window_count: u32::try_from(inventory.excluded_windows.len()).unwrap_or(u32::MAX),
         })
     }
 

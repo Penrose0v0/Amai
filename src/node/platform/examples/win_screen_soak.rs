@@ -30,8 +30,8 @@ mod soak {
     use amai_node_core::image::PixelImage;
     use amai_node_core::perception::windows::PixelView;
     use amai_node_core::platform::{
-        ExclusionPlan, FrameCodec, ImageEncoder, ScreenCaptureRequest, ScreenSource, SegmentSettings, SegmentWriter,
-        TextRecognizer, WindowListSource,
+        ExcludedWindow, ExclusionPlan, FrameCodec, ImageEncoder, ScreenCaptureRequest, ScreenSource, SegmentSettings,
+        SegmentWriter, TextRecognizer, WindowListSource,
     };
     use amai_node_platform::windows::frames::SegmentFiles;
     use amai_node_platform::windows::images::JpegImages;
@@ -227,7 +227,7 @@ mod soak {
 
             let listed = [self.above.as_ref().expect("open"), &self.below].map(|window| self.stage.listed(window));
             let plan = ExclusionPlan {
-                excluded_regions: vec![Rect::new(700.0, 400.0, 600.0, 400.0)],
+                excluded_windows: vec![ExcludedWindow { window_id: 0, frame: Rect::new(700.0, 400.0, 600.0, 400.0) }],
                 allowed: listed.iter().map(|window| visible(window, &[window.frame])).collect(),
             };
             let composed = self.source.capture_displays(request(plan, 2160));

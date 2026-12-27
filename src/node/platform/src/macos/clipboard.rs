@@ -37,6 +37,8 @@ const POLL_INTERVAL: Duration = Duration::from_millis(10);
 const MAIN_THREAD_LIMIT: Duration = Duration::from_millis(300);
 /// 按下之后等主线程的时限：剪贴板必须恢复，界面卡住一会儿也要等到。
 const RESTORE_LIMIT: Duration = Duration::from_secs(30);
+/// 存下原来的内容的时限：有的类型要由放上来的应用现做，这期间界面停着。取单独一种要多久管不住，取完发现超了就不复制。
+const SAVE_LIMIT: Duration = Duration::from_millis(300);
 /// 为恢复剪贴板最多暂存这么多内容，再大就不复制。
 const MAX_SAVED_BYTES: usize = 64 * 1024 * 1024;
 
@@ -68,7 +70,7 @@ fn copy_from(pid: u32, in_use: &'static AtomicBool) -> Result<String, Reason> {
     let press = || {
         let system = System::new(MESSAGE_TIMEOUT);
         // 没有回应也可能已经执行了：当作执行了，不再按第二次。
-        !matches!(command.served_by(&system).perform("AXPress"), Err(AxFailure::Unavailable))
+        !matches!(command.served_by(&system).perform("AXPress"), Err(AxFailure::Unavailable | AxFailure::Broken))
     };
     copy_through(Board::General, turn, || check_target(pid), press)
 }
@@ -241,7 +243,7 @@ impl Saved {
         if !may_read(pasteboard) {
             return None;
         }
-        let change_count = pasteboard.changeCount();
+        let (started, change_count) = (Instant::now(), pasteboard.changeCount());
         let mut items = Vec::new();
         for item in pasteboard.pasteboardItems()? {
             let mut contents = Vec::new();
@@ -254,6 +256,9 @@ impl Saved {
                 let Some(data) = item.dataForType(&kind) else { continue };
                 room = room.checked_sub(data.len())?;
                 contents.push((name, data.to_vec()));
+                if started.elapsed() > SAVE_LIMIT {
+                    return None;
+                }
             }
             if contents.is_empty() {
                 return None;
@@ -315,6 +320,8 @@ fn can_be_rewritten(kind: &str) -> bool {
         "org.nspasteboard.ConcealedType" => false,
         // 另一个应用正在临时借用剪贴板。
         "org.nspasteboard.TransientType" => false,
+        // 在另一台设备上复制的（通用剪贴板）：取内容要等它经网络传过来，写回去之后也不再是那台设备的。
+        "com.apple.is-remote-clipboard" => false,
         // 文件承诺要由放上来的应用兑现，换了主人就取不出文件。
         _ => !kind.to_ascii_lowercase().contains("promise"),
     }
@@ -453,6 +460,7 @@ mod tests {
         assert!(!refused("public.rtf", b"rtf"));
         assert!(refused("org.nspasteboard.ConcealedType", b"1"));
         assert!(refused("org.nspasteboard.TransientType", b"1"));
+        assert!(refused("com.apple.is-remote-clipboard", b""));
         assert!(refused("com.apple.pasteboard.promised-file-content-type", b"public.png"));
         assert!(refused("public.tiff", &[0; 1000]));
     }

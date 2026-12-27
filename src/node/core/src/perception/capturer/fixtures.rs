@@ -18,10 +18,10 @@ use crate::perception::spool::fixtures::PlainCodec;
 use crate::perception::windows::PixelRect;
 use crate::perception::windows::fixtures::{Color, DESKTOP, GREEN, MAIN, RED, SECRET, VAULT, fill, window};
 use crate::platform::{
-    AccessibilityReader, AxReadLimits, AxTarget, CapturedFrame, FrameCodec, FrameCodecError, FrontmostApp,
-    FrontmostAppSource, IdleTimeSource, RawWindow, ScreenCapture, ScreenCaptureError, ScreenCaptureRequest,
-    ScreenSource, SecureInput, SecureInputDetector, SegmentSettings, SegmentWriter, Subscription, TextRecognizer,
-    WindowListError, WindowListSnapshot, WindowListSource,
+    AccessibilityReader, AxReadLimits, AxTarget, CapturedFrame, ExcludedWindow, FrameCodec, FrameCodecError,
+    FrontmostApp, FrontmostAppSource, IdleTimeSource, RawWindow, ScreenCapture, ScreenCaptureError,
+    ScreenCaptureRequest, ScreenSource, SecureInput, SecureInputDetector, SegmentSettings, SegmentWriter, Subscription,
+    TextRecognizer, WindowListError, WindowListSnapshot, WindowListSource,
 };
 
 /// 采集依次经过的步骤。测试可以让它停在某一步，或趁它走到那里改变桌面。
@@ -118,7 +118,10 @@ impl Scene {
         let mut image = PixelImage::filled(bounds.width as u32, bounds.height as u32, DESKTOP);
         let is_removed = |raw: &RawWindow| {
             let app_id = raw.app_id.as_deref().unwrap_or_default();
-            self.removes_excluded_apps && removed.excluded_app_ids.iter().any(|id| id.eq_ignore_ascii_case(app_id))
+            let is_excluded_app = removed.excluded_app_ids.iter().any(|id| id.eq_ignore_ascii_case(app_id));
+            let is_excluded = |window: &ExcludedWindow| window.window_id == raw.window_id;
+            self.removes_excluded_apps
+                && (is_excluded_app || removed.exclusions.excluded_windows.iter().any(is_excluded))
         };
         for painted in self.windows.iter().rev().filter(|window| !is_removed(&window.raw)) {
             for (tile, color) in painted.tiles() {

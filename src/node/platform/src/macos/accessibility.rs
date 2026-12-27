@@ -143,6 +143,7 @@ fn fetched<T>(result: AxResult<T>) -> AxFetch<T> {
     match result {
         Ok(value) => AxFetch::Value(value),
         Err(AxFailure::Unavailable) => AxFetch::Failed,
+        Err(AxFailure::Broken) => AxFetch::Broken,
         Err(AxFailure::Unresponsive) => AxFetch::Unresponsive,
     }
 }

@@ -16,7 +16,7 @@ use std::sync::atomic::AtomicUsize;
 use std::time::{Duration, Instant};
 
 use amai_node_core::ax::{self, AxContent, AxFetch, AxStructure, AxTreeSource};
-use amai_node_core::capture::{AxCapture, AxUnavailable, EditableRole};
+use amai_node_core::capture::{AxCapture, AxTruncation, AxUnavailable, EditableRole};
 use amai_node_core::geometry::{Point, Rect};
 use amai_node_core::platform::{AccessibilityReader, AxReadLimits, AxTarget};
 use windows::Win32::Foundation::{HWND, POINT};
@@ -127,9 +127,15 @@ fn read_window(client: &Client, target: &AxTarget, limits: &AxReadLimits) -> AxC
             deadline: Instant::now() + limits.time_limit,
             max_text: i32::try_from(limits.max_text_length).unwrap_or(i32::MAX).saturating_add(1),
             is_page_pending: Cell::new(false),
+            has_missing_rows: Cell::new(false),
         };
-        let capture = ax::read_tree(&tree, target, limits);
+        let mut capture = ax::read_tree(&tree, target, limits);
         if !tree.is_page_pending.get() {
+            if let Ok(snapshot) = &mut capture
+                && tree.has_missing_rows.get()
+            {
+                snapshot.truncations.push(AxTruncation::Unreadable);
+            }
             return capture;
         }
         // 网页的内容与里面的密码框还读不到，已经读到的不能当作这个窗口的全部。
@@ -329,6 +335,8 @@ struct Tree<'a> {
     max_text: i32,
     /// 遇到了还没有送到的页面。
     is_page_pending: Cell<bool>,
+    /// 长列表里有看得见却没有读到的行。
+    has_missing_rows: Cell<bool>,
 }
 
 fn fetch<T>(result: Fetched<T>) -> AxFetch<T> {
@@ -336,6 +344,7 @@ fn fetch<T>(result: Fetched<T>) -> AxFetch<T> {
         Ok(value) => AxFetch::Value(value),
         Err(Failure::Unresponsive) => AxFetch::Unresponsive,
         Err(Failure::Gone) => AxFetch::Failed,
+        Err(Failure::Broken) => AxFetch::Broken,
     }
 }
 
@@ -675,7 +684,10 @@ impl Tree<'_> {
                 break;
             }
         }
-        let Some(row) = row else { return Ok(Vec::new()) };
+        let Some(row) = row else {
+            self.has_missing_rows.set(true);
+            return Ok(Vec::new());
+        };
         let walker = self.client.walker(View::Control)?;
         let request = &self.requests.window;
         let mut rows = VecDeque::from([row.clone()]);
@@ -690,7 +702,15 @@ impl Tree<'_> {
                         walker.GetNextSiblingElementBuildCache(&current, request)
                     }
                 };
-                let Ok(next) = next else { break };
+                let next = match next.map_err(Failure::from) {
+                    Ok(next) => next,
+                    // 到头了。
+                    Err(Failure::Gone) => break,
+                    Err(_) => {
+                        self.has_missing_rows.set(true);
+                        break;
+                    }
+                };
                 let facts = Facts::of(&next);
                 let is_visible = !facts.is_offscreen
                     && facts.frame.is_some_and(|frame| around.clip.iter().any(|part| part.intersects(&frame)));
@@ -704,6 +724,9 @@ impl Tree<'_> {
                 }
                 current = next;
             }
+        }
+        if rows.len() >= MOST_ROWS {
+            self.has_missing_rows.set(true);
         }
         Ok(rows.into())
     }
@@ -724,6 +747,9 @@ impl Tree<'_> {
                     rows.push(row);
                 }
             }
+        }
+        if rows.is_empty() || rows.len() >= MOST_ROWS {
+            self.has_missing_rows.set(true);
         }
         Ok(rows)
     }

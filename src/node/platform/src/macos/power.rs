@@ -18,9 +18,9 @@ pub struct SystemPowerSource;
 
 impl PowerSource for SystemPowerSource {
     fn snapshot(&self) -> PowerSnapshot {
-        // 读不到电源信息时按接着电源算：没有电池的机器就是这样，而且不会因此把采集降到最低。
-        let (is_on_ac, batteries) = read_sources().unwrap_or((true, Vec::new()));
         autoreleasepool(|_| {
+            // 读不到电源信息时按接着电源算：没有电池的机器就是这样，而且不会因此把采集降到最低。
+            let (is_on_ac, batteries) = read_sources().unwrap_or((true, Vec::new()));
             let process = NSProcessInfo::processInfo();
             PowerSnapshot {
                 on_ac_power: is_on_ac,

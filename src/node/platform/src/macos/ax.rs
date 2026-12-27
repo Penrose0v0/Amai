@@ -23,6 +23,8 @@ pub(super) enum AxFailure {
     Unresponsive,
     /// 没有这个属性、没有值、元素已经失效，或者没有授权。
     Unavailable,
+    /// 元素还在，应用答不出来。
+    Broken,
 }
 
 pub(super) type AxResult<T> = Result<T, AxFailure>;
@@ -136,6 +138,7 @@ fn check(error: AXError) -> AxResult<()> {
     match error {
         AXError::Success => Ok(()),
         AXError::CannotComplete => Err(AxFailure::Unresponsive),
+        AXError::Failure | AXError::IllegalArgument => Err(AxFailure::Broken),
         _ => Err(AxFailure::Unavailable),
     }
 }
@@ -240,7 +243,7 @@ impl<'a> Element<'a> {
 pub(super) fn optional<T>(result: AxResult<T>) -> AxResult<Option<T>> {
     match result {
         Ok(value) => Ok(Some(value)),
-        Err(AxFailure::Unavailable) => Ok(None),
+        Err(AxFailure::Unavailable | AxFailure::Broken) => Ok(None),
         Err(AxFailure::Unresponsive) => Err(AxFailure::Unresponsive),
     }
 }

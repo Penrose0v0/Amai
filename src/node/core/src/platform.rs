@@ -124,21 +124,29 @@ pub struct VisibleWindow {
     pub visible_region: Vec<Rect>,
 }
 
+/// 一个不能进入画面的窗口。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ExcludedWindow {
+    pub window_id: u32,
+    pub frame: Rect,
+}
+
 /// 截图之前的窗口清单里与排除有关的部分。
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ExclusionPlan {
-    /// 屏幕上被排除窗口的可见区域。为空表示这一刻没有需要排除的窗口。
-    pub excluded_regions: Vec<Rect>,
+    /// 屏幕上被排除的窗口，**包括完全被别的窗口盖住的**：系统只给得出窗口整体的不透明度，背景透明的窗口（半透明的终端、
+    /// 毛玻璃）看起来和不透明的一样，盖在下面的内容会透过它进入画面，核心也不知道要涂哪里。
+    pub excluded_windows: Vec<ExcludedWindow>,
     /// 允许采集的窗口，从前到后。
     pub allowed: Vec<VisibleWindow>,
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct ScreenCaptureRequest {
-    /// 由系统在合成时从画面里去掉的应用（macOS 支持）。其他平台按 `exclusions` 处理。
+    /// 由系统在合成时从画面里去掉的应用（macOS 支持）。
     pub excluded_app_ids: BTreeSet<String>,
-    /// 平台没有系统级排除时的依据：有被排除的窗口露在某块屏幕上时，那块屏幕应当只由允许的窗口逐个截取拼成，
-    /// 使被排除窗口的像素不进入本进程。无论平台怎样做，核心都会在截图前后各取一次清单、再涂黑一遍。
+    /// 其中的窗口也不能进入画面。系统能按窗口去掉的（macOS）交给系统；不能的（Windows），那块屏幕只由允许的窗口
+    /// 逐个截取拼成。无论平台怎样做，核心都会在截图前后各取一次清单，把露出来的部分再涂黑一遍。
     pub exclusions: ExclusionPlan,
     /// 像素高度超过它时等比缩小（宽高取偶数）。
     pub target_height: u32,

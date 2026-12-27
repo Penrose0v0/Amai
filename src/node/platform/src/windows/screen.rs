@@ -2,9 +2,10 @@
 //!
 //! 每次截图开一次会话，取一帧就关，不持续接收画面。设备与一个常驻的采集项跨多次截图保留（见 [`Engine`]）。
 //!
-//! 系统不能在合成时去掉指定的应用，所以某块屏幕上露着被排除的窗口时，这块屏幕改由允许的窗口逐个截取、按可见区域拼成
-//! （[`Capturer::composed`]），其余的地方是黑的：被排除窗口的像素不进入本进程。
+//! 系统不能在合成时去掉指定的应用或窗口，所以某块屏幕上有被排除的窗口时，这块屏幕改由允许的窗口逐个截取、按可见区域拼成
+//! （[`Capturer::composed`]），其余的地方是黑的：被排除窗口的像素不进入本进程。完全被盖住的也算：盖住它的窗口可能背景透明。
 
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -42,6 +43,10 @@ use super::worker::Worker;
 
 /// 等第一帧的时限。会话一开始系统就会送来当前的画面，实测 20–50 毫秒；显示器睡眠或锁屏时一帧也没有。
 const DISPLAY_LIMIT: Duration = Duration::from_secs(2);
+/// 等不到画面的屏幕隔多久再试。每试一次，这次截图就要多花一个时限。
+const RETRY_AFTER: Duration = Duration::from_secs(60);
+/// 连续这么多次等不到画面才换一套设备：多半是显示器睡了或锁着屏，换设备没有用；但也可能是与采集服务的连接坏了。
+const TIMEOUTS_BEFORE_RENEWAL: u32 = 3;
 /// 拼接时每一批窗口的时限。截不到画面的窗口（刚刚挂起、正在关闭）留成黑的，不拖住其余的。
 const WINDOWS_LIMIT: Duration = Duration::from_millis(500);
 /// 拼接时同时开的会话数。每个会话要占两份窗口大小的内存；同时开能让等待重叠，12 个窗口从 0.6 秒降到 0.15 秒。
@@ -93,6 +98,10 @@ impl ScreenSource for GraphicsCapture {
 #[derive(Default)]
 struct Capturer {
     engine: Option<Engine>,
+    /// 连续几次没有等到画面。
+    timeouts: u32,
+    /// 等不到画面的屏幕，以及什么时候再试。
+    resting: HashMap<u32, Instant>,
 }
 
 impl Capturer {
@@ -102,38 +111,48 @@ impl Capturer {
         if monitors.is_empty() {
             return Err(ScreenCaptureError::NoDisplay);
         }
-        let mut capture = ScreenCapture {
-            frames: Vec::with_capacity(monitors.len()),
-            focus_display_id: focused_display(&monitors, request.frontmost_pid),
-        };
-        let mut first_error = None;
-        for monitor in &monitors {
-            let excluded = &request.exclusions.excluded_regions;
-            let canvas = if excluded.iter().any(|region| region.intersects(&monitor.geometry.bounds)) {
-                self.composed(monitor, &request.exclusions.allowed)
+        let id = |monitor: &Monitor| monitor.geometry.display_id;
+        let now = Instant::now();
+        self.resting.retain(|display, until| *until > now && monitors.iter().any(|monitor| id(monitor) == *display));
+        let mut targets: Vec<&Monitor> =
+            monitors.iter().filter(|monitor| !self.resting.contains_key(&id(monitor))).collect();
+        if targets.is_empty() {
+            targets = monitors.iter().collect();
+        }
+        let exclusions = &request.exclusions;
+        let shots = in_turn(targets, |monitor| {
+            let has_excluded =
+                exclusions.excluded_windows.iter().any(|window| window.frame.intersects(&monitor.geometry.bounds));
+            if has_excluded {
+                self.composed(monitor, &exclusions.allowed)
             } else {
-                self.whole(monitor, &request.exclusions.allowed)
-            };
-            match canvas.and_then(|canvas| canvas.into_image(request.target_height)) {
-                Ok(image) => capture.frames.push(CapturedFrame { display_id: monitor.geometry.display_id, image }),
-                Err(error) => {
-                    if first_error.is_none() || error == ScreenCaptureError::PermissionDenied {
-                        first_error = Some(error);
-                    }
-                }
+                self.whole(monitor, &exclusions.allowed)
+            }
+        });
+        // 一块也没截到时是锁屏、睡眠之类，由调用方退避；个别屏幕才在这里隔一段时间再试。
+        if !shots.taken.is_empty() {
+            self.resting.extend(shots.silent.into_iter().map(|monitor| (id(monitor), now + RETRY_AFTER)));
+        }
+        let mut failure = shots.failure.map(ScreenCaptureError::from);
+        let mut frames = Vec::with_capacity(shots.taken.len());
+        for (monitor, canvas) in shots.taken {
+            match canvas.into_image(request.target_height) {
+                Ok(image) => frames.push(CapturedFrame { display_id: id(monitor), image }),
+                Err(error) => _ = failure.get_or_insert(error),
             }
         }
-        match first_error {
-            Some(error) if capture.frames.is_empty() => Err(error),
-            _ => Ok(capture),
+        if frames.is_empty() {
+            return Err(failure.unwrap_or(ScreenCaptureError::NoDisplay));
         }
+        frames.sort_by_key(|frame| frame.display_id);
+        Ok(ScreenCapture { frames, focus_display_id: focused_display(&monitors, request.frontmost_pid) })
     }
 
     /// 整块屏幕一次截下来。
     ///
     /// 不进入截图的窗口在画面里不存在，它的位置露出下面的窗口。核心按窗口的位置把文字归给窗口，所以要涂黑，
     /// 否则别的窗口的内容会记到它名下。
-    fn whole(&mut self, monitor: &Monitor, allowed: &[VisibleWindow]) -> Result<Canvas, ScreenCaptureError> {
+    fn whole(&mut self, monitor: &Monitor, allowed: &[VisibleWindow]) -> Result<Canvas, Failure> {
         let bounds = monitor.geometry.bounds;
         // 前后各看一次：截图期间才设置或才取消的都算。
         let absent = || allowed.iter().filter(|window| protection(window) == CaptureProtection::Absent);
@@ -153,7 +172,7 @@ impl Capturer {
     }
 
     /// 只由允许的窗口拼成。`allowed` 的可见区域互不重叠，次序无关紧要。
-    fn composed(&mut self, monitor: &Monitor, allowed: &[VisibleWindow]) -> Result<Canvas, ScreenCaptureError> {
+    fn composed(&mut self, monitor: &Monitor, allowed: &[VisibleWindow]) -> Result<Canvas, Failure> {
         let bounds = monitor.geometry.bounds;
         let mode = ColorMode::of(monitor);
         self.attempt(|engine| {
@@ -223,32 +242,78 @@ impl Capturer {
             Ok(canvas) => canvas.into_image(max_height).map(Some),
             // 正好在截图时关掉了。
             Err(_) if !is_on_screen(hwnd) => Ok(None),
-            Err(error) => Err(error),
+            Err(error) => Err(error.into()),
         }
     }
 
-    /// 用保留着的设备做 `work`。失败时把设备与采集项一起丢掉：失效的设备、断开的采集服务都不会自己恢复。
-    /// 用旧的一套失败的，立即换一套新的再试一次。
-    fn attempt<T>(&mut self, work: impl Fn(&mut Engine) -> Result<T, Failure>) -> Result<T, ScreenCaptureError> {
+    /// 用保留着的设备做 `work`。
+    ///
+    /// 失效的设备、断开的采集服务都不会自己恢复，要把设备与采集项一起换掉。用旧的一套失败的，立即换一套新的再试一次；
+    /// 新的一套也失败时问题不在设备上，留着它，不在每次截图时都重建。
+    fn attempt<T>(&mut self, work: impl Fn(&mut Engine) -> Result<T, Failure>) -> Result<T, Failure> {
         loop {
             let (mut engine, is_new) = match self.engine.take() {
                 Some(engine) => (engine, false),
                 None => (Engine::new()?, true),
             };
             let result = work(&mut engine);
-            if !engine.gpu.is_lost() && !matches!(result, Err(Failure::Timeout | Failure::System(_))) {
-                self.engine = Some(engine);
-                return Ok(result?);
+            let is_lost = engine.gpu.is_lost();
+            match &result {
+                Err(Failure::Timeout) => {
+                    self.timeouts += 1;
+                    if !is_lost && self.timeouts < TIMEOUTS_BEFORE_RENEWAL {
+                        self.engine = Some(engine);
+                    } else {
+                        self.timeouts = 0;
+                    }
+                    // 已经等了一个时限，不再等一遍。
+                    return result;
+                }
+                Err(Failure::System(_)) if !is_new => continue,
+                Ok(_) => self.timeouts = 0,
+                Err(_) => {}
             }
-            match result {
-                // 没有画面多半是显示器睡了或锁着屏，换设备没有用，不再等一遍。
-                Err(error @ Failure::Timeout) => return Err(error.into()),
-                Err(error) if is_new => return Err(error.into()),
-                Ok(value) if is_new => return Ok(value),
-                _ => {}
+            if !is_lost {
+                self.engine = Some(engine);
+                return result;
+            }
+            if is_new {
+                return result;
             }
         }
     }
+}
+
+struct Shots<M, T> {
+    taken: Vec<(M, T)>,
+    /// 时限内没有送来画面的屏幕。
+    silent: Vec<M>,
+    failure: Option<Failure>,
+}
+
+/// 逐块屏幕截取。
+///
+/// 等满时限的那一块会让先截好的几块停在一两秒之前：核心靠截图前后的两次窗口清单找出要涂黑的窗口，相隔越久，
+/// 中间出现又消失的窗口越可能漏掉。所以先截好的要重截。每块屏幕至多让别的重截一次。
+fn in_turn<M: Copy, T>(targets: Vec<M>, mut shoot: impl FnMut(M) -> Result<T, Failure>) -> Shots<M, T> {
+    let mut waiting = VecDeque::from(targets);
+    let mut shots = Shots { taken: Vec::new(), silent: Vec::new(), failure: None };
+    while let Some(target) = waiting.pop_front() {
+        match shoot(target) {
+            Ok(shot) => shots.taken.push((target, shot)),
+            Err(error) => {
+                if matches!(error, Failure::Timeout) {
+                    shots.silent.push(target);
+                    waiting.extend(shots.taken.drain(..).map(|(earlier, _)| earlier));
+                }
+                // 权限问题要让用户知道，优先于其他原因。
+                if shots.failure.is_none() || error.is_denied() {
+                    shots.failure = Some(error);
+                }
+            }
+        }
+    }
+    shots
 }
 
 enum Failure {
@@ -260,6 +325,12 @@ enum Failure {
     /// 窗口要求不进入截图。
     Protected,
     System(Error),
+}
+
+impl Failure {
+    fn is_denied(&self) -> bool {
+        matches!(self, Self::System(error) if error.code() == E_ACCESSDENIED)
+    }
 }
 
 impl From<Error> for Failure {
@@ -275,7 +346,7 @@ impl From<Failure> for ScreenCaptureError {
             Failure::Timeout => Self::Failed("no frame within the time limit".into()),
             Failure::Resized => Self::Failed("target was resized".into()),
             Failure::Protected => Self::Failed("window is protected from capture".into()),
-            Failure::System(error) if error.code() == E_ACCESSDENIED => Self::PermissionDenied,
+            Failure::System(_) if failure.is_denied() => Self::PermissionDenied,
             Failure::System(error) => Self::Failed(format!("0x{:08X}", error.code().0)),
         }
     }
@@ -781,6 +852,30 @@ mod tests {
     }
 
     #[test]
+    fn a_display_without_a_picture_leaves_no_stale_ones_behind() {
+        let mut order = Vec::new();
+        let shots = in_turn(vec![1, 2, 3], |display| {
+            order.push(display);
+            if display == 2 { Err(Failure::Timeout) } else { Ok(order.len()) }
+        });
+        // 第 1 块在等第 2 块之前截的，重截一次；第 3 块在那之后，不用。
+        assert_eq!(shots.taken, [(3, 3), (1, 4)]);
+        assert_eq!((shots.silent, order), (vec![2], vec![1, 2, 3, 1]));
+
+        let silent = in_turn(vec![1, 2], |_| Err::<(), _>(Failure::Timeout));
+        assert!(silent.taken.is_empty() && silent.failure.is_some());
+        assert_eq!(silent.silent, [1, 2]);
+
+        // 立即失败的不耽误别的。
+        let mut count = 0;
+        let resized = in_turn(vec![1, 2], |display| {
+            count += 1;
+            if display == 2 { Err(Failure::Resized) } else { Ok(()) }
+        });
+        assert_eq!((resized.taken, resized.silent, count), (vec![(1, ())], vec![], 2));
+    }
+
+    #[test]
     fn sizes_are_even_and_never_enlarged() {
         assert_eq!(scaled_size(2560, 1440, 2160), (2560, 1440));
         assert_eq!(scaled_size(3840, 2160, 1080), (1920, 1080));
@@ -908,7 +1003,7 @@ mod tests {
 
         super::super::apartment::join_multithreaded();
         let mut capturer = Capturer::default();
-        assert_eq!(capturer.attempt(|_| Ok(1)), Ok(1));
+        assert_eq!(capturer.attempt(|_| Ok(1)).ok(), Some(1));
         assert!(capturer.engine.is_some());
         let broken = || Failure::System(DXGI_ERROR_DEVICE_REMOVED.into());
         let calls = Cell::new(0);
@@ -916,27 +1011,31 @@ mod tests {
             calls.set(calls.get() + 1);
             if calls.get() == 1 { Err(broken()) } else { Ok(calls.get()) }
         });
-        assert_eq!(recovered, Ok(2));
+        assert_eq!(recovered.ok(), Some(2));
 
-        // 新建的一套也失败：报错，不无限重试；下一次仍从头再来。
+        // 新建的一套也失败：报错，不无限重试。问题不在设备上，新的一套留着。
         let calls = Cell::new(0);
         let failed: Result<(), _> = capturer.attempt(|_| {
             calls.set(calls.get() + 1);
             Err(broken())
         });
+        let failed = failed.map_err(ScreenCaptureError::from);
         assert_eq!(failed, Err(ScreenCaptureError::Failed("0x887A0005".into())));
         assert_eq!(calls.get(), 2);
-        assert!(capturer.engine.is_none());
-        assert_eq!(capturer.attempt(|_| Ok(3)), Ok(3));
+        assert!(capturer.engine.is_some());
+        assert_eq!(capturer.attempt(|_| Ok(3)).ok(), Some(3));
 
-        // 没有画面时不再等一遍；尺寸对不上与设备无关，设备留着。
-        let calls = Cell::new(0);
-        let dark: Result<(), _> = capturer.attempt(|_| {
-            calls.set(calls.get() + 1);
-            Err(Failure::Timeout)
-        });
-        assert!(dark.is_err() && calls.get() == 1 && capturer.engine.is_none());
-        assert_eq!(capturer.attempt(|_| Ok(4)), Ok(4));
+        // 没有画面时不再等一遍，连续几次才换设备；尺寸对不上与设备无关，设备留着。
+        for round in 1..=TIMEOUTS_BEFORE_RENEWAL {
+            let calls = Cell::new(0);
+            let dark: Result<(), _> = capturer.attempt(|_| {
+                calls.set(calls.get() + 1);
+                Err(Failure::Timeout)
+            });
+            assert!(dark.is_err() && calls.get() == 1);
+            assert_eq!(capturer.engine.is_some(), round < TIMEOUTS_BEFORE_RENEWAL);
+        }
+        assert_eq!(capturer.attempt(|_| Ok(4)).ok(), Some(4));
         assert!(capturer.attempt(|_| -> Result<(), _> { Err(Failure::Resized) }).is_err());
         assert!(capturer.engine.is_some());
     }

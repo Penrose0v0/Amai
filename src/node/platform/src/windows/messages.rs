@@ -83,7 +83,12 @@ fn pump(stop: &Event, pace: Duration) {
         // SAFETY: 句柄在这期间有效。
         let woken =
             unsafe { MsgWaitForMultipleObjectsEx(Some(&[stop.raw()]), INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE) };
-        if woken == WAIT_OBJECT_0 || woken == WAIT_FAILED || !pace.is_zero() && stop.is_set_within(pace) {
+        if woken == WAIT_FAILED {
+            // 之后的系统通知（锁屏、睡眠、焦点变化）都收不到了，要留下痕迹。
+            tracing::error!(error = %windows::core::Error::from_thread(), "a message loop stopped");
+            return;
+        }
+        if woken == WAIT_OBJECT_0 || !pace.is_zero() && stop.is_set_within(pace) {
             return;
         }
         let mut message = MSG::default();

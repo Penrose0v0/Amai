@@ -772,7 +772,11 @@ fn file_description(path: &HSTRING) -> Option<String> {
             .map_or((0x0409, 0x04B0), |(value, _)| *value.cast::<(u16, u16)>());
         let key = format!("\\StringFileInfo\\{language:04x}{code_page:04x}\\FileDescription");
         let (value, length) = query(&HSTRING::from(key))?;
-        let text = String::from_utf16_lossy(until_nul(std::slice::from_raw_parts(value.cast::<u16>(), length)));
+        // 长度是文件自己写的，不能越过这块内存。
+        let end = block.as_ptr_range().end.cast::<u16>();
+        let room = usize::try_from(end.offset_from(value.cast::<u16>())).unwrap_or(0);
+        let text = std::slice::from_raw_parts(value.cast::<u16>(), length.min(room));
+        let text = String::from_utf16_lossy(until_nul(text));
         let text = text.trim();
         (!text.is_empty()).then(|| text.to_owned())
     }

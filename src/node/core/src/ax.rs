@@ -22,8 +22,10 @@ use crate::platform::{AxReadLimits, AxTarget};
 #[derive(Clone, Debug, PartialEq)]
 pub enum AxFetch<T> {
     Value(T),
-    /// 这个元素读不出来（不支持、已失效）。跳过它，继续读别的。
+    /// 没有这个元素，或者它不支持所问的。跳过它，继续读别的。
     Failed,
+    /// 元素还在，读它时出了错：里面有什么不知道，可能有密码框。继续读别的，但整棵树算没有读完。
+    Broken,
     /// 目标应用在单条消息的时限内没有回应。整次读取到此为止。
     Unresponsive,
 }
@@ -75,7 +77,7 @@ pub fn read_tree<S: AxTreeSource>(source: &S, target: &AxTarget, limits: &AxRead
     let started = Instant::now();
     let root = match source.window(target) {
         AxFetch::Value(Some(root)) => root,
-        AxFetch::Value(None) | AxFetch::Failed => return Err(AxUnavailable::WindowNotFound),
+        AxFetch::Value(None) | AxFetch::Failed | AxFetch::Broken => return Err(AxUnavailable::WindowNotFound),
         AxFetch::Unresponsive => return Err(AxUnavailable::Unresponsive),
     };
 
@@ -103,6 +105,10 @@ pub fn read_tree<S: AxTreeSource>(source: &S, target: &AxTarget, limits: &AxRead
         let structure = match source.structure(&element) {
             AxFetch::Value(structure) => structure,
             AxFetch::Failed => continue,
+            AxFetch::Broken => {
+                mark(&mut snapshot, AxTruncation::Unreadable);
+                continue;
+            }
             AxFetch::Unresponsive => {
                 mark(&mut snapshot, AxTruncation::Unresponsive);
                 break;
@@ -141,6 +147,10 @@ pub fn read_tree<S: AxTreeSource>(source: &S, target: &AxTarget, limits: &AxRead
             let content = match source.content(&element, &structure) {
                 AxFetch::Value(content) => content,
                 AxFetch::Failed => AxContent::default(),
+                AxFetch::Broken => {
+                    mark(&mut snapshot, AxTruncation::Unreadable);
+                    AxContent::default()
+                }
                 AxFetch::Unresponsive => {
                     mark(&mut snapshot, AxTruncation::Unresponsive);
                     break;
