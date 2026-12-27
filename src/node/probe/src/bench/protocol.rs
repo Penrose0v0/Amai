@@ -11,6 +11,7 @@
 use std::collections::BTreeMap;
 use std::io::{self, Read, Write};
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use amai_node_core::capture::{
     AccessibilityExtraction, AxNode, AxSnapshot, AxUnavailable, CaptureBatch, CaptureTrigger, CapturedDisplay,
@@ -18,7 +19,7 @@ use amai_node_core::capture::{
     WindowSurface,
 };
 use amai_node_core::geometry::{DisplayGeometry, Point, Rect, UnitRect};
-use amai_node_core::image::PixelImage;
+use amai_node_core::image::{PixelImage, PixelStorage};
 use amai_node_core::platform::{EventCounterSample, FrontmostApp, RawWindow};
 use bytes::Bytes;
 use jiff::Timestamp;
@@ -267,11 +268,21 @@ pub struct ImageShape {
     pub stride: usize,
 }
 
+/// 收到的像素。直接用消息里的那一份：在产品里，截图也留在系统的缓冲里，不复制。
+struct Received(Bytes);
+
+impl PixelStorage for Received {
+    fn bytes(&self) -> &[u8] {
+        &self.0
+    }
+}
+
 impl ImageShape {
     /// 从 `body` 的开头取走这张图的像素。
     pub fn take(self, body: &mut Bytes) -> Option<PixelImage> {
         let length = self.stride.checked_mul(self.height as usize).filter(|length| *length <= body.len())?;
-        PixelImage::from_bgra(self.width, self.height, self.stride, body.split_to(length).into()).ok()
+        let pixels = Arc::new(Received(body.split_to(length)));
+        PixelImage::from_platform(self.width, self.height, self.stride, pixels).ok()
     }
 }
 

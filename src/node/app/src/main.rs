@@ -21,6 +21,10 @@ use amai_node_core::preferences::PreferenceStore;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+#[cfg(target_os = "macos")]
+#[global_allocator]
+static ALLOCATOR: amai_node_platform::macos::LargeBlocks = amai_node_platform::macos::LargeBlocks;
+
 fn main() -> ExitCode {
     record_only_where();
     let instance = amai_node_platform::instance(&environment);

@@ -1,6 +1,7 @@
 //! 文字识别：Apple Vision，在本机上执行。
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use amai_node_core::capture::{OcrLine, OcrResult};
 use amai_node_core::geometry::UnitRect;
@@ -23,6 +24,9 @@ const LANGUAGES: [&str; 4] = ["zh-Hans", "zh-Hant", "en-US", "ja-JP"];
 /// 同时进行的识别。后台的窗口识别之外，还容得下用户发起的一次屏幕读取；识别卡住时也不会占用更多线程。
 const CONCURRENCY: usize = 2;
 
+/// 两次重新载入模型之间至少隔这么久；没有用就加倍，最长约一小时。
+const RELOAD_INTERVAL: Duration = Duration::from_secs(60);
+
 /// 中线高低差在这之内的两段文字算同一行。
 const ROW_TOLERANCE: f64 = 0.01;
 
@@ -30,11 +34,12 @@ const ROW_TOLERANCE: f64 = 0.01;
 #[derive(Clone, Debug)]
 pub struct VisionTextRecognizer {
     slots: Arc<Semaphore>,
+    reload: Arc<Mutex<Reload>>,
 }
 
 impl VisionTextRecognizer {
     pub fn new() -> Self {
-        Self { slots: Arc::new(Semaphore::new(CONCURRENCY)) }
+        Self { slots: Arc::new(Semaphore::new(CONCURRENCY)), reload: Arc::default() }
     }
 }
 
@@ -48,6 +53,7 @@ impl TextRecognizer for VisionTextRecognizer {
     fn recognize(&self, jpeg: Bytes) -> BoxFuture<'_, Result<OcrResult, RecognizeError>> {
         Box::pin(async move {
             let slot = self.slots.clone().acquire_owned().await.map_err(|_| RecognizeError("closed".into()))?;
+            let reload = self.reload.clone();
             let (reply, result) = oneshot::channel();
             // 用系统的低优先级队列：识别是后台工作，不与前台应用争性能核。
             let qos = GlobalQueueIdentifier::QualityOfService(DispatchQoS::Utility);
@@ -55,7 +61,7 @@ impl TextRecognizer for VisionTextRecognizer {
                 // 名额跟着这段工作走：调用方不等了，也要等它真的结束才让出。
                 let _slot = slot;
                 if !reply.is_closed() {
-                    let _ = reply.send(autoreleasepool(|_| recognize(&jpeg)));
+                    let _ = reply.send(autoreleasepool(|_| recognize(&jpeg, &reload)));
                 }
             });
             result.await.map_err(|_| RecognizeError("no reply".into()))?.map_err(|error| {
@@ -66,13 +72,69 @@ impl TextRecognizer for VisionTextRecognizer {
     }
 }
 
-fn recognize(jpeg: &[u8]) -> Result<OcrResult, Retained<NSError>> {
+fn recognize(jpeg: &[u8], reload: &Mutex<Reload>) -> Result<OcrResult, Retained<NSError>> {
+    let error = match perform(jpeg, None) {
+        Ok(result) => return Ok(result),
+        Err(error) => error,
+    };
+    // 同时失败的另一次可能正在重新载入。等它做完，先照常再试一次。
+    let mut reload = reload.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Ok(result) = perform(jpeg, None) {
+        return Ok(result);
+    }
+    let started = Instant::now();
+    if !reload.is_due(started) {
+        return Err(error);
+    }
+    let result = perform(jpeg, Some(&reload.unused_word())).and_then(|_| perform(jpeg, None));
+    reload.finished(result.is_ok(), Instant::now());
+    let elapsed = started.elapsed().as_secs();
+    tracing::warn!(is_working = result.is_ok(), elapsed, "text recognition stopped working; loaded its models again");
+    result
+}
+
+/// 识别失灵之后重新载入模型的记录。
+///
+/// 系统把编译好的模型放在 `~/Library/Caches` 里应用自己的目录下。运行中那里被清空之后（清理工具，或系统腾出磁盘空间），
+/// 这个进程的每一次识别都会失败，直到重新启动。没有公开的接口让系统重新载入，但配置没有用过的请求会：系统重新编译一遍
+/// （约 12 秒），之后原来的配置也恢复正常。
+#[derive(Debug, Default)]
+struct Reload {
+    count: u32,
+    /// 最近连续几次没有用。
+    failures: u32,
+    finished_at: Option<Instant>,
+}
+
+impl Reload {
+    fn is_due(&self, now: Instant) -> bool {
+        let interval = RELOAD_INTERVAL * 2_u32.pow(self.failures.min(6));
+        self.finished_at.is_none_or(|finished_at| now.saturating_duration_since(finished_at) >= interval)
+    }
+
+    /// 每次不同：用过的配置不会再载入一次。
+    fn unused_word(&mut self) -> String {
+        self.count += 1;
+        format!("reload{}", self.count)
+    }
+
+    fn finished(&mut self, is_working: bool, now: Instant) {
+        self.failures = if is_working { 0 } else { self.failures + 1 };
+        self.finished_at = Some(now);
+    }
+}
+
+/// `custom_word` 只用来让这个请求的配置与以前的都不同。
+fn perform(jpeg: &[u8], custom_word: Option<&str>) -> Result<OcrResult, Retained<NSError>> {
     let request = VNRecognizeTextRequest::new();
     // 只有这个级别支持中文与日文。
     request.setRecognitionLevel(VNRequestTextRecognitionLevel::Accurate);
     request.setUsesLanguageCorrection(true);
     if let Some(languages) = usable_languages(&request) {
         request.setRecognitionLanguages(&languages);
+    }
+    if let Some(word) = custom_word {
+        request.setCustomWords(&NSArray::from_retained_slice(&[NSString::from_str(word)]));
     }
     let handler = VNImageRequestHandler::initWithData_options(
         VNImageRequestHandler::alloc(),
@@ -147,6 +209,27 @@ mod tests {
             .collect();
         sort_in_reading_order(&mut lines);
         lines.into_iter().map(|line| line.text).collect()
+    }
+
+    #[test]
+    fn models_are_reloaded_less_often_while_it_does_not_help() {
+        let mut reload = Reload::default();
+        let start = Instant::now();
+        let minutes = |count: u64| start + Duration::from_secs(60 * count);
+        assert!(reload.is_due(start));
+        reload.finished(false, start);
+        assert!(!reload.is_due(minutes(1)));
+        assert!(reload.is_due(minutes(2)));
+        for _ in 0..20 {
+            reload.finished(false, start);
+        }
+        assert!(!reload.is_due(minutes(63)));
+        assert!(reload.is_due(minutes(64)));
+        // 有用之后也隔一分钟：两个程序抢同一份缓存时，不会一直轮流编译。
+        reload.finished(true, start);
+        assert!(!reload.is_due(start + Duration::from_secs(59)));
+        assert!(reload.is_due(minutes(1)));
+        assert_ne!(reload.unused_word(), reload.unused_word());
     }
 
     #[test]

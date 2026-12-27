@@ -58,6 +58,11 @@ use crate::node::Node;
 use crate::options::Options;
 use crate::synthetic::SyntheticCapture;
 
+/// 与主程序相同：评测与长跑量到的内存才是产品的。
+#[cfg(target_os = "macos")]
+#[global_allocator]
+static ALLOCATOR: amai_node_platform::macos::LargeBlocks = amai_node_platform::macos::LargeBlocks;
+
 #[derive(Debug, thiserror::Error)]
 #[error("{0}")]
 pub struct ProbeError(String);
