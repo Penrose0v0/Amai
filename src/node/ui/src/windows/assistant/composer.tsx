@@ -36,7 +36,7 @@ export function Composer({ ref, draft, onDraftChange, canSend, onSend, answering
   }
 
   return (
-    <div {...dragsPanel()} className="flex items-end gap-2.5 px-3.5 pt-1.5 pb-3.5">
+    <div {...dragsPanel()} className="flex shrink-0 items-end gap-2.5 px-3.5 pt-2 pb-3.5">
       <Tooltip side="top" content={attachScreen ? t('已开启：每条消息都会带上当前窗口的截图（发出前遮住密码、密钥等内容）。点击关闭。') : t('开启后，每条消息都会带上当前窗口的截图')}>
         <Button
           variant={attachScreen ? 'primary' : 'secondary'}
@@ -86,6 +86,18 @@ export function Composer({ ref, draft, onDraftChange, canSend, onSend, answering
           </Button>
         </Tooltip>
       )}
+    </div>
+  )
+}
+
+/** 以前的内置助手留下的对话不能接着问：Agent 没有它的上下文。 */
+export function ArchiveFooter({ onNew }: { onNew: () => void }) {
+  return (
+    <div {...dragsPanel()} className="flex shrink-0 items-center gap-3 px-4 pt-2 pb-3.5">
+      <p className="min-w-0 text-sub text-muted-foreground">{t('这是以前的内置助手留下的对话，只能查看。')}</p>
+      <Button size="medium" className="ml-auto" autoFocus onClick={onNew}>
+        {t('新建对话')}
+      </Button>
     </div>
   )
 }

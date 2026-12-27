@@ -5,6 +5,8 @@
  "已删除 {0} 条屏幕记录，以及 {1} 个不再被引用的内容块。": "Deleted {0} screen {0:record|records} and {1} text {1:block that was|blocks that were} no longer referenced.",
  "已恢复 {0} 条，正在上传。": "Restored {0} {0:record|records}. Uploading.",
  "已替换 {0} 个文件，原来的版本另存在：": "Replaced {0} {0:file. The original was|files. The originals were} saved to:",
+ "向上 {0} 行": "Up {0} {0:line|lines}",
+ "向下 {0} 行": "Down {0} {0:line|lines}",
  "新写入或更新 {0} 个文件，{1} 个文件内容没有变化。": "Wrote or updated {0} {0:file|files}; {1} {1:file was|files were} unchanged.",
  "有 {0} 个文件只写了你的手写内容：其中的区块标记或代码块没有合上，加上 Amai 整理的部分会改变整个文件的读法。": "{0} {0:file|files} got only your handwritten content: {0:its|their} block markers or code blocks aren't closed, so adding Amai's sections would change how the whole file reads.",
  "有 {0} 个文件没有覆盖：": "{0} {0:file was|files were} not overwritten:",
