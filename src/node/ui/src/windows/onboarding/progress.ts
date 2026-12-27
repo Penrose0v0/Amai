@@ -21,14 +21,14 @@ export interface Progress {
 const START: Progress = { step: 'welcome', memoryModel: 'undecided' }
 
 /**
- * 要走的几步。不需要授权的系统没有权限这一步；连着别的设备上的 Hub 时没有记忆模型与助手两步，它们的设置在那台设备上。
+ * 要走的几步。不需要授权的系统没有权限这一步；连着别的设备上的 Hub 时没有记忆模型这一步，它的设置在那台设备上。
  */
 export function stepsFor({ hub, permissions }: Pick<NodeStatus, 'hub' | 'permissions'>): Step[] {
   // 刚启动时还没有读到权限，列表是空的：不当成不需要。
   const needsNoPermission = permissions.length > 0 && permissions.every(({ state }) => state === PermissionState.NOT_REQUIRED)
   return STEPS.filter((step) => {
     if (step === 'permission') return !needsNoPermission
-    return step === 'memoryModel' || step === 'assistant' ? !hub?.remote : true
+    return step === 'memoryModel' ? !hub?.remote : true
   })
 }
 

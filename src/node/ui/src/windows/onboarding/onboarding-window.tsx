@@ -1,5 +1,5 @@
 /**
- * 首次使用引导：语言 → 会记录什么、数据去向 → 权限 → 记忆模型 → 助手与检索 → 开始记录。
+ * 首次使用引导：语言 → 会记录什么、数据去向 → 权限 → 记忆模型 → Amai Agent（可选）→ 开始记录。
  *
  * 完成之前不记录任何内容，最后一页的按钮才开始。完成之后由外壳关掉窗口。
  */
@@ -61,9 +61,9 @@ function Onboarding({ status }: { status: NodeStatus }) {
     if (step !== 'done') next()
     else if (!finishing) finish.mutate({})
   }
-  // 记忆模型与助手两步里回车留给「保存并应用」。
+  // 记忆模型这一步里回车留给「保存并应用」。
   useReturnKey(() => {
-    if (step !== 'memoryModel' && step !== 'assistant') advance()
+    if (step !== 'memoryModel') advance()
   })
 
   return (

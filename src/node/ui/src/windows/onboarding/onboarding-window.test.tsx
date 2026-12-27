@@ -48,7 +48,7 @@ describe('steps', () => {
 
     await goTo(user, '选择记忆模型')
     await press(user, '稍后设置')
-    await at('设置助手（可选）')
+    await at('Amai Agent（可选）')
     await press(user, '下一步')
     await at('准备好了')
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', '第 6 步，共 6 步')
@@ -61,7 +61,7 @@ describe('steps', () => {
   test('of a device that uses a hub elsewhere leave out what is set up over there', async () => {
     const { user } = await open({ remote: '1' })
     await at('欢迎使用 Amai')
-    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', '第 1 步，共 4 步')
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', '第 1 步，共 5 步')
     expect(screen.getByText('Demo Hub')).toBeVisible()
     expect(screen.queryByText('记忆语言')).toBeNull()
     expect(screen.queryByRole('button', { name: '连接…' })).toBeNull()
@@ -73,10 +73,12 @@ describe('steps', () => {
     await press(user, '下一步')
     await at('权限')
     await press(user, '下一步')
+    // 每台设备自己选用哪个 Agent。
+    await at('Amai Agent（可选）')
+    await press(user, '下一步')
     await at('准备好了')
     expect(screen.getByText('由「Demo Hub」上的 Amai 整理，在两台 Mac 上都可以查看。')).toBeVisible()
-    // 助手的模型在那台设备上已经选好了。
-    expect(await screen.findByText('按 ⇧⌘Space 打开对话；先选中文字再打开，可以翻译、润色或解释。')).toBeVisible()
+    expect(screen.queryByText(/打开对话；先选中文字再打开/)).toBeNull()
   })
 
   test('on Windows ask for no permission', async () => {
@@ -92,11 +94,11 @@ describe('steps', () => {
 
   test('go on where they stopped after the window was closed or Amai restarted', async () => {
     const first = await open()
-    await goTo(first.user, '设置助手（可选）')
+    await goTo(first.user, 'Amai Agent（可选）')
     first.unmount()
 
     const { user } = await open()
-    await at('设置助手（可选）')
+    await at('Amai Agent（可选）')
     await press(user, '上一步')
     await at('选择记忆模型')
     // 已经选过稍后设置，不用再选一次。
@@ -183,7 +185,7 @@ describe('memory model', () => {
     await goTo(user, '选择记忆模型')
     expect((await hub()).memoryGenerationEnabled).toBe(true)
     await press(user, '稍后设置')
-    await at('设置助手（可选）')
+    await at('Amai Agent（可选）')
     expect((await hub()).memoryGenerationEnabled).toBe(false)
     await goTo(user, '准备好了')
     expect(screen.getByText(/^还没有选择记忆模型，Amai 会先只保存屏幕记录。/)).toBeVisible()
@@ -197,7 +199,7 @@ describe('memory model', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('保存配置失败：出错了，请重试。')
     await at('选择记忆模型')
     await press(user, '下一步')
-    await at('设置助手（可选）')
+    await at('Amai Agent（可选）')
     await goTo(user, '准备好了')
     expect(screen.getByText(/^还没有选择记忆模型/)).toBeVisible()
   })
@@ -220,9 +222,24 @@ describe('return', () => {
     await user.keyboard('{Enter}')
     await at('选择记忆模型')
     await press(user, '稍后设置')
-    await at('设置助手（可选）')
+    await at('Amai Agent（可选）')
     await user.keyboard('{Enter}')
-    await at('设置助手（可选）')
+    await at('准备好了')
+  })
+})
+
+describe('the agent', () => {
+  test('is optional: installing it here goes on to what it uses and may read', async () => {
+    const { user } = await open()
+    await goTo(user, 'Amai Agent（可选）')
+    await screen.findByRole('region', { name: 'Amai Agent' })
+    expect(screen.queryByRole('region', { name: '执行层' })).toBeNull()
+    await press(user, '安装')
+    expect(await screen.findByRole('region', { name: '执行层' })).toBeVisible()
+    expect(await screen.findByRole('button', { name: '保存并应用' })).toBeEnabled()
+    expect(screen.queryByRole('region', { name: '设备操控' })).toBeNull()
+    await press(user, '下一步')
+    expect(await screen.findByText('按 ⇧⌘Space 打开对话；先选中文字再打开，可以翻译、润色或解释。它也能替你执行任务，需要批准的操作会在对话里问你。')).toBeVisible()
   })
 })
 

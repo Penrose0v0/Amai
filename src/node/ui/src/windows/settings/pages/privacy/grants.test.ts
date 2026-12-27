@@ -1,9 +1,12 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { describe, expect, test } from 'vitest'
 import { PrivacyLevel } from '@/gen/amai/v1/common_pb'
+import { AGENT_PRINCIPAL } from '@/lib/agent'
 import { setLocale } from '@/lib/i18n'
 import { MEMORY_TOPICS } from '@/lib/memory-categories'
 import {
+  agentKind,
+  agentName,
   draftPrincipal,
   draftProblem,
   editingDraft,
@@ -32,11 +35,9 @@ const grant = (principal: string, scope: string, maxLevel = PrivacyLevel.L1, mor
 const CLIENT = 'external:mcp:claude-desktop'
 
 describe('reading the grants', () => {
-  test('agents, the assistant and everything else are kept apart', () => {
-    const { assistant, agents, others } = groupGrants([
+  test('agents and everything else are kept apart, without what the former assistant left', () => {
+    const { agents, others } = groupGrants([
       grant('assistant', 'observation'),
-      grant('assistant', 'memory:work'),
-      grant('assistant', 'memory:general'),
       grant('assistant', 'activity'),
       grant('device:cli', 'observation'),
       grant('engine:chatgpt:example-large', 'engine', PrivacyLevel.L3),
@@ -45,13 +46,20 @@ describe('reading the grants', () => {
       grant(CLIENT, 'activity'),
       grant(CLIENT, 'observation'),
     ])
-    // 与「助手」设置里的顺序相同。
-    expect(assistant.map(({ scope }) => scope)).toEqual(['memory:general', 'memory:work', 'activity', 'observation'])
     expect(agents.map(({ principal, grants }) => [principal, grants.length])).toEqual([
       ['external:notes-sync', 1],
       [CLIENT, 2],
     ])
     expect(others.map(({ principal }) => principal)).toEqual(['device:cli', 'engine:chatgpt:example-large', 'external:'])
+  })
+
+  test('the agent behind the assistant is called by its name, but its grants are edited like any other', () => {
+    expect([agentName(AGENT_PRINCIPAL), agentKind(AGENT_PRINCIPAL)]).toEqual(['Amai Agent', '助手'])
+    expect([agentName(CLIENT), agentKind(CLIENT)]).toEqual(['claude-desktop', 'MCP 客户端'])
+    const draft = newDraft([grant(AGENT_PRINCIPAL, 'observation')], AGENT_PRINCIPAL)
+    expect(draftPrincipal(draft)).toBe(AGENT_PRINCIPAL)
+    expect(draftProblem(draft, [])).toBeUndefined()
+    expect(draftPrincipal(editingDraft(grant(AGENT_PRINCIPAL, 'observation')))).toBe(AGENT_PRINCIPAL)
   })
 
   test('scopes have names, unknown ones are shown as they are and cannot be edited', () => {
