@@ -79,7 +79,7 @@ impl Delivery {
 }
 
 /// 屏幕此刻是否锁着。读不到会话信息时按锁着处理：宁可不采集。
-fn is_screen_locked() -> bool {
+pub(super) fn is_screen_locked() -> bool {
     let Some(session) = CGSessionCopyCurrentDictionary() else {
         tracing::warn!("no window server session; treating the screen as locked");
         return true;

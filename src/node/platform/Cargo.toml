@@ -35,6 +35,7 @@ objc2-screen-capture-kit = "0.3"
 objc2-security = "0.3"
 objc2-service-management = "0.3"
 objc2-system-configuration = "0.3"
+objc2-uniform-type-identifiers = "0.3"
 objc2-vision = "0.3"
 regex.workspace = true
 
