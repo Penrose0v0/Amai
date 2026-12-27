@@ -81,8 +81,9 @@ export class Agent {
   /** 由系统的后台服务运行着的那个进程；没有在运行时是 `undefined`。 */
   get service() {
     if (!existsSync(this.program)) return undefined
-    const label = /com\.amai\.agent\S*/.exec(this.run('service', 'status'))?.[0]
     try {
+      // 没有装成服务时它以错误退出。
+      const label = /com\.amai\.agent\S*/.exec(this.run('service', 'status'))?.[0]
       const printed = execFileSync('launchctl', ['print', `gui/${process.getuid()}/${label}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
       return Number(/pid = (\d+)/.exec(printed)?.[1]) || undefined
     } catch {

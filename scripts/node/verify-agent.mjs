@@ -195,7 +195,9 @@ async function approve() {
   check(!(await isPanelShown()), 'the panel is not open')
   await ask('RUN touch report.txt')
   const asked = await card()
-  check(asked.source.case === 'agent' && asked.source.value.detail.includes('touch report.txt') && asked.source.value.grant !== '' && asked.source.value.machine !== '',
+  // 标题就是整条命令时，Agent 不再给一遍详情。
+  const { title, detail, grant, machine } = asked.source.value
+  check(asked.source.case === 'agent' && `${title}\n${detail}`.includes('touch report.txt') && grant !== '' && machine !== '',
     'the whole command and the machine are shown', JSON.stringify(asked.source))
   check(await until(isPanelShown), 'the panel appears by itself')
   await assistant.decideApproval({ id: asked.id, choice: ApprovalChoice.DENY })
@@ -238,7 +240,8 @@ async function operate() {
   same('it asks: which device, the whole command, only once', [asked.source.case, value.deviceName, value.operation?.action.value.command, value.leaseSeconds],
     ['device', device.name, 'echo from-$(uname)', 0])
   check(!refused.includes('from-Darwin'), 'denied: it does not run')
-  check((await decided(command, ApprovalChoice.ONCE))[1].includes('from-Darwin'), 'allowed: it runs here, and the agent gets the result')
+  const [, result] = await decided(command, ApprovalChoice.ONCE)
+  check(result.includes('from-Darwin'), 'allowed: it runs here, and the agent gets the result', result)
   await node.setDeviceControl({ allowed: false })
   await until(async () => (await node.getStatus({})).status.deviceControl.state === DeviceControlState.UNSPECIFIED)
   check(!(await answer(command)).includes('from-Darwin'), 'switched off: the permission stays, but nothing runs')
@@ -322,6 +325,7 @@ async function pair() {
   const refused = await agentWhen(({ status }) => status === AgentStatus.NEEDS_PAIRING, 60_000)
   same('removed over there: it asks to pair again', AgentStatus[refused.status], 'NEEDS_PAIRING')
   await agents.forgetAgent({})
+  await there.stop()
 }
 
 try {

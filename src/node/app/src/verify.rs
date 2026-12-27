@@ -26,7 +26,7 @@ use amai_node_core::instance::{Instance, Os};
 use amai_node_core::perception::privacy::ExclusionRules;
 use amai_node_core::perception::windows::WindowDecision;
 use amai_node_core::platform::{
-    AccessibilityReader, AxReadLimits, AxTarget, FocusReading, FrontmostApp, Platform, ScreenCapture,
+    AccessibilityReader, AxReadLimits, AxTarget, ControlSources, FocusReading, FrontmostApp, Platform, ScreenCapture,
     ScreenCaptureError, ScreenCaptureRequest, ScreenSource, SelectionSource, WindowListError, WindowListSnapshot,
     WindowListSource,
 };
@@ -304,13 +304,14 @@ async fn answered<T>(ask: impl FnOnce(Reply<T>) -> tauri::Result<()>) -> Option<
 /// 读屏幕上内容的几个来源换成什么也读不到的，其余照旧。
 pub fn without_screen(platform: Platform) -> Platform {
     let unseen = Arc::new(Unseen);
+    // 看不到屏幕，也就不该按它来操作。运行命令不靠屏幕，留着真的。
+    let control = ControlSources { commands: platform.control.commands, ..amai_node_core::control::inert() };
     Platform {
         screen: unseen.clone(),
         windows: unseen.clone(),
         accessibility: unseen.clone(),
         selection: unseen,
-        // 看不到屏幕，也就不该按它来操作。
-        control: amai_node_core::control::inert(),
+        control,
         ..platform
     }
 }

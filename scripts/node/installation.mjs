@@ -92,6 +92,9 @@ export class Installation {
   forgetAgent() {
     const program = join(this.agentHome, 'bin/amai-agent')
     if (existsSync(program)) spawnSync(program, ['--home', this.agentHome, 'service', 'uninstall'], { stdio: 'ignore', timeout: 60_000 })
+    // 执行层的进程不随 Agent 退出，过几秒才自己结束，其间还会把目录建回来。
+    const isInUse = () => !windows && execFileSync('ps', ['-axEo', 'pid=,command='], { encoding: 'utf8', maxBuffer: 1 << 26 }).includes(`${this.agentHome}/`)
+    for (let waited = 0; waited < 100 && isInUse(); waited += 1) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200)
     rmSync(this.agentHome, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 })
   }
 
