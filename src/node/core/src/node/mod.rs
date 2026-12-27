@@ -10,6 +10,7 @@ use tokio::task::JoinSet;
 
 use crate::clock::Clock;
 use crate::config::{self, ConfigFile, Configuration, Language, Loaded, RegionalFormat};
+use crate::control::{DeviceControl, DeviceControlOptions};
 use crate::hub::auth::{
     DeviceDescription, DeviceKeyAuthenticator, Enrollment, HubAuthenticator, LocalTokenAuthenticator,
 };
@@ -172,6 +173,7 @@ struct Parts {
     recording: Arc<Recording>,
     navigator: Arc<Navigator>,
     assistant: Arc<Assistant>,
+    control: Arc<DeviceControl>,
 }
 
 impl Node {
@@ -290,6 +292,16 @@ impl Node {
             recognizer: platform.recognizer.clone(),
             clock: clock.clone(),
         };
+        let control = Arc::new(DeviceControl::new(DeviceControlOptions {
+            hub: hub.clone(),
+            platform: &platform,
+            live: live.clone(),
+            reader: reader.clone(),
+            shell: shell.clone(),
+            preferences: preferences.clone(),
+            clock: clock.clone(),
+            home: base.home.clone(),
+        }));
         let assistant = Assistant::new(reader, panel_options(&*preferences));
 
         // 界面用的服务。
@@ -324,6 +336,7 @@ impl Node {
             platform: contract_platform(paths.os()),
             app_version: app_version.clone(),
             device_id: remote.map(|remote| remote.device_id.clone()).unwrap_or_default(),
+            device_control: control.status().borrow().clone(),
             ..Default::default()
         }));
         let services = Services {
@@ -337,6 +350,7 @@ impl Node {
                 shell: shell.clone(),
                 updater,
                 connection: connection.clone(),
+                control: control.clone(),
             },
             agent: AgentApi,
             assistant: AssistantApi {
@@ -397,6 +411,7 @@ impl Node {
             recording,
             navigator,
             assistant,
+            control,
         };
         Self { parts, api, tasks: tokio::sync::Mutex::new(Some(JoinSet::new())) }
     }
@@ -453,6 +468,7 @@ impl Node {
         // Hub 与采集互不依赖：一边没有起来，另一边照常。采到的先留在发件箱里，等 Hub 就绪再交出。
         parts.watch_hub();
         upkeep::spawn(parts, tasks);
+        parts.control.start().await;
         if let Err(error) = parts.start_capture(tasks).await {
             tracing::error!(%error, "the capture could not be started");
             parts.board.update(|inputs| inputs.startup_failed(error.category()));
@@ -466,8 +482,10 @@ impl Node {
         // 拿着锁做完：同时来的另一次要等到真的停下才返回。
         let mut running = self.tasks.lock().await;
         let Some(mut tasks) = running.take() else { return };
-        tasks.shutdown().await;
         let parts = &self.parts;
+        // 先中止 Agent 正在做的事：之后停下的部分不会再有人用。
+        parts.control.stop().await;
+        tasks.shutdown().await;
         if let Ok(capture) = parts.capture.get() {
             capture.stop().await;
         }
@@ -497,9 +515,11 @@ impl Parts {
             _ => HubSource::Connection(ConnectionMonitor::start(self.hub.clone(), info, &*self.platform.system)),
         };
         let (ready, mirror, ingest) = (self.ready.clone(), self.mirror.clone(), self.ingest.clone());
+        let control = self.control.clone();
         self.connection.start(source, move |change| match change {
             HubChange::Ready => {
                 ready.hub_ready();
+                control.hub_ready();
                 if let Ok(ingest) = ingest.get() {
                     ingest.retry_now();
                 }

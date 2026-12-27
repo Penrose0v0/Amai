@@ -16,10 +16,13 @@ use jiff::Timestamp;
 use tempfile::TempDir;
 use tokio::time::{sleep, timeout};
 
+mod device_control;
+
 use super::shell::{NoShell, RecordingShell};
 use super::*;
 use crate::clock::SystemClock;
 use crate::config::RegionalFormat;
+use crate::control::inert;
 use crate::geometry::Rect;
 use crate::hub::testing::{HUB_BINARY, IsolatedHub, MemorySecrets, local_endpoint};
 use crate::image::PixelImage;
@@ -29,7 +32,7 @@ use crate::perception::coordinator::fixtures::{AC, Machine};
 use crate::perception::extraction::fixtures::FakeRecognizer;
 use crate::perception::spool::fixtures::PlainCodec;
 use crate::perception::windows::fixtures::VAULT;
-use crate::platform::{AppCatalog, AppInfo, EncodeError, ImageEncoder};
+use crate::platform::{AppCatalog, AppInfo, ControlSources, EncodeError, ImageEncoder};
 use crate::preferences::{CaptureIntent, MemoryPreferences, capture_intent, set_capture_intent};
 use crate::sealed::ImageFormat;
 use crate::service::images::ImageFormats;
@@ -72,6 +75,9 @@ struct Installation {
     secrets: MemorySecrets,
     preferences: Arc<MemoryPreferences>,
     shell: Arc<RecordingShell>,
+    control: ControlSources,
+    /// Hub 的 `--mcp-listen`。
+    mcp_listen: String,
 }
 
 impl Installation {
@@ -96,6 +102,8 @@ impl Installation {
             secrets: MemorySecrets::default(),
             preferences: Arc::default(),
             shell: Arc::default(),
+            control: inert(),
+            mcp_listen: "off".into(),
         }
     }
 
@@ -133,7 +141,7 @@ impl Installation {
         let mut hub_program = HubProgram::from(self.hub.clone());
         // 测试进程被杀时 Hub 也不留下。
         hub_program.arguments =
-            ["--memory-generation=off", "--mcp-listen", "off", "--exit-with-parent"].map(Into::into).into();
+            ["--memory-generation=off", "--mcp-listen", &self.mcp_listen, "--exit-with-parent"].map(Into::into).into();
         hub_program.environment = ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"]
             .map(|variable| (variable.into(), text("home")))
             .into_iter()
@@ -185,6 +193,7 @@ impl Installation {
             selection: machine,
             secrets: Arc::new(self.secrets.clone()),
             apps: Arc::new(NoApps),
+            control: self.control.clone(),
             #[cfg(windows)]
             pipes: Arc::new(crate::hub::testing::UncheckedPipes),
         }

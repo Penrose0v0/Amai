@@ -334,6 +334,7 @@ pub(crate) mod testing {
                     app_id: Some("com.example.notes".into()),
                     fingerprint: 0,
                     scope: ScreenScope::FocusedWindow,
+                    display_id: None,
                     captured_at: at(),
                     reused_background_frame: false,
                 })),

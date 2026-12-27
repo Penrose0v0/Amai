@@ -9,7 +9,7 @@
 //! - 错误与日志里不带窗口标题、文字或路径中的用户内容。
 
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -17,6 +17,7 @@ use bytes::Bytes;
 use futures::future::BoxFuture;
 
 use crate::capture::{AxCapture, AxUnavailable, OcrResult};
+use crate::control::keys::{KeyStroke, TypingStep};
 use crate::geometry::{DisplayGeometry, Point, Rect};
 use crate::image::PixelImage;
 use crate::sealed::ImageFormat;
@@ -42,6 +43,7 @@ pub struct Platform {
     pub selection: Arc<dyn SelectionSource>,
     pub secrets: Arc<dyn SecretStore>,
     pub apps: Arc<dyn AppCatalog>,
+    pub control: ControlSources,
     /// 没有 Unix socket，同机的 Hub 在命名管道上。
     #[cfg(windows)]
     pub pipes: Arc<dyn PipeConnector>,
@@ -492,6 +494,141 @@ pub struct AppInfo {
 pub trait AppCatalog: Send + Sync {
     /// 这台设备上装着这个应用时，它的显示名与图标。`icon_size` 是边长（像素），为 0 时只查名字。
     fn info(&self, app_id: &str, icon_size: u32) -> Option<AppInfo>;
+}
+
+// MARK: 设备操控
+
+/// 操作这台设备要系统做的事（ADR-0031）。该不该做由核心判断（`control`），这里只管做；都可以阻塞。
+#[derive(Clone)]
+pub struct ControlSources {
+    pub session: Arc<dyn SessionLock>,
+    pub input: Arc<dyn InputPoster>,
+    pub workspace: Arc<dyn Workspace>,
+    pub commands: Arc<dyn CommandHost>,
+}
+
+pub trait SessionLock: Send + Sync {
+    /// 屏幕锁着、这个登录会话不在屏幕上，或系统正在一个只有用户能回答的桌面上（Windows 的 UAC）。判断不了时算锁着。
+    fn is_locked(&self) -> bool;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MouseButton {
+    Left,
+    Right,
+}
+
+/// 输入没有做成。除了 `Interrupted`，都是什么也没有输入。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum InputError {
+    #[error("no such key")]
+    NoSuchKey,
+    /// 目标的权限比 Amai 高（Windows）：系统会不出声地丢掉发给它的输入。
+    #[error("the target is more privileged")]
+    MorePrivileged,
+    /// 键盘在别处：系统的菜单、搜索框等不算前台应用，却收得到按键。
+    #[error("the keyboard is elsewhere")]
+    Elsewhere,
+    /// 用户正按着修饰键，混在一起会变成别的快捷键。
+    #[error("the user is holding a modifier key")]
+    ModifierHeld,
+    /// 打字打到一半停下了。
+    #[error("interrupted")]
+    Interrupted,
+    #[error("the input could not be sent")]
+    Failed,
+}
+
+/// 合成鼠标与键盘的输入。坐标是全局坐标（与 [`RawWindow::frame`] 相同）。
+///
+/// 每个方法要么没有开始，要么做完一整套动作才返回：按下的键与鼠标一定已经松开，换过的输入法已经换回来。
+pub trait InputPoster: Send + Sync {
+    fn click(&self, at: Point, button: MouseButton, count: u32) -> Result<(), InputError>;
+    /// 单位是行，正数向右、向下。
+    fn scroll(&self, at: Point, right: i32, down: i32) -> Result<(), InputError>;
+    /// 向前台进程 `into` 输入文字。每一步之前问一次 `may_continue`，不能继续时停下，返回 `Interrupted`。
+    fn type_text(&self, into: u32, steps: &[TypingStep], may_continue: &dyn Fn() -> bool) -> Result<(), InputError>;
+    fn press(&self, into: u32, stroke: &KeyStroke) -> Result<(), InputError>;
+}
+
+/// 一个可以打开的应用。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InstalledApp {
+    /// 界面语言下的名字。
+    pub name: String,
+    /// 另一个也认得的名字：文件名（不带扩展名）。
+    pub file_name: Option<String>,
+    pub app_id: Option<String>,
+    /// 适配层据此打开它，核心只用来判断是不是同一个。
+    pub location: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum OpenTarget {
+    File(PathBuf),
+    /// http 或 https 的地址。
+    Web(String),
+}
+
+/// 系统认为它是什么。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FileKind {
+    /// 打开它会执行什么，或会转到别处。
+    Runnable,
+    Document,
+    /// 系统不认得这种文件。
+    Unknown,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileFacts {
+    /// 沿着链接找到的真正的位置。
+    pub path: PathBuf,
+    pub is_folder: bool,
+    /// 有执行权限。没有这种权限的系统总是 `false`。
+    pub is_executable: bool,
+    pub kind: FileKind,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("could not be opened")]
+pub struct OpenError;
+
+pub trait Workspace: Send + Sync {
+    /// 可以按名字打开的应用：装在系统认可的位置的，加上正在运行的。
+    fn applications(&self) -> Vec<InstalledApp>;
+    /// 系统会用哪个应用打开它。
+    fn default_application(&self, target: &OpenTarget) -> Option<InstalledApp>;
+    /// 打开应用，或用它打开 `target`。不向用户弹出询问。
+    fn open(&self, target: Option<&OpenTarget>, app: &InstalledApp) -> Result<(), OpenError>;
+    /// 那里没有东西时是 `NotFound`。
+    fn inspect(&self, path: &Path) -> std::io::Result<FileFacts>;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OutputStream {
+    Stdout,
+    Stderr,
+}
+
+/// 运行命令的 shell。
+pub trait CommandHost: Send + Sync {
+    /// 契约里的名称：`zsh`、`powershell`。
+    fn shell(&self) -> &'static str;
+    /// 启动一条命令：没有终端，标准输入是空的，不带 Amai 进程自己的环境变量。它与它启动的进程可以一起结束。
+    fn start(&self, command: &str, directory: &Path) -> std::io::Result<Box<dyn RunningCommand>>;
+}
+
+/// 正在运行的一条命令，由一个线程独占。
+pub trait RunningCommand: Send {
+    /// 等到有输出、有一端关闭或过了 `wait`，把现有的输出交给 `sink`。两个流都结束之后是 `false`。
+    fn read(&mut self, wait: Duration, sink: &mut dyn FnMut(OutputStream, &[u8])) -> bool;
+    /// 命令自己退出了没有。它留在后台的进程不算。
+    fn has_exited(&mut self) -> bool;
+    /// 结束命令与它启动的全部进程。`force` 为 `false` 时先请它们自己退出；系统没有这一步的，立即结束。
+    fn stop(&mut self, force: bool);
+    /// 等命令自己的进程结束。被外力结束的没有退出码。
+    fn finish(&mut self) -> Option<i32>;
 }
 
 // MARK: 同机的 Hub

@@ -323,8 +323,14 @@ impl ScreenSource for Desk {
         })
     }
 
-    fn capture_window(&self, _: u32, _: u32) -> BoxFuture<'_, Result<Option<PixelImage>, ScreenCaptureError>> {
-        unreachable!("the background capture never captures a single window")
+    /// 只有纯色的一块，大小不看 `max_height`。
+    fn capture_window(&self, id: u32, _: u32) -> BoxFuture<'_, Result<Option<PixelImage>, ScreenCaptureError>> {
+        let found = self.change(|scene| {
+            let window = scene.windows.iter().find(|window| window.raw.window_id == id)?;
+            let frame = window.raw.frame;
+            Some(PixelImage::filled(frame.width as u32, frame.height as u32, window.color))
+        });
+        Box::pin(std::future::ready(Ok(found)))
     }
 }
 

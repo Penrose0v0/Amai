@@ -11,6 +11,7 @@ use http::Uri;
 use tokio::sync::watch;
 use tokio_stream::wrappers::WatchStream;
 
+use crate::control::DeviceControl;
 use crate::leftovers::Leftovers;
 use crate::node::connection::HubConnection;
 use crate::node::recording::Recording;
@@ -36,6 +37,7 @@ pub struct NodeApi {
     pub shell: Arc<dyn Shell>,
     pub updater: Arc<dyn Updater>,
     pub connection: Arc<HubConnection>,
+    pub control: Arc<DeviceControl>,
 }
 
 /// 会阻塞的事（读文件、问系统）放到阻塞线程上做。
@@ -128,9 +130,17 @@ impl NodeService for NodeApi {
     async fn set_device_control(
         &self,
         _: RequestContext,
-        _: ServiceRequest<'_, pb::SetDeviceControlRequest>,
+        request: ServiceRequest<'_, pb::SetDeviceControlRequest>,
     ) -> ServiceResult<pb::SetDeviceControlResponse> {
-        Err(ConnectError::unimplemented("not available yet"))
+        let (control, allowed) = (self.control.clone(), request.allowed);
+        // 页面在这期间关掉了也做完：断开与存下来是一件事。
+        let set = tokio::spawn(async move { control.set_allowed(allowed).await }).await;
+        let set = set.map_err(|_| ConnectError::internal("the switch was not changed"))?;
+        let device_control = set.map_err(|error| {
+            tracing::error!(%error, "the device control switch was not saved");
+            ConnectError::internal("the setting could not be saved")
+        })?;
+        Response::ok(pb::SetDeviceControlResponse { device_control: Some(device_control).into(), ..Default::default() })
     }
 
     async fn get_capture_metrics(

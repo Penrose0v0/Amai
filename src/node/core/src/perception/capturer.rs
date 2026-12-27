@@ -145,6 +145,8 @@ pub struct CapturedScreen {
     pub app: Option<FrontmostApp>,
     /// 前台窗口的标题。那个窗口被排除、或没有标题时为 `None`。
     pub window_title: Option<String>,
+    /// 画面是哪一块显示器的。
+    pub display_id: u32,
     pub captured_at: Timestamp,
 }
 
@@ -720,9 +722,10 @@ impl ScreenCapturer {
         if let Some(observer) = &self.outputs.observer {
             let mut screens = shot.screens;
             let focus = screens.iter().position(|screen| Some(screen.display_id) == shot.focus_display_id).unwrap_or(0);
-            let Screen { image, fingerprint, .. } = screens.swap_remove(focus);
+            let Screen { display_id, image, fingerprint, .. } = screens.swap_remove(focus);
             let (app, window_title) = (shot.frontmost, shot.window_title);
-            let screen = CapturedScreen { image, fingerprint, app, window_title, captured_at: attempt.wall_time };
+            let captured_at = attempt.wall_time;
+            let screen = CapturedScreen { image, fingerprint, app, window_title, display_id, captured_at };
             let _ = unless_superseded(self.generation.watch(), attempt.generation, observer.did_capture(screen)).await;
         }
         CaptureOutcome::Captured(ids)

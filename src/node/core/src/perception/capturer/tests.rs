@@ -961,6 +961,7 @@ fn debug_output_shows_no_content() {
         fingerprint: ScreenFingerprint::layout_only(0),
         app: desk.change(|scene| scene.frontmost.clone()),
         window_title: raw.title.clone(),
+        display_id: 1,
         captured_at: Timestamp::UNIX_EPOCH,
     };
     let text = format!("{screen:?} {raw:?}");

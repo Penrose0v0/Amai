@@ -81,6 +81,7 @@ pub fn platform() -> Platform {
         selection: Arc::new(SystemSelectionSource::default()),
         secrets: Arc::new(CredentialSecretStore),
         apps: Arc::new(SystemAppCatalog::default()),
+        control: amai_node_core::control::inert(),
         pipes: Arc::new(SystemPipeConnector),
     }
 }

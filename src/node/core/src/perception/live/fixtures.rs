@@ -529,6 +529,7 @@ impl Harness {
             image,
             app: self.frontmost.frontmost_app(),
             window_title: window_title.map(Into::into),
+            display_id: MAIN.display_id,
             captured_at: self.clock.now(),
         };
         self.live.did_capture(screen).await;

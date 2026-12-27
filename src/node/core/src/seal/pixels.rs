@@ -25,7 +25,7 @@ const MAX_CANVAS_SIDE: f64 = 8192.0;
 // MARK: 编解码
 
 /// 截断、损坏的 JPEG 没有结果：解出半张图时，识别文字看到的与将要涂黑的就不是同一张画面了。
-pub(super) fn decode_jpeg(jpeg: &[u8]) -> Option<PixelImage> {
+pub(crate) fn decode_jpeg(jpeg: &[u8]) -> Option<PixelImage> {
     let options = DecoderOptions::default().jpeg_set_out_colorspace(ColorSpace::BGRA).set_strict_mode(true);
     let mut decoder = JpegDecoder::new_with_options(ZCursor::new(jpeg), options);
     let pixels = decoder.decode().ok()?;
@@ -35,7 +35,7 @@ pub(super) fn decode_jpeg(jpeg: &[u8]) -> Option<PixelImage> {
 }
 
 /// 没有任何元数据。`quality` 是 1–100。
-pub(super) fn encode_jpeg(image: &PixelImage, quality: u8) -> Option<Bytes> {
+pub(crate) fn encode_jpeg(image: &PixelImage, quality: u8) -> Option<Bytes> {
     let (width, height) = (u16::try_from(image.width()).ok()?, u16::try_from(image.height()).ok()?);
     let mut jpeg = Vec::with_capacity(image.width() as usize * image.height() as usize / 2);
     let mut encoder = Encoder::new(&mut jpeg, quality);
