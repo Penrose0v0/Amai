@@ -356,6 +356,18 @@ impl Outbox {
         next.map(from_unix_seconds).transpose()
     }
 
+    /// 因为 `reason` 推迟的记录马上可以再发。
+    pub fn stop_waiting_for(&self, reason: &'static str) -> Result<()> {
+        let now = unix_seconds(self.now());
+        self.write(|tx, _| {
+            // 只看推迟了的那几条：原因在表里排在正文之后，按表扫描要把积压的正文读一遍。
+            let sql = "UPDATE record INDEXED BY record_next_attempt SET next_attempt = 0
+                       WHERE next_attempt > ?1 AND last_reason = ?2";
+            tx.execute(sql, params![now, reason])?;
+            Ok(())
+        })
+    }
+
     /// 图像文件的字节。文件不见了，或内容与哈希对不上时为 `None`。
     pub fn image(&self, sha256: &str) -> Option<Bytes> {
         self.lock().files.read(sha256)

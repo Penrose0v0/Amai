@@ -159,6 +159,9 @@ const MIN_REST: Duration = Duration::from_millis(50);
 /// 缺图像的记录马上重发，连续几次还缺就照常退避。
 const PROMPT_ATTEMPTS: u32 = 3;
 
+/// Hub 的规则比这台设备的旧、要等它更新时给出的原因。它建议等一小时，更新之后不必等满：重新连上时马上再试。
+const HUB_TOO_OLD: &str = "host_upgrade_required";
+
 impl Uploader {
     pub fn new(
         outbox: Arc<Outbox>,
@@ -182,7 +185,13 @@ impl Uploader {
 
     /// 一直上传，到停止为止。
     pub async fn run(&self) {
+        let mut is_reconnected = true;
         loop {
+            if std::mem::take(&mut is_reconnected)
+                && let Err(error) = self.on_outbox(|outbox| outbox.stop_waiting_for(HUB_TOO_OLD)).await
+            {
+                tracing::error!(%error, "records refused by an older hub keep waiting");
+            }
             let (wait, is_wakeable) = match self.run_once().await {
                 Round::Again => continue,
                 Round::Idle(wait) => (wait, true),
@@ -191,7 +200,7 @@ impl Uploader {
             };
             tokio::select! {
                 () = self.stop.cancelled() => return,
-                () = self.retry.notified() => {}
+                () = self.retry.notified() => is_reconnected = true,
                 () = self.new_records.notified(), if is_wakeable => {}
                 () = tokio::time::sleep(wait) => {}
             }

@@ -420,6 +420,31 @@ async fn records_wait_for_a_hub_that_is_too_old_but_deletions_do_not() {
     running.await.unwrap();
 }
 
+/// 旧的 Hub 已经退回来的，更新之后重新连上时马上再发，不等满它给的一小时；别的原因推迟的照旧等。
+#[tokio::test(start_paused = true)]
+async fn records_an_older_hub_refused_are_sent_as_soon_as_it_is_updated() {
+    let fixture = fixture();
+    fixture.append([batch(1, 1), batch(2, 2)]);
+    fixture.answer_each(1, |seq| RecordResult {
+        reason: if seq == 1 { "host_upgrade_required" } else { "unavailable" }.into(),
+        retry_after_seconds: 3600,
+        ..result(seq, Disposition::DISPOSITION_RETRY_LATER)
+    });
+    let running = tokio::spawn({
+        let uploader = fixture.uploader.clone();
+        async move { uploader.run().await }
+    });
+    tokio::time::sleep(MINUTE).await;
+    assert_eq!(fixture.pending(), 2);
+    fixture.uploader.retry_now();
+    tokio::time::sleep(MINUTE / 60).await;
+    assert_eq!((fixture.pending(), fixture.hub.accepted_ids()), (1, ids(1..=1)));
+    tokio::time::sleep(61 * MINUTE).await;
+    assert_eq!(fixture.pending(), 0);
+    fixture.stop.cancel();
+    running.await.unwrap();
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_stream_of_an_earlier_identity_continues_as_a_new_one() {
     let fixture = fixture();
