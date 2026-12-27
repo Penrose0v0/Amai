@@ -1,4 +1,4 @@
-//! 跟着核心的状态变：菜单栏（托盘）、窗口的标题、快捷键、引导与配对的窗口。每一样一个任务，一直运行到应用退出。
+//! 跟着核心的状态变：菜单栏（托盘）、窗口的标题、快捷键、配对的窗口。每一样一个任务，一直运行到应用退出。
 
 use std::time::Duration;
 
@@ -21,7 +21,6 @@ pub(crate) fn start(app: &AppHandle) {
     tauri::async_runtime::spawn(tray(app.clone()));
     tauri::async_runtime::spawn(language(app.clone()));
     tauri::async_runtime::spawn(hot_key(app.clone()));
-    tauri::async_runtime::spawn(onboarding(app.clone()));
     tauri::async_runtime::spawn(pairing(app.clone()));
     tauri::async_runtime::spawn(updates(app.clone()));
 }
@@ -133,22 +132,6 @@ fn register(id: Option<&str>) -> Result<(), HotKeyError> {
             Err(error)
         }
     })
-}
-
-/// 引导没有完成时打开它，完成之后关掉。
-async fn onboarding(app: AppHandle) {
-    let parts = app.state::<Parts>();
-    let mut statuses = Values::of(parts.node.status());
-    let mut was_required = false;
-    while let Some(status) = statuses.next().await {
-        let is_required = status.node.onboarding_required;
-        match (was_required, is_required) {
-            (false, true) => parts.pages.open(&app, Page::Onboarding),
-            (true, false) => parts.pages.close(&app, Page::Onboarding),
-            _ => {}
-        }
-        was_required = is_required;
-    }
 }
 
 /// 有新设备请求连接时弹出确认，不再需要时收起。每个请求一个新的窗口，页面从地址里知道问的是哪一个：对一台设备的回答不会用到

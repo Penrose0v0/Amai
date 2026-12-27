@@ -17,6 +17,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::app::{Parts, on_main};
 use crate::bridge::Page;
+use crate::pages;
 
 #[cfg(all(feature = "demo", windows))]
 pub(crate) use system::paint;
@@ -126,11 +127,13 @@ impl Panel {
         if !self.state().appear(turn) {
             return;
         }
+        let parts = app.state::<Parts>();
         if is_ready && system::show(app) {
-            app.state::<Parts>().node.panel_did_open();
+            parts.node.panel_did_open();
         } else {
             tracing::error!("the assistant panel could not be shown");
             self.state().hide();
+            pages::report_failure(parts.strings());
         }
     }
 

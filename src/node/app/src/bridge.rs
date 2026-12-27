@@ -414,7 +414,11 @@ pub fn serve_image<R: Runtime>(context: UriSchemeContext<'_, R>, request: Reques
         } else {
             status(StatusCode::FORBIDDEN)
         };
-        reply.respond(readable_by_page(response));
+        // 窗口这时可能已经关掉，答复里留着的就是网页视图的最后一个引用，只能在主线程上释放。
+        let answered = app.run_on_main_thread(move || reply.respond(readable_by_page(response)));
+        if let Err(error) = answered {
+            tracing::debug!(%error, "an image was not delivered; the app is quitting");
+        }
     });
 }
 

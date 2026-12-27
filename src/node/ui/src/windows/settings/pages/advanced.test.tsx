@@ -93,6 +93,6 @@ test('relaunches, and shows the introduction again from its first step', async (
   await user.click(screen.getByRole('button', { name: '重新启动' }))
   await waitFor(() => expect(world.opened).toEqual(['relaunch']))
   await user.click(screen.getByRole('button', { name: '重新显示' }))
-  await waitFor(() => expect(world.node.value.onboardingRequired).toBe(true))
+  await waitFor(() => expect(world.opened).toEqual(['relaunch', 'onboarding']))
   expect(restoreProgress().step).toBe('welcome')
 })

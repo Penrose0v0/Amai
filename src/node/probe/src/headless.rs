@@ -254,6 +254,8 @@ impl Shell for Browser {
 
     fn show_onboarding(&self) {}
 
+    fn close_onboarding(&self) {}
+
     fn hide_panel(&self) {}
 
     fn choose_folder(&self) -> BoxFuture<'static, Option<PathBuf>> {

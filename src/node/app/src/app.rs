@@ -28,7 +28,7 @@ use crate::strings::Strings;
 use crate::tray::Tray;
 use crate::update::{SystemInstaller, Updates};
 use crate::verify::Verification;
-use crate::{context, follow};
+use crate::{context, dialogs, follow};
 
 /// 由系统在登录时启动，或者自己重新打开：不打开窗口。
 pub(crate) const IN_BACKGROUND: &str = "--background";
@@ -141,12 +141,15 @@ pub(crate) fn run_with(
     // 菜单栏应用，不在程序坞里。
     #[cfg(target_os = "macos")]
     app.set_activation_policy(tauri::ActivationPolicy::Accessory);
-    app.run(|_app, event| match event {
+    app.run(|app, event| match event {
         // 最后一个窗口关掉之后，应用还在菜单栏（托盘）里。
         RunEvent::ExitRequested { code: None, api, .. } => api.prevent_exit(),
         // 应用正在运行时又从访达或聚焦打开了一次。
         #[cfg(target_os = "macos")]
-        RunEvent::Reopen { .. } => open_main(_app),
+        RunEvent::Reopen { .. } => open_main(app),
+        // 注销时，事件循环自己的窗口可能比 `system_window` 先收到通知，那样会直接退出。已经收尾的不会再等。
+        #[cfg(windows)]
+        RunEvent::Exit => lifecycle::session_is_ending(app, None),
         _ => {}
     });
     Ok(())
@@ -206,7 +209,7 @@ fn set_up(
     app.manage(Bridge::new(node.clone(), calls.clone()));
     let name = instance.display_name();
     // 与正式安装同时运行时，菜单栏上分得出是哪一个。
-    let badge = (!instance.is_official()).then(|| name.trim_start_matches("Amai "));
+    let badge = (!instance.is_official()).then(|| name.trim_start_matches("Amai ").to_owned());
     #[cfg(target_os = "macos")]
     let installer = SystemInstaller::new(&instance, &version);
     #[cfg(windows)]
@@ -238,8 +241,9 @@ fn set_up(
         tauri::async_runtime::spawn(verification.serve(app.clone(), node.clone()));
     }
     tauri::async_runtime::spawn(node.start());
-    // Windows 上用户自己打开应用时要看到窗口：任务栏的角落里多一个图标不算有反应。
-    if cfg!(windows) && !arguments.in_background && !node.status().borrow().node.onboarding_required {
+    // 引导没有走完时从引导开始。Windows 上用户自己打开应用时也要看到窗口：任务栏的角落里多一个图标不算有反应。
+    let needs_onboarding = node.status().borrow().node.onboarding_required;
+    if needs_onboarding || (cfg!(windows) && !arguments.in_background) {
         open_main(app);
     }
     Ok(())
@@ -250,8 +254,8 @@ impl Parts {
         Strings::of(Language::from_tag(&self.node.language().borrow()).unwrap_or(Language::En))
     }
 
-    /// 菜单里的操作，与页面上的按钮走同一条路。
-    fn call(&self, method: &'static str, message: &impl Message) {
+    /// 菜单里的操作，与页面上的按钮走同一条路。没有做成时用 `failure` 说明：菜单已经收起，没有别的地方可以写。
+    fn call(&self, method: &'static str, message: &impl Message, failure: [&'static str; 2]) {
         let api = self.node.api();
         let request = http::Request::post(format!("/amai.node.v1.NodeService/{method}"))
             .header(http::header::CONTENT_TYPE, "application/proto")
@@ -261,6 +265,7 @@ impl Parts {
             let status = api.call(request).await.status();
             if !status.is_success() {
                 tracing::warn!(method, %status, "a menu command failed");
+                dialogs::report(failure[0], failure[1]);
             }
         });
     }
@@ -323,9 +328,16 @@ impl Parts {
 /// 执行菜单里的一项。立即返回。
 fn perform(app: &AppHandle, command: Command) {
     let parts = app.state::<Parts>();
+    let strings = parts.strings();
+    let failure = [&*strings.command_failed, &strings.command_failed_detail];
     match command {
         Command::SetRecording(recording) => {
-            parts.call("SetRecording", &pb::SetRecordingRequest { recording, ..Default::default() });
+            let failure = if recording {
+                [&*strings.resume_not_saved, &strings.resume_not_saved_detail]
+            } else {
+                [&*strings.pause_not_saved, &strings.pause_not_saved_detail]
+            };
+            parts.call("SetRecording", &pb::SetRecordingRequest { recording, ..Default::default() }, failure);
         }
         Command::OpenMain => open_main(app),
         Command::Ask => parts.panel.toggle(app),
@@ -333,11 +345,11 @@ fn perform(app: &AppHandle, command: Command) {
         Command::ContinueSetup => parts.pages.open(app, Page::Onboarding),
         Command::GrantScreenRecording => {
             let kind = pb::PermissionKind::ScreenRecording.into();
-            parts.call("RequestPermission", &pb::RequestPermissionRequest { kind, ..Default::default() });
+            parts.call("RequestPermission", &pb::RequestPermissionRequest { kind, ..Default::default() }, failure);
         }
         Command::RevealConfig => {
             let folder = pb::Folder::Config.into();
-            parts.call("RevealFolder", &pb::RevealFolderRequest { folder, ..Default::default() });
+            parts.call("RevealFolder", &pb::RevealFolderRequest { folder, ..Default::default() }, failure);
         }
         Command::OpenDownloads => actions::open_downloads(),
         Command::InstallUpdate => actions::install_update(app),

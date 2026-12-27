@@ -88,6 +88,14 @@
     "menu_minimize": "最小化",
     "menu_zoom": "缩放",
     "menu_close": "关闭",
+    "pause_not_saved": "已经暂停记录，但没有存下这个选择",
+    "pause_not_saved_detail": "下次打开 Amai 时会恢复记录。请确认磁盘没有满。",
+    "resume_not_saved": "没有开始记录",
+    "resume_not_saved_detail": "没有存下这个选择。请确认磁盘没有满，然后再试一次。",
+    "command_failed": "没有打开",
+    "command_failed_detail": "请再试一次。如果仍然不行，请退出 Amai，再重新打开。",
+    "window_failed": "窗口打不开",
+    "window_failed_detail": "请退出 Amai，再重新打开；如果仍然不行，请重新安装 Amai。已有的记录与记忆不受影响。",
     "shutdown_reason": "正在保存最近的记录"
   },
   "windows": {

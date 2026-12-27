@@ -43,6 +43,8 @@ function RecordingSection() {
   const paused = state === RecordingState.PAUSED
   // v0.2 的数据还没有迁移时没有 Hub 可以保存，不能开始。
   const blocked = state === RecordingState.UNSPECIFIED || (paused && status?.hub?.failure === HubFailure.LEGACY_DATA)
+  // 暂停总会生效；这时的错误是没有记住这个选择。
+  const forgotten = change.isError && paused && !change.variables.recording
   return (
     <FormSection title={t('记录')} footer={<p>{t('暂停期间不记录屏幕；已经记录的内容照常整理成记忆。')}</p>}>
       <FormRow label={t('状态')}>
@@ -51,7 +53,7 @@ function RecordingSection() {
           {paused ? t('继续') : t('暂停')}
         </Button>
       </FormRow>
-      {change.isError ? <Failure text={errorText(change.error)} /> : null}
+      {change.isError ? <Failure text={forgotten ? t('已经暂停，但没有存下这个选择：下次打开 Amai 时会恢复记录。') : errorText(change.error)} /> : null}
       {status ? <IssueList status={status} issues={status.issues.filter((issue) => RECORDING_ISSUES.includes(issue.kind))} /> : null}
     </FormSection>
   )

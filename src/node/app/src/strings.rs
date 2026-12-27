@@ -109,6 +109,15 @@ pub struct Strings {
     pub menu_zoom: String,
     pub menu_close: String,
 
+    pub pause_not_saved: String,
+    pub pause_not_saved_detail: String,
+    pub resume_not_saved: String,
+    pub resume_not_saved_detail: String,
+    pub command_failed: String,
+    pub command_failed_detail: String,
+    pub window_failed: String,
+    pub window_failed_detail: String,
+
     pub shutdown_reason: String,
 }
 

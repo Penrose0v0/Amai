@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 use tauri::Manager;
 
 use super::{Check, Seen, pause, system};
+use crate::app::open_main;
 use crate::bridge::{Bridge, Page};
 use crate::node::Node;
 use crate::strings::Strings;
@@ -268,9 +269,11 @@ pub(super) async fn windows(check: &mut Check) {
     check.expect("a page can close its own window", closed, "");
     check.close(Page::Onboarding).await;
 
+    // 没有走完引导时，打开应用就是打开引导。
     check.node.change_status(|status| status.node.onboarding_required = true);
+    check.on_main(open_main).await;
     let opened = check.shown(Page::Onboarding).await.is_some();
-    check.expect("onboarding opens by itself when it is needed", opened, "");
+    check.expect("onboarding opens instead of the main window while it is needed", opened, "");
     let _ = check.script(Page::Onboarding, "document.querySelector('#finish').click()").await;
     let closed = check.until(|check| !check.exists(Page::Onboarding)).await;
     check.expect("onboarding closes when it is finished", closed, "");

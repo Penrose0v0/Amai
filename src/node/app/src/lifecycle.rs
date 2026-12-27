@@ -41,8 +41,17 @@ impl Lifecycle {
         self.0.get_or_init(|| stop).await;
     }
 
+    /// 同 [`Self::finish`]，系统只肯等这么久时用。到时算作已经收尾：再等一遍也来不及。
+    #[cfg(any(test, windows))]
+    pub async fn finish_within(&self, limit: Duration, node: &dyn Node) {
+        if tokio::time::timeout(limit, self.finish(node)).await.is_err() {
+            tracing::warn!("the session ended before the node had stopped");
+            node.terminate_now();
+            let _ = self.0.set(());
+        }
+    }
+
     /// 已经收尾，可以直接退出。
-    #[cfg(any(test, target_os = "macos"))]
     pub fn is_finished(&self) -> bool {
         self.0.initialized()
     }
@@ -122,6 +131,18 @@ mod tests {
         assert!(lifecycle.is_finished());
         // 卡住的可能是前面的一步，那时还没有轮到请 Hub 退出。
         assert_eq!(node.events(), ["stopping", "the hub was asked to quit"]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_system_ends_the_session_before_a_slow_node_has_stopped() {
+        let node = node(Duration::from_secs(20));
+        let started = tokio::time::Instant::now();
+        let lifecycle = Lifecycle::default();
+        lifecycle.finish_within(Duration::from_secs(4), &node).await;
+        assert_eq!(started.elapsed().as_secs(), 4);
+        assert_eq!(node.events(), ["stopping", "the hub was asked to quit"]);
+        // 之后别的通知再来，不再等一遍。
+        assert!(lifecycle.is_finished());
     }
 
     #[test]

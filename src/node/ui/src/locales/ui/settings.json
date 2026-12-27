@@ -5,6 +5,10 @@
     "en": "The configuration file has a value that can't be used; using the default: {0}",
     "ja": "設定ファイルに使えない値があるため、デフォルト値を使っています：{0}"
   },
+  "已经暂停，但没有存下这个选择：下次打开 Amai 时会恢复记录。": {
+    "en": "Paused, but your choice wasn't saved: recording will resume the next time Amai opens.",
+    "ja": "一時停止しましたが、設定を保存できませんでした。次に Amai を開くと記録が再開します。"
+  },
   "{0} 字节": { "en": "{0} bytes", "ja": "{0} バイト" },
   "{0} 只能是 {1}。": { "en": "{0} must be one of {1}.", "ja": "{0} に使える値：{1}" },
   "{0} 必须在 {1} 到 {2} 之间。": { "en": "{0} must be between {1} and {2}.", "ja": "{0} は {1}〜{2} にしてください。" },

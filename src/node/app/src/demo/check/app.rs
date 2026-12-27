@@ -9,8 +9,8 @@ use amai_node_core::node::shell::Reveal;
 use tauri::Manager;
 #[cfg(target_os = "macos")]
 use {
-    crate::app::Parts, crate::strings::Strings, crate::tray::model::Input, crate::update::UpdateState,
-    amai_contract::node as pb, jiff::Timestamp, tauri::AppHandle,
+    crate::app::Parts, crate::strings::Strings, crate::tray::Shown, crate::tray::model::Input,
+    crate::update::UpdateState, amai_contract::node as pb, jiff::Timestamp, tauri::AppHandle,
 };
 
 use super::{Check, pause, system};
@@ -78,6 +78,15 @@ async fn menu_bar(check: &mut Check) {
     let is_asked = check.has_event(0, "set recording: true");
     check.expect("recording is resumed from the menu", chosen && is_asked, (chosen, is_asked));
 
+    // 菜单已经收起，只有对话框能说明没有做成。
+    check.node.change_behavior(|behavior| behavior.cannot_save = true);
+    let chosen = system::choose(check, "Pause Recording").await;
+    let explained = check.within(super::LIMIT, async || check.on_main(system::dismiss_alert).await).await;
+    let expected = &Strings::of(Language::En).pause_not_saved;
+    let is_right = chosen && explained.as_ref().is_some_and(|text| text.contains(expected));
+    check.expect("a choice from the menu that is not saved is explained", is_right, (chosen, explained));
+    check.node.change_behavior(|behavior| behavior.cannot_save = false);
+
     check.node.change_status(|status| {
         status.node.recording.get_or_insert_default().state = RecordingState::PermissionMissing.into();
         status.node.issues.push(pb::Issue {
@@ -104,7 +113,6 @@ async fn menu_bar(check: &mut Check) {
     });
     let onboarding = "(Amai hasn't started recording) / — / Continue Setup… / — / Quit Amai ⌘Q";
     shows(check, "onboarding", waiting, true, onboarding).await;
-    check.close(Page::Onboarding).await;
     let chosen = system::choose(check, "Continue Setup…").await;
     let shown = check.shown(Page::Onboarding).await.is_some();
     check.expect("setup is continued from the menu", chosen && shown, (chosen, shown));
@@ -115,18 +123,16 @@ async fn menu_bar(check: &mut Check) {
     check.close(Page::Onboarding).await;
     shows(check, "paused again", "is paused", true, &paused).await;
 
-    // 演示查不到新版本，直接给出。
-    let update = UpdateState { available: Some("0.6.0".into()), ..Default::default() };
-    let content = {
-        let status = check.node.status().borrow().clone();
-        let input = Input { status: &status, update: &update, hot_key: Some("⌃⌥T"), now: Timestamp::now() };
-        check.parts().tray.changed(&input, Strings::of(Language::En))
-    };
+    // 演示查不到新版本，直接给出。上一次看的菜单可能还没有完全收起，那时换不了。
     let show = |app: &AppHandle| {
         let parts = app.state::<Parts>();
-        content.is_some_and(|content| parts.tray.show(app, &parts.commands, content).is_ok())
+        let status = parts.node.status().borrow().clone();
+        let update = UpdateState { available: Some("0.6.0".into()), ..Default::default() };
+        let input = Input { status: &status, update: &update, hot_key: Some("⌃⌥T"), now: Timestamp::now() };
+        let content = parts.tray.changed(&input, Strings::of(Language::En))?;
+        matches!(parts.tray.show(app, &parts.commands, content), Ok(Shown::Done)).then_some(())
     };
-    check.on_main(show).await;
+    check.within(super::LIMIT, async || check.on_main(show).await).await;
     let update = format!("Update to v0.6.0 / — / {paused}");
     shows(check, "an update is available", "is paused", false, &update).await;
 }

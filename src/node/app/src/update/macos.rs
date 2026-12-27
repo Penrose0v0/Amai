@@ -50,15 +50,15 @@ impl Installer for SystemInstaller {
     }
 
     fn prepare(&self, version: &str) -> BoxFuture<'_, Result<Launch, String>> {
-        // 下载与校验由 Homebrew 在应用退出之后完成。
+        // 下载与校验由 Homebrew 在应用退出之后完成，这里只先记下来。
         let version = version.to_owned();
         Box::pin(async move {
             let (Some(homebrew), Some(bundle)) = (self.homebrew.clone(), self.bundle.clone()) else {
                 return Err(String::new());
             };
-            let (record, running) = (self.record.clone(), self.running_version.clone());
-            let launch =
-                move || homebrew.launch(&record, &bundle, &running, &version).map_err(|error| error.to_string());
+            let record = self.record.clone();
+            record.begin(&self.running_version, &version).map_err(|error| error.to_string())?;
+            let launch = move || homebrew.launch(&record, &bundle).map_err(|error| error.to_string());
             Ok(Box::new(launch) as Launch)
         })
     }

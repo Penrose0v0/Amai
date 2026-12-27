@@ -47,9 +47,8 @@ impl Homebrew {
         (is_installed && prefix.join("Caskroom/amai").exists()).then_some(Self { brew })
     }
 
-    /// 记下升级前的状态并启动升级。调用方随后要立即退出应用。
-    pub fn launch(&self, record: &UpgradeRecord, bundle: &Path, running: &str, target: &str) -> io::Result<()> {
-        record.begin(&Pending { from_version: running.to_owned(), target_version: target.to_owned() })?;
+    /// 启动升级，结果写进已经开始的 `record`。调用方随后要立即退出应用。
+    pub fn launch(&self, record: &UpgradeRecord, bundle: &Path) -> io::Result<()> {
         // 从 Finder 启动的应用只有最小的 PATH；brew 还要调用 git、curl 等。
         let directory = self.brew.parent().unwrap_or(Path::new("/")).display();
         Command::new("/bin/sh")
@@ -60,7 +59,7 @@ impl Homebrew {
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()?;
-        tracing::info!(target, "upgrade started");
+        tracing::info!("upgrade started");
         Ok(())
     }
 }
@@ -106,10 +105,12 @@ impl UpgradeRecord {
         self.directory.join("brew.log")
     }
 
-    fn begin(&self, pending: &Pending) -> io::Result<()> {
+    /// 记下要从哪个版本升级到哪个版本。没有记下就不能开始：重新打开之后说不出结果。
+    pub fn begin(&self, running: &str, target: &str) -> io::Result<()> {
+        let pending = Pending { from_version: running.to_owned(), target_version: target.to_owned() };
         self.clear();
         files::create_private_directory(&self.directory)?;
-        files::replace(&self.pending(), &serde_json::to_vec(pending)?)
+        files::replace(&self.pending(), &serde_json::to_vec(&pending)?)
     }
 
     fn clear(&self) {
@@ -217,7 +218,7 @@ mod tests {
         assert_eq!(record.take_outcome("0.6.0"), Some(UpgradeOutcome::Succeeded));
         assert_eq!(record.take_outcome("0.6.0"), None);
 
-        record.begin(&Pending { from_version: "0.6.0".into(), target_version: "0.7.0".into() }).unwrap();
+        record.begin("0.6.0", "0.7.0").unwrap();
         assert_eq!(
             record.take_outcome("0.6.0"),
             Some(UpgradeOutcome::Failed { target: "0.7.0".into(), detail: String::new() })

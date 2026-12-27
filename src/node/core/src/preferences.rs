@@ -240,22 +240,42 @@ impl PreferenceStore for JsonPreferences {
 /// 测试用：只在内存里。
 #[cfg(any(test, feature = "testing"))]
 #[derive(Default)]
-pub struct MemoryPreferences(Mutex<std::collections::BTreeMap<String, Preference>>);
+pub struct MemoryPreferences {
+    values: Mutex<std::collections::BTreeMap<String, Preference>>,
+    refuses_changes: std::sync::atomic::AtomicBool,
+}
+
+#[cfg(any(test, feature = "testing"))]
+impl MemoryPreferences {
+    /// 此后都写不进去，像磁盘满了那样。
+    pub fn refuse_changes(&self) {
+        self.refuses_changes.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    fn change(
+        &self,
+        change: impl FnOnce(&mut std::collections::BTreeMap<String, Preference>),
+    ) -> Result<(), PreferenceError> {
+        if self.refuses_changes.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(std::io::Error::from(std::io::ErrorKind::StorageFull).into());
+        }
+        change(&mut self.values.lock().unwrap());
+        Ok(())
+    }
+}
 
 #[cfg(any(test, feature = "testing"))]
 impl PreferenceStore for MemoryPreferences {
     fn get(&self, key: &str) -> Option<Preference> {
-        self.0.lock().unwrap().get(key).cloned()
+        self.values.lock().unwrap().get(key).cloned()
     }
 
     fn set(&self, key: &str, value: Preference) -> Result<(), PreferenceError> {
-        self.0.lock().unwrap().insert(key.to_owned(), value);
-        Ok(())
+        self.change(|values| _ = values.insert(key.to_owned(), value))
     }
 
     fn remove(&self, key: &str) -> Result<(), PreferenceError> {
-        self.0.lock().unwrap().remove(key);
-        Ok(())
+        self.change(|values| _ = values.remove(key))
     }
 }
 

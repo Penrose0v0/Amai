@@ -58,7 +58,7 @@
 |---|---|---|
 | 真实的截图与窗口 | 屏幕亮着、已授权屏幕录制：`cargo test -p amai-node-platform --test mac_screen_live -- --ignored --test-threads 1`；再用 release 的 `examples/mac_screen_soak --minutes 10 --interval-ms 500 --screen` 看内存与句柄 | S1–S11、X3 |
 | 读别的应用 | 给终端辅助功能权限：`cargo run -p amai-node-platform --example mac_system_ax`，分别加 `-- --front`、`-- --selection`、`-- --app com.google.Chrome` | R7、A3、A4、A9 |
-| 无痕窗口 | Safari、Chrome、Edge、Firefox 各开一个，看时间线里有没有 | X4 |
+| 无痕窗口 | Safari、Chrome、Edge、Firefox 各开一个，在里面打开地址栏的建议、下拉列表与右键菜单，看时间线里有没有 | X4 |
 | 快捷键与面板 | 先跑 `cargo run -p amai-node-app --features demo --bin amai-shell-demo -- --check panel hot-key pairing`；再真的按快捷键（选中一段文字时）；在全屏应用上、第二块屏幕上打开；中文与日文输入法；在别处打字时弹出不抢焦点 | A1、A8–A13、A16、F13、T4 |
 | 导出 | 在设置与记忆页里各导出一次，在系统的对话框里选文件夹，再按"在访达中显示" | G11 |
 | 权限的引导 | 新的标识从没有授权开始，依次授予，按"重新启动 Amai" | E3、U7 |

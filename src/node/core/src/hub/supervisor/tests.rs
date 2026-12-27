@@ -300,6 +300,17 @@ async fn a_long_adoption_is_shown() {
     supervisor.stop().await;
 }
 
+/// 留下的话，下次启动时它还占着数据目录。
+#[tokio::test]
+async fn an_adoption_ends_with_the_application() {
+    let fake = Fake::new([Step::Sleep(2000), Step::Record("survived".into())], [Step::Up, Step::UntilAsked]);
+    let supervisor = fake.start();
+    wait(&supervisor, |phase| *phase == HubProcessPhase::Adopting).await;
+    supervisor.stop().await;
+    sleep(Duration::from_millis(1500)).await;
+    assert_eq!(fake.calls(), ["adoption"]);
+}
+
 #[tokio::test]
 async fn a_database_opened_by_another_program_is_retried_then_reported() {
     let fake = Fake::new([Step::ExitBefore { calls: 3, code: IN_USE }], [Step::Exit(DISK_SPACE)]);

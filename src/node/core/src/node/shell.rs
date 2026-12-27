@@ -33,6 +33,8 @@ pub trait Shell: Send + Sync + 'static {
     fn show_window(&self, window: pb::Window);
     /// 打开引导。
     fn show_onboarding(&self);
+    /// 引导完成了，关掉它。
+    fn close_onboarding(&self);
     /// 收起助手面板，焦点还给之前的应用。
     fn hide_panel(&self);
 
@@ -70,6 +72,7 @@ impl Updater for NoShell {
 impl Shell for NoShell {
     fn show_window(&self, _: pb::Window) {}
     fn show_onboarding(&self) {}
+    fn close_onboarding(&self) {}
     fn hide_panel(&self) {}
     fn choose_folder(&self) -> BoxFuture<'static, Option<PathBuf>> {
         Box::pin(std::future::ready(None))
@@ -190,6 +193,9 @@ impl Shell for RecordingShell {
     }
     fn show_onboarding(&self) {
         self.record("onboarding");
+    }
+    fn close_onboarding(&self) {
+        self.record("close onboarding");
     }
     fn hide_panel(&self) {
         self.record("hide panel");

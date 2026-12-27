@@ -317,7 +317,6 @@ impl Node {
         let board = Arc::new(StatusBoard::new(StatusInputs {
             config_problems: problems.iter().map(|item| config::problem(item)).collect(),
             hub: connection.state().borrow().clone(),
-            recording: pb::Recording { state: pb::RecordingState::Paused.into(), ..Default::default() },
             onboarding_required: *recording.needs_onboarding().borrow(),
             platform: contract_platform(paths.os()),
             app_version: app_version.clone(),
@@ -444,7 +443,7 @@ impl Node {
         let parts = &self.parts;
         if let Err(error) = &parts.directories {
             tracing::error!(kind = %error.kind(), "the data directory could not be created");
-            parts.board.update(|inputs| inputs.startup_error = Some("data-directory".into()));
+            parts.board.update(|inputs| inputs.startup_failed("data-directory"));
             return;
         }
         // Hub 与采集互不依赖：一边没有起来，另一边照常。采到的先留在发件箱里，等 Hub 就绪再交出。
@@ -452,7 +451,7 @@ impl Node {
         upkeep::spawn(parts, tasks);
         if let Err(error) = parts.start_capture(tasks).await {
             tracing::error!(%error, "the capture could not be started");
-            parts.board.update(|inputs| inputs.startup_error = Some(error.category().into()));
+            parts.board.update(|inputs| inputs.startup_failed(error.category()));
         }
     }
 

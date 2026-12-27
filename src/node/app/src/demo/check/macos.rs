@@ -12,8 +12,8 @@ use objc2::{MainThreadMarker, msg_send, sel};
 use objc2_app_kit::{
     NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSApplication,
     NSApplicationActivationPolicy, NSBitmapImageFileType, NSEventModifierFlags, NSFloatingWindowLevel, NSMenu,
-    NSMenuItem, NSOpenPanel, NSRunningApplication, NSScreen, NSStatusItem, NSWindow, NSWindowButton,
-    NSWindowCollectionBehavior, NSWindowStyleMask, NSWorkspace,
+    NSMenuItem, NSOpenPanel, NSRunningApplication, NSScreen, NSStatusItem, NSTextField, NSView, NSWindow,
+    NSWindowButton, NSWindowCollectionBehavior, NSWindowStyleMask, NSWorkspace,
 };
 use objc2_foundation::{NSDictionary, NSPoint, NSSize, NSString, NSUserDefaults};
 use objc2_web_kit::WKWebView;
@@ -307,6 +307,22 @@ pub(in crate::demo) fn keep_menu_open(app: &AppHandle) {
 }
 
 // MARK: 对话框
+
+/// 按掉正开着的警告，返回它上面的字。还没有出现时没有。
+pub(super) fn dismiss_alert(_: &AppHandle) -> Option<Vec<String>> {
+    fn collect(view: &NSView, texts: &mut Vec<String>) {
+        if let Some(field) = view.downcast_ref::<NSTextField>() {
+            texts.push(field.stringValue().to_string());
+        }
+        view.subviews().iter().for_each(|view| collect(&view, texts));
+    }
+    let alert = NSApplication::sharedApplication(main_thread()).modalWindow()?;
+    let mut texts = Vec::new();
+    collect(&*alert.contentView()?, &mut texts);
+    // SAFETY: 发送者可以是空。
+    unsafe { alert.defaultButtonCell()?.performClick(None) };
+    Some(texts)
+}
 
 /// 取消应用自己打开的选文件夹的对话框，返回它是不是挂在设置窗口上。还没有出现时没有。
 pub(super) fn cancel_dialog_of_settings(app: &AppHandle) -> Option<bool> {

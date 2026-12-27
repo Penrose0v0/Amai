@@ -3,7 +3,6 @@
 //! 需要 Hub 的测试由 Node 自己启动并监管 `AMAI_HUB_BIN` 指向的程序，没有设置时跳过。
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
 use amai_contract::hub;
@@ -17,7 +16,7 @@ use jiff::Timestamp;
 use tempfile::TempDir;
 use tokio::time::{sleep, timeout};
 
-use super::shell::{NoShell, Reveal, ShellError};
+use super::shell::{NoShell, RecordingShell};
 use super::*;
 use crate::clock::SystemClock;
 use crate::config::RegionalFormat;
@@ -64,39 +63,6 @@ impl AppCatalog for NoApps {
     }
 }
 
-/// 只数重新启动了几次。
-#[derive(Default)]
-struct RelaunchCounter(AtomicU32);
-
-impl Shell for RelaunchCounter {
-    fn show_window(&self, window: pb::Window) {
-        NoShell.show_window(window);
-    }
-    fn show_onboarding(&self) {}
-    fn hide_panel(&self) {}
-    fn choose_folder(&self) -> futures::future::BoxFuture<'static, Option<PathBuf>> {
-        NoShell.choose_folder()
-    }
-    fn reveal(&self, what: Reveal) -> Result<(), ShellError> {
-        NoShell.reveal(what)
-    }
-    fn open_url(&self, url: &str) -> Result<(), ShellError> {
-        NoShell.open_url(url)
-    }
-    fn open_at_login(&self) -> pb::OpenAtLogin {
-        NoShell.open_at_login()
-    }
-    fn set_open_at_login(&self, enabled: bool) -> Result<pb::OpenAtLogin, ShellError> {
-        NoShell.set_open_at_login(enabled)
-    }
-    fn open_login_item_settings(&self) -> Result<(), ShellError> {
-        NoShell.open_login_item_settings()
-    }
-    fn relaunch(&self) {
-        self.0.fetch_add(1, Ordering::SeqCst);
-    }
-}
-
 /// 一台设备上的一份安装。数据、偏好与凭据在几次运行之间留着。
 struct Installation {
     directory: TempDir,
@@ -105,7 +71,7 @@ struct Installation {
     machine: Arc<Machine>,
     secrets: MemorySecrets,
     preferences: Arc<MemoryPreferences>,
-    shell: Arc<RelaunchCounter>,
+    shell: Arc<RecordingShell>,
 }
 
 impl Installation {
@@ -307,8 +273,10 @@ async fn waiting_in_the_outbox(node: &Node) -> u64 {
 async fn what_is_recorded_reaches_the_hub_and_can_be_deleted_everywhere() {
     let Some(device) = Installation::with_hub() else { return };
     let node = device.open().await;
-    let status = until_status(&node, "the hub", |status| phase(status) == pb::HubPhase::Connected).await;
-    assert!(status.onboarding_required && recording(&status) == State::Paused);
+    let is_ready =
+        |status: &pb::NodeStatus| phase(status) == pb::HubPhase::Connected && recording(status) == State::Paused;
+    let status = until_status(&node, "the hub", is_ready).await;
+    assert!(status.onboarding_required);
     assert_eq!(status.app_version, "1.2.3");
     // 引导完成之前不看屏幕。
     device.work(1);
@@ -456,6 +424,45 @@ async fn the_users_choice_survives_a_restart() {
     assert_eq!(device.desk.count(Step::Screenshot), screenshots);
 }
 
+/// 磁盘满了一类，偏好写不进去。要停下来的不能因此接着记录；要开始的说没有做成。
+#[tokio::test(flavor = "multi_thread")]
+async fn recording_pauses_even_when_the_choice_cannot_be_saved() {
+    let device = Installation::without_hub().has_chosen(CaptureIntent::Running);
+    let node = device.open().await;
+    until_status(&node, "recording", |status| recording(status) == State::Running).await;
+    device.preferences.refuse_changes();
+    assert_eq!(set_recording(&node, false).await, Err("internal".into()));
+    until_status(&node, "a pause", |status| recording(status) == State::Paused).await;
+    assert_eq!(set_recording(&node, true).await, Err("internal".into()));
+    let screenshots = device.desk.count(Step::Screenshot);
+    device.work(9);
+    sleep(Duration::from_millis(200)).await;
+    assert_eq!(device.desk.count(Step::Screenshot), screenshots);
+    node.stop().await;
+}
+
+/// 从设置里再看一遍引导，记录照常，菜单也照实显示；走完之后窗口关掉。
+#[tokio::test(flavor = "multi_thread")]
+async fn seeing_the_introduction_again_changes_nothing() {
+    let device = Installation::without_hub().has_chosen(CaptureIntent::Running);
+    let node = device.open().await;
+    until_status(&node, "recording", |status| recording(status) == State::Running).await;
+    let reopen = "amai.node.v1.NodeService/ReopenOnboarding";
+    let _: pb::ReopenOnboardingResponse = call(&node, reopen, pb::ReopenOnboardingRequest::default()).await.unwrap();
+    sleep(Duration::from_millis(100)).await;
+    let is_as_before = |node: &Node| {
+        let status = node.status().borrow().node.clone();
+        !status.onboarding_required && recording(&status) == State::Running
+    };
+    assert!(is_as_before(&node) && device.shell.take_calls() == ["onboarding"]);
+    let finish = "amai.node.v1.NodeService/FinishOnboarding";
+    let finished: pb::FinishOnboardingResponse =
+        call(&node, finish, pb::FinishOnboardingRequest::default()).await.unwrap();
+    assert!(!finished.relaunching && is_as_before(&node));
+    assert_eq!(device.shell.take_calls(), ["close onboarding"]);
+    node.stop().await;
+}
+
 /// 排除名单读不全时，用户不许看的可能正在屏幕上。
 #[tokio::test(flavor = "multi_thread")]
 async fn recording_is_not_resumed_with_an_unreadable_exclusion_list() {
@@ -485,8 +492,10 @@ async fn a_permission_granted_while_running_takes_a_relaunch() {
     let finish = "amai.node.v1.NodeService/FinishOnboarding";
     let finished: pb::FinishOnboardingResponse =
         call(&node, finish, pb::FinishOnboardingRequest::default()).await.unwrap();
-    assert!(finished.relaunching && device.shell.0.load(Ordering::SeqCst) == 1);
-    assert_eq!((recording(&node.status().borrow().node), device.desk.count(Step::Screenshot)), (State::Paused, 0));
+    // 窗口留着，写着正在重新启动。
+    assert!(finished.relaunching && device.shell.take_calls() == ["relaunch"]);
+    until_status(&node, "no recording", |status| recording(status) == State::Paused).await;
+    assert_eq!(device.desk.count(Step::Screenshot), 0);
     node.stop().await;
 
     let node = device.open().await;

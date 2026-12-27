@@ -88,6 +88,14 @@
     "menu_minimize": "Minimize",
     "menu_zoom": "Zoom",
     "menu_close": "Close",
+    "pause_not_saved": "Recording is paused, but your choice wasn't saved",
+    "pause_not_saved_detail": "Recording will resume the next time Amai opens. Make sure the disk isn't full.",
+    "resume_not_saved": "Recording didn't start",
+    "resume_not_saved_detail": "Your choice couldn't be saved. Make sure the disk isn't full, then try again.",
+    "command_failed": "That didn't open",
+    "command_failed_detail": "Try again. If it still doesn't work, quit Amai and open it again.",
+    "window_failed": "The window couldn't be opened",
+    "window_failed_detail": "Quit Amai and open it again. If it still doesn't work, reinstall Amai. Your recordings and memories aren't affected.",
     "shutdown_reason": "Saving the latest records"
   },
   "windows": {

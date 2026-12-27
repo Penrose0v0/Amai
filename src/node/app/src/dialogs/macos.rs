@@ -16,9 +16,7 @@ use crate::macos::{When, on_main_loop};
 
 pub(super) fn confirm(question: Question, reply: Sender<bool>) {
     on_main_loop(When::Idle, move |main| {
-        let alert = NSAlert::new(main);
-        alert.setMessageText(&NSString::from_str(&question.title));
-        alert.setInformativeText(&NSString::from_str(&question.detail));
+        let alert = alert(main, NSAlertStyle::Warning, &question.title, &question.detail);
         alert.addButtonWithTitle(&NSString::from_str(&question.accept));
         // 第二个按钮：按 Esc 也算它，只在标题是系统认得的"取消"时才有，这里明确给上。
         let cancel = alert.addButtonWithTitle(&NSString::from_str(&question.cancel));
@@ -29,18 +27,31 @@ pub(super) fn confirm(question: Question, reply: Sender<bool>) {
     });
 }
 
+pub(super) fn report(title: String, detail: String) {
+    on_main_loop(When::Idle, move |main| {
+        let alert = alert(main, NSAlertStyle::Warning, &title, &detail);
+        NSApplication::sharedApplication(main).activate();
+        alert.runModal();
+    });
+}
+
 pub(super) fn tell(title: &str, detail: &str) {
     let Some(main) = MainThreadMarker::new() else { return };
     let application = NSApplication::sharedApplication(main);
     // 不在程序坞里，但窗口可以到前面来：直接运行的程序缺省是不行的。
     application.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
+    let alert = alert(main, NSAlertStyle::Critical, title, detail);
+    application.activate();
+    alert.runModal();
+}
+
+/// 不加按钮时由系统给出一个"好"。
+fn alert(main: MainThreadMarker, style: NSAlertStyle, title: &str, detail: &str) -> Retained<NSAlert> {
     let alert = NSAlert::new(main);
-    alert.setAlertStyle(NSAlertStyle::Critical);
+    alert.setAlertStyle(style);
     alert.setMessageText(&NSString::from_str(title));
     alert.setInformativeText(&NSString::from_str(detail));
-    application.activate();
-    // 只有一个按钮，由系统给出"好"。
-    alert.runModal();
+    alert
 }
 
 pub(super) fn choose_folder(reply: Sender<Option<PathBuf>>) {

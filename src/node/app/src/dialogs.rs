@@ -1,4 +1,4 @@
-//! 系统的对话框：请用户确认、选文件夹、说明为什么没有起来。
+//! 系统的对话框：请用户确认、选文件夹、说明什么没有做成。
 
 #[cfg(target_os = "macos")]
 #[path = "dialogs/macos.rs"]
@@ -25,6 +25,11 @@ pub(crate) async fn confirm(question: Question) -> bool {
     let (reply, answer) = oneshot::channel();
     system::confirm(question, reply);
     answer.await.unwrap_or(false)
+}
+
+/// 说一件没有做成的事。立即返回，可以在任意线程上调用。
+pub(crate) fn report(title: &str, detail: &str) {
+    system::report(title.to_owned(), detail.to_owned());
 }
 
 /// 说一件事，用户关掉之后才返回。在主线程上调用，应用起来之前也可以用。

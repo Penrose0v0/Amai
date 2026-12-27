@@ -62,12 +62,9 @@ impl Installer for SystemInstaller {
             };
             // 下载完核对签名；签名不对时这里就失败。
             let installer = update.download(|_, _| {}, || {}).await.map_err(|error| error.to_string())?;
-            let record = self.record.clone();
-            let launch = move || {
-                record.begin(&update.version).map_err(|error| error.to_string())?;
-                // 成功时不返回：启动安装程序之后，插件结束这个进程。
-                update.install(installer).map_err(|error| error.to_string())
-            };
+            self.record.begin(&update.version).map_err(|error| error.to_string())?;
+            // 成功时不返回：启动安装程序之后，插件结束这个进程。
+            let launch = move || update.install(installer).map_err(|error| error.to_string());
             Ok(Box::new(launch) as Launch)
         })
     }

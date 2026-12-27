@@ -40,6 +40,8 @@ pub struct Behavior {
     pub answer_pace: Duration,
     /// 识别人物要多久。
     pub identify_takes: Duration,
+    /// 用户的选择存不下来，像磁盘满了那样。
+    pub cannot_save: bool,
     /// 每发生一件事就写到标准错误。
     pub narrates: bool,
 }
@@ -53,6 +55,7 @@ impl Default for Behavior {
             focus_takes: Duration::from_millis(30),
             answer_pace: Duration::from_millis(80),
             identify_takes: Duration::from_secs(3),
+            cannot_save: false,
             narrates: false,
         }
     }
@@ -333,10 +336,24 @@ fn router(state: &Arc<State>) -> Router {
         status: Some(state.status.borrow().node.clone()).into(),
         ..Default::default()
     });
-    unary!(router, state, NODE, "SetRecording", pb::SetRecordingRequest, |state, request| {
-        state.note(format!("set recording: {}", request.recording));
-        state.status.send_modify(|status| set_recording(status, request.recording));
-        pb::SetRecordingResponse { recording: state.status.borrow().node.recording.clone(), ..Default::default() }
+    router = router.route(NODE, "SetRecording", {
+        let state = state.clone();
+        handler_fn(move |_, request: pb::SetRecordingRequest| {
+            let state = state.clone();
+            async move {
+                state.note(format!("set recording: {}", request.recording));
+                let cannot_save = state.behavior().cannot_save;
+                // 存不下来时，暂停照样生效。
+                if !(cannot_save && request.recording) {
+                    state.status.send_modify(|status| set_recording(status, request.recording));
+                }
+                if cannot_save {
+                    return Err(ConnectError::internal("not saved"));
+                }
+                let recording = state.status.borrow().node.recording.clone();
+                RpcResponse::ok(pb::SetRecordingResponse { recording, ..Default::default() })
+            }
+        })
     });
     unary!(router, state, NODE, "GetPreferences", pb::GetPreferencesRequest, |state, _request| {
         let open_at_login = state.handles.shell.open_at_login();
@@ -400,6 +417,7 @@ fn router(state: &Arc<State>) -> Router {
         });
         let hot_key = state.preferences.lock().unwrap().chat_hot_key.clone().into_option();
         state.hot_key.send_replace(hot_key);
+        state.handles.shell.close_onboarding();
         pb::FinishOnboardingResponse::default()
     });
     unary!(router, state, NODE, "ReopenOnboarding", pb::ReopenOnboardingRequest, |state, _request| {

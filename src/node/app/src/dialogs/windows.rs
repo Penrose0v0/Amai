@@ -24,12 +24,12 @@ use crate::win32::in_apartment;
 
 pub(super) fn confirm(question: Question, reply: Sender<bool>) {
     in_apartment(move || {
-        let answer = ask(&question).unwrap_or_else(|error| {
-            tracing::error!(code = error.code().0, "the dialog could not be shown");
-            false
-        });
-        let _ = reply.send(answer);
+        let _ = reply.send(ask(&question));
     });
+}
+
+pub(super) fn report(title: String, detail: String) {
+    in_apartment(move || _ = show(&title, &detail, &[]));
 }
 
 /// 用最简单的那一种：窗口库与它的样式这时可能都还没有起来。
@@ -48,13 +48,18 @@ pub(super) fn choose_folder(reply: Sender<Option<PathBuf>>) {
     });
 }
 
-fn ask(question: &Question) -> Result<bool> {
+fn ask(question: &Question) -> bool {
     /// 与系统自己的按钮编号不冲突的任意值。
     const ACCEPT: i32 = 100;
-    let [title, detail, accept, cancel] =
-        [&question.title, &question.detail, &question.accept, &question.cancel].map(HSTRING::from);
+    let [accept, cancel] = [&question.accept, &question.cancel].map(HSTRING::from);
     let button = |id, text: &HSTRING| TASKDIALOG_BUTTON { nButtonID: id, pszButtonText: PCWSTR(text.as_ptr()) };
     let buttons = [button(ACCEPT, &accept), button(IDCANCEL.0, &cancel)];
+    show(&question.title, &question.detail, &buttons) == Some(ACCEPT)
+}
+
+/// 显示一个对话框，返回按了哪个按钮。`buttons` 里第一个是缺省的，一个都没有时由系统给出"确定"。
+fn show(title: &str, detail: &str, buttons: &[TASKDIALOG_BUTTON]) -> Option<i32> {
+    let [title, detail] = [title, detail].map(HSTRING::from);
     let config = TASKDIALOGCONFIG {
         cbSize: size_of::<TASKDIALOGCONFIG>() as u32,
         hwndParent: front_window().unwrap_or_default(),
@@ -64,14 +69,18 @@ fn ask(question: &Question) -> Result<bool> {
         pszContent: PCWSTR(detail.as_ptr()),
         cButtons: buttons.len() as u32,
         pButtons: buttons.as_ptr(),
-        nDefaultButton: ACCEPT,
         pfCallback: Some(show_icon),
         ..Default::default()
     };
     let mut pressed = 0;
     // SAFETY: 结构体里的字符串与按钮在调用期间有效，对话框关掉之后才返回。
-    unsafe { TaskDialogIndirect(&config, Some(&mut pressed), None, None) }?;
-    Ok(pressed == ACCEPT)
+    match unsafe { TaskDialogIndirect(&config, Some(&mut pressed), None, None) } {
+        Ok(()) => Some(pressed),
+        Err(error) => {
+            tracing::error!(code = error.code().0, "the dialog could not be shown");
+            None
+        }
+    }
 }
 
 /// 标题栏与任务栏上用应用的图标：缺省的那一个与应用无关。

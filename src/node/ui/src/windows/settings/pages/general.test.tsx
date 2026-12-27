@@ -57,6 +57,10 @@ describe('recording', () => {
     await user.click(await screen.findByRole('button', { name: '暂停' }))
     expect(await within(section('记录')).findByRole('alert')).toHaveTextContent('出错了，请重试。')
     expect(screen.getByText('正在记录')).toBeInTheDocument()
+
+    // 已经停下，只是没有记住：说清楚下次会怎样。
+    world.report({ recording: { state: RecordingState.PAUSED } })
+    await waitFor(() => expect(within(section('记录')).getByRole('alert')).toHaveTextContent('下次打开 Amai 时会恢复记录'))
   })
 })
 

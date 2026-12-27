@@ -53,6 +53,10 @@ impl Shell for Actions {
         self.with_parts(|parts| parts.pages.open(&self.app, Page::Onboarding));
     }
 
+    fn close_onboarding(&self) {
+        self.with_parts(|parts| parts.pages.close(&self.app, Page::Onboarding));
+    }
+
     fn hide_panel(&self) {
         self.with_parts(|parts| parts.panel.close(&self.app));
     }
@@ -109,10 +113,13 @@ pub(crate) fn install_update(app: &AppHandle) {
     });
 }
 
+/// 立即返回：交给浏览器可能要几秒，菜单里的操作在主线程上。
 pub(crate) fn open_downloads() {
-    if let Err(error) = external::open_url(RELEASES_PAGE) {
-        tracing::warn!(%error, "the downloads page could not be opened");
-    }
+    tauri::async_runtime::spawn_blocking(|| {
+        if let Err(error) = external::open_url(RELEASES_PAGE) {
+            tracing::warn!(%error, "the downloads page could not be opened");
+        }
+    });
 }
 
 struct Host<'a>(&'a AppHandle);

@@ -215,7 +215,7 @@ export function nodeServices(world: MockWorld) {
       return { relaunching }
     },
     reopenOnboarding() {
-      node.set({ ...node.value, onboardingRequired: true })
+      world.opened.push('onboarding')
       return {}
     },
     relaunch() {

@@ -45,14 +45,16 @@ impl Recording {
 
     // MARK: 开关
 
-    /// 用户开始或暂停记录。先记下选择：没能照做时，下次启动仍然知道用户要的是什么。
+    /// 用户开始或暂停记录。暂停总会照做，返回错误时是没有记住这个选择，下次启动会恢复记录。
     pub async fn set(&self, recording: bool) -> Result<pb::Recording, ConnectError> {
         let capture = self.options.capture.get()?;
-        self.remember(if recording { CaptureIntent::Running } else { CaptureIntent::Paused })?;
         if recording {
+            // 先记下来：没能照做时，下次启动仍然知道用户要的是什么。
+            self.remember(CaptureIntent::Running)?;
             capture.start().await;
         } else {
             capture.pause().await;
+            self.remember(CaptureIntent::Paused)?;
         }
         Ok(capture.state().borrow().recording.clone())
     }
@@ -135,14 +137,18 @@ impl Recording {
                 self.remember(CaptureIntent::Running)?;
             }
             shell.relaunch();
-        } else if !has_chosen {
+            return Ok(true);
+        }
+        if !has_chosen {
             self.set(true).await?;
         }
-        Ok(relaunches)
+        // 没有做成时留着，页面要说明原因。
+        shell.close_onboarding();
+        Ok(false)
     }
 
+    /// 只是再看一遍：记录不停，[`Self::needs_onboarding`] 也不变，菜单仍然照实显示在不在记录。
     pub fn reopen_onboarding(&self) {
-        self.needs_onboarding.send_replace(true);
         self.options.shell.show_onboarding();
     }
 }

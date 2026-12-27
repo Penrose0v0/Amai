@@ -88,6 +88,14 @@
     "menu_minimize": "しまう",
     "menu_zoom": "拡大／縮小",
     "menu_close": "閉じる",
+    "pause_not_saved": "記録を一時停止しましたが、設定を保存できませんでした",
+    "pause_not_saved_detail": "次に Amai を開くと記録が再開します。ディスクに空きがあることを確認してください。",
+    "resume_not_saved": "記録を開始できませんでした",
+    "resume_not_saved_detail": "設定を保存できませんでした。ディスクに空きがあることを確認してから、もう一度お試しください。",
+    "command_failed": "開けませんでした",
+    "command_failed_detail": "もう一度お試しください。それでも開かない場合は、Amai を終了してから開き直してください。",
+    "window_failed": "ウィンドウを開けませんでした",
+    "window_failed_detail": "Amai を終了してから開き直してください。それでも開かない場合は、Amai を再インストールしてください。これまでの記録と記憶には影響しません。",
     "shutdown_reason": "最新の記録を保存しています"
   },
   "windows": {

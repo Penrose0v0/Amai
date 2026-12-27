@@ -22,6 +22,7 @@ use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBui
 
 use crate::app::Parts;
 use crate::bridge::{Calls, Page};
+use crate::dialogs;
 use crate::panics::finished;
 use crate::strings::Strings;
 
@@ -85,12 +86,15 @@ impl Pages {
     pub fn open(&self, app: &AppHandle, page: Page) {
         let app = app.clone();
         tauri::async_runtime::spawn_blocking(move || {
-            let pages = &app.state::<Parts>().pages;
-            match pages.obtain(&app, page) {
+            let parts = app.state::<Parts>();
+            match parts.pages.obtain(&app, page) {
                 // 还没有加载好的，加载好之后自己会显示。
-                Ok(window) if !pages.unseen.lock().unwrap().contains(page) => show(&window, page),
+                Ok(window) if !parts.pages.unseen.lock().unwrap().contains(page) => show(&window, page),
                 Ok(_) => {}
-                Err(error) => tracing::error!(page = page.label(), %error, "a window could not be opened"),
+                Err(error) => {
+                    tracing::error!(page = page.label(), %error, "a window could not be opened");
+                    report_failure(parts.strings());
+                }
             }
         });
     }
@@ -295,6 +299,11 @@ fn on_window_event(window: &WebviewWindow, created: &Created, event: &WindowEven
         }
         _ => {}
     }
+}
+
+/// 窗口建不出来。没有窗口可以说明原因，只能用系统的对话框。
+pub(crate) fn report_failure(strings: &Strings) {
+    dialogs::report(&strings.window_failed, &strings.window_failed_detail);
 }
 
 /// 显示窗口并带到最前。

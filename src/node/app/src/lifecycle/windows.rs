@@ -1,16 +1,22 @@
 //! 退出时先收尾，再结束事件循环。注销与关机时系统只等几秒，由 [`crate::system_window`] 接到通知后在这里收尾。
 
+use std::ffi::OsString;
 use std::io;
+use std::os::windows::ffi::OsStringExt as _;
+use std::path::PathBuf;
 use std::process::Command;
 use std::time::Duration;
 
 use tauri::{AppHandle, Manager};
-use windows::Win32::Foundation::{CloseHandle, HWND};
+use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND};
 use windows::Win32::System::Diagnostics::Debug::{SEM_FAILCRITICALERRORS, SEM_NOGPFAULTERRORBOX, SetErrorMode};
 use windows::Win32::System::Shutdown::{ShutdownBlockReasonCreate, ShutdownBlockReasonDestroy};
-use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};
+use windows::Win32::System::Threading::{
+    OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE,
+    QueryFullProcessImageNameW, WaitForSingleObject,
+};
 use windows::Win32::UI::WindowsAndMessaging::EndMenu;
-use windows::core::HSTRING;
+use windows::core::{HSTRING, PWSTR};
 
 use super::Lifecycle;
 use crate::app::{AFTER, IN_BACKGROUND, Parts};
@@ -50,32 +56,48 @@ pub(super) fn open_after_exit() -> io::Result<()> {
     Ok(())
 }
 
-/// 等一个进程结束。已经结束的立即返回；等了很久还在的不再等。
+/// 等这个应用的一个进程结束。已经结束的立即返回；等了很久还在的不再等。
 pub(crate) fn wait_for_exit(process: u32) {
     // 比它收尾的时限长一点。
     let limit = Lifecycle::LIMIT + Duration::from_secs(5);
     // SAFETY: 句柄只在这里用，用完关闭。
     unsafe {
-        let Ok(process) = OpenProcess(PROCESS_SYNCHRONIZE, false, process) else { return };
-        WaitForSingleObject(process, limit.as_millis() as u32);
+        let access = PROCESS_SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION;
+        let Ok(process) = OpenProcess(access, false, process) else { return };
+        // 升级之后，安装程序照原来的参数重新打开应用：里面的编号早就过去了，可能已经给了别的程序。
+        if is_this_program(process) {
+            WaitForSingleObject(process, limit.as_millis() as u32);
+        }
         let _ = CloseHandle(process);
     }
 }
 
-/// 用户注销或关机：在主线程上等收尾做完。从通知里返回之后，系统随时会结束这个进程。
-pub(crate) fn session_is_ending(app: &AppHandle, window: HWND) {
-    let Some(parts) = app.try_state::<Parts>() else { return };
+fn is_this_program(process: HANDLE) -> bool {
+    /// 路径最长这么多个字符。
+    const LONGEST: usize = 32_768;
+    let mut path = vec![0; LONGEST];
+    let mut length = LONGEST as u32;
+    // SAFETY: 句柄有效，缓冲区与给出的长度一致。
+    let read =
+        unsafe { QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, PWSTR(path.as_mut_ptr()), &mut length) };
+    let path = PathBuf::from(OsString::from_wide(&path[..length as usize]));
+    // 安装程序换掉了文件，所以只看名字，不看是不是同一个文件。
+    let is_same_name = |program: PathBuf| {
+        program.file_name().zip(path.file_name()).is_some_and(|(own, other)| own.eq_ignore_ascii_case(other))
+    };
+    read.is_ok() && std::env::current_exe().is_ok_and(is_same_name)
+}
+
+/// 用户注销或关机：在主线程上等收尾做完，已经收尾的立即返回。返回之后，系统随时会结束这个进程。
+///
+/// `window` 用来在关机的画面上说明在等什么；说明只能挂在这个线程自己的窗口上。
+pub(crate) fn session_is_ending(app: &AppHandle, window: Option<HWND>) {
+    let Some(parts) = app.try_state::<Parts>().filter(|parts| !parts.lifecycle.is_finished()) else { return };
     let reason = HSTRING::from(&parts.strings().shutdown_reason);
     // SAFETY: 窗口由本线程创建，字符串在调用期间有效。
-    let is_explained = unsafe { ShutdownBlockReasonCreate(window, &reason) }.is_ok();
-    let finished = tauri::async_runtime::block_on(async {
-        tokio::time::timeout(SESSION_END_LIMIT, parts.lifecycle.finish(&*parts.node)).await
-    });
-    if finished.is_err() {
-        tracing::warn!("the session ended before the node had stopped");
-        parts.node.terminate_now();
-    }
-    if is_explained {
+    let explained = window.filter(|window| unsafe { ShutdownBlockReasonCreate(*window, &reason) }.is_ok());
+    tauri::async_runtime::block_on(parts.lifecycle.finish_within(SESSION_END_LIMIT, &*parts.node));
+    if let Some(window) = explained {
         // SAFETY: 同上。
         let _ = unsafe { ShutdownBlockReasonDestroy(window) };
     }

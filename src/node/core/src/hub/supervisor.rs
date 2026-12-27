@@ -446,6 +446,8 @@ impl Worker {
     /// `amai-hub adoption run`。成功时返回 `None`；数据库正被使用时是一次没有启动成的结局。
     async fn adopt(&self) -> Result<Option<Ended>, HubProcessFailure> {
         let mut command = self.amai_hub(&["adoption", "run"]);
+        // 应用中途退出时一起结束：留下的话，下次启动时它还占着数据目录。它在任何一点被结束，数据都会恢复到接管之前。
+        command.kill_on_drop(true);
         command.arg("--swift-root").arg(&self.config.node_directory);
         command.arg("--memory-dir").arg(&self.config.memory_directory);
         command.arg("--json").stdout(Stdio::piped());

@@ -49,6 +49,14 @@ pub struct StatusInputs {
     pub device_id: String,
 }
 
+impl StatusInputs {
+    /// 没能启动，`category` 是错误的类别。不会再有采集了，不能一直显示正在启动。
+    pub fn startup_failed(&mut self, category: &str) {
+        self.startup_error = Some(category.to_owned());
+        self.recording.state = pb::RecordingState::Paused.into();
+    }
+}
+
 /// 一项系统权限现在的情况。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PermissionReading {

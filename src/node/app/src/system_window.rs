@@ -57,7 +57,7 @@ fn end_session(app: &AppHandle, window: HWND, is_ending: WPARAM, reason: LPARAM)
     if is_ending.0 == 0 {
         return;
     }
-    lifecycle::session_is_ending(app, window);
+    lifecycle::session_is_ending(app, Some(window));
     // 安装程序要替换正在使用的文件：不是注销，进程不会被系统结束，要自己退出。
     if reason.0 as u32 & ENDSESSION_CLOSEAPP != 0 {
         lifecycle::exit(app);

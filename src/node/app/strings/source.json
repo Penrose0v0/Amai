@@ -157,5 +157,34 @@
   "menu_zoom": { "zh-Hans": "缩放", "en": "Zoom", "ja": "拡大／縮小" },
   "menu_close": { "zh-Hans": "关闭", "en": "Close", "ja": "閉じる" },
 
+  "pause_not_saved": {
+    "zh-Hans": "已经暂停记录，但没有存下这个选择",
+    "en": "Recording is paused, but your choice wasn't saved",
+    "ja": "記録を一時停止しましたが、設定を保存できませんでした"
+  },
+  "pause_not_saved_detail": {
+    "zh-Hans": "下次打开 Amai 时会恢复记录。请确认磁盘没有满。",
+    "en": "Recording will resume the next time Amai opens. Make sure the disk isn't full.",
+    "ja": "次に Amai を開くと記録が再開します。ディスクに空きがあることを確認してください。"
+  },
+  "resume_not_saved": { "zh-Hans": "没有开始记录", "en": "Recording didn't start", "ja": "記録を開始できませんでした" },
+  "resume_not_saved_detail": {
+    "zh-Hans": "没有存下这个选择。请确认磁盘没有满，然后再试一次。",
+    "en": "Your choice couldn't be saved. Make sure the disk isn't full, then try again.",
+    "ja": "設定を保存できませんでした。ディスクに空きがあることを確認してから、もう一度お試しください。"
+  },
+  "command_failed": { "zh-Hans": "没有打开", "en": "That didn't open", "ja": "開けませんでした" },
+  "command_failed_detail": {
+    "zh-Hans": "请再试一次。如果仍然不行，请退出 Amai，再重新打开。",
+    "en": "Try again. If it still doesn't work, quit Amai and open it again.",
+    "ja": "もう一度お試しください。それでも開かない場合は、Amai を終了してから開き直してください。"
+  },
+  "window_failed": { "zh-Hans": "窗口打不开", "en": "The window couldn't be opened", "ja": "ウィンドウを開けませんでした" },
+  "window_failed_detail": {
+    "zh-Hans": "请退出 Amai，再重新打开；如果仍然不行，请重新安装 Amai。已有的记录与记忆不受影响。",
+    "en": "Quit Amai and open it again. If it still doesn't work, reinstall Amai. Your recordings and memories aren't affected.",
+    "ja": "Amai を終了してから開き直してください。それでも開かない場合は、Amai を再インストールしてください。これまでの記録と記憶には影響しません。"
+  },
+
   "shutdown_reason": { "zh-Hans": "正在保存最近的记录", "en": "Saving the latest records", "ja": "最新の記録を保存しています" }
 }
