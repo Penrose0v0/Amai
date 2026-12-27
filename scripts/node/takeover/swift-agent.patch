@@ -1,0 +1,16 @@
+--- a/src/node/macos/Sources/Amai/Agent/AgentModel.swift
++++ b/src/node/macos/Sources/Amai/Agent/AgentModel.swift
+@@ -394,10 +394,11 @@
+     /// 随 App 附带的 Agent。开发变体用自己的数据目录与端口，不碰正式的那一份。
+     static var bundled: LocalAgent {
+         let isOfficial = AmaiInstance.current.isOfficial
++        let isTest = AmaiInstance.current.variant == .test
+         return LocalAgent(
+             home: URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
+-                .appendingPathComponent(isOfficial ? ".amai-agent" : ".amai-agent-dev", isDirectory: true),
+-            bundled: Bundle.main.url(forAuxiliaryExecutable: "amai-agent"), port: isOfficial ? 7717 : 7727
++                .appendingPathComponent(isTest ? ".amai-agent-test-takeover" : isOfficial ? ".amai-agent" : ".amai-agent-dev", isDirectory: true),
++            bundled: Bundle.main.url(forAuxiliaryExecutable: "amai-agent"), port: isTest ? 49834 : isOfficial ? 7717 : 7727
+         )
+     }
+ }

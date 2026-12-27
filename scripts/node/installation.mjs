@@ -65,7 +65,7 @@ export class Installation {
     if (!windows) execFileSync('sh', ['-c', 'defaults delete "$1" 2>/dev/null || true', 'sh', this.identifier])
   }
 
-  /** 它登录 Hub 用的密钥，自己的 Hub 与配对过的各一把，在系统的凭据存储里：macOS 的钥匙串，Windows 的凭据管理器（从 SSH 里碰不到）。 */
+  /** 它登录 Hub 用的密钥，自己的 Hub 与配对过的各一把，还有配对过的 Agent 给它的令牌，在系统的凭据存储里：macOS 的钥匙串，Windows 的凭据管理器（从 SSH 里碰不到）。 */
   forgetDeviceKeys() {
     this.#onlyTest()
     const service = `${this.name} Host Client`
@@ -77,13 +77,29 @@ export class Installation {
       const paired = existsSync(preferences) && JSON.parse(readFileSync(preferences, 'utf8')).hostRemoteFingerprint
       if (paired) accounts.push(paired)
       for (const account of accounts) onDesktop('cmdkey.exe', [`"/delete:${service}:${account}"`], { wait: true })
-    } else while (spawnSync('security', ['delete-generic-password', '-s', service], { stdio: 'ignore' }).status === 0);
+    } else for (const one of [service, `${this.identifier}.agent`]) {
+      while (spawnSync('security', ['delete-generic-password', '-s', one], { stdio: 'ignore' }).status === 0);
+    }
+  }
+
+  /** 装在这台机器上的 Amai Agent 的数据目录，与 src/node/core/src/instance.rs 相同。 */
+  get agentHome() {
+    this.#onlyTest()
+    return join(homedir(), `.amai-agent-${this.variant}`)
+  }
+
+  /** 停掉装在这台机器上的 Agent（它由系统的后台服务运行，不随应用退出），连同它的数据删掉。 */
+  forgetAgent() {
+    const program = join(this.agentHome, 'bin/amai-agent')
+    if (existsSync(program)) spawnSync(program, ['--home', this.agentHome, 'service', 'uninstall'], { stdio: 'ignore', timeout: 60_000 })
+    rmSync(this.agentHome, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 })
   }
 
   /** 删掉这个测试实例运行时留下的一切。 */
   erase() {
     this.forgetPreferences()
     this.forgetDeviceKeys()
+    this.forgetAgent()
     const left = [this.data, join(homedir(), `.amai-${this.variant}`)]
     if (!windows) {
       for (const place of ['WebKit', 'Caches', 'HTTPStorages']) left.push(join(homedir(), 'Library', place, this.identifier))

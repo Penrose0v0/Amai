@@ -7,6 +7,7 @@
 # 用法：
 #   scripts/node/takeover/bundle-swift.sh [debug|release]        # 缺省 debug
 #   AMAI_SWIFT_REVISION=<提交> …                                 # 不用当前的提交：正在用的、已经发布的那一版
+#   AMAI_AGENT_SOURCE=<amai-agent 的检出> …                      # 附带 Amai Agent（0.6 起），同 scripts/bundle.sh
 #   AMAI_SWIFT_FLAGS="--build-system native" …                   # 另外给 swift build 的参数，同 scripts/bundle.sh
 #
 # 输出：.build/node-test/swift/Amai Test takeover.app
@@ -26,6 +27,10 @@ git archive "${REVISION}" scripts src/hub src/node/macos src/proto | tar -x -C "
 SOURCES="${STAGE}/src/node/macos/Sources"
 cp "${SOURCES}/AmaiNodeProbe/SyntheticCapture.swift" "${SOURCES}/Amai/"
 patch --quiet --directory "${STAGE}" --strip 1 < "${HERE}/swift.patch"
+# 0.6 起才有 Amai Agent：测试身份用自己的那一份，不碰开发变体的。
+if [ -f "${SOURCES}/Amai/Agent/AgentModel.swift" ]; then
+    patch --quiet --directory "${STAGE}" --strip 1 < "${HERE}/swift-agent.patch"
+fi
 mkdir -p "${COPY}"
 # 内容没有变的文件不动，不会因为时间变了重新编译。
 rsync --recursive --links --perms --checksum --delete --exclude /.build "${STAGE}/" "${COPY}/"

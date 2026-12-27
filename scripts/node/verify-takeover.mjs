@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 //
-// 检查新的应用能原地接手 Swift 版的安装，也能换回去：数据、没有送出的记录、设备的身份、偏好与配置、导出的文件。只在 macOS 上。
+// 检查新的应用能原地接手 Swift 版的安装，也能换回去：数据、没有送出的记录、设备的身份、偏好与配置、导出的文件，以及用着的
+// Amai Agent 与设备操控的开关。只在 macOS 上。
 //
 // 两份用同一个测试身份（com.amai.app.test-takeover），轮流放在同一个位置，像升级那样换掉文件：
 //
@@ -11,17 +12,26 @@
 //      这些，留在设备上，不丢。
 //   4. 再换成新的应用：全部送达。
 //
+// Swift 版附带 Amai Agent 时（0.6 起），助手也跟着换来换去，不调用模型：
+//
+//   1. Swift 版装上 Agent（测试身份自己的数据目录、端口与 launchd 服务），授权它读取记忆，允许操作这台设备。
+//   2. 新的应用接着用同一个，授权都在；再移除它，与「另一台机器」上的一个配对（这台上的另一个，经 TLS），关掉设备操控。
+//   3. Swift 版用新的应用保存的令牌连上，设备操控是关着的；重新配对一次，再打开设备操控。
+//   4. 新的应用用 Swift 版保存的令牌连上。
+//
 // 送达了什么逐条与 amai-node-probe 算出的比对。全程暂停，两份都没有屏幕录制的授权；数据是冻结的 v0.3 合成库与合成的批次。
 // 没有检查的：换了应用之后系统的授权还在不在（要有人在系统设置里点），这里只核对系统认授权用的签名要求相同。
 //
 // 用法（先在 src/node/ui 里 npm ci）：
+//   export AMAI_AGENT_SOURCE=<amai-agent 的检出>                               # 两份都附带 Amai Agent
 //   scripts/node/takeover/bundle-swift.sh                                      # .build/node-test/swift/Amai Test takeover.app
 //   AMAI_VARIANT=test-takeover scripts/node/bundle-macos.sh release            # .build/node-test/Amai Test takeover.app
 //   (cd src/node && cargo build -p amai-node-probe)
 //   scripts/node/verify-takeover.mjs <Swift 版> <新的应用> --probe <amai-node-probe> [--keep]
 //
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:net'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -42,9 +52,11 @@ if (positionals.length !== 2 || !options.probe) {
 }
 
 const { InterfaceLanguage, NodeService, RecordingState } = await contract('amai/node/v1/node_pb')
+const { AgentPairingStep, AgentService, AgentStatus, MemoryLinkStatus } = await contract('amai/node/v1/agent_pb')
 const { AssistantService } = await contract('amai/node/v1/assistant_pb')
 const { ExportService } = await contract('amai/node/v1/export_pb')
 const { NoteService } = await contract('amai/v1/note_pb')
+const { DeviceControlService } = await contract('amai/v1/device_control_pb')
 const { SecretName, SettingsService } = await contract('amai/v1/settings_pb')
 const { PrivacyLevel } = await contract('amai/v1/common_pb')
 
@@ -83,6 +95,9 @@ const HANDED_OVER = 'amai.hostSecretsImportedFor'
 const rulesOf = ({ programs }) => Number(/L4 rules rules-(\d+)/.exec(execFileSync(join(programs, 'amai-hub'), ['version'], { encoding: 'utf8' }))[1])
 const isOlderHub = rulesOf(swift) < rulesOf(rust)
 
+/** 两份都附带 Amai Agent 时才核对助手。 */
+const hasAgent = [swift, rust].every(({ programs }) => existsSync(join(programs, 'amai-agent')))
+
 let installed
 
 // MARK: 四个阶段
@@ -113,6 +128,7 @@ async function prepare() {
 
   await app.capture(A, 1, DELIVERED)
   await delivered(device, [[A, DELIVERED]])
+  if (hasAgent) await useAgent(app)
   const report = await app.ask('export', { directory: exported })
   check(report.written.length > 0 && report.conflicts.length === 0, `it exported ${report.written.length} files`, JSON.stringify(report))
   keychain('delete-generic-password')
@@ -165,6 +181,7 @@ async function takeOver(device) {
   same('its panel has the size it had', size, PANEL)
   await app.open('assistant')
 
+  if (hasAgent) await changeAgent(app)
   await delivered(device, [[A, WITHHELD]])
   const files = await exportAll(app)
   check(files.conflicts.length === 0 && files.unchanged > 0, `exporting again leaves the ${files.unchanged} files that did not change`, JSON.stringify(files))
@@ -198,6 +215,7 @@ async function goBack(device) {
     const areKept = await until(() => waiting().refused === LATER)
     check(areKept && waiting().lost === 0, `its Hub does not know the rules of the new app: the ${LATER} batches stay on the device`, JSON.stringify(waiting()))
   } else await delivered(device, [[A, WITHHELD], [B, LATER]])
+  if (hasAgent) await pairAgain(app)
   const report = await app.ask('export', { directory: exported })
   check(report.conflicts.length === 0 && report.unchanged.length > 0, `the files the new app exported are no conflicts`, JSON.stringify(report))
   await app.tell('quit')
@@ -220,9 +238,124 @@ async function takeOverAgain(device) {
   check(!status.onboardingRequired && status.recording.state === RecordingState.PAUSED, 'it is set up and paused', RecordingState[status.recording.state])
   same('it is the same device', status.deviceId, device)
   await delivered(device, [[A, WITHHELD], [B, LATER]])
+  if (hasAgent) {
+    const agent = await agentOf(app, ({ status }) => status === AgentStatus.CONNECTED)
+    same('it reaches the agent with the token the Swift app saved', [AgentStatus[agent.status], agent.local, agent.enabled], ['CONNECTED', false, true])
+    check((await app.client(NodeService).getStatus({})).status.deviceControl.allowed, 'this device may be operated again')
+  }
   await app.quit()
   await gone()
 }
+
+// MARK: Amai Agent
+
+const SCOPES = { 'memory:general': 1, activity: 2 }
+const PRINCIPAL = 'external:mcp:amai-agent'
+
+/** Swift 版：装上 Agent，授权它读取记忆与看这台设备的屏幕，允许操作这台设备。 */
+async function useAgent(app) {
+  same('it installs Amai Agent', await app.ask('agent-install'), '')
+  await app.until('the agent to answer', ({ agent }) => agent.status === 'connected')
+  same('it lets the agent read memory', await app.ask('access', { scopes: SCOPES }), '')
+  const { access } = await app.until('the agent to reach the Hub', ({ access }) => access.link.startsWith('connected'))
+  same('with the levels that were chosen', access.scopes, SCOPES)
+  await app.ask('device-control', { on: 1 })
+  const { devices } = await app.until('the device to accept operations', ({ device_control: control }) => control.allowed && control.node === 'attached')
+  same('it lets the agent see the screen', await app.ask('device-grant', { device: devices.find(({ caller }) => caller).id, capability: 'view', mode: 'ask' }), '')
+}
+
+/** 新的应用：接着用同一个 Agent；换成另一台机器上的，关掉设备操控。 */
+async function changeAgent(app) {
+  const agents = app.client(AgentService)
+  const node = app.client(NodeService)
+  const isReady = ({ status, memory }) => status === AgentStatus.CONNECTED && memory.status === MemoryLinkStatus.CONNECTED
+  const local = await agentOf(app, isReady)
+  same('it uses the agent of the Swift app, which reaches the Hub', [AgentStatus[local.status], local.local, local.enabled, MemoryLinkStatus[local.memory.status]],
+    ['CONNECTED', true, true, 'CONNECTED'])
+  const { ceilings } = await agents.getMemoryAccess({})
+  same('it may read what was chosen', Object.fromEntries(ceilings.map(({ scope, level }) => [scope, level - PrivacyLevel.L0])), SCOPES)
+  check((await node.getStatus({})).status.deviceControl.allowed, 'this device may be operated')
+  const grantsOf = async () => (await app.client(DeviceControlService).getDeviceControl({})).grants.filter(({ principal }) => principal === PRINCIPAL).length
+  same('and the agent may see the screen', await grantsOf(), 1)
+
+  await agents.forgetAgent({})
+  const program = join(rust.agentHome, 'bin/amai-agent')
+  const isStopped = () => !execFileSync('ps', ['-axo', 'comm='], { encoding: 'utf8' }).includes(program)
+  check(await until(isStopped) && existsSync(join(rust.agentHome, 'state')), 'removing it stops its service and keeps its data')
+  same('and takes back what it may do', [(await agents.getMemoryAccess({})).ceilings.length, await grantsOf()], [0, 0])
+
+  await agents.beginAgentPairing({})
+  await agents.requestAgentPairing({ address: elsewhere.address })
+  const { pairing } = await agentOf(app, ({ pairing }) => pairing?.step === AgentPairingStep.CODE)
+  same('the agent elsewhere shows a code', AgentPairingStep[pairing?.step], 'CODE')
+  await agents.submitAgentPairingCode({ code: await elsewhere.code() })
+  const remote = await agentOf(app, ({ status, local }) => status === AgentStatus.CONNECTED && !local)
+  same('the code connects to it', [AgentStatus[remote.status], remote.local], ['CONNECTED', false])
+  await node.setDeviceControl({ allowed: false })
+}
+
+/** Swift 版：用新的应用保存的令牌连上，重新配对一次。 */
+async function pairAgain(app) {
+  const { device_control: control } = await app.until('the agent the new app was paired with', ({ agent }) => agent.status === 'connected')
+  check(!control.allowed, 'it reaches the agent with the token the new app saved, and this device may not be operated')
+  await app.ask('agent-pair', { address: elsewhere.address })
+  await app.until('the code field', ({ agent }) => agent.pairing === 'code')
+  await app.ask('agent-code', { code: await elsewhere.code() })
+  const { agent } = await app.until('the agent again', ({ agent }) => agent.pairing === '' && agent.status === 'connected')
+  same('it pairs again', agent.pairing_problem, '')
+  await app.ask('device-control', { on: 1 })
+}
+
+/** 新的应用里 Agent 的状态：等到它满足 `holds`，或者等得太久。 */
+async function agentOf(app, holds) {
+  let state
+  await until(async () => holds((state = (await first(app.client(AgentService).watchAgent({}))).state)), 30_000)
+  return state
+}
+
+/** 「另一台机器」上的 Agent：在这台机器上，有自己的数据目录，经 TLS 才连得到。 */
+class Elsewhere {
+  #home = join(work, 'elsewhere')
+  #running
+
+  async start() {
+    const [port, remote] = await Promise.all([freePort(), freePort()])
+    this.port = port
+    this.address = `127.0.0.1:${remote}`
+    mkdirSync(this.#home)
+    writeFileSync(join(this.#home, 'config.toml'), `[server]\nlisten = "127.0.0.1:${port}"\nremote = "${this.address}"\n`)
+    this.#running = spawn(join(rust.programs, 'amai-agent'), ['--home', this.#home, 'serve'], { stdio: 'ignore' })
+    if (!(await until(() => this.#get('/v1/settings').then(Boolean, () => false)))) throw new Error('the agent elsewhere did not start')
+  }
+
+  /** 它显示给用户的验证码。 */
+  async code() {
+    return (await this.#get('/v1/pairing')).at(-1).code
+  }
+
+  async stop() {
+    if (!this.#running) return
+    this.#running.kill('SIGTERM')
+    if (!(await until(() => this.#running.exitCode !== null))) this.#running.kill('SIGKILL')
+  }
+
+  async #get(path) {
+    const token = readFileSync(join(this.#home, 'credentials/api-token'), 'utf8').trim()
+    const response = await fetch(`http://127.0.0.1:${this.port}${path}`, { headers: { Authorization: `Bearer ${token}` } })
+    if (!response.ok) throw new Error(`the agent elsewhere answered ${response.status}`)
+    return response.json()
+  }
+}
+const elsewhere = new Elsewhere()
+
+const freePort = () =>
+  new Promise((resolve, reject) => {
+    const server = createServer().on('error', reject)
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address()
+      server.close(() => resolve(port))
+    })
+  })
 
 function library() {
   step('the database')
@@ -360,6 +493,14 @@ class SwiftApp {
     return status
   }
 
+  /** 等它的状态满足 `holds`，返回那时的状态。 */
+  async until(what, holds) {
+    let status
+    const isThere = () => (status = this.#read('status.json')) !== undefined && holds(status)
+    if (!(await until(isThere, 60_000))) throw new Error(`the Swift app: no sign of ${what} (${JSON.stringify([status?.agent, status?.access, status?.device_control])})`)
+    return status
+  }
+
   /** 收下合成的批次。它至多攒八张还没有处理的画面，多出来的不保存：几批几批地给，等写进发件箱。 */
   async capture(source, from, to) {
     for (let next = from; next <= to; next += 10) {
@@ -410,6 +551,8 @@ function signal(what, name) {
 
 try {
   requirements()
+  if (hasAgent) await elsewhere.start()
+  else step('one of them does not carry Amai Agent: the assistant is not checked')
   const device = await prepare()
   await takeOver(device)
   await goBack(device)
@@ -424,6 +567,7 @@ try {
     signal('SIGTERM', name)
     await until(() => (installed?.running(name) ?? []).length === 0, 40_000)
   }
+  await elsewhere.stop()
   if (options.keep) console.log(`  the data was kept: ${data}, ${work}`)
   else {
     rust.erase()
