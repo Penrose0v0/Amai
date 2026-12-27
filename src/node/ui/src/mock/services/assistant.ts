@@ -18,7 +18,6 @@ import {
   ToolStatus,
 } from '@/gen/amai/node/v1/assistant_pb'
 import type { AssistantService } from '@/gen/amai/v1/assistant_pb'
-import { DeviceLeaseSchema } from '@/gen/amai/v1/device_control_pb'
 import { type MockConversation, type Problem, type Reply, titleOf } from '../assistant'
 import { stamp } from '../records'
 import { answerTo } from '../seed/assistant'
@@ -192,12 +191,11 @@ export function assistantServices(world: MockWorld) {
     },
     decideApproval({ id, choice }) {
       assistant.decisions.push({ id, choice })
-      const { approvals, leases } = assistant.approvals.value
+      const { approvals } = assistant.approvals.value
       const source = approvals.find((approval) => approval.id === id)?.source
       if (choice === ApprovalChoice.LONGER && source?.case === 'device') {
         const { principal, deviceId, deviceName, capability, leaseSeconds } = source.value
-        const lease = create(DeviceLeaseSchema, { principal, deviceId, deviceName, capability, expireTime: stamp(Date.now() + leaseSeconds * 1000) })
-        assistant.approvals.set({ ...assistant.approvals.value, leases: [...leases, lease] })
+        assistant.lease({ principal, deviceId, deviceName, capability, expireTime: stamp(Date.now() + leaseSeconds * 1000) })
       }
       assistant.settle(id)
       return {}

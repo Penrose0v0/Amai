@@ -20,6 +20,8 @@ import { useCountdown } from './use-countdown'
 /** 一项出现之后，按钮过这么久（毫秒）才响应：正要点别处的一下可能落在上面。 */
 const ARMING = 600
 
+const MIN_DETAIL_HEIGHT = 48
+
 type Approvals = Pick<WatchApprovalsResponse, 'approvals' | 'leases'>
 
 export function useApprovals(): Approvals {
@@ -74,18 +76,21 @@ function ApprovalCard({ approval, others, shownAs, onError, onDecided }: { appro
       {detail ? <Detail>{detail}</Detail> : null}
       {note ? <Caption>{note}</Caption> : null}
       <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <Button size="medium" className="mr-auto" disabled={disabled} onClick={decide(ApprovalChoice.DENY)}>
+        <Button size="medium" disabled={disabled} onClick={decide(ApprovalChoice.DENY)}>
           {t('拒绝')}
         </Button>
-        {canAllow && longer ? (
-          <Button size="medium" title={longer.meaning} disabled={disabled} onClick={decide(ApprovalChoice.LONGER)}>
-            {longer.title}
-          </Button>
-        ) : null}
         {canAllow ? (
-          <Button size="medium" variant="primary" disabled={disabled} onClick={decide(ApprovalChoice.ONCE)}>
-            {t('允许一次')}
-          </Button>
+          // 一行放不下时两个允许的按钮一起换到下一行，仍然靠右。
+          <div className="ml-auto flex flex-wrap justify-end gap-2">
+            {longer ? (
+              <Button size="medium" title={longer.meaning} disabled={disabled} onClick={decide(ApprovalChoice.LONGER)}>
+                {longer.title}
+              </Button>
+            ) : null}
+            <Button size="medium" variant="primary" disabled={disabled} onClick={decide(ApprovalChoice.ONCE)}>
+              {t('允许一次')}
+            </Button>
+          </div>
         ) : null}
       </div>
       {canAllow && longer ? <Caption>{t('「{0}」：{1}', longer.title, longer.meaning)}</Caption> : null}
@@ -115,7 +120,11 @@ function Detail({ children }: { children: string }) {
   useLayoutEffect(() => {
     const element = area.current
     if (!element) return
-    const update = () => setOverflows(element.scrollHeight > element.clientHeight)
+    const update = () => {
+      // 面板很矮时它先变矮，但至少看得到两行；内容本来就不到两行时不留空白。
+      element.style.minHeight = `${Math.min(MIN_DETAIL_HEIGHT, element.firstElementChild?.clientHeight ?? 0)}px`
+      setOverflows(element.scrollHeight > element.clientHeight)
+    }
     update()
     const observer = new ResizeObserver(update)
     for (const part of [element, ...element.children]) observer.observe(part)
@@ -127,7 +136,7 @@ function Detail({ children }: { children: string }) {
   }, [children])
   return (
     <>
-      <div ref={area} role="group" aria-label={t('操作的全部内容')} className="max-h-[150px] min-h-12 overflow-y-auto overscroll-contain rounded-compact bg-black/30">
+      <div ref={area} role="group" aria-label={t('操作的全部内容')} className="max-h-[150px] overflow-y-auto overscroll-contain rounded-compact bg-black/30">
         {/* 从左到右排：里面有阿拉伯文、希伯来文时，命令的次序不能变。 */}
         <pre dir="ltr" className="px-2 py-1.5 font-mono text-sub leading-[1.45] wrap-anywhere whitespace-pre-wrap select-text">
           {children}

@@ -115,7 +115,7 @@ function Banner({ icon: Icon, text, role = 'status', children }: { icon: LucideI
   return (
     <div role={role} className="flex shrink-0 items-center gap-2 bg-warning/10 px-4 py-1.5 text-sub">
       <Icon className="icon-13 text-warning" aria-hidden />
-      <p className="line-clamp-4 min-w-0 flex-1 wrap-anywhere" title={text}>
+      <p className="line-clamp-6 min-w-0 flex-1 wrap-anywhere" title={text}>
         {text}
       </p>
       {children}

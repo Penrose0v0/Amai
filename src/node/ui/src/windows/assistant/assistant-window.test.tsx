@@ -553,6 +553,7 @@ describe('earlier conversations', () => {
     expect(screen.getByText('下周怎么安排比较好')).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '重新生成' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Demo Studio/ })).not.toBeInTheDocument()
     // 那时没有得到回答的问题，不说成是刚刚停下的。
     expect(screen.queryByText('已停止。')).not.toBeInTheDocument()
     await user.click(button('新建对话'))

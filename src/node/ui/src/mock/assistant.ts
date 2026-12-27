@@ -24,6 +24,7 @@ import {
   WatchApprovalsResponseSchema,
 } from '@/gen/amai/node/v1/assistant_pb'
 import type { AssistantMemorySource } from '@/gen/amai/v1/assistant_pb'
+import { DeviceLeaseSchema } from '@/gen/amai/v1/device_control_pb'
 import { Cell } from './cell'
 import { seedConversations, type SeedSource } from './seed/assistant'
 import type { MockOptions } from './world'
@@ -162,6 +163,11 @@ export class MockAssistant {
   /** 这一项有了结果，或者到时间了。 */
   settle(id: string): void {
     this.approvals.set({ ...this.approvals.value, approvals: this.approvals.value.approvals.filter((approval) => approval.id !== id) })
+  }
+
+  /** 用户选过"一段时间内允许"的一项。 */
+  lease(lease: MessageInitShape<typeof DeviceLeaseSchema>): void {
+    this.approvals.set({ ...this.approvals.value, leases: [...this.approvals.value.leases, create(DeviceLeaseSchema, lease)] })
   }
 
   // 回答

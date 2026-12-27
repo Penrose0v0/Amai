@@ -69,7 +69,8 @@ export function AssistantWindow() {
     <div className="flex h-full flex-col">
       <Header
         panel={panel}
-        answeredBy={agent && setup === undefined ? agentLabel(agent, conversation) : undefined}
+        // 以前的内置助手留下的不是由 Agent 回答的。
+        answeredBy={agent && setup === undefined && !isArchived ? agentLabel(agent, conversation) : undefined}
         isConnecting={agent?.status === AgentStatus.CONNECTING}
         history={
           <HistoryMenu

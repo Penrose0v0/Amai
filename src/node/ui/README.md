@@ -25,7 +25,7 @@ npm run build         # 发布用的页面，写到 dist/
 
 模拟数据的查询参数：`lang`（zh-Hans、en、ja）、`region`（系统的地区与时制，例如 `GB-u-hc-h23`）、`platform`（macos、windows）、`theme`（light、dark）、`scale`（normal、empty、large）、`delay`（毫秒）、`offline=1`、`onboarding=1`、`remote=1`、`mock`（已有真 Node 的会话时仍用模拟数据）。例如 `http://localhost:5173/settings.html?lang=ja&theme=dark&platform=windows`。
 
-控制台里的 `amaiMock` 用来制造界面自己造不出来的情况：`amaiMock.setReachable(false)` 断开 Hub，`amaiMock.navigate(窗口, 目的地)` 像菜单那样跳转，`amaiMock.report({ … })` 改 Node 报告的状态，`amaiMock.store` 是模拟 Hub 的全部内容。助手面板用 `amaiMock.assistant`：`summon()` 唤出、`look({ … })` 换正在看的窗口与选中的文字、`next({ … })` 决定下一个回答怎样给出（内容、停在哪里、怎样出错）。测试里用同一个对象，见「测试」。
+控制台里的 `amaiMock` 用来制造界面自己造不出来的情况：`amaiMock.setReachable(false)` 断开 Hub，`amaiMock.navigate(窗口, 目的地)` 像菜单那样跳转，`amaiMock.report({ … })` 改 Node 报告的状态，`amaiMock.store` 是模拟 Hub 的全部内容。助手面板用 `amaiMock.assistant`：`summon()` 唤出、`look({ … })` 换正在看的窗口与选中的文字、`next({ … })` 决定下一个回答怎样给出（内容、用过的工具、停在哪里、怎样出错）、`request({ … })` 提出一项等待批准的操作；`amaiMock.agent.report({ … })` 改 Amai Agent 的状态。测试里用同一个对象，见「测试」。
 
 ## 目录
 
