@@ -4,11 +4,6 @@
   "en": "{0} will be able to read content marked L2 in “{1}”, such as medical information, ID numbers, accounts and salary. What it reads leaves this PC and is sent to the service behind it; once sent, it can't be taken back.",
   "ja": "{0} は「{1}」のうち L2 とされた内容（医療の情報、身分証の番号、口座、給与など）を読めるようになります。読み取られた内容はこの PC の外に出て、その背後のサービスに送信されます。送信された内容は取り戻せません。"
  },
- "Amai Agent 不再接受这台 Mac，需要重新配对。": {
-  "zh-Hans": "Amai Agent 不再接受这台电脑，需要重新配对。",
-  "en": "Amai Agent no longer accepts this computer. You need to pair again.",
-  "ja": "Amai Agent はこの PC を受け付けなくなりました。もう一度ペアリングしてください。"
- },
  "Amai 会先退出，用 Homebrew 安装新版本后自动重新打开，通常一分钟内完成。这段时间不会记录屏幕，记忆与设置保持不变。": {
   "zh-Hans": "Amai 会先退出，安装新版本后自动重新打开，通常一分钟内完成。这段时间不会记录屏幕，记忆与设置保持不变。",
   "en": "Amai will quit, install the new version, and reopen automatically, usually within a minute. The screen isn't recorded in the meantime; your memory and settings stay as they are.",
@@ -118,11 +113,6 @@
   "zh-Hans": "发送 (Ctrl+Enter)",
   "en": "Send (Ctrl+Enter)",
   "ja": "送信 (Ctrl+Enter)"
- },
- "助手由 Amai Agent 驱动：它能看到你正在看的内容、使用你的记忆，并替你完成任务。可以装在这台 Mac 上，也可以连接另一台机器上的。": {
-  "zh-Hans": "助手由 Amai Agent 驱动：它能看到你正在看的内容、使用你的记忆，并替你完成任务。先在另一台机器上安装它，再从这里连接。",
-  "en": "The assistant runs on Amai Agent: it can see what you're looking at, use your memory and carry out tasks for you. Install it on another machine, then connect to it from here.",
-  "ja": "アシスタントは Amai Agent で動作します。見ている内容を把握し、あなたの記憶を使い、代わりにタスクを実行できます。別のマシンにインストールしてから、ここで接続してください。"
  },
  "可选。助手与外部 Agent 检索你的记忆时，有了向量服务，问法与记录的措辞不同、或语言不同时也能找到；没有它或服务暂时不可用时只按关键词检索。支持 OpenAI 兼容的 /embeddings 接口，例如本机的 Ollama、llama.cpp、LM Studio，或 OpenAI。换了模型会自动重建索引。": {
   "zh-Hans": "可选。助手与外部 Agent 检索你的记忆时，有了向量服务，问法与记录的措辞不同、或语言不同时也能找到；没有它或服务暂时不可用时只按关键词检索。支持 OpenAI 兼容的 /embeddings 接口，例如本机的 Ollama、llama.cpp、LM Studio，或 OpenAI。换了模型会自动重建索引。",

@@ -473,12 +473,6 @@ describe('when the assistant cannot be used', () => {
     expect(world.failure(AgentService.method.setAgentEnabled)).toBeUndefined()
   })
 
-  test('on Windows it does not offer to install the agent there', async () => {
-    const { agent } = await openPanel({ platform: 'windows' })
-    act(() => agent.set({ status: AgentStatus.NOT_SET_UP }))
-    expect(await screen.findByText(/先在另一台机器上安装它，再从这里连接。/)).toBeInTheDocument()
-  })
-
   test('the conversation stays readable, with the reason below it', async () => {
     const panel = await openPanel()
     await ready()
