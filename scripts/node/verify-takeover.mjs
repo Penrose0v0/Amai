@@ -397,6 +397,17 @@ class SwiftApp {
   }
 }
 
+/** 给还在运行的发信号；它们可能刚好自己走了。 */
+function signal(what, name) {
+  for (const pid of installed?.running(name) ?? []) {
+    try {
+      process.kill(pid, what)
+    } catch (error) {
+      if (error.code !== 'ESRCH') throw error
+    }
+  }
+}
+
 try {
   requirements()
   const device = await prepare()
@@ -407,9 +418,12 @@ try {
 } catch (error) {
   fail(error.message)
 } finally {
-  for (const pid of installed?.running() ?? []) process.kill(pid, 'SIGCONT')
-  for (const pid of installed?.running('Amai') ?? []) process.kill(pid, 'SIGTERM')
-  await until(() => (installed?.running() ?? []).length === 0, 40_000)
+  signal('SIGCONT')
+  // 新的应用收到信号会收尾，也请它的 Hub 退出；Swift 版不会，它的 Hub 要另外结束。
+  for (const name of ['Amai', 'amai-hub']) {
+    signal('SIGTERM', name)
+    await until(() => (installed?.running(name) ?? []).length === 0, 40_000)
+  }
   if (options.keep) console.log(`  the data was kept: ${data}, ${work}`)
   else {
     rust.erase()
