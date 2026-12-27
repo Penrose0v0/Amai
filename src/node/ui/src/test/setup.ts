@@ -31,6 +31,7 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup()
   resetNodeStatus()
+  resetAgentState()
   resetApps()
   resetAgentState()
   localStorage.clear()

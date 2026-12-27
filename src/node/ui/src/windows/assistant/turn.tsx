@@ -1,60 +1,66 @@
-/** 一个问题和它的回答，以及能对它们做的事。 */
-import { Check, Copy, RotateCw, Trash2, type LucideIcon } from 'lucide-react'
-import { memo, type ReactNode } from 'react'
-import { InlineError } from '@/components/states'
+/** 一问一答，以及能对它做的事。 */
+import { Check, Copy, RotateCw, type LucideIcon } from 'lucide-react'
+import { memo } from 'react'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/feedback'
+import { type Exchange, ExchangeStatus, ToolStatus } from '@/gen/amai/node/v1/assistant_pb'
+import { agentProblemText } from '@/lib/agent'
 import { t, useLocale } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { AnswerText } from './answer'
-import type { Turn } from './conversation'
-import { failureText } from './failure-text'
+import { isRunning } from './conversation'
 import { Sources } from './sources'
+import { ToolSteps } from './tool-steps'
 import { useCopy } from './use-copy'
 
-/** 能删除的部分：整轮，或只是回答。 */
-export type Removable = 'turn' | 'answer'
-
 interface TurnViewProps {
-  turn: Turn
-  /** 只有最后一轮能重试、重新生成：前面的已经是后面几轮的上文。 */
-  isLast: boolean
-  onRetry: () => void
-  onRegenerate: () => void
-  onRemove: (key: string, part: Removable) => void
+  exchange: Exchange
+  /** 发出之前被拦下的行在问题里写成的那一句，给模型看的。 */
+  withheldLine: string
+  /** 有操作在等用户批准。 */
+  isWaiting: boolean
+  /** 以前的内置助手留下的：没有执行的状态，也不能重新生成。 */
+  isArchived: boolean
+  /** 只有最后一轮能重新生成：前面的已经是后面几轮的上文。 */
+  onRegenerate: (() => void) | undefined
 }
 
-/** 长对话里回答每增长一次只有最后一轮重新渲染，所以几个回调都要是稳定的。 */
-export const TurnView = memo(function TurnView({ turn, isLast, onRetry, onRegenerate, onRemove }: TurnViewProps) {
+/** 长对话里回答每增长一次、每打一个字，只有最后一轮重新渲染。 */
+export const TurnView = memo(function TurnView({ exchange, withheldLine, isWaiting, isArchived, onRegenerate }: TurnViewProps) {
   useLocale()
-  const { key, question, status, answer } = turn
-  const isRunning = status === 'searching' || status === 'writing'
-  const isComplete = status === 'answered' && answer !== undefined && answer.text !== ''
+  const { answer, tools, denied, sources } = exchange
+  const running = isRunning(exchange)
+  const activity = running ? activityText(exchange, isWaiting) : undefined
+  const note = running || isArchived ? undefined : noteText(exchange)
+  const question = withheldLine ? exchange.question.replaceAll(withheldLine, () => t('（这里含有密码一类的字样，没有发出）')) : exchange.question
   return (
-    <div className="group/turn flex flex-col gap-3">
-      {question ? (
-        <div className="flex items-center justify-end gap-1.5 pl-8">
-          {isRunning ? null : <TurnButton icon={Trash2} label={t('删除这个问题和它的回答')} hidden onClick={() => onRemove(key, 'turn')} />}
-          <p className="min-w-0 rounded-card bg-selected px-[11px] py-2 text-body wrap-anywhere whitespace-pre-wrap select-text">
-            <span className="sr-only select-none">{t('你的问题：')}</span>
-            {question}
-          </p>
-        </div>
-      ) : null}
+    <div className="flex flex-col gap-3">
+      <div className="flex justify-end pl-8">
+        <p className="min-w-0 rounded-card bg-selected px-[11px] py-2 text-body wrap-anywhere whitespace-pre-wrap select-text">
+          <span className="sr-only select-none">{t('你的问题：')}</span>
+          {question}
+        </p>
+      </div>
       <div className="flex min-w-0 flex-col items-stretch gap-2">
-        {answer?.text ? (
+        <ToolSteps tools={tools} denied={denied} isRunning={running} />
+        {answer ? (
           <>
             <span className="sr-only">{t('Amai 的回答：')}</span>
-            <AnswerText>{answer.text}</AnswerText>
+            <AnswerText>{answer}</AnswerText>
           </>
         ) : null}
-        <TurnStatus turn={turn} {...(isLast && question ? { onRetry } : {})} />
-        {answer && !isRunning ? <Sources sources={answer.sources} /> : null}
-        {answer?.text && !isRunning ? (
-          <div className={cn('-ml-1.5 flex items-center gap-0.5', !isLast && 'opacity-0 group-hover/turn:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100')}>
-            <CopyButton text={answer.text} />
-            {isLast && isComplete && question ? <TurnButton icon={RotateCw} label={t('重新生成')} onClick={onRegenerate} /> : null}
-            {answer.record || !question ? <TurnButton icon={Trash2} label={t('删除这条回答')} onClick={() => onRemove(key, question ? 'answer' : 'turn')} /> : null}
+        {activity ? (
+          <p className={cn('flex items-center gap-2 text-muted-foreground', answer ? 'text-sub' : 'text-body')}>
+            <Spinner className="icon-13" />
+            {activity}
+          </p>
+        ) : null}
+        {note ? <p className={cn('wrap-anywhere text-muted-foreground', answer ? 'text-sub' : 'text-body')}>{note}</p> : null}
+        {running ? null : <Sources sources={sources} />}
+        {!running && (answer || onRegenerate) ? (
+          <div className="-ml-1.5 flex items-center gap-0.5">
+            {answer ? <CopyButton text={answer} /> : null}
+            {onRegenerate ? <TurnButton icon={RotateCw} label={t('重新生成')} onClick={onRegenerate} /> : null}
           </div>
         ) : null}
       </div>
@@ -62,46 +68,24 @@ export const TurnView = memo(function TurnView({ turn, isLast, onRetry, onRegene
   )
 })
 
-/** 回答之外要说的：进行到哪一步，或者为什么没有回答。 */
-function TurnStatus({ turn: { status, answer, usesMemory, error }, onRetry }: { turn: Turn; onRetry?: () => void }) {
+/** 正在做什么。有工具在用、有文字出来时，它们自己就是进度。 */
+function activityText({ status, answer, tools }: Exchange, isWaiting: boolean): string | undefined {
+  if (status === ExchangeStatus.SENDING) return t('正在发送…')
+  if (isWaiting) return t('等待你的批准')
+  const isUsingTools = tools.some((tool) => tool.status !== ToolStatus.COMPLETED && tool.status !== ToolStatus.FAILED)
+  return answer === '' && !isUsingTools ? t('正在思考…') : undefined
+}
+
+/** 没有正常完成时的说明。 */
+function noteText({ status, answer, problem }: Exchange): string | undefined {
   switch (status) {
-    case 'searching':
-      return <Progress>{usesMemory ? t('正在检索记忆…') : t('正在整理回答…')}</Progress>
-    case 'writing':
-      // 有了文字，它自己就是进度。
-      return answer ? null : <Progress>{t('正在整理回答…')}</Progress>
-    case 'stopped':
-      return <Remark onRetry={onRetry}>{t('已停止')}</Remark>
-    case 'unanswered':
-      if (error === undefined) return <Remark onRetry={onRetry}>{t('这个问题还没有回答。')}</Remark>
-      return <InlineError error={failureText(error)} {...(onRetry ? { onRetry } : {})} />
-    case 'answered':
-      if (answer?.text === '') return <Remark onRetry={onRetry}>{t('（模型没有给出回答）')}</Remark>
-      // 重新生成没有成功，原来的回答还在。
-      return error === undefined ? null : <InlineError error={failureText(error)} />
+    case ExchangeStatus.INTERRUPTED:
+      return t('已停止。')
+    case ExchangeStatus.FAILED:
+      return problem ? agentProblemText(problem) : t('没有得到回答。')
+    default:
+      return answer === '' ? t('（没有给出回答）') : undefined
   }
-}
-
-function Progress({ children }: { children: ReactNode }) {
-  return (
-    <p className="flex items-center gap-2 text-body text-muted-foreground">
-      <Spinner className="icon-13" />
-      {children}
-    </p>
-  )
-}
-
-function Remark({ onRetry, children }: { onRetry: (() => void) | undefined; children: ReactNode }) {
-  return (
-    <p className="text-callout text-muted-foreground">
-      {children}
-      {onRetry ? (
-        <Button variant="link" size="inline" className="ml-2 text-callout" onClick={onRetry}>
-          {t('重试')}
-        </Button>
-      ) : null}
-    </p>
-  )
 }
 
 function CopyButton({ text }: { text: string }) {
@@ -109,21 +93,10 @@ function CopyButton({ text }: { text: string }) {
   return <TurnButton icon={copied ? Check : Copy} label={copied ? t('已复制') : t('复制')} onClick={() => copy(text)} />
 }
 
-/**
- * `hidden`：指到这一轮、或用键盘走到时才显示。
- *
- * 名称用系统的提示（`title`）而不是 `Tooltip`：长对话里有几百个这样的按钮，每个都带一份状态太重。
- */
-function TurnButton({ icon: Icon, label, hidden = false, onClick }: { icon: LucideIcon; label: string; hidden?: boolean; onClick: () => void }) {
+/** 名称用系统的提示（`title`）而不是 `Tooltip`：长对话里有几百个这样的按钮，每个都带一份状态太重。 */
+function TurnButton({ icon: Icon, label, onClick }: { icon: LucideIcon; label: string; onClick: () => void }) {
   return (
-    <Button
-      variant="ghost"
-      size="icon-small"
-      aria-label={label}
-      title={label}
-      className={cn('rounded-control text-muted-foreground', hidden && 'opacity-0 group-hover/turn:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100')}
-      onClick={onClick}
-    >
+    <Button variant="ghost" size="icon-small" aria-label={label} title={label} className="rounded-control text-muted-foreground" onClick={onClick}>
       <Icon className="icon-13" aria-hidden />
     </Button>
   )

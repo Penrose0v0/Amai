@@ -150,7 +150,7 @@ macOS 的系统通知要由主线程的 run loop 送达：应用里就是 Tauri 
 
 其余路径一律拒绝：上报、登录、配对的设备一侧、`DeviceControlService` 里设备一侧的两个方法（`Attach`、`Complete`），以及 Hub 上已经停用的 `AssistantService/Ask` 与 `PrepareTurn`。
 
-每个窗口能调用的方法另有名单（`app/src/bridge.rs` 的 `Page::may_call`）。助手面板的那一页要显示 Agent 给出的文字，所以能做的最少：对话、批准与重试，不能改授权、设备操控的开关与 Agent 的设置。
+每个窗口能调用的方法另有名单（`app/src/bridge.rs` 的 `Page::may_call`）。助手面板的那一页要显示 Agent 给出的文字，所以能做的最少：对话、批准、重试与重新启用，不能改授权、设备操控的开关与 Agent 的设置。
 
 Hub 对每台设备限制同时进行的请求数，转发在 Node 里排队：流式调用与界面的读写优先，图像靠后。
 

@@ -1,38 +1,37 @@
-/** 助手面板里用户能做的事，对着模拟的 Node 与 Hub。对话本身的各种走向在 conversation.test.ts。 */
+/** 助手面板里用户能做的事，对着模拟的 Node 与 Agent。等待批准的操作在 approvals.test.tsx。 */
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { useState } from 'react'
 import { describe, expect, test } from 'vitest'
-import { HubPhase, IssueAction, IssueKind } from '@/gen/amai/node/v1/node_pb'
-import { AssistantService } from '@/gen/amai/v1/assistant_pb'
-import { AssistantReadiness, ModelProvider, ModelSource, SettingsService } from '@/gen/amai/v1/settings_pb'
+import { AgentProblemKind, AgentService, AgentStatus, BackendLogin } from '@/gen/amai/node/v1/agent_pb'
+import { AssistantService } from '@/gen/amai/node/v1/assistant_pb'
 import { setLocale } from '@/lib/i18n'
-import { call } from '@/lib/rpc'
+import { WITHHELD_LINE } from '@/mock/assistant'
 import { renderWithMock } from '@/test/render'
 import { AssistantWindow } from './assistant-window'
 
-/** 外壳可能丢掉藏着的页面，之后重新载入：窗口的状态全没了，Node 与 Hub 还是原来的。 */
-function ReloadablePage() {
-  const [page, setPage] = useState(0)
-  return (
-    <>
-      <AssistantWindow key={page} />
-      <button onClick={() => setPage(page + 1)}>重新载入页面</button>
-    </>
-  )
+async function openPanel(params: Record<string, string> = {}) {
+  const view = await renderWithMock(<AssistantWindow />, { scale: 'empty', agent: 'remote', ...params })
+  const { assistant, agent } = view.world
+  assistant.pace = { sending: 0, tool: 0, thinking: 0, writing: 0 }
+  return { ...view, assistant, agent }
 }
 
-async function openPanel(params: Record<string, string> = {}, page = <AssistantWindow />) {
-  const view = await renderWithMock(page, { scale: 'empty', ...params })
-  view.world.assistant.pace = { searching: 0, thinking: 0, writing: 0 }
-  return { ...view, assistant: view.world.assistant }
-}
+type Panel = Awaited<ReturnType<typeof openPanel>>
 
 const input = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: '问点什么…' })
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
 const findButton = (name: string | RegExp) => screen.findByRole('button', { name })
-/** 助手可以用了：建议已经列出来。 */
+/** 可以提问了：建议已经列出来。 */
 const ready = () => findButton('我今天做了什么')
+/** 这一轮结束了。 */
+const answered = () => findButton('重新生成')
+
+async function askOnce({ user, assistant }: Panel, question: string, answer: string) {
+  assistant.next({ text: answer })
+  await user.type(input(), `${question}{Enter}`)
+  await screen.findByText(answer)
+  await answered()
+}
 
 describe('writing a question', () => {
   test('Return sends it, Shift-Return starts a new line', async () => {
@@ -45,7 +44,7 @@ describe('writing a question', () => {
     expect(await screen.findByText('好的')).toBeInTheDocument()
     expect(input()).toHaveValue('')
     expect(input()).toHaveFocus()
-    expect(assistant.asked).toMatchObject([{ question: '第一行\n第二行', includeMemory: true, attachScreen: false }])
+    expect(assistant.asked).toEqual(['第一行\n第二行'])
   })
 
   test.each([
@@ -71,6 +70,16 @@ describe('writing a question', () => {
     expect(input()).toHaveValue('ni hao')
   })
 
+  test('is sent once, however fast Return is pressed again', async () => {
+    const { user, assistant } = await openPanel()
+    await ready()
+    await user.type(input(), '问题')
+    fireEvent.keyDown(input(), { key: 'Enter' })
+    fireEvent.keyDown(input(), { key: 'Enter' })
+    await answered()
+    expect(assistant.asked).toEqual(['问题'])
+  })
+
   test('while an answer is being written the next question can be typed but waits', async () => {
     const { user, assistant } = await openPanel()
     await ready()
@@ -81,12 +90,12 @@ describe('writing a question', () => {
     expect(input()).toHaveValue('第二个')
     expect(assistant.asked).toHaveLength(1)
     assistant.release()
-    await findButton('发送 (⌘↩)')
+    await answered()
     await user.type(input(), '{Enter}')
     await waitFor(() => expect(assistant.asked).toHaveLength(2))
   })
 
-  test('the current window goes along only when asked for, and the choice belongs to the panel', async () => {
+  test('the choice to include the screen belongs to the panel', async () => {
     const { user, assistant } = await openPanel()
     await ready()
     const attach = button('带上屏幕')
@@ -95,8 +104,53 @@ describe('writing a question', () => {
     await waitFor(() => expect(attach).toHaveAttribute('aria-pressed', 'true'))
     expect(assistant.panel.value.attachScreen).toBe(true)
     expect(input()).toHaveFocus()
-    await user.type(input(), '这是什么{Enter}')
-    await waitFor(() => expect(assistant.asked).toMatchObject([{ attachScreen: true }]))
+  })
+})
+
+describe('a question that was not asked comes back', () => {
+  test.each([
+    ['withheld', '这句话含有密码、验证码一类的字样，没有发出。请换个说法，或在设置里关闭「检查我输入的内容」。'],
+    [{ kind: AgentProblemKind.UNREACHABLE }, '连不上 Amai Agent。它所在的机器可能没有开机、睡眠了，或者不在同一个网络。'],
+    [{ kind: AgentProblemKind.REFUSED, code: 'login_required', message: 'not logged in' }, '执行层还没有登录，请在设置的「助手」里登录。'],
+    [{ kind: AgentProblemKind.REFUSED, code: 'something_new', message: 'the agent said so' }, 'the agent said so'],
+  ] as const)('with the reason (%j)', async (refused, reason) => {
+    const { user, assistant } = await openPanel()
+    await ready()
+    assistant.next({ refused })
+    await user.type(input(), '问题{Enter}')
+    expect(await screen.findByRole('alert')).toHaveTextContent(reason)
+    expect(input()).toHaveValue('问题')
+    expect(screen.queryByRole('log')).not.toBeInTheDocument()
+
+    // 再问一次，说明就换掉了。
+    await user.type(input(), '{Enter}')
+    await answered()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  test('in front of what was written meanwhile, without a word when the user took it back', async () => {
+    const { user, assistant } = await openPanel()
+    await ready()
+    assistant.next({ holdAt: 'sending' })
+    await user.type(input(), '第一个{Enter}')
+    expect(await screen.findByText('正在发送…')).toBeInTheDocument()
+    expect(screen.getByText('第一个')).toBeInTheDocument()
+    await user.type(input(), '第二个')
+    await user.click(button('停止'))
+    await waitFor(() => expect(input()).toHaveValue('第一个\n第二个'))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await ready()
+  })
+
+  test('also when Node does not answer', async () => {
+    const { user, world } = await openPanel()
+    await ready()
+    world.fail(AssistantService.method.ask, new ConnectError('gone', Code.Unavailable))
+    await user.type(input(), '问题{Enter}')
+    expect(await screen.findByRole('alert')).toHaveTextContent('操作没有完成，请重试。')
+    expect(input()).toHaveValue('问题')
+    await user.click(button('关闭提示'))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
 
@@ -107,26 +161,18 @@ describe('suggestions', () => {
     await user.type(input(), '写到一半')
     await user.click(button('概括屏幕上的内容'))
     expect(await screen.findByText('请帮我概括屏幕上正在显示的内容。')).toBeInTheDocument()
-    expect(assistant.asked).toMatchObject([{ question: '请帮我概括屏幕上正在显示的内容。', includeMemory: true }])
+    expect(assistant.asked).toEqual(['请帮我概括屏幕上正在显示的内容。'])
     expect(input()).toHaveValue('写到一半')
   })
 
-  test('are about the selected text when there is some; translating and polishing do not search memories', async () => {
+  test('are about the selected text when there is some', async () => {
     const { user, assistant } = await openPanel()
     await ready()
     act(() => assistant.look({ appName: 'Safari', windowTitle: '一篇文章', hasSelection: true }))
     expect(await screen.findByText('正在看 Safari · 一篇文章 · 已选中文字')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '我今天做了什么' })).not.toBeInTheDocument()
-    assistant.next({ text: '译文' })
+    expect(within(screen.getByRole('main')).getAllByRole('button').map(({ textContent }) => textContent)).toEqual(['翻译所选内容', '润色所选内容', '解释所选内容', '概括所选内容'])
     await user.click(button('翻译所选内容'))
-    await waitFor(() => expect(assistant.asked).toMatchObject([{ question: '请把我选中的内容翻译成中文。', includeMemory: false }]))
-    await findButton('重新生成')
-
-    // 对话开始之后又选中了别的文字：不用新开一段对话。
-    const actions = within(screen.getByRole('group', { name: '处理选中的文字' }))
-    expect(actions.getAllByRole('button').map((action) => action.textContent)).toEqual(['翻译', '润色', '解释', '概括'])
-    await user.click(actions.getByRole('button', { name: '解释' }))
-    await waitFor(() => expect(assistant.asked.at(-1)).toMatchObject({ question: '请解释我选中的内容。', includeMemory: true }))
+    await waitFor(() => expect(assistant.asked).toEqual(['请把我选中的内容翻译成中文。']))
   })
 
   test('say why selected text cannot be read, and lead to the permission', async () => {
@@ -142,56 +188,69 @@ describe('an answer', () => {
   test('says what is happening until the first words arrive', async () => {
     const { user, assistant } = await openPanel()
     await ready()
-    assistant.next({ text: '回答', holdAt: -1 }, { text: '翻译好了', holdAt: 0 })
+    assistant.next({ text: '回答', holdAt: 0 })
     await user.type(input(), '问题{Enter}')
-    expect(await screen.findByText('正在检索记忆…')).toBeInTheDocument()
+    expect(await screen.findByText('正在思考…')).toBeInTheDocument()
     expect(screen.getByRole('log')).toHaveAttribute('aria-busy', 'true')
     assistant.release()
     expect(await screen.findByText('回答')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('log')).toHaveAttribute('aria-busy', 'false'))
-
-    // 只处理选中的文字时没有检索，不说"正在检索记忆"。
-    act(() => assistant.look({ appName: 'Safari', hasSelection: true }))
-    await user.click(await findButton('翻译'))
-    expect(await screen.findByText('正在整理回答…')).toBeInTheDocument()
-    expect(screen.queryByText('正在检索记忆…')).not.toBeInTheDocument()
+    expect(screen.queryByText('正在思考…')).not.toBeInTheDocument()
   })
 
-  test('that was stopped keeps its text and offers to ask again, not to regenerate', async () => {
+  test('shows the tools while they are used, and folds them away afterwards', async () => {
+    const { user, assistant } = await openPanel()
+    await ready()
+    assistant.next({
+      text: '做完了',
+      tools: [
+        { name: 'mcp__amai__search_memory', input: { query: 'Lumen' } },
+        { name: 'Bash', title: 'npm test' },
+      ],
+      denied: ['rm -rf build'],
+      holdAt: 'tool',
+    })
+    await user.type(input(), '跑一下测试{Enter}')
+    expect(await screen.findByText('npm test')).toBeInTheDocument()
+    expect(screen.getByText('检索个人记忆：Lumen')).toBeInTheDocument()
+    // 工具自己就是进度。
+    expect(screen.queryByText('正在思考…')).not.toBeInTheDocument()
+    act(() => void assistant.request({ id: '1', source: { case: 'agent', value: { kind: 'execute', machine: 'Studio', title: 'npm test' } } }))
+    expect(await screen.findByText('等待你的批准')).toBeInTheDocument()
+    act(() => assistant.settle('1'))
+    await waitFor(() => expect(screen.queryByText('等待你的批准')).not.toBeInTheDocument())
+    assistant.release()
+    await screen.findByText('做完了')
+    expect(await findButton('用了 2 次工具')).toBeInTheDocument()
+    expect(screen.queryByText('npm test')).not.toBeInTheDocument()
+    expect(screen.getByText('没有得到允许：rm -rf build')).toBeInTheDocument()
+  })
+
+  test('that was stopped keeps its text, and can be asked for again', async () => {
     const { user, assistant } = await openPanel()
     await ready()
     assistant.next({ text: '写了一半的回答', holdAt: 4 }, { text: '完整的回答' })
     await user.type(input(), '问题{Enter}')
     expect(await screen.findByText('写了一半')).toBeInTheDocument()
     await user.click(button('停止'))
-    expect(screen.getByText('已停止')).toBeInTheDocument()
+    expect(await screen.findByText('已停止。')).toBeInTheDocument()
     expect(screen.getByText('写了一半')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '重新生成' })).not.toBeInTheDocument()
 
-    await user.click(button('重试'))
+    await user.click(button('重新生成'))
     expect(await screen.findByText('完整的回答')).toBeInTheDocument()
     expect(screen.queryByText('写了一半')).not.toBeInTheDocument()
     expect(screen.getAllByText('问题')).toHaveLength(1)
-    expect(await findButton('重新生成')).toBeInTheDocument()
+    expect(input()).toHaveValue('')
   })
 
-  test.each([
-    ['unreachable', '连不上 Amai Hub。'],
-    ['model', '助手现在不可用：Amai Hub 上的助手模型没有就绪。'],
-    ['unpaired', '这台设备与 Amai Hub 的配对已经失效，需要重新配对。'],
-    ['cut off', '出错了，请重试。'],
-  ] as const)('that failed halfway (%s) keeps its text and says why', async (how, reason) => {
+  test('that failed halfway keeps its text and says why', async () => {
     const { user, assistant } = await openPanel()
     await ready()
-    assistant.next({ text: '写了一半的回答', fails: { at: 'middle', how } }, { text: '完整的回答' })
+    assistant.next({ text: '写了一半的回答', fails: { kind: AgentProblemKind.REFUSED, code: 'timeout' } })
     await user.type(input(), '问题{Enter}')
-    expect(await screen.findByRole('alert')).toHaveTextContent(reason)
-    // 模拟的 Hub 在写到一半时出错。
+    expect(await screen.findByText('用的时间太长，没有完成。')).toBeInTheDocument()
     expect(screen.getByText('写了一')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '重新生成' })).not.toBeInTheDocument()
-    await user.click(button('重试'))
-    expect(await screen.findByText('完整的回答')).toBeInTheDocument()
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(button('重新生成')).toBeInTheDocument()
   })
 
   test('that is empty says so', async () => {
@@ -199,19 +258,32 @@ describe('an answer', () => {
     await ready()
     assistant.next({ text: '' })
     await user.type(input(), '问题{Enter}')
-    expect(await screen.findByText('（模型没有给出回答）')).toBeInTheDocument()
-    expect(button('重试')).toBeInTheDocument()
+    expect(await screen.findByText('（没有给出回答）')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '复制' })).not.toBeInTheDocument()
+    expect(button('重新生成')).toBeInTheDocument()
   })
 
-  test('can be copied and regenerated; earlier ones only copied', async () => {
-    const { user, assistant } = await openPanel()
+  test('that could not be asked for again leaves the one before', async () => {
+    const panel = await openPanel()
     await ready()
-    assistant.next({ text: '**第一**个' }, { text: '第二个' }, { text: '换过的第二个' })
+    await askOnce(panel, '问题', '原来的回答')
+    panel.assistant.next({ refused: { kind: AgentProblemKind.REFUSED, code: 'busy' } })
+    await panel.user.click(button('重新生成'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Agent 正在执行任务，等它结束之后再试。')
+    expect(screen.getByText('原来的回答')).toBeInTheDocument()
+    expect(input()).toHaveValue('')
+  })
+
+  test('can be copied; only the last one can be regenerated', async () => {
+    const panel = await openPanel()
+    const { user, assistant } = panel
+    await ready()
+    assistant.next({ text: '**第一**个' })
     await user.type(input(), '一{Enter}')
     await screen.findByText('第一')
-    await findButton('发送 (⌘↩)')
-    await user.type(input(), '二{Enter}')
-    await screen.findByText('第二个')
+    await answered()
+    await askOnce(panel, '二', '第二个')
+    expect(screen.getAllByRole('button', { name: '重新生成' })).toHaveLength(1)
 
     const [first] = screen.getAllByRole('button', { name: '复制' })
     await user.click(first!)
@@ -220,10 +292,22 @@ describe('an answer', () => {
     // 接着打字，字仍然进输入框。
     expect(input()).toHaveFocus()
 
-    await user.click(await findButton('重新生成'))
+    assistant.next({ text: '换过的第二个' })
+    await user.click(button('重新生成'))
     expect(await screen.findByText('换过的第二个')).toBeInTheDocument()
     expect(screen.queryByText('第二个')).not.toBeInTheDocument()
     expect(screen.getByText('第一')).toBeInTheDocument()
+  })
+
+  test('says in the question which line was withheld, in the words of the interface', async () => {
+    const panel = await openPanel()
+    await ready()
+    panel.assistant.next({ text: '好的' })
+    await panel.user.type(input(), '帮我看看')
+    fireEvent.change(input(), { target: { value: `帮我看看\n${WITHHELD_LINE}` } })
+    await panel.user.type(input(), '{Enter}')
+    expect(await screen.findByText(/帮我看看\s（这里含有密码一类的字样，没有发出）/)).toBeInTheDocument()
+    expect(screen.queryByText(/line withheld/)).not.toBeInTheDocument()
   })
 
   test('lists the memories it used, and opens them in the main window', async () => {
@@ -235,6 +319,8 @@ describe('an answer', () => {
         { category: 'daily', date: '2026-12-03', section: '下午' },
         { category: 'work', section: 'Lumen', date: '2026-12-01' },
         { category: 'daily' },
+        // 主窗口打不开的不列。
+        { category: 'something-new' },
         ...Array.from({ length: 7 }, (_, index) => ({ category: 'goals', section: `目标 ${index + 1}` })),
       ],
     })
@@ -256,269 +342,179 @@ describe('an answer', () => {
     await user.click(sources.getByRole('button', { name: '工作 · Lumen · 2026-12-01' }))
     await waitFor(() => expect(assistant.openedSources).toMatchObject([{ category: 'work', section: 'Lumen', date: '2026-12-01' }]))
   })
-
-  test('is prepared for the next question as soon as it ends', async () => {
-    const { user, assistant } = await openPanel()
-    await ready()
-    await waitFor(() => expect(assistant.prepared).toHaveLength(1))
-    assistant.next({ text: '回答', holdAt: 0 })
-    await user.type(input(), '问题{Enter}')
-    await screen.findByText('正在整理回答…')
-    // 正在回答时换了窗口：等这一轮结束再准备。
-    act(() => assistant.look({ appName: 'Safari' }))
-    await screen.findByText('正在看 Safari')
-    expect(assistant.prepared).toHaveLength(1)
-    assistant.release()
-    await waitFor(() => expect(assistant.prepared).toHaveLength(2))
-    act(() => assistant.look({ appName: 'Mail' }))
-    await waitFor(() => expect(assistant.prepared).toHaveLength(3))
-    expect(new Set(assistant.prepared).size).toBe(1)
-  })
 })
 
 describe('the panel', () => {
-  const isOpen = (assistant: Awaited<ReturnType<typeof openPanel>>['assistant']) => assistant.panel.value.visible
+  const isOpen = ({ assistant }: Panel) => assistant.panel.value.visible
 
   test.each([false, true])('closes the same way with Escape and with its button (pinned: %s)', async (pinned) => {
-    const { user, assistant } = await openPanel()
+    const panel = await openPanel()
+    const { user, assistant } = panel
     await ready()
     if (pinned) await user.click(button('固定面板'))
     await waitFor(() => expect(button('固定面板')).toHaveAttribute('aria-pressed', String(pinned)))
     expect(assistant.panel.value.pinned).toBe(pinned)
 
     await user.keyboard('{Escape}')
-    await waitFor(() => expect(isOpen(assistant)).toBe(false))
+    await waitFor(() => expect(isOpen(panel)).toBe(false))
     act(() => assistant.summon())
-    await waitFor(() => expect(isOpen(assistant)).toBe(true))
+    await waitFor(() => expect(isOpen(panel)).toBe(true))
     await user.click(button('关闭 (esc)'))
-    await waitFor(() => expect(isOpen(assistant)).toBe(false))
+    await waitFor(() => expect(isOpen(panel)).toBe(false))
   })
 
   test('stays open when Escape is meant for something else', async () => {
-    const { user, assistant } = await openPanel({ scale: 'normal' })
+    const panel = await openPanel({ scale: 'normal' })
     await ready()
     // 放弃输入法里正在写的词。
     fireEvent.keyDown(input(), { key: 'Escape', isComposing: true })
-    await user.click(button('查看历史对话'))
+    await panel.user.click(button('查看历史对话'))
     await screen.findByRole('dialog', { name: '对话历史' })
-    await user.keyboard('{Escape}')
+    await panel.user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(isOpen(assistant)).toBe(true)
+    expect(isOpen(panel)).toBe(true)
     await waitFor(() => expect(input()).toHaveFocus())
   })
 
   test('says that an excluded app was not read as soon as it opens', async () => {
     const { assistant } = await openPanel()
     await screen.findByText('正在看 Xcode · SyncEngine.swift — Lumen')
-    act(() => assistant.hide())
-    act(() => {
-      assistant.block()
-      assistant.summon()
-    })
+    act(() => assistant.block())
     expect(await screen.findByText('当前应用在隐私排除范围内，未读取屏幕')).toBeInTheDocument()
-    expect(assistant.asked).toHaveLength(0)
     expect(screen.queryByText(/正在看/)).not.toBeInTheDocument()
     act(() => assistant.look())
     expect(await screen.findByText(/正在看 Xcode/)).toBeInTheDocument()
     expect(screen.queryByText('当前应用在隐私排除范围内，未读取屏幕')).not.toBeInTheDocument()
   })
 
-  test('starts a new conversation after being closed for a while, otherwise continues', async () => {
-    const { user, assistant } = await openPanel()
+  test('keeps the conversation and what is being written while it is closed; Node decides when to start anew', async () => {
+    const panel = await openPanel()
+    const { user, assistant } = panel
     await ready()
-    assistant.next({ text: '第一个回答' })
-    await user.type(input(), '问题{Enter}')
-    await screen.findByText('第一个回答')
+    await askOnce(panel, '问题', '第一个回答')
     await user.type(input(), '写到一半')
-
     act(() => assistant.hide())
     act(() => assistant.summon())
-    await waitFor(() => expect(assistant.panel.value.shownCount).toBe(2n))
+    await waitFor(() => expect(isOpen(panel)).toBe(true))
     expect(screen.getByText('第一个回答')).toBeInTheDocument()
     expect(input()).toHaveValue('写到一半')
 
     act(() => assistant.hide())
-    act(() => assistant.summon({ newSession: true }))
+    act(() => {
+      assistant.show()
+      assistant.summon()
+    })
     await ready()
     expect(screen.queryByText('第一个回答')).not.toBeInTheDocument()
-    expect(input()).toHaveValue('')
+    expect(input()).toHaveValue('写到一半')
     expect(input()).toHaveFocus()
   })
 
-  test('keeps a question that was half written before anything was asked', async () => {
+  test('a new conversation can be started with the keyboard; the running turn goes on by itself', async () => {
     const { user, assistant } = await openPanel()
     await ready()
-    await user.type(input(), '写到一半')
-    act(() => assistant.hide())
-    act(() => assistant.summon({ newSession: true }))
-    await waitFor(() => expect(assistant.prepared).toHaveLength(2))
-    expect(input()).toHaveValue('写到一半')
-  })
-
-  describe('when its page is loaded again', () => {
-    const askOnce = async ({ user, assistant }: Awaited<ReturnType<typeof openPanel>>, question: string, answer: string) => {
-      assistant.next({ text: answer })
-      await user.type(input(), `${question}{Enter}`)
-      await screen.findByText(answer)
-    }
-    const reload = async ({ user }: Awaited<ReturnType<typeof openPanel>>) => {
-      const before = input()
-      await user.click(button('重新载入页面'))
-      expect(before).not.toBeInTheDocument()
-    }
-
-    test('because it crashed, the conversation is still there', async () => {
-      const panel = await openPanel({}, <ReloadablePage />)
-      await ready()
-      await askOnce(panel, '第一个问题', '第一个回答')
-      await reload(panel)
-      expect(await screen.findByText('第一个回答')).toBeInTheDocument()
-
-      // 这一次唤出开始了新的对话：崩溃之后接回来的是新的这一段。
-      act(() => panel.assistant.hide())
-      act(() => panel.assistant.summon({ newSession: true }))
-      await ready()
-      await askOnce(panel, '第二个问题', '第二个回答')
-      await reload(panel)
-      expect(await screen.findByText('第二个回答')).toBeInTheDocument()
-      expect(screen.queryByText('第一个回答')).not.toBeInTheDocument()
-    })
-
-    test('because the hidden panel had dropped it, the same rules apply as without', async () => {
-      const panel = await openPanel({}, <ReloadablePage />)
-      const dropPage = async () => {
-        act(() => panel.assistant.hide())
-        sessionStorage.clear()
-        await reload(panel)
-      }
-      await ready()
-      await askOnce(panel, '第一个问题', '第一个回答')
-      await dropPage()
-      act(() => panel.assistant.summon())
-      expect(await screen.findByText('第一个回答')).toBeInTheDocument()
-
-      await dropPage()
-      act(() => panel.assistant.summon({ newSession: true }))
-      await ready()
-      expect(screen.queryByText('第一个回答')).not.toBeInTheDocument()
-    })
-  })
-
-  test('a new conversation can be started with the keyboard', async () => {
-    const { user, assistant } = await openPanel()
-    await ready()
-    assistant.next({ text: '第一个回答' })
-    await user.type(input(), '问题{Enter}')
-    await screen.findByText('第一个回答')
+    assistant.next({ text: '写了一半的回答', holdAt: 4 })
+    await user.type(input(), '第一段{Enter}')
+    await screen.findByText('写了一半')
     await user.keyboard('{Meta>}n{/Meta}')
     await ready()
-    const [before] = assistant.asked
-    await user.type(input(), '另一段{Enter}')
-    await waitFor(() => expect(assistant.asked).toHaveLength(2))
-    expect(assistant.asked[1]?.sessionId).not.toBe(before?.sessionId)
+
+    await user.click(button('查看历史对话'))
+    const history = within(await screen.findByRole('dialog', { name: '对话历史' }))
+    expect(await history.findByLabelText('正在执行')).toBeInTheDocument()
+    // 正在执行的不能删。
+    expect(history.queryByRole('button', { name: '删除「第一段」' })).not.toBeInTheDocument()
+    await user.keyboard('{ArrowDown}{Backspace}')
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    await user.keyboard('{Enter}')
+    expect(await screen.findByText('写了一半')).toBeInTheDocument()
+    assistant.release()
+    expect(await screen.findByText('写了一半的回答')).toBeInTheDocument()
   })
 
-  test('names the model in use and says where the content goes', async () => {
-    const { user, world } = await openPanel()
-    const model = await findButton('Using ChatGPT plan · example-large')
-    await user.hover(model)
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('云端模型：对话内容、屏幕上下文和检索到的记忆会发送给该服务。')
-    await user.click(model)
+  test('says who answers and where, and what that means', async () => {
+    const { user, world, agent } = await openPanel()
+    const label = await findButton('Claude Code · Demo Studio')
+    await user.hover(label)
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('由 Amai Agent 回答。问题、屏幕上下文和它读到的记忆会发送给它使用的模型服务。')
+    await user.click(label)
     await waitFor(() => expect(world.opened).toEqual(['settings:ASSISTANT']))
-  })
-
-  test.each([
-    [{}, '本机的模型服务：内容不离开这台 Mac。'],
-    [{ remote: '1' }, '模型服务运行在「Demo Hub」上：内容只发送到那台设备。'],
-  ])('a model on the machine of the hub (%o)', async (params, explanation) => {
-    const { user } = await openPanel(params)
-    const model = { source: ModelSource.API_KEY, provider: ModelProvider.OPENAI, openaiBaseUrl: 'http://127.0.0.1:11434/v1', openaiModel: 'local-model' }
-    await call(SettingsService.method.updateSettings, { settings: { assistant: { model } }, updateMask: { paths: ['assistant.model'] } })
-    await user.hover(await findButton('API Key · 127.0.0.1 · local-model'))
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(explanation)
+    act(() => agent.set({ status: AgentStatus.CONNECTING }))
+    expect(await findButton(/^正在连接…/)).toBeInTheDocument()
   })
 })
 
-describe('when the assistant cannot answer', () => {
-  test('a hub that cannot be reached is not taken for a missing model', async () => {
-    const { user, world, assistant } = await openPanel({ offline: '1' })
-    expect(await screen.findByText('连不上 Amai Hub。')).toBeInTheDocument()
-    expect(screen.queryByText('先为助手选择一个模型')).not.toBeInTheDocument()
-    expect(button('重新启动 Amai')).toBeInTheDocument()
-    await user.type(input(), '问题{Enter}')
-    expect(input()).toHaveValue('问题')
-    expect(assistant.asked).toHaveLength(0)
-
-    act(() => world.setReachable(true))
-    await ready()
-    await user.type(input(), '{Enter}')
-    await waitFor(() => expect(assistant.asked).toHaveLength(1))
-  })
-
-  test('a hub on another device can be tried again', async () => {
-    const { user, world } = await openPanel({ offline: '1', remote: '1' })
-    expect(await screen.findByText(/连不上「Demo Hub」上的 Amai Hub/)).toBeInTheDocument()
-    await user.click(button('打开设备设置…'))
-    await waitFor(() => expect(world.opened).toEqual(['settings:DEVICES']))
-    await user.click(button('重试'))
-    expect(await screen.findByText('正在连接…')).toBeInTheDocument()
-    expect(await ready()).toBeInTheDocument()
-  })
-
-  test('there is nothing to do while the hub is starting', async () => {
-    const { world } = await openPanel()
-    await ready()
-    act(() => world.report({ hub: { phase: HubPhase.CONNECTING } }))
-    expect(await screen.findByText('正在连接…')).toBeInTheDocument()
-    act(() => world.report({ hub: { phase: HubPhase.UPGRADING_DATABASE, progressPercent: 40 }, issues: [{ kind: IssueKind.HUB_PROCESS, actions: [] }] }))
-    expect(await screen.findByText(/正在升级数据库（40%）/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /重试|重新启动/ })).not.toBeInTheDocument()
-  })
-
+describe('when the assistant cannot be used', () => {
   test.each([
-    [{ readiness: AssistantReadiness.NO_MODEL }, '先为助手选择一个模型', '还没有选择 Agent 模型。请在设置的「助手」中选择。'],
-    [{ readiness: AssistantReadiness.CLOUD_NOT_ACKNOWLEDGED }, '助手还没有准备好', '所选模型在云端运行。请先在设置的「助手」中确认发送范围。'],
-    [{ readiness: AssistantReadiness.UNAVAILABLE, failureKind: 'usage_limit' }, '助手还没有准备好', '订阅额度已用尽'],
-    [{ readiness: AssistantReadiness.UNAVAILABLE, failureKind: 'missing_api_key' }, '助手还没有准备好', '未设置 Anthropic API Key'],
-  ])('a model that is not ready (%o) leads to the settings', async (problem, title, reason) => {
-    const { user, world, assistant } = await openPanel()
-    await ready()
-    assistant.problem = problem
-    act(() => assistant.hide())
-    act(() => assistant.summon())
+    [{ status: AgentStatus.NOT_SET_UP }, '先设置 Amai Agent'],
+    [{ settings: { defaultBackend: 'codex', backends: [{ name: 'codex', installed: true, login: BackendLogin.NONE }] } }, '还不能使用 Codex'],
+    [{ settings: { defaultBackend: 'pi', backends: [{ name: 'pi' }] } }, '还不能使用 Pi'],
+  ])('it says why and leads to the settings (%j)', async (state, title) => {
+    const { user, world, agent, assistant } = await openPanel()
+    act(() => agent.set(state))
     expect(await screen.findByText(title)).toBeInTheDocument()
-    expect(screen.getByText(reason)).toBeInTheDocument()
+    await user.type(input(), '问题{Enter}')
+    expect(assistant.asked).toHaveLength(0)
+    expect(input()).toHaveValue('问题')
     await user.click(button('打开设置…'))
     await waitFor(() => expect(world.opened).toEqual(['settings:ASSISTANT']))
   })
 
-  test('the conversation stays readable, with the reason below it', async () => {
-    const { user, world, assistant } = await openPanel()
-    await ready()
-    assistant.next({ text: '第一个回答' })
-    await user.type(input(), '问题{Enter}')
-    await screen.findByText('第一个回答')
-    act(() => world.report({ hub: { phase: HubPhase.RESTARTING, attempt: 2 }, issues: [{ kind: IssueKind.HUB_PROCESS, actions: [IssueAction.RELAUNCH] }] }))
-    expect(await screen.findByText(/正在重新启动（第 2 次）/)).toBeInTheDocument()
-    expect(screen.getByText('第一个回答')).toBeInTheDocument()
-    expect(button('发送 (⌘↩)')).toHaveAttribute('aria-disabled', 'true')
+  test('a disabled one can be enabled right here, or says why not', async () => {
+    const { user, world, agent } = await openPanel()
+    act(() => agent.set({ status: AgentStatus.DISABLED, enabled: false }))
+    expect(await screen.findByText('Amai Agent 已停用')).toBeInTheDocument()
+    act(() => agent.set({ working: true }))
+    await waitFor(() => expect(button('启用')).toBeDisabled())
+    act(() => agent.set({ working: false, problem: { kind: AgentProblemKind.NOT_STARTED, message: 'port in use' } }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Amai Agent 没有启动：port in use')
+    await user.click(button('启用'))
+    expect(await ready()).toBeInTheDocument()
+    expect(world.failure(AgentService.method.setAgentEnabled)).toBeUndefined()
   })
 
-  test('the reason why the model failed is looked up again after a failed answer', async () => {
-    const { user, assistant } = await openPanel()
+  test('the conversation stays readable, with the reason below it', async () => {
+    const panel = await openPanel()
     await ready()
-    assistant.next({ holdAt: -1, fails: { at: 'context', how: 'model' } })
-    await user.type(input(), '问题{Enter}')
-    await screen.findByText('正在检索记忆…')
-    assistant.problem = { readiness: AssistantReadiness.UNAVAILABLE, failureKind: 'usage_limit' }
-    assistant.release()
-    expect(await screen.findByRole('alert')).toHaveTextContent('助手现在不可用：Amai Hub 上的助手模型没有就绪。')
-    expect(await screen.findByText('订阅额度已用尽')).toBeInTheDocument()
+    await askOnce(panel, '问题', '第一个回答')
+    act(() => panel.agent.set({ status: AgentStatus.DISABLED }))
+    expect(await screen.findByText('Amai Agent 已停用')).toBeInTheDocument()
+    expect(screen.getByText('第一个回答')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '重新生成' })).not.toBeInTheDocument()
+    expect(button('发送 (⌘↩)')).toHaveAttribute('aria-disabled', 'true')
+    await panel.user.click(button('启用'))
+    await answered()
+  })
+})
+
+describe('while the agent cannot be reached', () => {
+  test('the conversation can be read and questions can be asked; it can be tried again at once', async () => {
+    const panel = await openPanel()
+    await ready()
+    await askOnce(panel, '问题', '第一个回答')
+    act(() => panel.agent.set({ status: AgentStatus.OFFLINE, statusProblem: { kind: AgentProblemKind.UNREACHABLE } }))
+    expect(await screen.findByText(/^连不上 Amai Agent。/)).toBeInTheDocument()
+    expect(screen.getByText('第一个回答')).toBeInTheDocument()
+    await askOnce(panel, '再问', '第二个回答')
+    await panel.user.click(button('重试'))
+    await waitFor(() => expect(screen.queryByText(/^连不上 Amai Agent。/)).not.toBeInTheDocument())
+  })
+
+  test.each([
+    [AgentProblemKind.UNAUTHORIZED, 'Amai Agent 不再接受这台 Mac，需要重新配对。'],
+    [AgentProblemKind.IDENTITY_MISMATCH, '这个地址上的不是配对时的 Amai Agent。如果那台机器重装过，请重新配对。'],
+  ])('pairing again happens in the settings (%s)', async (kind, reason) => {
+    const { user, world, agent } = await openPanel()
+    await ready()
+    act(() => agent.set({ status: AgentStatus.NEEDS_PAIRING, statusProblem: { kind } }))
+    expect(await screen.findByText(reason)).toBeInTheDocument()
+    await user.click(button('打开设置…'))
+    await waitFor(() => expect(world.opened).toEqual(['settings:ASSISTANT']))
   })
 })
 
 describe('earlier conversations', () => {
-  const openHistory = async (user: Awaited<ReturnType<typeof openPanel>>['user']) => {
+  const openHistory = async (user: Panel['user']) => {
     await user.click(button('查看历史对话'))
     const history = within(await screen.findByRole('dialog', { name: '对话历史' }))
     await history.findAllByRole('listitem')
@@ -535,10 +531,45 @@ describe('earlier conversations', () => {
     await waitFor(() => expect(input()).toHaveFocus())
     assistant.next({ text: '接着回答' })
     await user.type(input(), '接着问{Enter}')
-    await waitFor(() => expect(assistant.asked).toMatchObject([{ sessionId: 'seed-clocks' }]))
+    await screen.findByText('接着回答')
+    expect(assistant.current.id).toBe('seed-clocks')
     // 再打开时，刚问过的这一段标着是正在看的。
-    await findButton('重新生成')
+    await answered()
     expect((await openHistory(user)).getByRole('button', { name: /^混合逻辑时钟/, current: true })).toBeInTheDocument()
+  })
+
+  test('left by the previous assistant can only be read', async () => {
+    const { user } = await openPanel({ scale: 'normal' })
+    await ready()
+    await user.type(input(), '写到一半')
+    await user.click((await openHistory(user)).getByRole('button', { name: /^这周跑步怎么样/ }))
+    expect(await screen.findByText('这是以前的内置助手留下的对话，只能查看。')).toBeInTheDocument()
+    expect(screen.getByText('下周怎么安排比较好')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '重新生成' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Demo Studio/ })).not.toBeInTheDocument()
+    // 那时没有得到回答的问题，不说成是刚刚停下的。
+    expect(screen.queryByText('已停止。')).not.toBeInTheDocument()
+    await user.click(button('新建对话'))
+    await ready()
+    expect(input()).toHaveValue('写到一半')
+    expect(input()).toHaveFocus()
+  })
+
+  test('on a hub that cannot be reached are missing, the others are there', async () => {
+    const { user, world } = await openPanel({ scale: 'normal' })
+    await ready()
+    act(() => world.setReachable(false))
+    expect((await openHistory(user)).getAllByRole('listitem')).toHaveLength(3)
+  })
+
+  test('that cannot be opened say why', async () => {
+    const { user, assistant } = await openPanel({ scale: 'normal' })
+    await ready()
+    const history = await openHistory(user)
+    assistant.conversations.clear()
+    await user.click(history.getByRole('button', { name: /^混合逻辑时钟/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('session not found')
   })
 
   test('are walked through, opened and deleted with the keyboard', async () => {
@@ -575,33 +606,23 @@ describe('earlier conversations', () => {
     await user.click(history.getByRole('button', { name: /^删除「混合逻辑时钟/ }))
     await user.click(await screen.findByRole('button', { name: '删除' }))
     await waitFor(() => expect(history.queryByRole('button', { name: /^混合逻辑时钟/ })).not.toBeInTheDocument())
-    expect(assistant.conversations.has('seed-clocks')).toBe(false)
+    expect([...assistant.conversations].some(({ id }) => id === 'seed-clocks')).toBe(false)
     await ready()
   })
 
-  test('that cannot be deleted stay, with the reason', async () => {
-    const { user, world, assistant } = await openPanel({ scale: 'normal' })
+  test.each([
+    ['refuses', undefined, 'Agent 正在执行任务，等它结束之后再试。'],
+    ['does not answer', new ConnectError('stopped', Code.Internal), '操作没有完成，请重试。'],
+  ])('stay when the other side %s', async (_, error, reason) => {
+    const { user, world } = await openPanel({ scale: 'normal' })
     await ready()
-    world.fail(AssistantService.method.deleteAssistantSession, new ConnectError('stopped', Code.Internal))
+    if (error) world.fail(AssistantService.method.deleteConversation, error)
+    else world.adjust(AssistantService.method.deleteConversation, (reply) => Object.assign(reply, { problem: { kind: AgentProblemKind.REFUSED, code: 'busy' } }))
     const history = await openHistory(user)
     await user.click(history.getAllByRole('button', { name: /^删除「/ })[0]!)
     await user.click(await screen.findByRole('button', { name: '删除' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('出错了，请重试。')
-    expect(assistant.conversations.size).toBe(5)
-  })
-
-  test('one that could not be read is read again when the hub is back', async () => {
-    const { user, world } = await openPanel({ scale: 'normal' })
-    await ready()
-    const history = await openHistory(user)
-    world.fail(AssistantService.method.getAssistantTranscript, new ConnectError('stopped', Code.Internal))
-    await user.click(history.getByRole('button', { name: /^混合逻辑时钟/ }))
-    expect(await screen.findByText('这段对话没有读出来')).toBeInTheDocument()
-    world.recover(AssistantService.method.getAssistantTranscript)
-    act(() => world.setReachable(false))
-    await waitFor(() => expect(button('发送 (⌘↩)')).toHaveAttribute('aria-disabled', 'true'))
-    act(() => world.setReachable(true))
-    expect(await screen.findByText('那两台设备同时改了同一段呢')).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent(reason)
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
   })
 
   test('says so when there are none', async () => {
@@ -609,56 +630,6 @@ describe('earlier conversations', () => {
     await ready()
     await user.click(button('查看历史对话'))
     expect(await screen.findByText('还没有对话')).toBeInTheDocument()
-  })
-})
-
-describe('deleting part of a conversation', () => {
-  const askTwice = async (panel: Awaited<ReturnType<typeof openPanel>>) => {
-    panel.assistant.next({ text: '第一个回答' }, { text: '第二个回答' })
-    await ready()
-    await panel.user.type(input(), '第一个问题{Enter}')
-    await screen.findByText('第一个回答')
-    await findButton('重新生成')
-    await panel.user.type(input(), '第二个问题{Enter}')
-    await screen.findByText('第二个回答')
-    await findButton('重新生成')
-  }
-  const recorded = ({ assistant }: Awaited<ReturnType<typeof openPanel>>) => [...assistant.conversations.values()].flatMap(({ messages }) => messages.map(({ text }) => text))
-
-  test('an answer goes, the question stays and can be asked again', async () => {
-    const panel = await openPanel()
-    await askTwice(panel)
-    await panel.user.click(screen.getAllByRole('button', { name: '删除这条回答' })[1]!)
-    await panel.user.click(within(await screen.findByRole('alertdialog', { name: '删除这条回答？' })).getByRole('button', { name: '删除' }))
-    expect(await screen.findByText('这个问题还没有回答。')).toBeInTheDocument()
-    expect(recorded(panel)).toEqual(['第一个问题', '第一个回答', '第二个问题'])
-    expect(button('重试')).toBeInTheDocument()
-    await waitFor(() => expect(input()).toHaveFocus())
-  })
-
-  test('a question goes with its answer; the last one takes the conversation with it', async () => {
-    const panel = await openPanel()
-    await askTwice(panel)
-    const remove = async () => {
-      await panel.user.click(screen.getAllByRole('button', { name: '删除这个问题和它的回答' })[0]!)
-      await panel.user.click(within(await screen.findByRole('alertdialog', { name: '删除这个问题和它的回答？' })).getByRole('button', { name: '删除' }))
-    }
-    await remove()
-    await waitFor(() => expect(screen.queryByText('第一个问题')).not.toBeInTheDocument())
-    expect(recorded(panel)).toEqual(['第二个问题', '第二个回答'])
-    await remove()
-    await ready()
-    expect(panel.assistant.conversations.size).toBe(0)
-  })
-
-  test('that fails keeps it, with the reason', async () => {
-    const panel = await openPanel()
-    await askTwice(panel)
-    panel.world.fail(AssistantService.method.deleteAssistantMessage, new ConnectError('stopped', Code.Internal))
-    await panel.user.click(screen.getAllByRole('button', { name: '删除这条回答' })[0]!)
-    await panel.user.click(await screen.findByRole('button', { name: '删除' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('出错了，请重试。')
-    expect(recorded(panel)).toHaveLength(4)
   })
 })
 

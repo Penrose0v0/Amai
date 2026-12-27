@@ -124,7 +124,7 @@ test.describe('controls have names, roles and states', () => {
   })
 
   test('assistant', async ({ open }) => {
-    const page = await open('assistant.html', { theme: 'dark' })
+    const page = await open('assistant.html', { theme: 'dark', agent: 'remote' })
     // 窗口后面的材质由外壳放，网页里没有：用一种比深色的亚克力更亮的灰代替。macOS 的底是渐变，axe 算不出来，看图判断。
     await page.addStyleTag({ content: 'html { background: #505050 }' })
     await expect(page.getByRole('textbox')).toBeVisible()
@@ -135,6 +135,52 @@ test.describe('controls have names, roles and states', () => {
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('Enter')
     await expect(page.getByRole('log').locator('pre')).toBeVisible()
+    await expectAccessible(page)
+  })
+
+  test('assistant: tools, approvals and what is in the way', async ({ open }) => {
+    const page = await open('assistant.html', { theme: 'dark', agent: 'remote' })
+    await page.addStyleTag({ content: 'html { background: #505050 }' })
+    const input = page.getByRole('textbox')
+    await expect(input).toBeVisible()
+    await page.evaluate(() => {
+      const { assistant, agent } = (window as unknown as { amaiMock: { assistant: Record<string, (value?: object) => void>; agent: { set: (state: object) => void } } }).amaiMock
+      assistant.next!({
+        text: 'Done.',
+        denied: ['rm -rf build'],
+        tools: [{ name: 'Bash', title: 'npm test', fails: true }, { name: 'mcp__amai__search_memory', input: { query: 'Lumen' } }],
+      })
+      assistant.next!({ refused: 'withheld' })
+      agent.set({ status: 5, statusProblem: { kind: 1 } })
+    })
+    await input.fill('Lumen')
+    await input.press('Enter')
+    await page.getByRole('log').getByRole('button', { expanded: false }).click()
+    await input.fill('password')
+    await input.press('Enter')
+    await expect(page.getByRole('alert')).toBeVisible()
+    await page.evaluate(() => {
+      const { assistant } = (window as unknown as { amaiMock: { assistant: Record<string, (value?: object) => void> } }).amaiMock
+      const device = { principal: 'external:mcp:claude-code', deviceId: 'device-1', deviceName: 'Demo MacBook', capability: 4 }
+      assistant.lease!({ ...device, expireTime: { seconds: BigInt(Math.floor(Date.now() / 1000) + 500) } })
+      const title = Array.from({ length: 40 }, (_, index) => `step ${index}`).join('\n')
+      for (const id of ['1', '2']) assistant.request!({ id, source: { case: 'agent', value: { kind: 'execute', machine: 'Demo Studio', title, grant: 'using WebFetch' } } })
+    })
+    const card = page.getByRole('region')
+    await expect(card.getByRole('button').last()).toBeEnabled()
+    await expectAccessible(page)
+
+    await page.evaluate(() => {
+      const { assistant, agent } = (window as unknown as { amaiMock: { assistant: Record<string, (value?: unknown) => void>; agent: { set: (state: object) => void } } }).amaiMock
+      for (const id of ['1', '2']) assistant.settle!(id)
+      agent.set({ status: 2 })
+    })
+    await expect(card).toBeHidden()
+    await expect(page.getByRole('main').getByRole('status')).toBeVisible()
+    await expectAccessible(page)
+    await page.getByRole('banner').getByRole('button').nth(1).click()
+    await expect(page.getByRole('log')).toBeHidden()
+    await expect(page.getByRole('main').getByRole('status')).toBeVisible()
     await expectAccessible(page)
   })
 

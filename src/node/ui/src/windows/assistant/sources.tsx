@@ -3,15 +3,19 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { AssistantMemorySource } from '@/gen/amai/v1/assistant_pb'
 import { t } from '@/lib/i18n'
-import { categoryName } from '@/lib/memory-categories'
+import { categoryName, MEMORY_TOPICS } from '@/lib/memory-categories'
 import { openSource } from './panel'
 
 /** 面板很小，来源多的时候先列这么多。 */
 const SHOWN = 8
 
+/** 主窗口打不开的不列出来：来源是 Agent 给的，可能有这个版本不认识的分区。 */
+const CATEGORIES: readonly string[] = [...MEMORY_TOPICS, 'daily']
+
 /** 回答用到的记忆：每日记录打开那一天的活动，其余打开所在的分区。 */
-export function Sources({ sources }: { sources: readonly AssistantMemorySource[] }) {
+export function Sources({ sources: given }: { sources: readonly AssistantMemorySource[] }) {
   const [expanded, setExpanded] = useState(false)
+  const sources = given.filter(({ category }) => CATEGORIES.includes(category))
   if (sources.length === 0) return null
   const shown = expanded ? sources : sources.slice(0, SHOWN)
   return (

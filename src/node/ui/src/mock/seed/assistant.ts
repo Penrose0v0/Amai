@@ -16,6 +16,8 @@ export interface SeedAnswer {
 
 export interface SeedConversation {
   id: string
+  /** 以前的内置助手留下的。 */
+  archived?: boolean
   /** 最后一条消息的时刻。 */
   updatedAt: number
   turns: readonly { question: string; answer?: SeedAnswer }[]
@@ -250,10 +252,9 @@ function answer(clock: SeedClock, locale: Locale, text: Tri, sources: readonly S
 }
 
 /** 按问题里的词挑一条回答：建议按钮上的几个问题各有各的，其余的用排版最丰富的那条。 */
-export function answerTo(question: string, { locale, now, usesMemory }: { locale: Locale; now: Date; usesMemory: boolean }): SeedAnswer {
+export function answerTo(question: string, { locale, now }: { locale: Locale; now: Date }): SeedAnswer {
   const clock = new SeedClock(now)
-  // 翻译与润色不检索记忆，也就没有来源。
-  if (!usesMemory) return answer(clock, locale, translation)
+  if (/翻译|润色|[Tt]ranslate|[Pp]olish|翻訳|推敲/.test(question)) return answer(clock, locale, translation)
   if (/选中|selected|選択/.test(question)) return answer(clock, locale, selection, [lumen])
   if (/屏幕|screen|画面/.test(question)) return answer(clock, locale, screen, [lumen, day(0)])
   if (/今天|today|今日/.test(question)) return answer(clock, locale, today, [day(0), lumen, talks])
@@ -284,6 +285,7 @@ export function seedConversations({ locale, now, large }: { locale: Locale; now:
     },
     {
       id: 'seed-running',
+      archived: true,
       updatedAt: clock.at(-2, 20, 40),
       turns: [
         // 停下来又重问的一次：记录里留着两条同样的问题。
@@ -292,7 +294,7 @@ export function seedConversations({ locale, now, large }: { locale: Locale; now:
         { question: text(['下周怎么安排比较好', 'How should I plan next week?', '来週はどう組むのがいいでしょう']) },
       ],
     },
-    { id: 'seed-projects', updatedAt: clock.at(-5, 11, 20), turns: [{ question: text(['帮我概括一下最近一周的项目进展，按项目分开写，每个项目两三句话，最后提醒我计划里还没做的事', 'Summarize my projects over the past week, one section each in two or three sentences, and end with anything still open in my plans', 'この 1 週間のプロジェクトの進み具合を、プロジェクトごとに 2、3 文でまとめ、最後に計画で残っていることも教えてください']), answer: reply(projects, [lumen, orbit, site, plans, longTerm]) }] },
+    { id: 'seed-projects', archived: true, updatedAt: clock.at(-5, 11, 20), turns: [{ question: text(['帮我概括一下最近一周的项目进展，按项目分开写，每个项目两三句话，最后提醒我计划里还没做的事', 'Summarize my projects over the past week, one section each in two or three sentences, and end with anything still open in my plans', 'この 1 週間のプロジェクトの進み具合を、プロジェクトごとに 2、3 文でまとめ、最後に計画で残っていることも教えてください']), answer: reply(projects, [lumen, orbit, site, plans, longTerm]) }] },
   ]
   if (!large) return conversations
   const questions = conversations.flatMap((conversation) => conversation.turns).filter((turn) => turn.answer)
@@ -302,6 +304,6 @@ export function seedConversations({ locale, now, large }: { locale: Locale; now:
   }
   // 一段很长的对话，以及比列表能放下的更多的历史。
   conversations.push({ id: 'seed-long', updatedAt: clock.at(-6, 18, 0), turns: Array.from({ length: 200 }, (_, index) => numbered(index)) })
-  for (let index = 0; index < 60; index += 1) conversations.push({ id: `seed-old-${index}`, updatedAt: clock.ago(8 + index) - HOUR, turns: [numbered(index)] })
+  for (let index = 0; index < 60; index += 1) conversations.push({ id: `seed-old-${index}`, archived: true, updatedAt: clock.ago(8 + index) - HOUR, turns: [numbered(index)] })
   return conversations
 }
