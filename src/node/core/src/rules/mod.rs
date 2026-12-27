@@ -3,13 +3,16 @@
 //!
 //! 两件事分开：
 //!
-//! - **脱敏**（[`redact`]）认的是凭据本身的形态，命中的部分永久换掉，不留在任何地方。
+//! - **脱敏**（[`redact`]）认的是凭据本身的形态，命中的部分永久换掉，不留在任何地方。文字识别会把凭据读错，
+//!   那些文字用 [`redact_recognized`]：在同一套规则之外多认一些。它只在设备上做，不属于一致性向量的规格；换掉之后
+//!   的文字在 Hub 复检时没有别的发现。
 //! - **L4**（[`L4Rules`]）认的是"这一行明显和凭据有关"，内容照常保存，但不发给云端模型。
 //!
 //! 封装与外发检查都经 [`PrivacyRules`] 使用它们：规则自己出错时，它给出最保守的结论。
 
 mod l4;
 mod mask;
+mod misread;
 mod redact;
 
 use std::collections::BTreeSet;
@@ -17,8 +20,8 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
 pub use l4::{L4_RULES_VERSION, L4Rules, is_accepted_with, is_credential_text};
-pub use mask::lines_to_mask;
-pub use redact::{PLACEHOLDER, Redaction, redact};
+pub use mask::{lines_to_mask, recognized_lines_to_mask};
+pub use redact::{PLACEHOLDER, Redaction, redact, redact_recognized};
 
 /// 脱敏规则的版本，随每个批次交给 Hub：低于 Hub 要求的批次会被拒绝。规则变了就加一。
 pub const REDACTION_VERSION: u32 = 2;
@@ -31,20 +34,26 @@ pub const REDACTION_VERSION: u32 = 2;
 pub struct PrivacyRules {
     l4: Arc<L4Rules>,
     redact: fn(&str) -> Redaction<'_>,
+    redact_recognized: fn(&str) -> Redaction<'_>,
 }
 
 impl PrivacyRules {
     pub fn new(l4: L4Rules) -> Self {
-        Self { l4: Arc::new(l4), redact }
+        Self { l4: Arc::new(l4), redact, redact_recognized }
     }
 
     pub fn l4_version(&self) -> &'static str {
         self.l4.version()
     }
 
-    /// 凭据脱敏。`None`：没有做成，这段文字不能保存，也不能外发。
+    /// 凭据脱敏，用于准确的文字：标题、控件树、选中的文字。`None`：没有做成，这段文字不能保存，也不能外发。
     pub fn redact<'t>(&self, text: &'t str) -> Option<Redaction<'t>> {
         guarded(|| (self.redact)(text))
+    }
+
+    /// 同 [`Self::redact`]，用于识别出的文字，见 [`redact_recognized`]。
+    pub fn redact_recognized<'t>(&self, text: &'t str) -> Option<Redaction<'t>> {
+        guarded(|| (self.redact_recognized)(text))
     }
 
     /// L4 判定，见 [`L4Rules::is_prohibited`]。`text` 应当是脱敏之后的：判定看到的就是将要保存的内容。
@@ -52,15 +61,16 @@ impl PrivacyRules {
         guarded(|| self.l4.is_prohibited(text, app_id)).unwrap_or(true)
     }
 
-    /// 图像上要整行涂黑的行，见 [`lines_to_mask`]。`None`：没有判断出来，这张图像不能保存，也不能外发。
+    /// 从图像识别出的行里要整行涂黑的，见 [`recognized_lines_to_mask`]。`None`：没有判断出来，这张图像不能保存，也不能
+    /// 外发。
     pub fn lines_to_mask<S: AsRef<str>>(&self, lines: &[S]) -> Option<BTreeSet<usize>> {
-        guarded(|| lines_to_mask(lines))
+        guarded(|| recognized_lines_to_mask(lines))
     }
 
     /// 让脱敏在指定的内容上出错，用来检验"出错就不保存"。
     #[cfg(test)]
     pub(crate) fn with_redactor(redact: fn(&str) -> Redaction<'_>) -> Self {
-        Self { redact, ..Self::default() }
+        Self { redact, redact_recognized: redact, ..Self::default() }
     }
 }
 

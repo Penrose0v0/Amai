@@ -5,7 +5,7 @@ use std::ops::Range;
 
 use unicode_segmentation::UnicodeSegmentation;
 
-use super::redact::secret_ranges;
+use super::redact::{recognized_ranges, secret_ranges};
 
 /// 图像永久脱敏时需要整行涂黑的行（下标对应 `lines`）。比文本脱敏更宽：
 ///
@@ -34,6 +34,17 @@ pub fn lines_to_mask<S: AsRef<str>>(lines: &[S]) -> BTreeSet<usize> {
         if !masked.contains(&index) && contains_random_looking(line.as_ref()) {
             masked.insert(index);
         }
+    }
+    masked
+}
+
+/// 同 [`lines_to_mask`]，再加上读错之后规则认不出的凭据所在的行。
+pub fn recognized_lines_to_mask<S: AsRef<str>>(lines: &[S]) -> BTreeSet<usize> {
+    let mut masked = lines_to_mask(lines);
+    let (joined, spans) = join(lines);
+    for secret in recognized_ranges(&joined).unwrap_or_default() {
+        let first = spans.partition_point(|line| line.end <= secret.start);
+        masked.extend((first..spans.len()).take_while(|&index| spans[index].start < secret.end));
     }
     masked
 }

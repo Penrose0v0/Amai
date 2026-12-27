@@ -19,6 +19,8 @@ use std::sync::LazyLock;
 use regex::Regex;
 use unicode_properties::{GeneralCategory, UnicodeGeneralCategory};
 
+use super::misread;
+
 /// 凭据被换成的文字。
 pub const PLACEHOLDER: &str = "[已脱敏]";
 
@@ -65,7 +67,11 @@ pub fn redact(text: &str) -> Redaction<'_> {
 ///
 /// 每条规则都在原文上独立匹配，用来把文字上的命中对应回图像上的位置。
 pub(super) fn secret_ranges(text: &str) -> Vec<Range<usize>> {
-    let mut found: Vec<Range<usize>> = RULES.iter().flat_map(|rule| rule.hits(text).map(|hit| hit.secret)).collect();
+    merged(RULES.iter().flat_map(|rule| rule.hits(text).map(|hit| hit.secret)).collect())
+}
+
+/// 从前到后排好，重叠或相接的并成一段。
+fn merged(mut found: Vec<Range<usize>>) -> Vec<Range<usize>> {
     found.sort_by_key(|range| range.start);
     let mut merged: Vec<Range<usize>> = Vec::with_capacity(found.len());
     for range in found {
@@ -75,6 +81,44 @@ pub(super) fn secret_ranges(text: &str) -> Vec<Range<usize>> {
         }
     }
     merged
+}
+
+/// 识别出的文字里会被换掉的范围：[`secret_ranges`]，与读错之后规则认不出的部分（[`misread`]）。
+///
+/// 后者没有时为 `None`：结果与 [`redact`] 完全相同。
+pub(super) fn recognized_ranges(text: &str) -> Option<Vec<Range<usize>>> {
+    let mut found = secret_ranges(text);
+    let missed = misread::ranges(text, &found);
+    (!missed.is_empty()).then(|| {
+        found.extend(missed);
+        merged(found)
+    })
+}
+
+/// 识别出的文字：在 [`redact`] 之外，再换掉读错之后规则认不出的凭据。
+pub fn redact_recognized(text: &str) -> Redaction<'_> {
+    let Some(ranges) = recognized_ranges(text) else { return redact(text) };
+    let mut out = String::with_capacity(text.len());
+    let mut copied = 0;
+    for range in &ranges {
+        out.push_str(&text[copied..range.start]);
+        // 跨行的一处逐行换掉：行数不变，其余的行仍知道自己在画面上的位置。
+        let lines = text[range.clone()].split('\n');
+        for (index, line) in lines.enumerate() {
+            if index > 0 {
+                out.push('\n');
+            }
+            if !line.trim().is_empty() {
+                out.push_str(PLACEHOLDER);
+            }
+        }
+        copied = range.end;
+    }
+    out.push_str(&text[copied..]);
+    // 换掉一处之后，规则可能又认出了别的：Hub 复检这段文字时，不应当再有发现。
+    let Redaction { text: rest, count } = redact(&out);
+    let count = count + ranges.len() as u32;
+    Redaction { text: Cow::Owned(rest.into_owned()), count }
 }
 
 /// 一处命中：整段匹配，与其中要换掉的秘密。两者的差别是留下的上下文（连的是哪台主机仍有用）。
@@ -225,7 +269,7 @@ fn is_dash(c: char) -> bool {
 }
 
 /// 与 [`BODY`] 一致。
-fn is_body(c: char) -> bool {
+pub(super) fn is_body(c: char) -> bool {
     is_alnum(c) || c == '_' || is_dash(c)
 }
 

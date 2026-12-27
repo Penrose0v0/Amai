@@ -9,6 +9,7 @@ use super::super::{SCREEN_TEXT_LIMIT, TREE_LIMIT};
 use super::{blocked, unavailable};
 use crate::capture::{AxTruncation, AxUnavailable, OcrLine, OcrResult};
 use crate::perception::windows::fixtures::{GREEN, RED};
+use crate::rules::PLACEHOLDER;
 
 const LINES: [&str; 6] = [
     "Planning notes for the second half of the year",
@@ -150,6 +151,15 @@ async fn credentials_are_redacted_before_the_text_is_cut() {
     let text = h.read_text(FocusedWindow).await.unwrap();
     assert!(text.starts_with(lines[0]) && !text.contains(secret), "{text}");
     assert_eq!(h.recognizer.calls(), 0);
+}
+
+/// 识别把前缀读错、把后半截折到下一行时，密钥仍不交出去。
+#[tokio::test(start_paused = true)]
+async fn a_misread_credential_is_redacted_from_recognized_text() {
+    let h = Harness::plain();
+    h.recognizer.say("the old value was\nrk _live_hw4QIWKCfhbuBRqF\nafvgNKPE7xQ2\nand it has been rotated");
+    let text = h.read_text(FocusedWindow).await.unwrap();
+    assert_eq!(text, format!("the old value was\n{PLACEHOLDER}\n{PLACEHOLDER}\nand it has been rotated"));
 }
 
 #[tokio::test(start_paused = true)]

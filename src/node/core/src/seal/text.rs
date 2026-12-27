@@ -24,7 +24,7 @@ pub(super) fn seal_text(
 ) -> SealedText {
     // 整段一起脱敏：跨行的密钥（PEM 私钥）只有连起来才认得出。
     let whole = result.text();
-    let Some(redacted) = rules.redact(&whole) else {
+    let Some(redacted) = rules.redact_recognized(&whole) else {
         return SealedText { withheld: true, ..SealedText::new(SealedTextState::Failed, "") };
     };
     let kept = clip(&redacted.text, MAX_TEXT_BYTES);

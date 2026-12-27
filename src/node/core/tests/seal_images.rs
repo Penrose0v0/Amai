@@ -92,7 +92,7 @@ fn an_image_with_nothing_to_hide_is_kept_as_it_is() {
     assert!((0..300).step_by(7).all(|y| is_gray(pixel(&image, 200, y))));
 }
 
-/// 折行的密钥连同下一行；前缀被读错、规则认不出的长串也遮。
+/// 折行的密钥连同下一行；前缀被读错、规则认不出的也遮。
 #[test]
 fn the_wider_image_rules_apply() {
     let wrapped = OcrResult {
@@ -102,6 +102,9 @@ fn the_wider_image_rules_apply() {
     assert!(is_black(pixel(&image, 200, 37)) && is_black(pixel(&image, 200, 67)) && is_gray(pixel(&image, 200, 127)));
     let misread = OcrResult { lines: vec![line("token 5k-ant QwErTy12AsDf34ZxCv56UiOp78", 0.1)] };
     assert!(is_black(pixel(&encoded(&whole(misread)), 200, 37)));
+    let connection = "mongodbtsrv://admin:11kDYNJyoy8Npfnwedb.example.internal:5432/app";
+    let image = encoded(&whole(OcrResult { lines: vec![line(connection, 0.1), line("普通", 0.4)] }));
+    assert!(is_black(pixel(&image, 200, 37)) && is_gray(pixel(&image, 200, 127)));
 }
 
 /// 涂黑在缩小之前：缩小会把相邻的像素混在一起，边缘不能留下一点原来的内容。

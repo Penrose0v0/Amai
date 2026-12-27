@@ -56,6 +56,8 @@ impl EgressGate {
 
     /// 可以交出去的文字：凭据换掉，L4 的行换成 [`WITHHELD_LINE`]（相邻的几行合成一行）。其余的行原样、原位保留。
     /// 来自密码管理器的内容整段换掉；检查本身做不成时也是。
+    ///
+    /// 从屏幕上识别出的文字在读取时（`perception::live`）已经按读错的可能脱敏过一次，这里按准确的文字检查，与 Hub 相同。
     pub fn screened(&self, text: &str, context: &EgressContext<'_>) -> String {
         if text.is_empty() {
             return String::new();
@@ -91,7 +93,7 @@ fn lines(text: &str) -> impl Iterator<Item = &str> {
 /// 截图的外发检查：识别上面的文字，凭据与 L4 的行涂黑。返回可以发的 JPEG（没有要遮的就是原来的那份）；不能发时为 `None`。
 ///
 /// `apps`：截图前后在前台的应用，其中有密码管理器时整张不发。截图解不开、识别失败或超过 10 秒、要遮的行不知道位置，都不发。
-/// 与文字一样，这是合理的本地保护，不是零漏检的保证：识别读错的凭据遮不住（E5）。
+/// 与文字一样，这是合理的本地保护，不是零漏检的保证：错得太多、或者看不到前缀的凭据遮不住（E5）。
 pub async fn screen_image(
     gate: &EgressGate,
     jpeg: Bytes,

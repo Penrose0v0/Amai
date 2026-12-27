@@ -9,7 +9,7 @@ use amai_node_core::capture::{
     EditableRole, OcrLine, OcrResult, SurfaceScope, TextExtraction,
 };
 use amai_node_core::geometry::{Rect, UnitRect};
-use amai_node_core::rules::{L4_RULES_VERSION, PLACEHOLDER, REDACTION_VERSION};
+use amai_node_core::rules::{L4_RULES_VERSION, PLACEHOLDER, REDACTION_VERSION, redact_recognized};
 use amai_node_core::seal::{SealReport, Sealed};
 use amai_node_core::sealed::{SealedAccessibilityState, SealedFocus, SealedSurface, SealedText, SealedTextState};
 use seal_fixtures::*;
@@ -43,6 +43,7 @@ fn everywhere(text: &str) -> CapturedSurface {
     surface
 }
 
+/// 标题与控件树的文字是准确的，与向量逐字相同；识别出的文字还要认出读错的凭据（`rules_misread.rs`）。
 #[test]
 fn every_vector_is_sealed_exactly_as_the_rules_redact_it() {
     let vectors = repository_file("src/proto/conformance/textrules/redaction.jsonl");
@@ -51,7 +52,8 @@ fn every_vector_is_sealed_exactly_as_the_rules_redact_it() {
         let (input, expected) = (vector["in"].as_str().unwrap(), vector["out"]["text"].as_str().unwrap());
         let sealed = seal(everywhere(input));
         assert_eq!(sealed.window_title.as_deref(), Some(expected));
-        let lines: Vec<&str> = expected.split('\n').filter(|line| !line.is_empty()).collect();
+        let from_picture = redact_recognized(input).text;
+        let lines: Vec<&str> = from_picture.split('\n').filter(|line| !line.is_empty()).collect();
         assert_eq!(texts(&sealed.text), lines);
         let nodes: Vec<&str> = sealed.accessibility.blocks.iter().map(|block| block.text.as_str()).collect();
         assert_eq!(nodes, if input.is_empty() { vec![] } else { vec![expected] });
@@ -185,6 +187,20 @@ fn lines_keep_their_place_and_confidence_after_a_replacement() {
     let bounds: Vec<_> = text.blocks.iter().map(|block| block.bounds).collect();
     assert_eq!(bounds, [result.lines[0].bounds, result.lines[2].bounds, result.lines[3].bounds]);
     assert_eq!(text.blocks.iter().map(|block| block.confidence).collect::<Vec<_>>(), [Some(88), Some(90), None]);
+}
+
+/// 读错的密钥与它折到下一行的部分。其余的行仍在原来的位置；控件树的文字是准确的，不按读错的可能去猜。
+#[test]
+fn a_misread_key_is_removed_from_recognized_text_only() {
+    let page = "部署说明\nrkLlive_ifjkUFfLpqG6JCWJVUyqAEFL\nR3Yd6Hp1Gf5Js0Tw\n下午三点开会";
+    let mut surface = window(TextExtraction::Fresh(recognized(page)));
+    surface.accessibility = snapshot(vec![node("AXStaticText", Some(page), 20.0)]);
+    let sealed = seal(surface);
+    assert_eq!(texts(&sealed.text), ["部署说明", PLACEHOLDER, PLACEHOLDER, "下午三点开会"]);
+    assert_eq!(sealed.text.redaction_count, 1);
+    let place = |block: usize| sealed.text.blocks[block].bounds.map(|bounds| bounds.y);
+    assert_eq!((place(0), place(3)), (Some(0.0), Some(0.05 * 3.0)));
+    assert_eq!(sealed.accessibility.blocks[0].text, page);
 }
 
 /// 跨行的密钥换成一处占位之后，后面的行全错位了：不保存错位的坐标，否则 Hub 会按它们遮错地方。

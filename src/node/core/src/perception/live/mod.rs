@@ -43,7 +43,7 @@ use crate::platform::{
     AccessibilityReader, AxReadLimits, AxTarget, EncodeError, PermissionSource, Platform, ScreenSource,
     SecureInputDetector, SelectionSource, TextRecognizer, WindowListSource,
 };
-use crate::rules;
+use crate::rules::{Redaction, guarded, redact, redact_recognized};
 
 /// 送去识别文字的截图最高这么多像素。
 const TEXT_IMAGE_HEIGHT: u32 = 1440;
@@ -461,7 +461,7 @@ impl LiveContext {
             } else if let Some(text) =
                 tree.and_then(|(tree, frame)| elements::complete_text(&tree, &image, &frame, SCREEN_TEXT_LIMIT))
             {
-                Found::Text(screened(&text, SCREEN_TEXT_LIMIT))
+                Found::Text(clipped(redact(&text), SCREEN_TEXT_LIMIT))
             } else {
                 Found::Unread(encoded(&image, TEXT_IMAGE_HEIGHT))
             };
@@ -520,14 +520,14 @@ impl LiveContext {
         self.state().recent.distinct()
     }
 
-    /// 识别不了时为 `None`，与画面上没有文字（空的结果）不同。
+    /// 识别不了、脱敏没有做成时为 `None`，与画面上没有文字（空的结果）不同。
     async fn recognize(&self, jpeg: Bytes, limit: usize) -> Option<String> {
         let result =
             tokio::time::timeout(RECOGNITION_LIMIT, self.sources.recognizer.recognize(jpeg)).await.ok()?.ok()?;
         let is_certain = |confidence: Option<f32>| confidence.is_none_or(|value| value >= MINIMUM_CONFIDENCE);
         let lines: Vec<_> = result.lines.iter().filter(|line| is_certain(line.confidence)).collect();
         let text = lines.into_iter().map(|line| line.text.as_str()).collect::<Vec<_>>().join("\n");
-        Some(screened(&text, limit))
+        guarded(|| clipped(redact_recognized(&text), limit))
     }
 }
 
@@ -553,8 +553,7 @@ fn encoded(image: &PixelImage, max_height: u32) -> Result<Bytes, EncodeError> {
 }
 
 /// 先换掉凭据再截短：反过来的话，正好被截断的凭据认不出来。
-fn screened(text: &str, limit: usize) -> String {
-    let text = rules::redact(text).text;
+fn clipped(Redaction { text, .. }: Redaction<'_>, limit: usize) -> String {
     match text.grapheme_indices(true).nth(limit) {
         Some((end, _)) => text[..end].to_owned(),
         None => text.into_owned(),

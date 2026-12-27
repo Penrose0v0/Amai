@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 
-use amai_node_core::rules::{PLACEHOLDER, lines_to_mask, redact};
+use amai_node_core::rules::{PLACEHOLDER, lines_to_mask, recognized_lines_to_mask, redact, redact_recognized};
 
 fn redacted(text: &str) -> String {
     redact(text).text.into_owned()
@@ -229,6 +229,22 @@ fn redaction_time_grows_linearly_with_length() {
             "9",
             "-",
             "٣",
+            // 读错的凭据：开头很多而没有一个成立、每一段都差一点、一条接着一条。
+            "sk ",
+            "sk_a1B2 ",
+            "skskskant",
+            "5k-A1b2C3d4E5f6G7h8 ",
+            "ghp_A1b2C3d4E5 f6G7h8I9\n",
+            "sk-A1b2C3d4E5f6G7h8 xx1 ",
+            "npm-A1b2 yy1 zz1 ",
+            "AlzaA1b2C3d4E5f6",
+            "redis://a:",
+            "mysql://a:b ",
+            "ftp:〃a:A1b2C3 ",
+            "BEGIN PRIVATE KEY\n",
+            "END PRIVATE KEY\nMIIEowIBAAKCAQEA1b2C3d4\n",
+            "END PRIVATE KEY A1b2C3d4E5f6 ",
+            "A1b2C3 ",
         ]
         .map(repeated),
     );
@@ -236,6 +252,8 @@ fn redaction_time_grows_linearly_with_length() {
         let started = Instant::now();
         redact(text);
         lines_to_mask(&[text]);
+        redact_recognized(text);
+        recognized_lines_to_mask(&[text]);
         let elapsed = started.elapsed();
         let head: String = text.chars().take(24).collect();
         assert!(elapsed < Duration::from_secs(2), "{head}…: {elapsed:?}");
