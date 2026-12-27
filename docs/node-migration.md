@@ -17,7 +17,7 @@
 2. 在隔离的实例上原地换一次再换回：`scripts/node/verify-takeover.mjs`。
 3. 用日常数据库的副本升级一次（做法见 [E28](../eval/experiments/E28-daily-copy-rehearsal/README.md)）。
 4. 换掉日常实例。**先退出 Swift 版**：它不认识新版的 `app.lock`，两个同时开着会同时采集。
-5. 用一段时间没有问题之后，合并 `main`、发布，最后移除 `src/node/macos`。移除之前先搬走 `src/node/core` 的测试用到的
+5. 用一段时间没有问题之后，合并 `main`、发布（步骤见 [release.md](release.md)「跨平台 Node 的发布」），最后移除 `src/node/macos`。移除之前先搬走 `src/node/core` 的测试用到的
    `src/node/macos/Tests/AmaiBenchmarkTests/Fixtures/frozen-v0.3-store`，以及由 `src/node/macos/Resources/Localizable.xcstrings` 导出的译文的来源。
 
 ## 3. 接管什么

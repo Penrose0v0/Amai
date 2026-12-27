@@ -1,6 +1,6 @@
 /** 屏幕记录页里要有真的排版与滚动才看得出来的部分；其余在 src/windows/main/screen/screen-page.test.tsx。 */
 import type { Page } from '@playwright/test'
-import { expect, tabTo, test } from './app'
+import { expect, painted, tabTo, test } from './app'
 
 const records = (page: Page) => page.locator('[data-record]')
 const inspector = (page: Page) => page.getByRole('complementary', { name: '详情' })
@@ -8,8 +8,6 @@ const list = (page: Page) => page.locator('.overflow-y-auto', { has: records(pag
 const record = (page: Page, id: string) => page.locator(`[data-record="${id}"]`)
 const scrollTop = (page: Page) => list(page).evaluate((element) => element.scrollTop)
 const y = async (page: Page, id: string) => (await record(page, id).boundingBox())!.y
-/** 打开检查器之后，下一帧才按新的宽度排好。 */
-const settled = (page: Page) => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
 
 async function showScreenHistory(page: Page) {
   await page.getByRole('radio', { name: '屏幕记录' }).click()
@@ -59,6 +57,7 @@ test('opening a record keeps it where it was, though the columns change', async 
   expect(await columns()).toBe(4)
   await record(page, 'preview-repeat-4').click()
   await expect.poll(columns).toBe(3)
+  await painted(page)
   expect(Math.abs((await y(page, 'preview-repeat-4')) - before)).toBeLessThanOrEqual(1)
 })
 
@@ -83,7 +82,7 @@ test('leaving the page and coming back finds it as it was', async ({ open }) => 
   await scrollToRecord(page, 'preview-repeat-4')
   await record(page, 'preview-repeat-4').click()
   await expect(inspector(page)).toBeVisible()
-  await settled(page)
+  await painted(page)
   const before = await scrollTop(page)
   expect(before).toBeGreaterThan(0)
   await page.getByRole('radio', { name: '活动' }).click()

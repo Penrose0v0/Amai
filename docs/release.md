@@ -23,14 +23,14 @@ brew uninstall --cask amai                  # 卸载（数据保留；--zap 会�
 | `scripts/verify-hub-adoption.sh` | Hub 接管 v0.3.x 主数据库的三种安装情形（全新、从 v0.3.x 升级、升级中途被杀），隔离实例、合成数据 |
 | `scripts/verify-instance.sh` | 在隔离环境里验证全新安装与升级（见「安装与升级的验证」） |
 | `scripts/test.sh` | 全量测试（Swift 与 Go），以及按过滤 / 按包的针对性测试；执行策略见 AGENTS.md §8.1 |
-| `scripts/set-version.sh` | 设置版本号 |
+| `scripts/set-version.sh` | 设置版本号（两个 Node 与 Hub 用同一个） |
 | `docs/releases/vX.Y.Z.md` | 手写的发布说明（可选）。存在时 `release.sh` 原样使用它，否则由上一个 tag 以来的提交记录生成 |
 
 ## 发布一个版本
 
 发布前按 AGENTS.md §8.1 的发布质量门槛完成验收：`scripts/test.sh`、与基线对比的 Benchmark、完整的界面走查，涉及安装、升级或数据接管时加上 `verify-hub-adoption.sh` 与 `verify-instance.sh`。`verify-bundle.sh` 由下面的 `release.sh` 执行。
 
-1. 设置版本号（唯一来源是 `src/node/macos/Resources/Info.plist`；`amai-mcp` 从 App 的 Info.plist 读取同一版本）：
+1. 设置版本号（Swift 版的唯一来源是 `src/node/macos/Resources/Info.plist`；`amai-mcp` 从 App 的 Info.plist 读取同一版本。跨平台 Node 的在 `src/node/Cargo.toml`，脚本一起改）：
 
    ```bash
    ./scripts/set-version.sh 0.2.0     # 版本号设为 0.2.0，构建号加 1
@@ -51,6 +51,20 @@ brew uninstall --cask amai                  # 卸载（数据保留；--zap 会�
    按它的 SHA-256 生成 cask（v0.4.0 这样发布）。前提是 tag 与构建的提交之间只有文档改动（`git diff <构建的提交>..<tag> -- src scripts` 为空）。
 
 3. 按脚本最后打印的命令发布：推送 tag → `gh release create` 上传 zip → 把 `dist/amai.rb` 复制到 tap 仓库的 `Casks/amai.rb` 并推送。
+
+## 跨平台 Node 的发布
+
+替换 Swift 版之后用的流程（条件与次序见 [node-migration.md](node-migration.md)）。macOS 一侧试打包过，**没有正式发布过**。
+
+1. 版本号与上面相同。发布之前的检查见 [src/node/README.md](../src/node/README.md)「打包与检查」；用 `--like <上一个发布的 Amai.app>` 核对签名要求没有变，变了的话用户的系统授权与钥匙串都要重来。
+2. 在 Mac 上：`./scripts/release.sh --cross-platform`，产出与 Swift 版相同的三样东西（zip、cask、发布说明）。安装与升级的方式不变，仍然是 Homebrew。
+3. 在 Windows 上，从同一个 tag：`AMAI_VARIANT=official` 运行 `node scripts\node\bundle-windows.mjs release`，产出安装包 `Amai_X.Y.Z_x64-setup.exe` 与升级说明 `latest.json`。
+4. zip、安装包与 `latest.json` 放进**同一个** Release（`release.sh` 最后打印的命令）：已经装好的 Windows 应用从最新的 Release 里读 `latest.json`，缺了它就看不到新版本。只修 macOS 的版本也一样。
+
+第一次发布 Windows 版之前要定下两件事，用法都写在 `bundle-windows.mjs` 的开头：
+
+- **升级用的密钥**：公钥编进应用，之后的每个安装包都用私钥签名。私钥丢了，已经装出去的应用就再也不能在应用内升级；泄漏了，别人签的安装包也会被接受。没有公钥的构建只提示有新版本，请用户去下载页面。
+- **代码签名证书**：没有的话，从网上下载之后第一次运行会被 SmartScreen 拦一下；打开了智能应用控制的电脑会直接拦下，没有放行的选项。
 
 ## App 里的程序（阶段 5 起）
 

@@ -175,7 +175,6 @@ macOS 版沿用现有的包标识符、数据目录、钥匙串条目与偏好�
 文字识别、脱敏、编码、发件箱、监管 Hub、到界面的服务。在没有解锁的桌面、没有授权的机器上也能走完整个流程，不会碰到用户屏幕上的内容。
 加上 `--real secure-input,system`，"密码框有没有焦点"与"锁没锁屏"改问真正的系统，画面仍是合成的：不看用户的屏幕，就能在真机上核对整个 Node 在这两种时候什么都不留下。
 
-## 7. 构建
+## 7. 构建、运行与打包
 
-- Rust 1.90 以上，Go（构建 Hub）、Node 22 以上（构建界面）。macOS 另要 Xcode 命令行工具；Windows 要 MSVC 生成工具。
-- 契约变了之后运行 `scripts/generate-node-protos.sh`，提交结果。
+见 [`src/node/README.md`](../src/node/README.md)。
