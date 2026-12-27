@@ -29,7 +29,7 @@ export function useChatGPTAccount(enabled: boolean) {
     /** 返回撤销授权有没有得到确认；登录时没有意义。 */
     mutationFn: async (action: AccountAction) => {
       const revoked = action === 'sign-in' ? await signIn(client) : await signOut(client)
-      // 换了账号，能用的模型与助手的状态也可能不同。
+      // 换了账号，能用的模型也可能不同。
       client.removeQueries({ queryKey: scopeKey(ModelAccountService.method.listChatGPTModels) })
       await invalidate(client, SettingsService, StatusService)
       return revoked

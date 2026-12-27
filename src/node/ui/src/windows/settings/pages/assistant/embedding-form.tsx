@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { FormRow, FormSection } from '@/components/form'
+import { FormContent, FormRow, FormSection } from '@/components/form'
+import { InlineError } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -23,9 +24,16 @@ interface EmbeddingFormProps {
  * 自带 form，放在 `FormPage` 里。设置的助手页与首次使用引导共用。
  */
 export function EmbeddingForm({ onDone }: EmbeddingFormProps) {
-  const hub = useHubSettings().data
-  // 设置读不出来时由助手的模型说明，这里不重复。
-  return hub ? <ServiceForm hub={hub} onDone={onDone} /> : null
+  const { data: hub, error, refetch } = useHubSettings()
+  if (hub) return <ServiceForm hub={hub} onDone={onDone} />
+  if (!error) return null
+  return (
+    <FormSection title={t('检索用的向量服务')}>
+      <FormContent>
+        <InlineError error={error} onRetry={() => void refetch()} />
+      </FormContent>
+    </FormSection>
+  )
 }
 
 interface Service {

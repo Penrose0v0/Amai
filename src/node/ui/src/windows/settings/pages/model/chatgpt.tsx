@@ -141,7 +141,7 @@ interface ChatGPTModelFieldProps {
   onChange: (value: string) => void
 }
 
-export function ChatGPTModelField({ value, models, placeholder, onChange, ...control }: ChatGPTModelFieldProps) {
+function ChatGPTModelField({ value, models, placeholder, onChange, ...control }: ChatGPTModelFieldProps) {
   if (models.length === 0) {
     return <Input {...control} className="w-[260px]" value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
   }

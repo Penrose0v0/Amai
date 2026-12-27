@@ -5,6 +5,7 @@
  * 也不用在自己写完之后逐个想起要刷新谁——写入同样会作为变更回来。
  */
 import type { QueryClient } from '@tanstack/react-query'
+import { AgentService } from '@/gen/amai/node/v1/agent_pb'
 import { HubPhase } from '@/gen/amai/node/v1/node_pb'
 import { ActivityService } from '@/gen/amai/v1/activity_pb'
 import { EvidenceService } from '@/gen/amai/v1/evidence_pb'
@@ -34,7 +35,7 @@ const AFFECTED: Partial<Record<ChangeKind, readonly QueryScope[]>> = {
   [ChangeKind.PERSON]: [PeopleService],
   [ChangeKind.PERSON_LINK]: [PeopleService],
   [ChangeKind.PERSON_MERGE]: [PeopleService],
-  [ChangeKind.GRANT]: [PrivacyService.method.listGrants],
+  [ChangeKind.GRANT]: [PrivacyService.method.listGrants, AgentService.method.getMemoryAccess],
   [ChangeKind.SETTINGS]: [SettingsService, PrivacyService.method.getRetention, ModelAccountService.method.describeMemoryEngine, StatusService],
   [ChangeKind.DEVICE]: [PairingService, StatusService],
   [ChangeKind.TOMBSTONE]: [ObservationService, ActivityService, MemoryService, PeopleService, NoteService, EvidenceService, PrivacyService.method.getStatistics],
