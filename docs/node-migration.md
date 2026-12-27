@@ -14,7 +14,8 @@
 
 1. **先换 Hub。** 新的 Node 用 `rules-3` 封装，规则较旧的 Hub（v0.4.0，以及日常实例上的 0.5.0）一条也不收，全部记录留在设备上等它更新
    （设备页写明原因，更新后自动补传）。建议先发一个带新 Hub 的 Swift 版：它同时解决换回的问题。
-2. 在隔离的实例上原地换一次再换回：`scripts/node/verify-takeover.mjs`。
+2. 在隔离的实例上原地换一次再换回：`scripts/node/verify-takeover.mjs`。2026-12-27 对日常实例的那一份（`452baba`）与集成分支上的 Swift 版各跑过一次，都通过；替换之前用最终的
+   两份再跑一次。
 3. 用日常数据库的副本升级一次（做法见 [E28](../eval/experiments/E28-daily-copy-rehearsal/README.md)）。
 4. 换掉日常实例。**先退出 Swift 版**：它不认识新版的 `app.lock`，两个同时开着会同时采集。
 5. 用一段时间没有问题之后，合并 `main`、发布（步骤见 [release.md](release.md)「跨平台 Node 的发布」），最后移除 `src/node/macos`。移除之前先搬走 `src/node/core` 的测试用到的
@@ -58,10 +59,11 @@
 | 真实的截图与窗口 | 屏幕亮着、已授权屏幕录制：`cargo test -p amai-node-platform --test mac_screen_live -- --ignored --test-threads 1`；再用 release 的 `examples/mac_screen_soak --minutes 10 --interval-ms 500 --screen` 看内存与句柄 | S1–S11、X3 |
 | 读别的应用 | 给终端辅助功能权限：`cargo run -p amai-node-platform --example mac_system_ax`，分别加 `-- --front`、`-- --selection`、`-- --app com.google.Chrome` | R7、A3、A4、A9 |
 | 无痕窗口 | Safari、Chrome、Edge、Firefox 各开一个，看时间线里有没有 | X4 |
-| 快捷键与面板 | 真的按快捷键；在全屏应用上、第二块屏幕上打开；中文与日文输入法；在别处打字时弹出不抢焦点 | A1、A8–A13、A16、F13、T4 |
+| 快捷键与面板 | 先跑 `cargo run -p amai-node-app --features demo --bin amai-shell-demo -- --check panel hot-key pairing`；再真的按快捷键（选中一段文字时）；在全屏应用上、第二块屏幕上打开；中文与日文输入法；在别处打字时弹出不抢焦点 | A1、A8–A13、A16、F13、T4 |
+| 导出 | 在设置与记忆页里各导出一次，在系统的对话框里选文件夹，再按"在访达中显示" | G11 |
 | 权限的引导 | 新的标识从没有授权开始，依次授予，按"重新启动 Amai" | E3、U7 |
-| 同一个标识换应用 | 先装 Swift 版并授权，换成新版：不再要求授权，也没有钥匙串的提示 | Z3、Z8 |
-| 菜单栏 | 每种状态看一眼图标与菜单；注销再登录；合盖睡眠再唤醒；拔插显示器 | U1、U2、U4、S7、S3 |
+| 同一个标识换应用 | 先装 Swift 版并授权，换成新版：不再要求授权 | Z8 |
+| 登录、睡眠与显示器 | 打开"登录时启动"后注销再登录；合盖睡眠再唤醒；拔插显示器 | U4、S3、S7 |
 | 读屏 | 打开 VoiceOver 走一遍主窗口、设置与助手 | J2 |
 | 登录 ChatGPT | 在设置里登录一次并问一个问题 | F6 |
 | Homebrew | 发布时真的升级一次 | U6 |
