@@ -70,6 +70,18 @@
 
 ### Windows
 
+台式机从 2026-12-27 08:17 起离线，那之后的改动（屏幕截取的超时与换设备、半透明窗口、剪贴板、退出与注销时的收尾、托盘图标、按行增量识别之后的 CPU）只在 Mac 上编译与静态检查过。
+**恢复之后先补跑自动的检查**，在解锁的桌面会话里运行；那台机器满载时会死机，构建限制在几个并行、低优先级：
+
+1. `cargo clippy` 与 `cargo test`：`core`、`platform`、`probe`、`mcp`、`app`。
+2. `cargo test -p amai-node-platform --test win_screen_desktop --test win_system_desktop --test win_private_browsing -- --ignored --test-threads=1`；`cargo test -p amai-node-probe --test win_secure_input -- --ignored`。
+3. `examples/win_screen_soak --minutes 3.3`（release），看句柄与内存；`amai-node-probe serve --record`（release）记录合成桌面 15 分钟，看 CPU 有没有低于单核 5%。
+4. 界面接真 Node：`npm run e2e:node`；外壳：`amai-shell-demo --check`。
+5. 打 release 安装包，依次 `verify-bundle-windows.mjs`、`measure-instance.mjs`、`verify-instance.mjs --beside`、`verify-pairing.mjs`、`tour-instance.mjs`、`verify-update-windows.mjs`（最后一个要人按两次"更新"）。
+   §3 里标"没有量"的数字在这时填上。
+
+然后是要人在场的：
+
 | 检查 | 怎样做 | 清单 |
 |---|---|---|
 | 锁屏、睡眠、换网络 | 记录进行中锁屏几分钟、合盖或睡眠、断开再连上网络，回来后看有没有空白、有没有自动补传 | B9、O5 |
