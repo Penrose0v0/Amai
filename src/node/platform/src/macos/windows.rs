@@ -50,6 +50,15 @@ pub fn windows() -> Option<Vec<RawWindow>> {
     list.iter().map(|entry| window(&entry, |pid| owners.entry(pid).or_insert_with(|| owner(pid)).as_ref())).collect()
 }
 
+/// 一个窗口属于哪个进程。
+pub(super) fn owner_of(window_id: u32) -> Option<u32> {
+    let list = CGWindowListCopyWindowInfo(CGWindowListOption::OptionIncludingWindow, window_id)?;
+    // SAFETY: 系统文档：数组的每一项都是窗口信息字典。
+    let list: &CFArray<Entry> = unsafe { list.cast_unchecked() };
+    // SAFETY: 系统的常量。
+    number(&*list.iter().next()?, unsafe { kCGWindowOwnerPID })?.as_i32()?.try_into().ok()
+}
+
 /// 解析一项。少了判断排除所需的字段时返回 `None`，整个快照随之作废：那可能正是需要排除的窗口。
 fn window<'a>(entry: &Entry, owner: impl FnOnce(i32) -> Option<&'a Owner>) -> Option<RawWindow> {
     // SAFETY: 都是系统的常量。

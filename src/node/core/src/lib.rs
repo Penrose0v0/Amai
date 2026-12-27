@@ -14,6 +14,7 @@ pub mod blocking;
 pub mod capture;
 pub mod clock;
 pub mod config;
+pub mod control;
 pub mod export;
 mod files;
 pub mod geometry;

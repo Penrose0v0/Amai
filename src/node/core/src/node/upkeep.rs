@@ -61,10 +61,12 @@ fn follow_parts(parts: &Parts) -> impl Future<Output = ()> + Send + use<> {
     let board = parts.board.clone();
     let (hub, generation) = (parts.connection.state(), parts.mirror.generation());
     let (onboarding, hot_key) = (parts.recording.needs_onboarding(), parts.settings.unavailable_hot_key());
+    let control = parts.control.status();
     async move {
         tokio::join!(
             board.follow(hub, |inputs, hub| inputs.hub = hub),
             board.follow(generation, |inputs, generation| inputs.generation = generation),
+            board.follow(control, |inputs, control| inputs.device_control = control),
             board.follow(onboarding, |inputs, is_required| inputs.onboarding_required = is_required),
             board.follow(hot_key, |inputs, hot_key| inputs.hot_key_unavailable = hot_key),
         );

@@ -218,6 +218,11 @@ impl Session {
     }
 }
 
+/// 用户正看着这个会话，没有锁。读不出来时为 `false`。
+pub(super) fn is_session_open() -> bool {
+    Session::now() == Session::Open
+}
+
 /// 当前会话是否连着屏幕，以及它的锁定标志。
 fn query_session() -> Option<(bool, i32)> {
     let (mut buffer, mut length) = (PWSTR::null(), 0);

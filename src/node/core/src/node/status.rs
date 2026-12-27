@@ -47,6 +47,7 @@ pub struct StatusInputs {
     pub platform: pb::Platform,
     pub app_version: String,
     pub device_id: String,
+    pub device_control: pb::DeviceControl,
 }
 
 impl StatusInputs {
@@ -133,6 +134,7 @@ pub fn node_status(inputs: &StatusInputs) -> pb::NodeStatus {
         platform: inputs.platform.into(),
         app_version: inputs.app_version.clone(),
         device_id: inputs.device_id.clone(),
+        device_control: Some(inputs.device_control.clone()).into(),
         ..Default::default()
     }
 }

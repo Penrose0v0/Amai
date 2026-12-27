@@ -34,14 +34,14 @@ use super::capturer::{CaptureObserver, CapturedScreen};
 use super::fingerprint::ScreenFingerprint;
 use super::privacy::ExclusionRules;
 use super::recent::{RecentScreens, SeenScreen, is_within};
-use super::windows::{PixelView, PrivateWindows, WindowInfo, downscaled};
+use super::windows::{PixelView, PrivateWindows, WindowInfo, WindowPrivacyPolicy, downscaled};
 use crate::blocking::BlockingLane;
 use crate::capture::AxSnapshot;
 use crate::clock::Clock;
 use crate::image::PixelImage;
 use crate::platform::{
     AccessibilityReader, AxReadLimits, AxTarget, EncodeError, PermissionSource, Platform, ScreenSource,
-    SecureInputDetector, SelectionSource, TextRecognizer, WindowListSource,
+    SecureInputDetector, SelectionSource, TextRecognizer, WindowListError, WindowListSnapshot, WindowListSource,
 };
 use crate::rules::{ExactSecrets, Redaction, guarded, redact, redact_recognized};
 
@@ -87,6 +87,8 @@ pub struct ScreenImage {
     pub fingerprint: u64,
     /// 实际截到的范围：要的是窗口、前台应用却没有可以单独截的窗口时，给的是整屏。
     pub scope: ScreenScope,
+    /// 整屏的画面是哪一块显示器的。
+    pub display_id: Option<u32>,
     pub captured_at: Timestamp,
     /// 用的是刚截过的画面（通常来自后台采集），没有为这次读取另截。
     pub reused_background_frame: bool,
@@ -227,6 +229,7 @@ struct LatestFrame {
     number: u64,
     image: PixelImage,
     pid: Option<u32>,
+    display_id: u32,
     captured_at: Timestamp,
 }
 
@@ -315,7 +318,7 @@ impl LiveContext {
 
     /// 后台采集截到了一屏。
     async fn keep(&self, screen: CapturedScreen) {
-        let CapturedScreen { image, fingerprint, app, window_title, captured_at } = screen;
+        let CapturedScreen { image, fingerprint, app, window_title, display_id, captured_at } = screen;
         let (pid, app_id, app_name) = app.map_or((None, None, None), |app| (Some(app.pid), app.app_id, app.name));
         // Amai 自己在前台（主窗口，Windows 上还有助手面板）：画面上是它后面的窗口，不是用户刚在看的一屏。
         if pid.is_some_and(|pid| self.target.is_own(pid)) {
@@ -327,7 +330,7 @@ impl LiveContext {
             if !state.background_active {
                 return;
             }
-            self.keep_latest(&mut state, image.clone(), pid, captured_at);
+            self.keep_latest(&mut state, image.clone(), pid, display_id, captured_at);
             if state.recent.touch(&fingerprint, app_id.as_deref(), captured_at) {
                 return;
             }
@@ -344,10 +347,17 @@ impl LiveContext {
         }
     }
 
-    fn keep_latest(&self, state: &mut State, image: PixelImage, pid: Option<u32>, captured_at: Timestamp) {
+    fn keep_latest(
+        &self,
+        state: &mut State,
+        image: PixelImage,
+        pid: Option<u32>,
+        display_id: u32,
+        captured_at: Timestamp,
+    ) {
         state.frames_kept += 1;
         let number = state.frames_kept;
-        state.latest = Some(LatestFrame { number, image, pid, captured_at });
+        state.latest = Some(LatestFrame { number, image, pid, display_id, captured_at });
         let state = Arc::downgrade(&self.state);
         let expiry = tokio::time::sleep(LATEST_FRAME_LIFETIME);
         tokio::spawn(async move {
@@ -355,6 +365,12 @@ impl LiveContext {
             let Some(state) = state.upgrade() else { return };
             state.lock().unwrap().latest.take_if(|latest| latest.number == number);
         });
+    }
+
+    /// 屏幕上的窗口（无痕窗口已经认了出来），与现在生效的窗口规则。操作桌面之前据此核对（`crate::control`）。
+    pub async fn windows(&self) -> Result<(WindowListSnapshot, Arc<WindowPrivacyPolicy>), WindowListError> {
+        let rules = self.state().rules.clone();
+        Ok((self.list_windows(&rules).await?, rules.windows.clone()))
     }
 
     // MARK: 屏幕
@@ -377,14 +393,14 @@ impl LiveContext {
             if let Some(image) = self.capture_window(&window, max_height).await?
                 && self.is_still_allowed(&read, &window).await?
             {
-                shot = Some(Shot { image, scope, captured_at, reused: false });
+                shot = Some(Shot { image, scope, display_id: None, captured_at, reused: false });
             }
         }
         let shot = match shot {
             Some(shot) => shot,
             None => self.capture_display(&read, max_age, max_height).await?,
         };
-        let Shot { image, scope, captured_at, reused } = shot;
+        let Shot { image, scope, display_id, captured_at, reused } = shot;
         let (jpeg, fingerprint) = compute(move || {
             let view = PixelView::whole(downscaled(&image, max_height)?);
             Ok::<_, EncodeError>((view.to_recognition_jpeg()?, ScreenFingerprint::of(&view).layout_hash()))
@@ -393,7 +409,7 @@ impl LiveContext {
         .map_err(|_| LiveContextError::unavailable("encode failed"))?;
         self.ensure_current(&read)?;
         let app_id = read.app.and_then(|app| app.app_id);
-        Ok(ScreenImage { jpeg, app_id, fingerprint, scope, captured_at, reused_background_frame: reused })
+        Ok(ScreenImage { jpeg, app_id, fingerprint, scope, display_id, captured_at, reused_background_frame: reused })
     }
 
     /// 屏幕上的文字，凭据已经脱敏。
@@ -415,7 +431,7 @@ impl LiveContext {
             if let Some(image) = image?
                 && self.is_still_allowed(&read, &window).await?
             {
-                let shot = Shot { image, scope, captured_at, reused: false };
+                let shot = Shot { image, scope, display_id: None, captured_at, reused: false };
                 return self.text_of(&read, shot, Some((window, tree))).await;
             }
         }

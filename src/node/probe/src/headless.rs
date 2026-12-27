@@ -167,6 +167,8 @@ impl Installation {
             permissions: desktop.clone(),
             selection: desktop,
             secrets: Arc::new(Secrets(self.directory.clone())),
+            // 屏幕是合成的：照着它点真正的屏幕、在用户的电脑上运行命令都不行。
+            control: amai_node_core::control::inert(),
             ..system
         })
     }

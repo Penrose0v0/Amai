@@ -174,30 +174,36 @@ impl StartMenu {
     }
 
     fn collect(programs: &mut HashMap<String, HSTRING>) -> SystemResult<()> {
-        // SAFETY: 各个对象由引用计数管理；`batch` 的长度由切片给出。
-        unsafe {
-            let folder: IShellItem = SHGetKnownFolderItem(&FOLDERID_AppsFolder, KF_FLAG_DEFAULT, None)?;
-            let items: IEnumShellItems = folder.BindToHandler(None, &BHID_EnumItems)?;
-            loop {
-                let mut batch = [const { None }; 16];
-                let mut count = 0;
-                items.Next(&mut batch, Some(&mut count))?;
-                if count == 0 {
-                    return Ok(());
-                }
-                for path in batch.into_iter().flatten().filter_map(|item| target(&item)) {
-                    let text = path.to_string_lossy();
-                    if let Some(file) = text.rsplit('\\').next().filter(|file| !file.is_empty()) {
-                        programs.entry(file.to_lowercase()).or_insert(path);
-                    }
-                }
+        for_each_in_start_menu(|item| {
+            let Some(path) = target(item) else { return };
+            let text = path.to_string_lossy();
+            if let Some(file) = text.rsplit('\\').next().filter(|file| !file.is_empty()) {
+                programs.entry(file.to_lowercase()).or_insert(path);
             }
+        })
+    }
+}
+
+/// 系统的"应用"文件夹里的每一项：开始菜单里的全部，打包应用与快捷方式都在。
+pub(super) fn for_each_in_start_menu(mut visit: impl FnMut(&IShellItem)) -> SystemResult<()> {
+    // SAFETY: 各个对象由引用计数管理；`batch` 的长度由切片给出。
+    unsafe {
+        let folder: IShellItem = SHGetKnownFolderItem(&FOLDERID_AppsFolder, KF_FLAG_DEFAULT, None)?;
+        let items: IEnumShellItems = folder.BindToHandler(None, &BHID_EnumItems)?;
+        loop {
+            let mut batch = [const { None }; 16];
+            let mut count = 0;
+            items.Next(&mut batch, Some(&mut count))?;
+            if count == 0 {
+                return Ok(());
+            }
+            batch.iter().flatten().for_each(&mut visit);
         }
     }
 }
 
 /// 快捷方式指向的文件。打包应用没有。
-fn target(item: &IShellItem) -> Option<HSTRING> {
+pub(super) fn target(item: &IShellItem) -> Option<HSTRING> {
     /// `PKEY_Link_TargetParsingPath`
     const TARGET: PROPERTYKEY = PROPERTYKEY { fmtid: GUID::from_u128(0xb9b4b3fc_2b51_4a42_b5d8_324146afcf25), pid: 2 };
     let item: IShellItem2 = item.cast().ok()?;
@@ -211,7 +217,7 @@ fn target(item: &IShellItem) -> Option<HSTRING> {
 }
 
 /// `System32` 与 `Windows`。
-fn system_folders() -> impl Iterator<Item = String> {
+pub(super) fn system_folders() -> impl Iterator<Item = String> {
     let read = |folder: unsafe fn(Option<&mut [u16]>) -> u32| {
         let mut buffer = [0u16; 260];
         // SAFETY: 缓冲区的长度由切片给出；返回的长度不含结尾的 0，放不下时大于缓冲区。

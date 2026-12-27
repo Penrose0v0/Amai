@@ -13,10 +13,10 @@ use std::time::{Duration, Instant};
 use amai_node_core::geometry::Rect;
 use amai_node_core::platform::{AxTarget, RawWindow, WindowListSource};
 use amai_node_platform::windows::windows::DesktopWindows;
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{COLOR_WINDOW, HBRUSH};
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, LoadLibraryW};
-use windows::Win32::UI::Controls::EM_SETSEL;
+use windows::Win32::UI::Controls::{EM_GETFIRSTVISIBLELINE, EM_SETSEL};
 use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetThreadDpiAwarenessContext};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP, MOUSE_EVENT_FLAGS,
@@ -403,6 +403,9 @@ unsafe extern "system" fn procedure(window: HWND, message: u32, w: WPARAM, l: LP
 /// - `focus <控件>`、`select <控件> <开始> <结束>`；
 /// - `hang <毫秒>`：回答之后不再处理消息；
 /// - `title <文字>`；
+/// - `text <控件>`：回答里面的文字，换行写成 `|`；
+/// - `place <控件>`：回答它在屏幕上的左、上、右、下；
+/// - `top <控件>`：回答多行编辑框里显示着的第一行是第几行；
 /// - `open <文字>`：再打开一个窗口并让它来到前台，回答它的句柄；
 /// - `activate`：让第一个窗口来到前台。
 unsafe fn execute(window: HWND, command: &str) -> String {
@@ -424,6 +427,17 @@ unsafe fn execute(window: HWND, command: &str) -> String {
             }
             "hang" => PostMessageW(Some(window), HANG, WPARAM(rest.parse().unwrap()), LPARAM(0)).unwrap(),
             "title" => SetWindowTextW(window, &HSTRING::from(rest)).unwrap(),
+            "text" => {
+                let mut buffer = [0u16; 1024];
+                let length = GetWindowTextW(control(rest), &mut buffer) as usize;
+                return String::from_utf16_lossy(&buffer[..length]).replace("\r\n", "|");
+            }
+            "place" => {
+                let mut place = RECT::default();
+                GetWindowRect(control(rest), &mut place).unwrap();
+                return format!("{} {} {} {}", place.left, place.top, place.right, place.bottom);
+            }
+            "top" => return SendMessageW(control(rest), EM_GETFIRSTVISIBLELINE, None, None).0.to_string(),
             "open" => {
                 let other = open_window(rest, 400);
                 let _ = SetForegroundWindow(other);

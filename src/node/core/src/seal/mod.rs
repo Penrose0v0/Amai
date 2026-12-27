@@ -8,7 +8,7 @@
 pub mod deferred;
 pub mod egress;
 mod image;
-mod pixels;
+pub(crate) mod pixels;
 mod text;
 
 use std::sync::Arc;

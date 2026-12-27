@@ -9,8 +9,10 @@ use super::{LiveContext, LiveContextError, ScreenScope, State, TEXT_IMAGE_HEIGHT
 use crate::image::PixelImage;
 use crate::perception::privacy::{ExclusionRules, SkipReason};
 use crate::perception::recent::is_within;
-use crate::perception::windows::{WindowDecision, WindowExclusionPass, WindowFilter, WindowInfo, WindowInventory};
-use crate::platform::{FrontmostApp, Permission, ScreenCaptureError, SecureInput, WindowListSnapshot};
+use crate::perception::windows::{
+    RedactedDisplay, WindowDecision, WindowExclusionPass, WindowFilter, WindowInfo, WindowInventory,
+};
+use crate::platform::{FrontmostApp, Permission, ScreenCaptureError, SecureInput, WindowListError, WindowListSnapshot};
 
 /// 窗口清单、密码输入的判断平时几毫秒。到时按判断不了处理。
 const CHECK_LIMIT: Duration = Duration::from_secs(1);
@@ -29,6 +31,7 @@ pub(super) struct ReadContext {
 pub(super) struct Shot {
     pub image: PixelImage,
     pub scope: ScreenScope,
+    pub display_id: Option<u32>,
     pub captured_at: Timestamp,
     pub reused: bool,
 }
@@ -91,10 +94,13 @@ impl LiveContext {
 
     /// 屏幕上的窗口，辅助功能里注明的无痕窗口也认了出来。读不到清单就无从确认屏幕上没有需要排除的窗口。
     async fn window_list(&self, rules: &ExclusionRules) -> Result<WindowListSnapshot, LiveContextError> {
+        self.list_windows(rules).await.map_err(|_| blocked(SkipReason::PolicyUnavailable.as_str()))
+    }
+
+    pub(super) async fn list_windows(&self, rules: &ExclusionRules) -> Result<WindowListSnapshot, WindowListError> {
         let windows = self.sources.windows.clone();
-        let Some(Ok(mut list)) = self.checks.call(CHECK_LIMIT, move || windows.snapshot()).await else {
-            return Err(blocked(SkipReason::PolicyUnavailable.as_str()));
-        };
+        let list = self.checks.call(CHECK_LIMIT, move || windows.snapshot()).await;
+        let mut list = list.unwrap_or(Err(WindowListError::Unavailable))?;
         self.private_windows.reveal(&mut list, &rules.windows).await;
         Ok(list)
     }
@@ -162,7 +168,8 @@ impl LiveContext {
             && is_within(now, latest.captured_at, max_age)
         {
             let (image, captured_at) = (latest.image.clone(), latest.captured_at);
-            return Ok(Shot { image, scope: ScreenScope::Desktop, captured_at, reused: true });
+            let display_id = Some(latest.display_id);
+            return Ok(Shot { image, scope: ScreenScope::Desktop, display_id, captured_at, reused: true });
         }
 
         let screen = &self.sources.screen;
@@ -189,8 +196,8 @@ impl LiveContext {
         if redacted.displays.is_empty() {
             return Err(LiveContextError::unavailable("no display"));
         }
-        let image = redacted.displays.swap_remove(chosen).image;
-        self.remember(read, |state| self.keep_latest(state, image.clone(), pid, now));
-        Ok(Shot { image, scope: ScreenScope::Desktop, captured_at: now, reused: false })
+        let RedactedDisplay { display_id, image, .. } = redacted.displays.swap_remove(chosen);
+        self.remember(read, |state| self.keep_latest(state, image.clone(), pid, display_id, now));
+        Ok(Shot { image, scope: ScreenScope::Desktop, display_id: Some(display_id), captured_at: now, reused: false })
     }
 }

@@ -309,6 +309,8 @@ pub fn without_screen(platform: Platform) -> Platform {
         windows: unseen.clone(),
         accessibility: unseen.clone(),
         selection: unseen,
+        // 看不到屏幕，也就不该按它来操作。
+        control: amai_node_core::control::inert(),
         ..platform
     }
 }

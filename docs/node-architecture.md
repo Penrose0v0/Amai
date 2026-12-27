@@ -49,7 +49,7 @@ src/node/
 | `hub` | 端点与指纹固定、登录、配对、连接监视、本机 Hub 的监管、就绪之后的同步、MCP 令牌 | AmaiHubClient、AmaiHubSupervisor、AmaiHubReadPath |
 | `config` `preferences` `instance` | 配置文件、设备偏好；各个变体的目录与标识 | ConfigStore、UserDefaults、AmaiInstance |
 | `agent` | 与 Amai Agent 的连接（ADR-0030）：常驻的 WebSocket、对话、配对、装在这台设备上的那一份、执行层的登录 | AmaiAgentClient、Amai/Agent |
-| `control` | 设备操控在设备上的一半（ADR-0031）：接操作、至多执行一次、中止、截图坐标的绑定；读屏的出口检查与助手的是同一个 | AmaiDeviceControl |
+| `control` | 设备操控的设备一侧（§3.9）：本机的开关、到 Hub 的 `Attach`、执行时的规则；读屏的出口检查与助手的是同一个 | AmaiDeviceControl、HubDeviceControl |
 | `export` `update` | 导出成文件；查有没有新版本（安装由外壳做） | HubMarkdownExport、UpdateChecker |
 | `node` | 组合根：启停、暂停、删除的顺序，状态与问题列表 | AppModel |
 | `service` | `amai.node.v1` 的实现、到 Hub 的转发、图像；一个进程内的 `tower::Service` | AppModel、HubEnvironments |
@@ -114,15 +114,37 @@ macOS 的系统通知要由主线程的 run loop 送达：应用里就是 Tauri 
   而解码、裁剪、缩小出来的画面大小各不相同，留下的很少能再用上。评测里采集时平均少占 35 MB、峰值少 24 MB，代价是 CPU 时间多约 8%（[benchmark.md](benchmark.md) §7.13）。
   Windows 的堆本来就把这么大的内存直接还给系统，不需要这一层。
 
-### 3.8 助手与设备操控
+### 3.8 助手
 
 助手由 Amai Agent 执行（[ADR-0030](decisions/0030-assistant-runs-on-amai-agent.md)），它是另一个程序：装在这台设备上时由系统的后台服务运行，不是应用的子进程；在另一台机器上时经 TLS 与配对连接。Node 直接连它，不经过 Hub。对话、正在执行的一轮都属于 Agent，断线、收起面板、退出应用都不影响它们。
 
 - **随问题带上什么在 Node 里决定**：实时上下文与截图经过与封装同样的规则（凭据、L4、排除名单），界面只说要不要带上屏幕，拿不到内容，也跳不过检查。
 - **两种批准在同一处合并**：Agent 要在它那台机器上做的事，与经 Hub 对某台设备的操作（ADR-0031）。没有答复、没有送到、显示不了全部内容时都按拒绝处理。
 - **Agent 读取记忆走 Hub**，与别的外部 Agent 一样按授权（`external:mcp:amai-agent`）；Node 只告诉它怎样连过去。
-- **设备操控默认关闭**，要依次通过这台设备上的开关、按 Agent × 设备 × 能力的授权、逐次批准。开关只在本机，Hub 打不开它。操作由平台适配层执行（`macos::control`、`windows::control`），能不能做、有没有过期、坐标对应哪一张截图由核心判断。
 - Amai Agent 目前不能在 Windows 上运行：Windows 的 Node 只能连接别的机器上的，`AgentState.platform_supported` 为假时界面不提供安装。
+
+### 3.9 设备操控的设备一侧
+
+授权与批准都在 Hub（[ADR-0031](decisions/0031-device-control.md)）。用户在这台设备上打开开关（偏好 `amai.deviceControl`，缺省关）之后，`control::link` 才连接 Hub，
+收到操作就执行并交回结果；连接断开时中止还在执行的，不重做，也不重交。`probe` 与应用的自检用 `control::inert()`：画面是合成的，不能引来真的点击。
+
+规则都在 `core::control`，适配层（`platform::ControlSources` 的四个接口）只负责做。点击、滚动与输入之前依次核对，任何一条不满足或判断不了都拒绝：
+
+1. 没有锁屏，没有系统的授权提示，没有密码框在等输入，用户没有按着修饰键；
+2. 画面和 Agent 看到的那张截图还一样，目标不是被排除的或受保护的应用，要输入文字时也不是能运行命令的；
+3. Amai 自己的窗口让鼠标穿过（`Shell::set_mouse_transparent`），做不到就不点；
+4. 发出之前由适配层再问一次系统那一点上是谁的窗口。属于本进程或查不到时不点（`InputError::OwnWindow`）：批准的按钮就在自己的窗口里，不能只靠上一条。
+
+| | macOS | Windows |
+|---|---|---|
+| 落点的窗口 | `NSWindow.windowNumberAtPoint` | `WindowFromPoint`，连同最外层的与它的主人（网页视图属于另一个进程） |
+| 权限更高的窗口 | 没有这个问题 | 系统不出声地丢掉合成的输入，所以先比较完整性级别，拒绝 |
+| 文字 | 键盘事件带着字符，输入法换成英文、之后换回 | `KEYEVENTF_UNICODE`，输入法关掉、之后恢复 |
+| 命令 | `zsh`，自己的进程组 | Windows PowerShell 5.1，不带配置脚本；作业对象保证整个进程树一起结束 |
+| 应用 | 系统认可的几个文件夹，加上正在运行的 | 开始菜单，加上正在运行的 |
+| 不打开的文件 | 系统的类型（UTType）加补充的名单 | `AssocIsDangerous` 加名单（`PATHEXT`、Outlook 拦截的类型等）；网络路径也不打开 |
+
+已知限制：Windows 上命令经由系统服务启动的程序（商店应用、计划任务）不在作业里，中止命令时不会结束；后台进程打开的应用不一定能来到最前面。
 
 ## 4. 界面与 Node
 
@@ -212,7 +234,11 @@ macOS 版沿用现有的包标识符、数据目录、钥匙串条目与偏好�
 
 `amai-node-probe serve` 用合成的桌面（四个应用轮流出现在前台，其中一行是假的凭据，被排除的密码管理器一直露着一角），其余都是正式代码：
 文字识别、脱敏、编码、发件箱、监管 Hub、到界面的服务。在没有解锁的桌面、没有授权的机器上也能走完整个流程，不会碰到用户屏幕上的内容。
-加上 `--real secure-input,system`，"密码框有没有焦点"与"锁没锁屏"改问真正的系统，画面仍是合成的：不看用户的屏幕，就能在真机上核对整个 Node 在这两种时候什么都不留下。
+设备操控会移动鼠标、发出按键，单独运行，运行时不要用那台电脑，只操作自己打开的窗口：macOS 是
+`cargo run -p amai-node-platform --example mac_control_stage`（`--look` 只查状态，不发出输入），Windows 是
+`cargo test -p amai-node-platform --test win_control_desktop -- --ignored --test-threads 1`（在已登录的桌面会话里）。
+
+`amai-node-probe` 加上 `--real secure-input,system`，"密码框有没有焦点"与"锁没锁屏"改问真正的系统，画面仍是合成的：不看用户的屏幕，就能在真机上核对整个 Node 在这两种时候什么都不留下。
 
 ## 7. 构建、运行与打包
 

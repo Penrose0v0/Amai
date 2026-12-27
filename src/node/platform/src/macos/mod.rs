@@ -9,6 +9,7 @@ mod ax;
 mod bundle;
 mod cf;
 mod clipboard;
+pub mod control;
 pub mod device;
 mod frames;
 mod frontmost;
@@ -84,6 +85,7 @@ pub fn platform() -> Platform {
         selection: Arc::new(SystemSelectionSource::default()),
         secrets: Arc::new(KeychainSecretStore),
         apps: Arc::new(SystemAppCatalog::default()),
+        control: control::sources(),
     }
 }
 

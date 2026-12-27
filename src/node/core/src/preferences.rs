@@ -42,6 +42,9 @@ pub mod keys {
     pub const REMOTE_DEVICE: &str = "hostRemoteDevice";
     pub const REMOTE_NAME: &str = "hostRemoteName";
 
+    /// 允许得到授权的 Agent 操作这台设备（ADR-0031）。没有时是不允许。
+    pub const DEVICE_CONTROL: &str = "amai.deviceControl";
+
     pub const CHAT_ATTACH_SCREEN: &str = "Amai.ChatWindow.AttachScreen";
     pub const CHAT_PINNED: &str = "Amai.ChatWindow.Pinned";
     /// `{{x, y}, {宽, 高}}`，屏幕坐标。macOS 上原点在主显示器左下角、y 向上。

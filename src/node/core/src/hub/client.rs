@@ -143,6 +143,14 @@ impl Outgoing {
         self.headers.get(CONTENT_TYPE).is_some_and(is_stream_type)
     }
 
+    /// 一直开着的流（设备操控）。Hub 不把它们算进每台设备的并发上限（`transport` 的 `standingProcedures`），
+    /// 这里也不排队：占着流的位置的话，变更订阅与导出就没有位置了。
+    fn is_standing(&self) -> bool {
+        const STANDING: [&str; 2] =
+            ["/amai.v1.DeviceControlService/Attach", "/amai.v1.DeviceControlService/WatchApprovals"];
+        STANDING.contains(&self.path.path())
+    }
+
     /// 调用方给出的时限。
     fn timeout(&self) -> Option<Duration> {
         self.headers.get(TIMEOUT_HEADER)?.to_str().ok()?.parse().ok().map(Duration::from_millis)
@@ -347,8 +355,10 @@ impl HubClient {
     async fn answer(&self, outgoing: &Outgoing, credential: Credential) -> Result<Response<HubBody>, HubError> {
         let shared = &*self.shared;
         let permit = match credential {
-            Credential::Device => Some(shared.permits.acquire(self.priority, outgoing.is_stream()).await),
-            Credential::Token(_) | Credential::None => None,
+            Credential::Device if !outgoing.is_standing() => {
+                Some(shared.permits.acquire(self.priority, outgoing.is_stream()).await)
+            }
+            _ => None,
         };
         let mut rejected = None;
         let mut busy = BUSY_DELAYS.iter();
@@ -362,7 +372,7 @@ impl HubClient {
             let response = shared.pool.send(!outgoing.is_stream(), || outgoing.request(token.as_ref())).await?;
             let (mut response, refusal) = refusal(response).await?;
             match refusal {
-                Some(Refusal::Unauthenticated) if permit.is_some() && rejected.is_none() => {
+                Some(Refusal::Unauthenticated) if matches!(credential, Credential::Device) && rejected.is_none() => {
                     rejected = token;
                     continue;
                 }
