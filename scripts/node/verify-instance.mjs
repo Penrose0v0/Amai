@@ -186,6 +186,8 @@ async function verify() {
   await shown('settings')
   // 「高级」里的最后一组：第一个按钮是「重新启动」。
   await app.press('settings', '[role=tab]:last-of-type')
+  // 停在哪一页由 WebKit 攒约半秒再写进文件：像用户那样隔一下再点。
+  await sleep(1500)
   await settles(() => app.press('settings', '[role=tabpanel][data-state=active] section:last-of-type button').then(() => true, () => false), 'the button in the settings was pressed')
   const asked = Date.now()
   const isReplaced = () => {
