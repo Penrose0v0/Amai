@@ -67,7 +67,6 @@ export class RunningNode {
     const given = Object.entries(options).filter(([, value]) => value !== undefined)
     const switches = [...(record ? ['--record'] : []), ...given.flatMap(([option, value]) => [`--${option}`, String(value)])]
     this.process = spawn(program('AMAI_NODE_PROBE'), ['serve', '--dir', this.directory, '--hub-bin', program('AMAI_HUB_BIN'), '--assets', PAGES, ...switches], {
-      env: { ...process.env, AMAI_HUB_TEST_ASSISTANT_MODEL: 'scripted' },
       stdio: ['ignore', 'pipe', 'inherit'],
     })
     for await (const line of createInterface(this.process.stdout!)) {

@@ -22,7 +22,7 @@ test('a new user records, finds, and erases what was on the screen', async ({ no
   await button(page, '下一步').click()
   await expect(step(page, '选择记忆模型')).toBeVisible()
   await button(page, '稍后设置').click()
-  await expect(step(page, '设置助手（可选）')).toBeVisible()
+  await expect(step(page, 'Amai Agent（可选）')).toBeVisible()
   await button(page, '下一步').click()
   await expect(step(page, '准备好了')).toBeVisible()
   // 在应用里由外壳等到完成再关掉窗口；这里自己等。

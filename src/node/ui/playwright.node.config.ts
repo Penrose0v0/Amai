@@ -5,8 +5,8 @@ const viewport = { width: 1180, height: 780 }
 /**
  * 界面、真的 Node 与真的 Hub 一起走一遍（`npm run e2e:node`）。屏幕是合成的，数据在临时目录里，不碰用户的任何东西。
  *
- * 需要两个编好的程序：`AMAI_NODE_PROBE`（`cargo build -p amai-node-probe`）与 `AMAI_HUB_BIN`（带 `amai_testcontrol` 标签构建的
- * amai-hub，助手的回答由脚本给出，不调用任何模型）。在 Windows 上用系统里的 Edge，不必另外下载浏览器。
+ * 需要两个编好的程序：`AMAI_NODE_PROBE`（`cargo build -p amai-node-probe`）与 `AMAI_HUB_BIN`（amai-hub）。助手的测试另外需要真的
+ * Amai Agent 与它的模拟执行层，没有给出时跳过（e2e-node/agent.ts）。在 Windows 上用系统里的 Edge，不必另外下载浏览器。
  */
 export default defineConfig({
   testDir: 'e2e-node',

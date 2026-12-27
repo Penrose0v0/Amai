@@ -161,7 +161,10 @@ t('已显示全部 {0} 条结果', count)
 
   ```sh
   cargo build --manifest-path src/node/Cargo.toml -p amai-node-probe
-  (cd src/hub && go build -tags amai_testcontrol -o <临时目录>/amai-hub ./cmd/amai-hub)   # 助手的回答由脚本给出，不调用模型
+  (cd src/hub && go build -o <临时目录>/amai-hub ./cmd/amai-hub)
+  # 助手的测试要真的 Amai Agent 与它的模拟执行层，不调用模型；三项没有给全时跳过。它的检出里先运行一次 make e2e，装好 ACPX。
+  (cd <amai-agent> && go build -o <临时目录> ./cmd/amai-agent ./cmd/mock-acp)
+  export AMAI_AGENT_BIN=<临时目录>/amai-agent AMAI_AGENT_MOCK=<临时目录>/mock-acp AMAI_AGENT_RUNTIME=<amai-agent>/.amai-agent/e2e/runtime
   AMAI_NODE_PROBE=<probe> AMAI_HUB_BIN=<临时目录>/amai-hub PLAYWRIGHT_BROWSERS_PATH=<缓存目录> npm run e2e:node
   ```
 
