@@ -32,7 +32,7 @@ use super::uia::{
     CallError, Client, ClientThread, Element, Failure, Fetched, MESSAGE_TIMEOUT, Request, TextView, View, cached_flag,
     cached_text, cached_units, children, refreshed,
 };
-use super::windows::{class_name, creator_of, is_window, rect, window_handle, window_process};
+use super::windows::{belongs_to, class_name, is_window, rect, window_handle};
 use super::{process, uia};
 
 /// 网页的控件树是异步送到的，第一次去问之后的这段时间里值得等一等。
@@ -91,7 +91,7 @@ fn unanswered<T>(error: CallError) -> Result<T, AxUnavailable> {
 fn reachable(target: &AxTarget) -> Result<HWND, AxUnavailable> {
     let window = window_handle(target.window_id);
     // 窗口编号会被重用。
-    if !is_window(window) || (window_process(window) != target.pid && creator_of(window) != target.pid) {
+    if !is_window(window) || !belongs_to(window, target.pid) {
         return Err(AxUnavailable::WindowNotFound);
     }
     if process::is_more_privileged(target.pid) || is_fragile(target.pid) {

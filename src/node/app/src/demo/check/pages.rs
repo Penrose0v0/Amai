@@ -225,6 +225,10 @@ pub(super) async fn windows(check: &mut Check) {
             (moved, again),
         );
     }
+    #[cfg(windows)]
+    if is_usable {
+        popups(check).await;
+    }
 
     let expected = [
         (Page::Settings, &english.window_settings, json!([620, 560])),
@@ -270,6 +274,39 @@ pub(super) async fn windows(check: &mut Check) {
     let _ = check.script(Page::Onboarding, "document.querySelector('#finish').click()").await;
     let closed = check.until(|check| !check.exists(Page::Onboarding)).await;
     check.expect("onboarding closes when it is finished", closed, "");
+}
+
+/// 网页弹出的窗口由网页视图的进程创建。窗口清单要把它们算作这个应用的，它们才会同别的窗口一起被排除。
+#[cfg(windows)]
+async fn popups(check: &mut Check) {
+    let place = "
+        const elements = ['select', 'button'].map((name) => document.body.appendChild(document.createElement(name)));
+        elements[0].append(...Array.from({ length: 12 }, (_, row) => new Option('Synthetic choice ' + row)));
+        elements[1].title = 'A synthetic tooltip';
+        return elements.map((element, row) => {
+            const place = { position: 'fixed', left: '80px', top: 200 + 80 * row + 'px', width: '240px', height: '40px' };
+            element.className = 'opens-a-window';
+            Object.assign(element.style, { ...place, zIndex: '9' });
+            const { x, y, width, height } = element.getBoundingClientRect();
+            return [x + width / 2, y + height / 2].map((at) => Math.round(at * devicePixelRatio));
+        })";
+    let places = check.script(Page::Main, place).await.ok();
+    let Some([list, button]) = places.and_then(|places| serde_json::from_value::<[(i32, i32); 2]>(places).ok()) else {
+        return check.expect("the page has something that opens a window", false, "");
+    };
+    for (what, at, opens) in [
+        ("a drop-down list belongs to the app", list, system::click_at as fn((i32, i32)) -> bool),
+        ("a tooltip belongs to the app", button, system::hover),
+    ] {
+        let at = check.on_main(move |app| system::point_in(app, Page::Main, at)).await;
+        let is_asked = at.is_some_and(opens);
+        let count = check.within(Duration::from_secs(4), async || Some(system::popups()).filter(|count| *count > 0));
+        let count = count.await;
+        check.expect(what, is_asked && count.is_some(), (at, count));
+        system::press_escape();
+        check.until(|_| system::popups() == 0).await;
+    }
+    let _ = check.script(Page::Main, "document.querySelectorAll('.opens-a-window').forEach((it) => it.remove())").await;
 }
 
 pub(super) async fn crash(check: &mut Check) {

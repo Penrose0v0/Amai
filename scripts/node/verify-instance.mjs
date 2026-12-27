@@ -144,6 +144,13 @@ async function verify() {
   await app.client(AssistantService).setPanelOptions({ pinned: true })
   await app.open('assistant')
   await shown('assistant', 'zh-Hans')
+  for (const page of ['main', 'settings']) {
+    await app.open(page)
+    await shown(page)
+  }
+  const { own } = await app.look()
+  check(own?.listed >= 3 && own.excluded === own.listed, `all its windows on the screen (${own?.listed}) are left out of what is recorded`, JSON.stringify(own))
+  for (const page of ['main', 'settings']) await closed(page)
   await node.updatePreferences({ interfaceLanguage: preferences.interfaceLanguage })
 
   step('its Hub, through the app')

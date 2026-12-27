@@ -1,9 +1,14 @@
+use amai_node_platform::macos::SystemWindowListSource;
 use block2::RcBlock;
 use objc2::AnyThread;
 use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImage};
 use objc2_foundation::{NSDictionary, NSError};
 use objc2_web_kit::WKWebView;
 use tauri::webview::PlatformWebview;
+
+pub(super) fn windows() -> SystemWindowListSource {
+    SystemWindowListSource
+}
 
 /// 问网页视图自己在哪个窗口里：助手的页面在面板里，不在 Tauri 建的那个窗口里。
 pub(super) fn is_visible(webview: &PlatformWebview) -> bool {

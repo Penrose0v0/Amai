@@ -6,14 +6,16 @@ use std::path::Path;
 use std::thread::sleep;
 use std::time::Duration;
 
+use amai_node_core::platform::WindowListSource;
+use amai_node_platform::windows::windows::DesktopWindows;
 use tauri::{AppHandle, Manager};
 use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
 use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMSBT_TRANSIENTWINDOW, DWMWA_SYSTEMBACKDROP_TYPE, DwmGetWindowAttribute};
 use windows::Win32::Graphics::Gdi::{
-    BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC,
-    DeleteObject, GetDC, GetDIBits, GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
-    ReleaseDC, SRCCOPY, SelectObject,
+    BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, ClientToScreen, CreateCompatibleBitmap, CreateCompatibleDC,
+    DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, GetDIBits, GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO,
+    MonitorFromWindow, ReleaseDC, SRCCOPY, SelectObject,
 };
 use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
@@ -24,7 +26,7 @@ use windows::Win32::System::Threading::{GetCurrentThreadId, OpenProcess, PROCESS
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYEVENTF_KEYUP, MAPVK_VK_TO_VSC, MOUSE_EVENT_FLAGS,
     MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MOVE, MOUSEINPUT, MapVirtualKeyW,
-    SendInput, VIRTUAL_KEY, VK_CONTROL, VK_LWIN, VK_MENU,
+    SendInput, VIRTUAL_KEY, VK_CONTROL, VK_ESCAPE, VK_LWIN, VK_MENU,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     EndMenu, FindWindowExW, FindWindowW, GA_ROOT, GUI_POPUPMENUMODE, GUITHREADINFO, GW_OWNER, GWL_EXSTYLE, GetAncestor,
@@ -256,9 +258,42 @@ pub(super) fn press(keys: &[VIRTUAL_KEY]) {
     }
 }
 
+/// 页面上的一点（按缩放换算之后）在屏幕上的位置。
+pub(super) fn point_in(app: &AppHandle, page: Page, (x, y): (i32, i32)) -> Option<(i32, i32)> {
+    let mut at = POINT { x, y };
+    // SAFETY: `at` 可写；窗口不在时失败。
+    unsafe { ClientToScreen(window(app, page)?, &mut at) }.as_bool().then_some((at.x, at.y))
+}
+
+pub(super) fn click_at(at: (i32, i32)) -> bool {
+    click(at)
+}
+
+/// 把鼠标停在这里，等页面给出提示。
+pub(super) fn hover(at: (i32, i32)) -> bool {
+    let is_ours = is_ours(at);
+    if is_ours {
+        mouse(at, MOUSE_EVENT_FLAGS(0));
+        mouse((at.0 + 2, at.1), MOUSE_EVENT_FLAGS(0));
+    }
+    is_ours
+}
+
+/// 窗口清单算作这个应用的窗口里，由别的进程（网页视图的）创建的有几个。
+pub(super) fn popups() -> usize {
+    let own = std::process::id();
+    let windows = DesktopWindows::new().snapshot().map(|list| list.windows).unwrap_or_default();
+    let creator = |window_id: u32| process_of(HWND(window_id as i32 as isize as *mut c_void));
+    windows.iter().filter(|window| window.pid == own && creator(window.window_id) != own).count()
+}
+
 pub(super) async fn press_hot_key(_: &Check) {
     let letter = VIRTUAL_KEY(u16::from(b'T'));
     press(&[VK_CONTROL, VK_MENU, letter]);
+}
+
+pub(super) fn press_escape() {
+    press(&[VK_ESCAPE]);
 }
 
 /// 点面板的中间，那里什么也没有。

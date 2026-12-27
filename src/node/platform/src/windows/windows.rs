@@ -39,8 +39,8 @@ use windows::Win32::UI::HiDpi::{
 use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
 use windows::Win32::UI::Shell::{IShellItem, SHCreateItemFromParsingName, SIGDN_NORMALDISPLAY};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EDD_GET_DEVICE_INTERFACE_NAME, EnumWindows, FindWindowExW, GW_OWNER, GWL_EXSTYLE, GWL_STYLE, GetClassNameW,
-    GetLayeredWindowAttributes, GetWindow, GetWindowDisplayAffinity, GetWindowLongPtrW, GetWindowRect,
+    EDD_GET_DEVICE_INTERFACE_NAME, EnumChildWindows, EnumWindows, FindWindowExW, GW_OWNER, GWL_EXSTYLE, GWL_STYLE,
+    GetClassNameW, GetLayeredWindowAttributes, GetWindow, GetWindowDisplayAffinity, GetWindowLongPtrW, GetWindowRect,
     GetWindowThreadProcessId, InternalGetWindowText, IsIconic, IsWindow, IsWindowVisible,
     LAYERED_WINDOW_ATTRIBUTES_FLAGS, LWA_ALPHA, LWA_COLORKEY, WDA_EXCLUDEFROMCAPTURE, WDA_NONE, WINDOW_EX_STYLE,
     WINDOW_STYLE, WS_CAPTION, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
@@ -512,7 +512,8 @@ pub(crate) struct AppIdentity {
 
 /// 窗口所属的进程与应用。
 pub(crate) struct WindowOwner {
-    /// UWP 应用的窗口由系统的宿主进程（`ApplicationFrameHost`）创建，这里是里面那个应用的进程。
+    /// UWP 应用的窗口由系统的宿主进程（`ApplicationFrameHost`）创建，这里是里面那个应用的进程；网页视图弹出的提示与
+    /// 列表由网页视图的进程创建，这里是嵌着它的应用。
     pub pid: u32,
     /// 解析不出来时没有。
     pub app: Option<Arc<AppIdentity>>,
@@ -530,6 +531,17 @@ impl AppResolver {
     const CAPACITY: usize = 512;
 
     pub fn owner_of(&self, hwnd: HWND) -> WindowOwner {
+        let creator = creator_of(hwnd);
+        if !self.app(creator).is_some_and(|app| app.app_id.eq_ignore_ascii_case(WEB_VIEW)) {
+            return self.owner_of_app_window(hwnd);
+        }
+        match embedding_window(creator) {
+            Some(window) => self.owner_of_app_window(window),
+            None => WindowOwner { pid: creator, app: None },
+        }
+    }
+
+    fn owner_of_app_window(&self, hwnd: HWND) -> WindowOwner {
         let pid = window_process(hwnd);
         // 宿主窗口里还没有应用的内容（正在启动，或已经被系统挂起）时，窗口上记着它是哪个应用。
         if is_host_frame(hwnd) && pid == creator_of(hwnd) {
@@ -555,6 +567,39 @@ impl AppResolver {
         known.insert(key, app.clone());
         Some(app)
     }
+}
+
+/// 应用里的网页视图（WebView2）的进程。它自己不是用户认识的应用：网页里的提示、下拉列表、右键菜单是它的顶层窗口，
+/// 内容却是应用的，应用被排除（包括 Amai 自己）时也要跟着排除。
+const WEB_VIEW: &str = "msedgewebview2.exe";
+
+/// 把 `web_view` 进程的网页嵌在里面的顶层窗口，取最靠前的。
+///
+/// 不能靠弹出窗口的所有者：Chromium 后来才给提示与下拉列表设所有者，用户装着的版本多半没有。
+fn embedding_window(web_view: u32) -> Option<HWND> {
+    let embeds = |window: &HWND| creator_of(*window) != web_view && has_child_of(*window, web_view);
+    top_level_windows()?.into_iter().find(embeds)
+}
+
+fn has_child_of(window: HWND, pid: u32) -> bool {
+    unsafe extern "system" fn look(child: HWND, search: LPARAM) -> BOOL {
+        // SAFETY: `search` 是下面那个变量的地址，枚举期间没有别的引用。
+        let (pid, found) = unsafe { &mut *(search.0 as *mut (u32, bool)) };
+        *found = creator_of(child) == *pid;
+        BOOL::from(!*found)
+    }
+    let mut search = (pid, false);
+    // SAFETY: 回调只在调用期间执行，`search` 在这期间独占地交给它。返回值没有意义。
+    let _ = unsafe { EnumChildWindows(Some(window), Some(look), LPARAM(&raw mut search as isize)) };
+    search.1
+}
+
+/// 窗口属于这个进程，与 [`AppResolver::owner_of`] 给出的一致。
+pub(super) fn belongs_to(hwnd: HWND, pid: u32) -> bool {
+    let creator = creator_of(hwnd);
+    creator == pid
+        || window_process(hwnd) == pid
+        || embedding_window(creator).is_some_and(|window| window_process(window) == pid)
 }
 
 /// 窗口所属的进程。UWP 应用的窗口由系统的宿主进程创建，返回的是里面那个应用的进程；找不到时才是宿主。

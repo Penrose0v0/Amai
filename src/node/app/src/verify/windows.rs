@@ -1,3 +1,4 @@
+use amai_node_platform::windows::windows::DesktopWindows;
 use tauri::webview::PlatformWebview;
 use webview2_com::CapturePreviewCompletedHandler;
 use webview2_com::Microsoft::Web::WebView2::Win32::COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG;
@@ -6,6 +7,10 @@ use windows::Win32::System::Com::{IStream, STATFLAG_NONAME, STATSTG, STREAM_SEEK
 use windows::Win32::UI::Shell::SHCreateMemStream;
 use windows::Win32::UI::WindowsAndMessaging::IsWindowVisible;
 use windows::core::{Error, HRESULT, Result};
+
+pub(super) fn windows() -> DesktopWindows {
+    DesktopWindows::new()
+}
 
 pub(super) fn is_visible(webview: &PlatformWebview) -> bool {
     let mut window = HWND::default();

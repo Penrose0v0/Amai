@@ -82,7 +82,10 @@ export class InstanceClient {
     if (onboardingRequired) await node.finishOnboarding({})
   }
 
-  /** 现在有哪些窗口、页面起来没有。`pictures` 时还有 `picture`（图片的路径）与 `cut`（没有显示全的文字）。 */
+  /**
+   * 现在有哪些窗口、页面起来没有。`pictures` 时还有 `picture`（图片的路径）与 `cut`（没有显示全的文字）。
+   * `own` 是系统的窗口清单里自己的窗口：一共几个，其中几个照排除规则不会被采集。
+   */
   async look({ pictures = false } = {}) {
     const seen = await this.ask({ look: { pictures } })
     for (const window of seen.windows) if (window.picture) window.picture = join(this.#directory, window.picture)

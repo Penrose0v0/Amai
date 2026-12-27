@@ -20,8 +20,11 @@ use std::time::Duration;
 
 use amai_contract::node as pb;
 use amai_node_core::capture::{AxCapture, AxUnavailable};
+use amai_node_core::config::ExclusionConfiguration;
 use amai_node_core::image::PixelImage;
-use amai_node_core::instance::Instance;
+use amai_node_core::instance::{Instance, Os};
+use amai_node_core::perception::privacy::ExclusionRules;
+use amai_node_core::perception::windows::WindowDecision;
 use amai_node_core::platform::{
     AccessibilityReader, AxReadLimits, AxTarget, FocusReading, FrontmostApp, Platform, ScreenCapture,
     ScreenCaptureError, ScreenCaptureRequest, ScreenSource, SelectionSource, WindowListError, WindowListSnapshot,
@@ -55,12 +58,15 @@ const PAGE_LIMIT: Duration = Duration::from_secs(5);
 /// 有人要检查这个实例。
 pub struct Verification {
     directory: PathBuf,
+    /// 这个应用的窗口在系统的窗口清单里带着的标识。
+    own_app_id: String,
 }
 
 impl Verification {
     pub fn requested(instance: &Instance, state_directory: &Path) -> Option<Self> {
         let directory = state_directory.join("verify");
-        (instance.id().starts_with("test-") && directory.is_dir()).then_some(Self { directory })
+        let own_app_id = amai_node_platform::own_app_id(instance);
+        (instance.id().starts_with("test-") && directory.is_dir()).then_some(Self { directory, own_app_id })
     }
 
     /// 没有人来操作系统的对话框：要选文件夹时，选中的总是这一个（还没有时算取消）。
@@ -140,7 +146,16 @@ impl Verification {
             }
             windows.push(seen);
         }
-        json!({ "pid": std::process::id(), "windows": windows })
+        json!({ "pid": std::process::id(), "windows": windows, "own": self.own_windows() })
+    }
+
+    /// 系统的窗口清单里有几个窗口是自己的，其中几个照正式的规则不会被采集。清单里别人的窗口当场丢掉，什么也不留。
+    fn own_windows(&self) -> Value {
+        let rules = ExclusionRules::configured(&ExclusionConfiguration::default_for(Os::CURRENT), [&self.own_app_id]);
+        let Ok(list) = system::windows().snapshot() else { return Value::Null };
+        let own: Vec<_> = list.windows.iter().filter(|window| window.pid == std::process::id()).collect();
+        let excluded = own.iter().filter(|window| rules.windows.decide(window) != WindowDecision::Allowed).count();
+        json!({ "listed": own.len(), "excluded": excluded })
     }
 
     /// 写好再改名：对方看到文件时，内容已经完整。
