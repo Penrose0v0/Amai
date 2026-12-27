@@ -46,7 +46,7 @@ impl std::fmt::Debug for DeviceKey {
 }
 
 /// 系统的随机数。取不到时无法安全地继续（之后的密钥与证明都靠它），直接中止。
-pub(super) fn random<const N: usize>() -> [u8; N] {
+pub(crate) fn random<const N: usize>() -> [u8; N] {
     let mut bytes = [0; N];
     OsRng.try_fill_bytes(&mut bytes).expect("the system random number generator");
     bytes

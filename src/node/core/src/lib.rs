@@ -9,6 +9,7 @@
 //! 2. [`sealed`]：脱敏、做过 L4 判定、图像已永久遮挡。可以落盘、可以发给 Hub。
 //! 3. 契约消息（`amai_contract::hub`）：上传用的线格式。
 
+pub mod agent;
 pub mod ax;
 pub mod blocking;
 pub mod capture;

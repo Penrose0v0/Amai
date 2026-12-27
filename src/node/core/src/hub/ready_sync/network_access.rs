@@ -38,7 +38,18 @@ struct State {
     /// 设置每改一次加一：改之前发出的请求，晚到的结果不算数。
     revision: u64,
     /// 告诉 Hub 之后的结果。`None`：还没有告诉过，或者设置刚改过。
-    outcome: Option<Result<String, node::NetworkAccessError>>,
+    outcome: Option<Result<Listening, node::NetworkAccessError>>,
+}
+
+/// Hub 对告诉它的设置的答复。
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+pub struct Listening {
+    /// 正在监听的地址；空表示没有在监听。
+    #[serde(rename = "listen")]
+    pub address: String,
+    /// 它出示的证书的指纹，与配对时给别的设备的是同一个。
+    #[serde(default)]
+    pub fingerprint: String,
 }
 
 struct Settings {
@@ -113,7 +124,7 @@ impl NetworkAccess {
         let settings = self.settings();
         let (listening, error) = match self.state.borrow().outcome.clone() {
             None => Default::default(),
-            Some(Ok(listening)) => (listening, Default::default()),
+            Some(Ok(listening)) => (listening.address, Default::default()),
             Some(Err(error)) => (String::new(), error),
         };
         node::NetworkAccess {
@@ -129,22 +140,28 @@ impl NetworkAccess {
         }
     }
 
+    /// 用户允许其他设备连接。
+    pub fn is_enabled(&self) -> bool {
+        self.settings().enabled
+    }
+
+    /// Hub 正在哪里接受其他设备的连接，出示哪张证书。没有在监听、还不知道时是 `None`。
+    pub fn endpoint(&self) -> Option<Listening> {
+        let listening = self.state.borrow().outcome.clone()?.ok()?;
+        (!listening.address.is_empty()).then_some(listening)
+    }
+
     /// Hub 正在接受其他设备的连接：只有这时才可能出现配对请求。
     pub fn listening(&self) -> watch::Receiver<bool> {
         self.listening.subscribe()
     }
 
     async fn apply(&self) -> Result<(), SyncError> {
-        #[derive(Deserialize)]
-        struct Reply {
-            listen: String,
-        }
         let revision = self.state.borrow().revision;
         let request = json!({ "listen": self.settings().listen() });
         let reply = self.hub.admin(Method::PUT, "/v1/admin/network".to_owned(), Some(request)).await;
-        let result = reply.and_then(|reply| admin::decode::<Reply>(&reply)).map(|reply| reply.listen);
-        let listening = result.as_ref().is_ok_and(|address| !address.is_empty());
-        self.listening.send_if_modified(|current| std::mem::replace(current, listening) != listening);
+        let result = reply.and_then(|reply| admin::decode::<Listening>(&reply));
+        let listening = result.as_ref().is_ok_and(|reply| !reply.address.is_empty());
         self.state.send_if_modified(|state| {
             let current = state.revision == revision;
             if current {
@@ -152,6 +169,8 @@ impl NetworkAccess {
             }
             current
         });
+        // 在这之后：等到开始监听的一方接着就会问 [`endpoint`](Self::endpoint)。
+        self.listening.send_if_modified(|current| std::mem::replace(current, listening) != listening);
         result.map(drop).map_err(SyncError::from)
     }
 
@@ -255,6 +274,7 @@ mod tests {
         sync.hub_ready();
         let off = f.access.settled(Duration::from_secs(60)).await;
         assert_eq!((off.enabled, off.listening.as_str(), *listening.borrow()), (false, "", false));
+        assert_eq!(f.access.endpoint(), None);
 
         f.access.set(Some(true), None).unwrap();
         sync.rerun(NetworkAccess::STEP);
@@ -271,6 +291,8 @@ mod tests {
         tokio::time::sleep(Duration::from_secs(4)).await;
         assert_eq!(f.access.current().listening, "[::]:47800");
         assert!(*listening.borrow());
+        let expected = Listening { address: "[::]:47800".into(), fingerprint: "f".into() };
+        assert_eq!(f.access.endpoint(), Some(expected));
     }
 
     /// 等放行才答复的 Hub。

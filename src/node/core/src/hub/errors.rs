@@ -182,7 +182,7 @@ impl From<HubError> for ConnectError {
 }
 
 /// 沿着原因链找到 I/O 错误的类别。各层库的错误文字里有地址，只留类别。
-pub(super) fn io_kind(error: &(dyn StdError + 'static)) -> io::ErrorKind {
+pub(crate) fn io_kind(error: &(dyn StdError + 'static)) -> io::ErrorKind {
     let mut cause = Some(error);
     while let Some(current) = cause {
         if let Some(found) = current.downcast_ref::<io::Error>() {

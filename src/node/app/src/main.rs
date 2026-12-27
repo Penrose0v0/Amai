@@ -89,6 +89,8 @@ fn node(
         app_version: VERSION.into(),
         own_app_ids: vec![amai_node_platform::own_app_id(&instance)],
         hub_program: hub_program(&instance, &environment),
+        local_agent: amai_node_platform::local_agent(&instance, &base.home, &environment),
+        mcp_forwarder: amai_node_platform::mcp_forwarder(&instance, &environment),
         instance,
         base,
         paths,

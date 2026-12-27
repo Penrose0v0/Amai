@@ -51,7 +51,7 @@ src/node/
 | `agent` | 与 Amai Agent 的连接（ADR-0030）：常驻的 WebSocket、对话、配对、装在这台设备上的那一份、执行层的登录 | AmaiAgentClient、Amai/Agent |
 | `control` | 设备操控的设备一侧（§3.9）：本机的开关、到 Hub 的 `Attach`、执行时的规则；读屏的出口检查与助手的是同一个 | AmaiDeviceControl、HubDeviceControl |
 | `export` `update` | 导出成文件；查有没有新版本（安装由外壳做） | HubMarkdownExport、UpdateChecker |
-| `node` | 组合根：启停、暂停、删除的顺序，状态与问题列表 | AppModel |
+| `node` | 组合根：启停、暂停、删除的顺序，状态与问题列表；助手（面板、对话、用哪一个 Agent、它的个人记忆授权）与等用户批准的操作 | AppModel、AgentModel、AgentAccessModel、ChatViewModel |
 | `service` | `amai.node.v1` 的实现、到 Hub 的转发、图像；一个进程内的 `tower::Service` | AppModel、HubEnvironments |
 
 ### 3.1 约定

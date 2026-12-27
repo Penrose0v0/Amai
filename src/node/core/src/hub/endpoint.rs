@@ -103,20 +103,30 @@ impl HostPort {
         self.port
     }
 
-    /// 用户输入的地址：可以不写端口，IPv6 可以不带方括号，首尾可以有空白。
+    /// 用户输入的 Hub 地址：可以不写端口，IPv6 可以不带方括号，首尾可以有空白。
     pub fn from_typed(typed: &str) -> Result<Self, InvalidAddress> {
+        Self::from_typed_or(typed, DEFAULT_PORT)
+    }
+
+    /// 与 [`from_typed`](Self::from_typed) 相同，没有写端口时用 `default_port`。
+    pub fn from_typed_or(typed: &str, default_port: u16) -> Result<Self, InvalidAddress> {
         let text = typed.trim();
         // 没有方括号又不止一个冒号：整个是 IPv6 主机，分不出端口。
         let bare =
             if text.matches(':').count() > 1 && !text.starts_with('[') { format!("[{text}]") } else { text.to_owned() };
         // 方括号后面没有端口时，最后一个冒号在地址里面。
         let has_port = bare.rsplit_once(':').is_some_and(|(_, port)| !port.ends_with(']'));
-        if has_port { bare.parse() } else { format!("{bare}:{DEFAULT_PORT}").parse() }
+        if has_port { bare.parse() } else { format!("{bare}:{default_port}").parse() }
     }
 
     /// 给用户看、也能原样输入的写法：缺省端口不写。
     pub fn short_text(&self) -> String {
-        if self.port == DEFAULT_PORT { self.host.clone() } else { self.to_string() }
+        self.short_text_or(DEFAULT_PORT)
+    }
+
+    /// 与 [`short_text`](Self::short_text) 相同，缺省端口是 `default_port`。
+    pub fn short_text_or(&self, default_port: u16) -> String {
+        if self.port == default_port { self.host.clone() } else { self.to_string() }
     }
 
     fn uri(&self) -> Result<Uri, InvalidAddress> {
@@ -217,8 +227,8 @@ impl fmt::Debug for HubPipe {
     }
 }
 
-/// 到 Hub 的字节流。
-pub(super) trait HubIo: AsyncRead + AsyncWrite + Send + Unpin {}
+/// 到 Hub（或 Agent）的字节流。
+pub(crate) trait HubIo: AsyncRead + AsyncWrite + Send + Unpin {}
 impl<T: AsyncRead + AsyncWrite + Send + Unpin> HubIo for T {}
 
 /// 建立到一个端点的连接。
@@ -274,6 +284,12 @@ pub async fn seen_address(address: HostPort, timeout: Duration) -> Result<Remote
         Some(fingerprint) => Ok(RemoteHubAddress { address, fingerprint: *fingerprint }),
         None => Err(HubTransportError::Malformed("no certificate")),
     }
+}
+
+/// 连接到一个固定了证书的地址。
+pub(crate) async fn dial_pinned(remote: &RemoteHubAddress) -> Result<Box<dyn HubIo>, HubTransportError> {
+    let tls = tls_config(Trust::Pinned(remote.fingerprint));
+    Ok(Box::new(open_tls(&remote.address, tls).await?))
 }
 
 async fn open_tls(address: &HostPort, config: Arc<ClientConfig>) -> Result<impl HubIo + use<>, HubTransportError> {

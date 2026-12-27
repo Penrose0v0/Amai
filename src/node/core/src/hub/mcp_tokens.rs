@@ -4,7 +4,8 @@
 //! `external:mcp:<名称>`，能看到什么由授权表决定。用户给一个客户端授权时在这里签发，撤销它的最后一条授权时吊销。
 //!
 //! 授权与令牌都以 Hub 为准，几台设备上的应用都能管理。Hub 记下每个令牌签发给哪台设备，这里只补签、替换这台设备自己的：
-//! 别的设备上的 Agent 在这里没有文件是正常的，不能因此吊销重签。
+//! 别的设备上的 Agent 在这里没有文件是正常的，不能因此吊销重签。用命令行签发、交给没有应用的机器的令牌（docs/mcp.md）
+//! 记的是 Hub 所在的设备，同样没有文件。
 
 use std::collections::BTreeSet;
 use std::io;
@@ -58,24 +59,41 @@ enum Plan {
     Keep,
     /// 它不在这台设备上：不签发，也不动它的令牌。
     LeaveToOtherDevice,
-    /// 签发一个新的，再吊销这台设备名下原来的：Hub 不保存原文，丢了只能重签。
+    /// 签发一个新的，再吊销它替换的。Hub 不保存原文，丢了只能重签。
     Issue { replacing: Vec<String> },
 }
 
-/// `requested`：用户正在这台设备上给它授权，而不是就绪之后的例行补签。
-fn plan(records: &[Record], client: &str, held: Option<&str>, device: Option<&str>, requested: bool) -> Plan {
+/// 为什么要令牌。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Need {
+    /// 就绪之后的例行补签。
+    Routine,
+    /// 用户正在这台设备上给它授权。
+    Requested,
+    /// 同上，而且几台设备都用它（Amai Agent）：别处已经有令牌时，这里照样签发自己的一个。
+    Shared,
+}
+
+fn plan(records: &[Record], client: &str, held: Option<&str>, device: Option<&str>, need: Need) -> Plan {
     let active: Vec<&Record> = active(records, client).collect();
     if active.iter().any(|record| held == Some(&record.fingerprint)) {
         return Plan::Keep;
     }
     let mine = active.iter().filter(|record| record.device_id.as_deref() == device);
-    let replacing: Vec<String> = mine.map(|record| record.id.clone()).collect();
-    // 哪里都没有令牌时：从旧版本接管过来的授权只可能属于 Hub 所在的设备，别的设备等用户在它上面授权时才签发。
-    if !replacing.is_empty() || (active.is_empty() && (requested || device.is_none())) {
-        Plan::Issue { replacing }
-    } else {
-        Plan::LeaveToOtherDevice
+    let mine: Vec<String> = mine.map(|record| record.id.clone()).collect();
+    let (is_requested, issue) = (need != Need::Routine, |replacing| Plan::Issue { replacing });
+    if !mine.is_empty() {
+        return match held {
+            // 文件里的已经失效：这个客户端在这台设备上，换掉。
+            Some(_) => issue(mine),
+            // 没有文件：令牌可能在别的机器上用着，不能作废它。
+            None if is_requested => issue(Vec::new()),
+            None => Plan::LeaveToOtherDevice,
+        };
     }
+    // 哪里都没有令牌时：从旧版本接管过来的授权只可能属于 Hub 所在的设备，别的设备等用户在它上面授权时才签发。
+    let may_issue = active.is_empty() || need == Need::Shared;
+    if may_issue && (is_requested || device.is_none()) { issue(Vec::new()) } else { Plan::LeaveToOtherDevice }
 }
 
 fn active<'a>(records: &'a [Record], client: &'a str) -> impl Iterator<Item = &'a Record> {
@@ -128,16 +146,26 @@ impl McpTokens {
             let refusal = HubCallError { code: ErrorCode::InvalidArgument, http_status: None, message };
             return Err(HubError::from(refusal).into());
         }
-        self.ensure(client, true).await
+        self.ensure(client, Need::Requested).await
     }
 
-    /// 撤销一条授权之后调用，`remaining` 是 Hub 上还有的授权。这个客户端一条也没有了时，吊销它的全部令牌（立即生效）、
-    /// 删掉文件：用户撤销的是这个 Agent 本身，它在哪台设备上都一样。
-    pub async fn after_removal(&self, principal: &str, remaining: &[hub::AccessGrant]) -> Result<(), SyncError> {
+    /// 几台设备都用的客户端：让它在这台设备上有自己的令牌，返回令牌。
+    pub async fn ensure_shared(&self, client: &str) -> Result<String, SyncError> {
+        self.ensure(client, Need::Shared).await?;
+        Ok(tokio::fs::read_to_string(self.file(client)).await?.trim().to_owned())
+    }
+
+    /// 打开对外 MCP 的总开关：关着时没有哪个客户端读得到东西、做得了事。每个客户端能做什么仍由授权决定。
+    pub async fn enable_mcp(&self) -> Result<(), HubError> {
+        let change = json!({ "mcp_enabled": true });
+        self.hub.admin(Method::PATCH, "/v1/admin/host-settings".to_owned(), Some(change)).await.map(drop)
+    }
+
+    /// 吊销一个主体的全部令牌（立即生效），删掉文件。不是 MCP 客户端时什么都不做。
+    ///
+    /// 在它一条授权也没有了之后调用：用户撤销的是这个 Agent 本身，它在哪台设备上都一样。
+    pub async fn revoke_all(&self, principal: &str) -> Result<(), SyncError> {
         let Some(client) = client_of(principal).filter(|client| is_valid(client)) else { return Ok(()) };
-        if remaining.iter().any(|grant| grant.principal == principal) {
-            return Ok(());
-        }
         let _turn = self.turn.lock().await;
         for record in active(&self.records().await?, client) {
             self.revoke(&record.id).await?;
@@ -146,6 +174,12 @@ impl McpTokens {
             Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error.into()),
             _ => Ok(()),
         }
+    }
+
+    /// 别的设备上有这个客户端能用的令牌。
+    pub async fn is_used_elsewhere(&self, client: &str) -> Result<bool, SyncError> {
+        let records = self.records().await?;
+        Ok(active(&records, client).any(|record| record.device_id != self.device))
     }
 
     /// 这个客户端有能用的令牌，但都签发给了别的设备：授权对那里的 Agent 生效，不是这台设备上的。
@@ -162,19 +196,17 @@ impl McpTokens {
         let mut result = Ok(());
         // 名称不合规则的签发不了，重试也一样。
         for client in clients.into_iter().filter(|client| is_valid(client)) {
-            result = result.and(self.ensure(client, false).await);
+            result = result.and(self.ensure(client, Need::Routine).await);
         }
         result
     }
 
-    async fn ensure(&self, client: &str, requested: bool) -> Result<(), SyncError> {
+    async fn ensure(&self, client: &str, need: Need) -> Result<(), SyncError> {
         let _turn = self.turn.lock().await;
         let records = self.records().await?;
         let held = fingerprint(&self.file(client)).await;
-        let Plan::Issue { replacing } = plan(&records, client, held.as_deref(), self.device.as_deref(), requested)
-        else {
-            return Ok(());
-        };
+        let plan = plan(&records, client, held.as_deref(), self.device.as_deref(), need);
+        let Plan::Issue { replacing } = plan else { return Ok(()) };
         let token = self.issue(client).await?;
         self.write(client, &token)?;
         for id in replacing {
@@ -258,24 +290,30 @@ mod tests {
     fn a_client_belongs_to_the_devices_its_tokens_were_issued_to() {
         let (here, laptop) = (record("1", None, "f1"), record("2", Some("laptop"), "f2"));
         let both = [here.clone(), laptop.clone()];
-        let plan = |records: &[Record], held, device, requested| plan(records, "claude-code", held, device, requested);
+        let plan = |records: &[Record], held, device, need| plan(records, "claude-code", held, device, need);
+        use Need::{Requested, Routine, Shared};
         // 手里的令牌还有效，不管记在哪台设备上（重新配对之后设备的标识会变）。
-        assert_eq!(plan(&both, Some("f1"), None, false), Plan::Keep);
-        assert_eq!(plan(&both, Some("f2"), Some("laptop-again"), false), Plan::Keep);
+        assert_eq!(plan(&both, Some("f1"), None, Routine), Plan::Keep);
+        assert_eq!(plan(&both, Some("f2"), Some("laptop-again"), Routine), Plan::Keep);
         // 只在别的设备上有。
-        assert_eq!(plan(&both[1..], None, None, false), Plan::LeaveToOtherDevice);
-        assert_eq!(plan(&both[..1], None, Some("laptop"), true), Plan::LeaveToOtherDevice);
-        // 这台设备的令牌丢了，或文件里是一个没有用的：只换掉自己的。
-        assert_eq!(plan(&both, None, None, false), issue(&["1"]));
-        assert_eq!(plan(&both, Some("gone"), Some("laptop"), false), issue(&["2"]));
+        assert_eq!(plan(&both[1..], None, None, Routine), Plan::LeaveToOtherDevice);
+        assert_eq!(plan(&both[..1], None, Some("laptop"), Requested), Plan::LeaveToOtherDevice);
+        // 文件里是一个没有用的：只换掉自己的。
+        assert_eq!(plan(&both, Some("gone"), None, Routine), issue(&["1"]));
+        assert_eq!(plan(&both, Some("gone"), Some("laptop"), Routine), issue(&["2"]));
+        // 没有文件：令牌可能在没有应用的机器上用着。用户要在这里用它时，另外签发一个。
+        assert_eq!(plan(&both, None, None, Routine), Plan::LeaveToOtherDevice);
+        assert_eq!(plan(&both, None, None, Requested), issue(&[]));
         // 哪里都没有。
-        assert_eq!(plan(&[], None, None, false), issue(&[]));
-        assert_eq!(plan(&[], None, Some("laptop"), false), Plan::LeaveToOtherDevice);
-        assert_eq!(plan(&[], None, Some("laptop"), true), issue(&[]));
+        assert_eq!(plan(&[], None, None, Routine), issue(&[]));
+        assert_eq!(plan(&[], None, Some("laptop"), Routine), Plan::LeaveToOtherDevice);
+        assert_eq!(plan(&[], None, Some("laptop"), Requested), issue(&[]));
+        // 几台设备都用的，各有各的。
+        assert_eq!(plan(&both[..1], None, Some("laptop"), Shared), issue(&[]));
         // 吊销过的与别的客户端的不算。
         let revoked = Record { revoked_at: Some("2026-12-01T00:00:00Z".into()), ..here.clone() };
         let other = Record { client: "codex".into(), ..here };
-        assert_eq!(plan(&[revoked, other], Some("f1"), None, false), issue(&[]));
+        assert_eq!(plan(&[revoked, other], Some("f1"), None, Routine), issue(&[]));
     }
 
     /// 真的签发、记录与吊销的 Hub；签发的请求都来自 `caller`。
@@ -349,7 +387,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn granted_clients_get_one_token_and_a_lost_file_gets_a_new_one() {
+    async fn granted_clients_get_one_token_and_a_stale_file_gets_a_new_one() {
         let directory = tempfile::tempdir().unwrap();
         let hub = Arc::new(TokenHub::default());
         let elsewhere = hub.add("laptop-agent", Some("laptop"));
@@ -370,17 +408,19 @@ mod tests {
         std::fs::write(tokens.file("claude-code"), "stale").unwrap();
         tokens.ensure_all(&all).await.unwrap();
         let second = hub.active();
-        assert_eq!(second.len(), 3);
-        assert_eq!(second[0], elsewhere);
-        assert!(!second.contains(&first[1]) && !second.contains(&first[2]));
-        assert_eq!(held(&tokens, "claude-code"), Some(format!("{}\n", second[1])));
-        assert_eq!(held(&tokens, "codex"), Some(format!("{}\n", second[2])));
+        assert_eq!(
+            second[..2],
+            [elsewhere, first[2].clone()],
+            "a token without a file may be in use on another machine"
+        );
+        assert_eq!((second.len(), held(&tokens, "claude-code")), (3, Some(format!("{}\n", second[2]))));
+        assert_eq!(held(&tokens, "codex"), None);
 
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             let mode = |path: &Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
-            let file = tokens.file("codex");
+            let file = tokens.file("claude-code");
             assert_eq!((mode(file.parent().unwrap()), mode(&file)), (0o700, 0o600));
         }
     }
@@ -409,13 +449,29 @@ mod tests {
         let refused = tokens.before_grant("external:mcp:../escape").await.unwrap_err();
         assert!(matches!(refused, SyncError::Hub(error) if error.code() == Some(ErrorCode::InvalidArgument)));
 
-        // 还有一条授权时令牌照常有效；最后一条撤销之后，各台设备上的都吊销。
+        // 撤销之后，各台设备上的都吊销。
         hub.add("codex", Some("desk"));
-        tokens.after_removal("external:mcp:codex", &grants(&["codex"])).await.unwrap();
-        assert_eq!(hub.active().len(), 2);
-        tokens.after_removal("external:mcp:codex", &grants(&["claude-code"])).await.unwrap();
-        assert!(hub.active().is_empty() && held(&tokens, "codex").is_none());
-        tokens.after_removal("external:mcp:codex", &[]).await.unwrap();
+        let other = hub.add("claude-code", Some("desk"));
+        tokens.revoke_all("external:mcp:codex").await.unwrap();
+        assert_eq!((hub.active(), held(&tokens, "codex")), (vec![other], None));
+        tokens.revoke_all("external:mcp:codex").await.unwrap();
+        tokens.revoke_all("assistant").await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn an_agent_used_from_several_devices_has_a_token_on_each() {
+        let directory = tempfile::tempdir().unwrap();
+        let hub = Arc::new(TokenHub { caller: Some("laptop".into()), ..Default::default() });
+        let first = hub.add("amai-agent", None);
+        let tokens = McpTokens::new(hub.clone(), directory.path(), Some("laptop".into()));
+        assert!(tokens.is_used_elsewhere("amai-agent").await.unwrap());
+        let own = tokens.ensure_shared("amai-agent").await.unwrap();
+        assert_eq!(hub.active(), [first, own.clone()]);
+        assert_eq!(tokens.ensure_shared("amai-agent").await.unwrap(), own);
+
+        tokens.revoke_all("external:mcp:amai-agent").await.unwrap();
+        tokens.ensure_shared("amai-agent").await.unwrap();
+        assert!(!tokens.is_used_elsewhere("amai-agent").await.unwrap());
     }
 
     #[tokio::test]

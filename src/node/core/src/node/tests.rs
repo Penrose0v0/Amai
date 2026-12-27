@@ -20,6 +20,7 @@ mod device_control;
 
 use super::shell::{NoShell, RecordingShell};
 use super::*;
+use crate::agent::LocalAgent;
 use crate::clock::SystemClock;
 use crate::config::RegionalFormat;
 use crate::control::inert;
@@ -37,6 +38,8 @@ use crate::preferences::{CaptureIntent, MemoryPreferences, capture_intent, set_c
 use crate::sealed::ImageFormat;
 use crate::service::images::ImageFormats;
 use pb::RecordingState as State;
+
+mod agent;
 
 const SOON: Duration = Duration::from_secs(60);
 
@@ -78,6 +81,7 @@ struct Installation {
     control: ControlSources,
     /// Hub 的 `--mcp-listen`。
     mcp_listen: String,
+    agent: Option<LocalAgent>,
 }
 
 impl Installation {
@@ -104,6 +108,7 @@ impl Installation {
             shell: Arc::default(),
             control: inert(),
             mcp_listen: "off".into(),
+            agent: None,
         }
     }
 
@@ -168,6 +173,8 @@ impl Installation {
             app_version: "1.2.3".into(),
             own_app_ids: vec!["com.amai.node".into()],
             hub_program,
+            local_agent: self.agent.clone(),
+            mcp_forwarder: Some(vec!["amai-mcp".into()]),
         });
         node.start().await;
         node
@@ -233,6 +240,13 @@ async fn call<R: Message>(node: &Node, method: &str, request: impl Message) -> R
     }
     let error: serde_json::Value = serde_json::from_slice(&body).unwrap();
     Err(error["code"].as_str().unwrap().to_owned())
+}
+
+/// 直接到 Node 自己启动的 Hub，不经过 Node。
+fn another_client(node: &Node, device: &Installation) -> HubClient {
+    let HubLocation::Managed(layout) = &node.parts.location else { panic!("the hub is its own") };
+    let token = LocalTokenAuthenticator::new(&device.paths().hub_data());
+    HubClient::new(local_endpoint(&layout.endpoint), Arc::new(token))
 }
 
 async fn set_recording(node: &Node, recording: bool) -> Result<State, String> {
@@ -395,9 +409,7 @@ async fn a_setting_changed_elsewhere_is_followed_within_seconds() {
     let mirror = &node.parts.mirror;
     until("the settings", async || mirror.stores_images()).await;
 
-    let HubLocation::Managed(layout) = &node.parts.location else { panic!("the hub is its own") };
-    let token = LocalTokenAuthenticator::new(&device.paths().hub_data());
-    let elsewhere = HubClient::new(local_endpoint(&layout.endpoint), Arc::new(token));
+    let elsewhere = another_client(&node, &device);
     let settings = elsewhere.service(hub::SettingsServiceClient::new);
     let current = settings.get_settings(hub::GetSettingsRequest::default()).await.unwrap().into_owned();
     let change = hub::UpdateSettingsRequest {

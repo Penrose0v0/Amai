@@ -3,6 +3,7 @@
 //! 面板自己的状态，与 Amai Agent 的对话，以及等待批准的操作。
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use amai_contract::node as pb;
 use amai_contract::node::AssistantService;
@@ -10,10 +11,27 @@ use connectrpc::{ConnectError, RequestContext, Response, ServiceRequest, Service
 use futures::StreamExt;
 use tokio_stream::wrappers::WatchStream;
 
-use crate::node::assistant::{Assistant, PanelOptions};
+use crate::node::agent::ChosenAgent;
+use crate::node::approvals::Approvals;
+use crate::node::assistant::{Asked, Assistant, PanelOptions};
 use crate::node::shell::{Navigator, Shell};
+use crate::node::updates::{distinct, updates};
+
+/// 流式文字的几个字合并到一起发：每秒至多 20 次。
+const INTERVAL: Duration = Duration::from_millis(50);
+
+fn outcome(asked: Asked) -> (pb::AskOutcome, Option<pb::AgentProblem>) {
+    match asked {
+        Asked::Started => (pb::AskOutcome::Started, None),
+        Asked::Withheld => (pb::AskOutcome::Withheld, None),
+        Asked::Canceled => (pb::AskOutcome::Canceled, None),
+        Asked::Failed(problem) => (pb::AskOutcome::Failed, Some(problem)),
+    }
+}
 
 pub struct AssistantApi {
+    pub chosen: Arc<ChosenAgent>,
+    pub approvals: Arc<Approvals>,
     pub assistant: Arc<Assistant>,
     pub shell: Arc<dyn Shell>,
     pub navigator: Arc<Navigator>,
@@ -23,8 +41,27 @@ pub struct AssistantApi {
 
 #[expect(refining_impl_trait, reason = "返回具体的消息类型，调用方只有生成的路由")]
 impl AssistantService for AssistantApi {
-    async fn ask(&self, _: RequestContext, _: ServiceRequest<'_, pb::AskRequest>) -> ServiceResult<pb::AskResponse> {
-        Err(ConnectError::unimplemented("not connected to an agent yet"))
+    // MARK: 对话
+
+    async fn watch_conversation(
+        &self,
+        _: RequestContext,
+        _: ServiceRequest<'_, pb::WatchConversationRequest>,
+    ) -> ServiceResult<ServiceStream<pb::WatchConversationResponse>> {
+        let versions = [self.chosen.agent().subscribe(), self.assistant.subscribe()];
+        Response::stream_ok(updates(versions, INTERVAL, self.assistant.conversation_updates()).map(Ok))
+    }
+
+    async fn ask(
+        &self,
+        _: RequestContext,
+        request: ServiceRequest<'_, pb::AskRequest>,
+    ) -> ServiceResult<pb::AskResponse> {
+        if request.question.trim().is_empty() {
+            return Err(ConnectError::invalid_argument("a question is required"));
+        }
+        let (outcome, problem) = outcome(self.assistant.ask(request.question).await);
+        Response::ok(pb::AskResponse { outcome: outcome.into(), problem: problem.into(), ..Default::default() })
     }
 
     async fn regenerate(
@@ -32,11 +69,13 @@ impl AssistantService for AssistantApi {
         _: RequestContext,
         _: ServiceRequest<'_, pb::RegenerateRequest>,
     ) -> ServiceResult<pb::RegenerateResponse> {
-        Err(ConnectError::unimplemented("not connected to an agent yet"))
+        let (outcome, problem) = outcome(self.assistant.regenerate().await);
+        Response::ok(pb::RegenerateResponse { outcome: outcome.into(), problem: problem.into(), ..Default::default() })
     }
 
     async fn stop(&self, _: RequestContext, _: ServiceRequest<'_, pb::StopRequest>) -> ServiceResult<pb::StopResponse> {
-        Err(ConnectError::unimplemented("not connected to an agent yet"))
+        let problem = self.assistant.stop_answering().await.err().into();
+        Response::ok(pb::StopResponse { problem, ..Default::default() })
     }
 
     async fn start_conversation(
@@ -44,15 +83,17 @@ impl AssistantService for AssistantApi {
         _: RequestContext,
         _: ServiceRequest<'_, pb::StartConversationRequest>,
     ) -> ServiceResult<pb::StartConversationResponse> {
-        Err(ConnectError::unimplemented("not connected to an agent yet"))
+        self.assistant.start_new();
+        Response::ok(pb::StartConversationResponse::default())
     }
 
     async fn open_conversation(
         &self,
         _: RequestContext,
-        _: ServiceRequest<'_, pb::OpenConversationRequest>,
+        request: ServiceRequest<'_, pb::OpenConversationRequest>,
     ) -> ServiceResult<pb::OpenConversationResponse> {
-        Err(ConnectError::unimplemented("not connected to an agent yet"))
+        let problem = self.assistant.open(request.id, request.archived).await.err().into();
+        Response::ok(pb::OpenConversationResponse { problem, ..Default::default() })
     }
 
     async fn list_conversations(
@@ -60,15 +101,20 @@ impl AssistantService for AssistantApi {
         _: RequestContext,
         _: ServiceRequest<'_, pb::ListConversationsRequest>,
     ) -> ServiceResult<pb::ListConversationsResponse> {
-        Err(ConnectError::unimplemented("not connected to an agent yet"))
+        let conversations = self.assistant.conversations().await;
+        Response::ok(pb::ListConversationsResponse { conversations, ..Default::default() })
     }
 
     async fn delete_conversation(
         &self,
         _: RequestContext,
-        _: ServiceRequest<'_, pb::DeleteConversationRequest>,
+        request: ServiceRequest<'_, pb::DeleteConversationRequest>,
     ) -> ServiceResult<pb::DeleteConversationResponse> {
-        Err(ConnectError::unimplemented("not connected to an agent yet"))
+        if request.id.is_empty() {
+            return Err(ConnectError::invalid_argument("a conversation is required"));
+        }
+        let problem = self.assistant.delete(request.id, request.archived).await.err().into();
+        Response::ok(pb::DeleteConversationResponse { problem, ..Default::default() })
     }
 
     async fn delete_all_conversations(
@@ -76,40 +122,45 @@ impl AssistantService for AssistantApi {
         _: RequestContext,
         _: ServiceRequest<'_, pb::DeleteAllConversationsRequest>,
     ) -> ServiceResult<pb::DeleteAllConversationsResponse> {
-        Err(ConnectError::unimplemented("not connected to an agent yet"))
+        let (left, problem) = self.assistant.delete_all().await;
+        let left = i32::try_from(left).unwrap_or(i32::MAX);
+        Response::ok(pb::DeleteAllConversationsResponse { left, problem: problem.into(), ..Default::default() })
     }
 
-    async fn decide_approval(
-        &self,
-        _: RequestContext,
-        _: ServiceRequest<'_, pb::DecideApprovalRequest>,
-    ) -> ServiceResult<pb::DecideApprovalResponse> {
-        Err(ConnectError::unimplemented("not connected to an agent yet"))
-    }
-
-    async fn stop_lease(
-        &self,
-        _: RequestContext,
-        _: ServiceRequest<'_, pb::StopLeaseRequest>,
-    ) -> ServiceResult<pb::StopLeaseResponse> {
-        Err(ConnectError::unimplemented("not connected to an agent yet"))
-    }
-
-    async fn watch_conversation(
-        &self,
-        _: RequestContext,
-        _: ServiceRequest<'_, pb::WatchConversationRequest>,
-    ) -> ServiceResult<ServiceStream<pb::WatchConversationResponse>> {
-        Err(ConnectError::unimplemented("not connected to an agent yet"))
-    }
+    // MARK: 等用户批准的操作
 
     async fn watch_approvals(
         &self,
         _: RequestContext,
         _: ServiceRequest<'_, pb::WatchApprovalsRequest>,
     ) -> ServiceResult<ServiceStream<pb::WatchApprovalsResponse>> {
-        Err(ConnectError::unimplemented("not connected to an agent yet"))
+        let approvals = self.approvals.clone();
+        let versions = approvals.versions();
+        Response::stream_ok(updates(versions, INTERVAL, distinct(move || approvals.current())).map(Ok))
     }
+
+    async fn decide_approval(
+        &self,
+        _: RequestContext,
+        request: ServiceRequest<'_, pb::DecideApprovalRequest>,
+    ) -> ServiceResult<pb::DecideApprovalResponse> {
+        // 不认识的选择按拒绝处理。
+        let choice = request.choice.as_known().unwrap_or(pb::ApprovalChoice::Deny);
+        self.approvals.decide(request.id, choice).await?;
+        Response::ok(pb::DecideApprovalResponse::default())
+    }
+
+    async fn stop_lease(
+        &self,
+        _: RequestContext,
+        request: ServiceRequest<'_, pb::StopLeaseRequest>,
+    ) -> ServiceResult<pb::StopLeaseResponse> {
+        let capability = request.capability.as_known().unwrap_or_default();
+        self.approvals.stop_lease(request.principal, request.device_id, capability).await?;
+        Response::ok(pb::StopLeaseResponse::default())
+    }
+
+    // MARK: 面板
 
     async fn watch_panel(
         &self,
@@ -171,11 +222,14 @@ mod tests {
 
     use amai_contract::hub;
     use amai_contract::node::{AssistantServiceClient, AssistantServiceExt};
-    use connectrpc::Router;
     use connectrpc::client::{ClientConfig, ServiceTransport};
+    use connectrpc::{ErrorCode, Router};
 
     use super::*;
-    use crate::node::screen_context::testing::{FakeLive, reader};
+    use crate::hub::auth::LocalTokenAuthenticator;
+    use crate::hub::testing::local_endpoint;
+    use crate::instance::LocalEndpoint;
+    use crate::node::assistant::testing;
     use crate::node::shell::RecordingShell;
 
     type Client = AssistantServiceClient<ServiceTransport<connectrpc::ConnectRpcService<Router>>>;
@@ -188,14 +242,15 @@ mod tests {
     }
 
     fn fixture() -> Fixture {
-        let shell = Arc::new(RecordingShell::default());
+        let testing::Fixture { assistant, chosen, shell, .. } = testing::Fixture::new(None);
         let navigator = Navigator::new(shell.clone());
         let saved = Arc::new(Mutex::new(Vec::new()));
+        let nowhere = local_endpoint(&LocalEndpoint::Socket("/nowhere".into()));
+        let hub = crate::hub::HubClient::new(nowhere, Arc::new(LocalTokenAuthenticator::new("/nowhere".as_ref())));
         let api = AssistantApi {
-            assistant: Assistant::new(
-                reader(Arc::new(FakeLive::new(Vec::new())), Arc::default()),
-                PanelOptions::default(),
-            ),
+            approvals: Approvals::new(chosen.clone(), assistant.clone(), hub, shell.clone()),
+            chosen,
+            assistant,
             shell: shell.clone(),
             navigator: navigator.clone(),
             save_options: Box::new({
@@ -222,6 +277,22 @@ mod tests {
         let mut panel = fixture.client.watch_panel(pb::WatchPanelRequest::default()).await.unwrap();
         let first = panel.message().await.unwrap().unwrap().to_owned_message();
         assert_eq!(first.state.into_option(), Some(state));
+    }
+
+    #[tokio::test]
+    async fn a_question_and_a_conversation_have_to_be_named() {
+        let client = fixture().client;
+        let empty = client.ask(pb::AskRequest { question: " \n".into(), ..Default::default() }).await;
+        assert_eq!(empty.unwrap_err().code, ErrorCode::InvalidArgument);
+        // 空的标识在 Hub 上表示全部。
+        let all =
+            client.delete_conversation(pb::DeleteConversationRequest { archived: true, ..Default::default() }).await;
+        assert_eq!(all.unwrap_err().code, ErrorCode::InvalidArgument);
+        let asked =
+            client.ask(pb::AskRequest { question: "hi".into(), ..Default::default() }).await.unwrap().into_owned();
+        assert_eq!(asked.outcome.as_known(), Some(pb::AskOutcome::Failed));
+        let problem = asked.problem.into_option().unwrap();
+        assert_eq!(problem.kind.as_known(), Some(pb::AgentProblemKind::Unreachable));
     }
 
     #[tokio::test]

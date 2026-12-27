@@ -29,10 +29,11 @@
 //! amai-node-probe serve --dir D --hub-bin <amai-hub 程序> [--hub-arguments "…"] [--record] [--name 设备名]
 //!                       [--language zh-Hans] [--region GB] [--time-format HH:mm] [--assets <界面的 dist>]
 //!                       [--origin <来源>[,…]] [--port 0] [--jpeg] [--real secure-input,system] [--pace <毫秒>]
-//!                       [--seconds N]
+//!                       [--seconds N] [--agent-home <Agent 的数据目录>] [--mcp-command "<amai-mcp> …"]
 //! ```
 //!
 //! `--real` 点名的问真正的系统：密码框有没有焦点，锁没锁屏。画面仍是合成的。`--pace` 是合成的桌面多久写下一行。
+//! `--agent-home` 是使用者自己启动的 Amai Agent（`amai-agent --home D serve`），助手经它回答；`--mcp-command` 是它读个人记忆所用的。
 //!
 //! 开发工具，不随应用打包。
 

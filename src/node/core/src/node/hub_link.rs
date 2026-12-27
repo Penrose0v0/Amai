@@ -1,4 +1,4 @@
-//! Node 的各部分怎样用到同一个 [`HubClient`]：界面的转发、变更订阅、导出。
+//! Node 的各部分怎样用到同一个 [`HubClient`]：界面的转发、变更订阅、导出、助手。
 //!
 //! 交给界面的错误只有两类要特别处理：没有得到 Hub 的结论，与 Hub 不再接受这台设备（[`interface_error`]）。
 
@@ -13,6 +13,7 @@ use futures::stream::{StreamExt, TryStreamExt};
 use http::{Request, Response};
 use http_body_util::BodyExt;
 
+use super::assistant::AssistantHub;
 use super::changes::{ChangeSource, ChangeStream};
 use crate::export::{ExportHub, JsonStream, MarkdownStream};
 use crate::hub::{HubClient, HubError, Priority};
@@ -89,6 +90,36 @@ impl ExportHub for HubClient {
             let stream = stream.map_err(|error| interface_error(error.into()))?;
             let pieces: JsonStream = messages!(stream);
             Ok(pieces)
+        })
+    }
+}
+
+impl AssistantHub for HubClient {
+    fn sessions(&self, limit: usize) -> BoxFuture<'static, Result<Vec<hub::AssistantSessionSummary>, HubError>> {
+        let client = self.with_priority(Priority::Interactive).service(hub::AssistantServiceClient::new);
+        let limit = i32::try_from(limit).unwrap_or(i32::MAX);
+        let request = hub::ListAssistantSessionsRequest { limit, ..Default::default() };
+        Box::pin(async move { Ok(client.list_assistant_sessions(request).await?.into_owned().sessions) })
+    }
+
+    fn transcript(&self, session_id: String) -> BoxFuture<'static, Result<Vec<hub::AssistantMessage>, HubError>> {
+        let client = self.with_priority(Priority::Interactive).service(hub::AssistantServiceClient::new);
+        let request = hub::GetAssistantTranscriptRequest { session_id, ..Default::default() };
+        Box::pin(async move { Ok(client.get_assistant_transcript(request).await?.into_owned().messages) })
+    }
+
+    fn delete(&self, session_id: String) -> BoxFuture<'static, Result<(), HubError>> {
+        let client = self.with_priority(Priority::Interactive).service(hub::AssistantServiceClient::new);
+        let request = hub::DeleteAssistantSessionRequest { session_id, ..Default::default() };
+        Box::pin(async move { Ok(client.delete_assistant_session(request).await.map(drop)?) })
+    }
+
+    fn device_name(&self) -> BoxFuture<'static, Result<Option<String>, HubError>> {
+        let client = self.with_priority(Priority::Interactive).service(hub::PairingServiceClient::new);
+        Box::pin(async move {
+            let devices = client.list_devices(hub::ListDevicesRequest::default()).await?.into_owned().devices;
+            let own = devices.into_iter().find(|device| device.is_caller);
+            Ok(own.map(|device| device.name).filter(|name| !name.is_empty()))
         })
     }
 }

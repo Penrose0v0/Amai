@@ -159,6 +159,22 @@ impl Instance {
         }
     }
 
+    // MARK: 本机的 Amai Agent
+
+    /// 装在这台设备上的 Agent 的数据目录，在用户的主目录下。
+    pub fn agent_directory_name(&self) -> String {
+        self.name(".amai-agent", ".amai-agent-dev", |name| format!(".amai-agent-test-{name}"))
+    }
+
+    /// 第一次安装 Agent 时让它监听的端口。各实例不同，可以同时运行。
+    pub fn agent_port(&self) -> u16 {
+        match self.0 {
+            Variant::Official => 7717,
+            Variant::Dev => 7727,
+            Variant::Test(_) => self.hub_network_port() + 1000,
+        }
+    }
+
     /// 短名：放在 `/tmp` 与用户临时目录里的东西以它开头。
     pub fn short_name(&self) -> String {
         self.name("amai", "amai-dev", |name| format!("amai-test-{name}"))
@@ -447,6 +463,16 @@ mod tests {
             instance.hub_network_port().to_string(),
             instance.short_name(),
         ]
+    }
+
+    #[test]
+    fn every_instance_has_its_own_agent() {
+        let test = Instance::test("takeover").unwrap();
+        let places = [Instance::official(), Instance::dev(), test.clone()]
+            .map(|instance| (instance.agent_directory_name(), instance.agent_port()));
+        let expected = [(".amai-agent", 7717), (".amai-agent-dev", 7727), (".amai-agent-test-takeover", 49834)];
+        assert_eq!(places, expected.map(|(directory, port)| (directory.to_owned(), port)));
+        assert_eq!(test.agent_port(), test.hub_network_port() + 1000);
     }
 
     #[test]

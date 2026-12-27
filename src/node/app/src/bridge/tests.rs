@@ -332,7 +332,7 @@ fn pages_showing_foreign_content_are_narrowed() {
 #[test]
 fn what_the_narrowed_pages_call_is_allowed() {
     for (page, known) in
-        [(Page::Assistant, "NodeService/RetryHubConnection"), (Page::Pairing, "PairingService/ApprovePairingRequest")]
+        [(Page::Assistant, "AssistantService/Ask"), (Page::Pairing, "PairingService/ApprovePairingRequest")]
     {
         let calls = calls_in_page(page);
         assert!(calls.contains(known), "{calls:?}");

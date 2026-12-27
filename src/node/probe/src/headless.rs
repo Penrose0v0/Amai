@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use amai_contract::node as pb;
+use amai_node_core::agent::LocalAgent;
 use amai_node_core::clock::SystemClock;
 use amai_node_core::config::RegionalFormat;
 use amai_node_core::hub::supervisor::HubProgram;
@@ -100,6 +101,8 @@ struct Installation {
     real: RealSources,
     pace: Duration,
     hub: HubProgram,
+    agent: Option<LocalAgent>,
+    mcp_forwarder: Option<Vec<String>>,
     device: Device,
     preferences: Arc<JsonPreferences>,
     shell: Arc<Browser>,
@@ -127,13 +130,16 @@ impl Installation {
             opens_at_login: AtomicBool::new(false),
             folder: home.join("Documents"),
         });
-        Ok(Self { hub: hub(options, &home)?, directory, real, pace, device, preferences, shell })
+        let mcp_forwarder =
+            options.text("mcp-command").map(|command| command.split_whitespace().map(str::to_owned).collect());
+        let agent = options.path("agent-home").ok().map(|agent| local_agent(agent, &home)).transpose()?;
+        Ok(Self { hub: hub(options, &home)?, agent, mcp_forwarder, directory, real, pace, device, preferences, shell })
     }
 
     async fn start(&self) -> Result<Node> {
         let home = self.directory.join("home");
         let node = Node::new(NodeOptions {
-            instance: Instance::test("serve").expect("a valid name"),
+            instance: instance(),
             base: BaseDirectories { app_data: home.clone(), home },
             paths: NodePaths::new(self.directory.join("Amai"), Os::CURRENT),
             environment: &|_| None,
@@ -146,6 +152,8 @@ impl Installation {
             app_version: env!("CARGO_PKG_VERSION").into(),
             own_app_ids: vec!["com.amai.app.test-serve".into()],
             hub_program: self.hub.clone(),
+            local_agent: self.agent.clone(),
+            mcp_forwarder: self.mcp_forwarder.clone(),
         });
         node.start().await;
         Ok(node)
@@ -239,6 +247,17 @@ fn hub(options: &Options, home: &Path) -> Result<HubProgram> {
         .chain(std::env::vars().filter(|(name, _)| name.starts_with("AMAI_HUB_TEST_")))
         .collect();
     Ok(program)
+}
+
+/// 使用者自己启动的 Agent 的数据目录。不附带程序，所以界面上不能安装它，也不会登记后台服务。
+fn local_agent(directory: PathBuf, home: &Path) -> Result<LocalAgent> {
+    let mut agent = LocalAgent::of_instance(&instance(), home, None, "/bin/sh".into());
+    agent.home = std::path::absolute(directory)?;
+    Ok(agent)
+}
+
+fn instance() -> Instance {
+    Instance::test("serve").expect("a valid name")
 }
 
 /// 界面在浏览器里：窗口由使用者自己打开，系统的动作只当作做过了。
