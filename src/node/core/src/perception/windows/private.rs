@@ -92,7 +92,7 @@ impl PrivateWindows {
         self.apply(snapshot, privacy);
     }
 
-    /// 只用已经知道的，不去问。
+    /// 只用已经知道的，不去问。这些窗口弹出的菜单一类也一起标出来。
     pub fn apply(&self, snapshot: &mut WindowListSnapshot, privacy: &WindowPrivacyPolicy) {
         let now = self.clock.monotonic_nanos();
         let mut known = self.known.lock().unwrap();
@@ -113,6 +113,7 @@ impl PrivateWindows {
         }
         // 已经不在屏幕上的窗口，连同标题一起忘掉。
         *known = present;
+        privacy.mark_attached_windows(snapshot);
     }
 
     /// 从前到后。
@@ -285,12 +286,21 @@ mod tests {
         assert_eq!(rig.check(&[browser(2, "News"), browser(4, INCOGNITO)]).await, (vec![2], vec![4]));
     }
 
-    /// 菜单一类的窗口在哪里都没有名字。
+    /// 菜单一类的窗口在哪里都没有名字，跟着它们所属的窗口。
     #[tokio::test]
-    async fn a_window_without_any_title_is_not_left_out() {
+    async fn a_window_without_any_title_is_left_out_only_with_the_window_it_belongs_to() {
         let rig = Rig::new();
-        assert_eq!(rig.check(&[browser(2, "")]).await, (vec![2], vec![]));
-        assert_eq!(rig.check(&[browser(2, "")]).await, (vec![], vec![]));
+        let normal = [browser(2, ""), browser(3, "News")];
+        assert_eq!(rig.check(&normal).await, (vec![2, 3], vec![]));
+        assert_eq!(rig.check(&normal).await, (vec![], vec![]));
+
+        rig.trees.set(5, Ok(tree(INCOGNITO)));
+        let private = [browser(4, ""), browser(5, "News")];
+        assert_eq!(rig.check(&private).await, (vec![4, 5], vec![4, 5]));
+        assert_eq!(rig.check(&private).await, (vec![], vec![4, 5]));
+        // 所属的窗口还没有核对到时也一样。
+        rig.trees.set(7, Err(AxUnavailable::TimedOut));
+        assert_eq!(rig.check(&[browser(6, ""), browser(7, "News")]).await, (vec![6, 7], vec![6, 7]));
     }
 
     #[tokio::test]

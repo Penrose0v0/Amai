@@ -3,12 +3,13 @@
 //! **fail-closed**：窗口的所属应用解析不出来，或者有规则要看标题而标题读不到，一律按排除处理。
 //! 被排除的窗口不产生任何窗口数据，只在清单里留下可见区域，由截图在任何后续处理之前涂黑。
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
 use unicode_normalization::UnicodeNormalization;
 
 pub use crate::config::WindowPrivacyRule;
+use crate::geometry::{DisplayGeometry, Rect};
 use crate::perception::privacy::{AppIds, ExcludedApps};
 use crate::platform::{RawWindow, WindowListSnapshot};
 
@@ -58,6 +59,33 @@ impl WindowPrivacyPolicy {
         snapshot.windows.iter().filter(is_excluded).map(|window| window.window_id).collect()
     }
 
+    /// 菜单、地址栏的建议、全屏时的工具栏是另外的窗口，没有标题，内容却是它们所属的那个窗口的。那个窗口按标题要排除时
+    /// （无痕窗口、命中规则的窗口），把它的标题也写给它们，此后就会一起排除。
+    ///
+    /// 清单从前到后，这样的窗口紧挨在所属窗口的前面：同一个应用里往后第一个有标题的普通窗口就是。
+    pub fn mark_attached_windows(&self, snapshot: &mut WindowListSnapshot) {
+        let mut attached: HashMap<u32, Vec<usize>> = HashMap::new();
+        for index in 0..snapshot.windows.len() {
+            let window = &snapshot.windows[index];
+            if window.title.as_deref().is_some_and(|title| title.trim().is_empty()) {
+                if window.layer == 0 || !covers_a_display(&window.frame, &snapshot.displays) {
+                    attached.entry(window.pid).or_default().push(index);
+                }
+                continue;
+            }
+            if window.layer != 0 {
+                continue;
+            }
+            let Some(attached) = attached.remove(&window.pid) else { continue };
+            if self.decide(window) != WindowDecision::Allowed {
+                let title = window.title.clone();
+                for index in attached {
+                    snapshot.windows[index].title.clone_from(&title);
+                }
+            }
+        }
+    }
+
     /// 归属已知的窗口。`title` 为 `None` 表示读不到，不是空标题。
     pub fn decide_title(&self, app_id: Option<&str>, app_name: Option<&str>, title: Option<&str>) -> WindowDecision {
         use WindowExclusionReason::{ExcludedApp, PrivateBrowsing as Private, TitleRule, Undetermined};
@@ -95,6 +123,13 @@ impl WindowPrivacyPolicy {
     pub fn checks_private_browsing(&self, app_id: Option<&str>) -> bool {
         self.excludes_private_browsing && app_id.is_some_and(PrivateBrowsing::is_browser)
     }
+}
+
+/// 差不多盖住一整块屏幕。不在普通层的这种窗口是透明的浮层，不属于哪个窗口，抹掉它等于抹掉整块屏幕。
+fn covers_a_display(frame: &Rect, displays: &[DisplayGeometry]) -> bool {
+    const SHARE: f64 = 0.8;
+    let covers = |display: &Rect| frame.intersection(display).is_some_and(|part| part.area() >= SHARE * display.area());
+    displays.iter().any(|display| covers(&display.bounds))
 }
 
 /// 比较前的归一化：不分大小写与全半角。
@@ -216,6 +251,7 @@ impl PrivateBrowsing {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::perception::windows::fixtures::{MAIN, SIDE, window};
     use WindowExclusionReason::{ExcludedApp, PrivateBrowsing as Private, TitleRule, Undetermined};
 
     fn policy(rules: Vec<WindowPrivacyRule>) -> WindowPrivacyPolicy {
@@ -282,12 +318,78 @@ mod tests {
     #[test]
     fn a_window_whose_owner_is_unknown_is_excluded_before_anything_else() {
         let policy = WindowPrivacyPolicy { excludes_private_browsing: false, ..policy(vec![]) };
-        let mut window = crate::perception::windows::fixtures::window(1, crate::geometry::Rect::default());
+        let mut window = window(1, Rect::default());
         window.app_id = None;
         // 解析出了应用、只是没有应用标识（没有打包的程序）：不算判定失败。
         assert_eq!(policy.decide(&window), WindowDecision::Allowed);
         window.is_owner_known = false;
         assert_eq!(policy.decide(&window), WindowDecision::Excluded(Undetermined));
+    }
+
+    /// 从前到后的窗口：编号、进程、标题、层、位置。返回标记之后要排除的。
+    fn excluded_together(windows: &[(u32, u32, &str, i32, Rect)]) -> Vec<u32> {
+        let policy = policy(vec![rule(Some("com.example.bank"), "Statement")]);
+        let listed = |&(window_id, pid, title, layer, frame): &(u32, u32, &str, i32, Rect)| RawWindow {
+            pid,
+            app_id: Some(if pid == 300 { "com.example.bank" } else { "com.google.Chrome" }.into()),
+            title: Some(title.into()),
+            layer,
+            ..window(window_id, frame)
+        };
+        let mut snapshot =
+            WindowListSnapshot { windows: windows.iter().map(listed).collect(), displays: vec![MAIN, SIDE] };
+        policy.mark_attached_windows(&mut snapshot);
+        let excluded = policy.excluded_ids(&snapshot);
+        // 其余的窗口原样不动。
+        for (window, (window_id, _, title, ..)) in snapshot.windows.iter().zip(windows) {
+            assert!(excluded.contains(window_id) || window.title.as_deref() == Some(*title));
+        }
+        windows.iter().map(|window| window.0).filter(|window_id| excluded.contains(window_id)).collect()
+    }
+
+    #[test]
+    fn untitled_windows_are_excluded_together_with_the_window_they_belong_to() {
+        const PRIVATE: &str = "News - Google Chrome (Incognito)";
+        let (page, popup) = (Rect::new(0.0, 0.0, 900.0, 700.0), Rect::new(80.0, 60.0, 600.0, 300.0));
+        // 菜单在最前面，它属于最前面的那个窗口；地址栏的建议紧挨在自己的窗口前面。
+        let private_in_front = [
+            (1, 200, "", 101, popup),
+            (2, 200, "", 0, popup),
+            (3, 200, PRIVATE, 0, page),
+            (4, 200, "", 0, popup),
+            (5, 200, "News - Google Chrome", 0, page),
+        ];
+        assert_eq!(excluded_together(&private_in_front), [1, 2, 3]);
+        let private_behind = [
+            (1, 200, "", 101, popup),
+            (2, 200, "News - Google Chrome", 0, page),
+            (3, 200, "", 0, popup),
+            (4, 200, PRIVATE, 0, page),
+        ];
+        assert_eq!(excluded_together(&private_behind), [3, 4]);
+
+        // 按标题的规则也一样，别的应用夹在中间没有关系。
+        let statement = [(1, 300, "", 0, popup), (2, 200, "", 0, popup), (3, 300, "Statement 12", 0, page)];
+        assert_eq!(excluded_together(&statement), [1, 3]);
+        // 浮在上面的小窗口有自己的标题，不是谁的所属窗口。
+        let floating = [(1, 200, "", 101, popup), (2, 200, "Picture in picture", 3, popup), (3, 200, PRIVATE, 0, page)];
+        assert_eq!(excluded_together(&floating), [1, 3]);
+    }
+
+    #[test]
+    fn an_overlay_over_the_whole_display_is_not_part_of_an_excluded_window() {
+        const PRIVATE: &str = "News - Google Chrome (Incognito)";
+        let page = Rect::new(0.0, 0.0, 900.0, 700.0);
+        for (layer, frame, expected) in [
+            (1000, MAIN.bounds, vec![2]),
+            (3, SIDE.bounds, vec![2]),
+            // 普通层里的大窗口装着内容，不是浮层。
+            (0, MAIN.bounds, vec![1, 2]),
+            // 全屏时的工具栏。
+            (3, Rect::new(0.0, 0.0, 1000.0, 120.0), vec![1, 2]),
+        ] {
+            assert_eq!(excluded_together(&[(1, 200, "", layer, frame), (2, 200, PRIVATE, 0, page)]), expected);
+        }
     }
 
     #[test]
