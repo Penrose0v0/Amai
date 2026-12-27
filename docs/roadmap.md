@@ -5,7 +5,7 @@
 ## 当前阶段
 
 **跨平台 Node**（2026-12-26 起，分支 `research/cross-platform-node`）：[ADR-0029](decisions/0029-cross-platform-node.md) 于 2026-12-27 确认，开始完整开发。后端统一用 Rust，macOS 与 Windows 同步，两个平台共用一套网页界面；目标是完整替代现有的 Swift 版，在那之前不合并 `main`，Swift 版照常在 `main` 上开发与发布。架构见 [node-architecture.md](node-architecture.md)，验收依据与进度见[功能对齐清单](node-parity.md)，选型的依据见 Phase 0 的[报告](cross-platform-node-plan.md)。替换的条件、次序与退路见 [node-migration.md](node-migration.md)，还没有执行。
-**助手由 Amai Agent 驱动**（2026-12-27 起，分支 `feat/agent-assistant`，未合并、未发布，ADR-0030 / 0031）：快捷键与面板不变，对话与执行换成独立项目 [Amai Agent](https://github.com/Penrose0v0/amai-agent)（装在本机，或者连接另一台机器上的）；Hub 与 Node 提供实时上下文与设备操控；App 里原来的助手后端移除。见下面的「助手由 Amai Agent 驱动」。
+**助手由 Amai Agent 驱动**（2026-12-27 起，分支 `feat/agent-assistant`，已装在日常使用的机器上，未合并、未发布，ADR-0030 / 0031）：快捷键与面板不变，对话与执行换成独立项目 [Amai Agent](https://github.com/Penrose0v0/amai-agent)（装在本机，或者连接另一台机器上的）；Hub 与 Node 提供实时上下文与设备操控；App 里原来的助手后端移除。见下面的「助手由 Amai Agent 驱动」。
 
 **收尾**（2026-12-24 – 12-25，已完成，分支 `refactor/project-structure`）：权限的类别授权、已知缺陷与统一验收，见下面的「收尾计划」。2026-12-25 v0.4.0 候选版本部署到日常实例，冒烟测试发现的 `get_evidence` 回归已修复并复验，**v0.4.0 已合并 `main` 并发布**（[验收记录 §8.4](audits/2026-12-24-closeout-acceptance.md)）。收尾结束，下一步见「v0.4.0 之后的优先事项」。
 
@@ -552,11 +552,10 @@ HEVC 分段实测（2026-10-20 中午，同参数，质量 0.55，1662×1080）�
 | 引导与设置 | 已完成 | 不启用、装在本机、连接远程三选一；执行层的选择与登录；状态、停用、移除 |
 | 移除原来的助手后端 | 已完成 | 问答管线只留在 Hub 的测试构建里，给 Benchmark 的「问答」一项用（ADR-0030） |
 | 隔离的端到端验收 | 已完成 | [E30](../eval/experiments/E30-agent-assistant/README.md)：模拟的执行层，另有真实模型、Agent 在另一台真机上的流程 |
-| 真机验收 | 进行中 | 见 E30 的说明 |
+| 真机验收 | 部分完成 | 正式部署的版本上，不需要界面的部分已自动走过；快捷键、面板、真实屏幕与输入要用户来做，见 E30 |
 
 还没有做的：
 
-- 三种语言的 README 描述的是已发布的 0.4.0（内置助手），与 0.5.0 的改动一起在发布时更新。
 - App 没有调用 `ReportRuntimeHints`：用户正在与助手对话时，Hub 不会推迟记忆生成（0.5.0 也是这样）。
 - 语义检索对外部客户端是否值得、Agent 的回答质量，没有系统的评测；Benchmark 的 Agent QA 评的是 Claude Code 直接接入 MCP，不经 Amai Agent。
 - Benchmark 的「问答」一项测的是已经移除的管线，是否退役由用户决定。
@@ -709,7 +708,7 @@ HEVC 分段实测（2026-10-20 中午，同参数，质量 0.55，1662×1080）�
 | 2026-12-26 | 活动可以同时进行（同一分支，未合并，[ADR-0028](decisions/0028-parallel-activities.md)）：感知概览按设备分别生成，同设备与跨设备的活动都可以重叠，时长合计取并集；[E25](../eval/experiments/E25-multi-device-memory/README.md) 33 次，不相干的事不再写进同一条，记忆的事实没有减少。长期记忆的生成规则未改 |
 | 2026-12-26 | 设置里可以选择登录时自动打开 Amai（默认关闭，同一分支）；远程 Mac 上的真实屏幕采集、局域网、睡眠唤醒与重启恢复在真机上通过（[E26](../eval/experiments/E26-remote-capture/README.md)）；Hub 那台的睡眠与重启、换网络未测 |
 | 2026-12-26 | 合并前的检查（同一分支，未合并）：与 main 试合并只有本文件冲突；完整 Benchmark 与 Agent QA 的质量没有退化，活动记录略粗（平均每次少一条，见 [benchmark.md §10.4](benchmark.md)）；从 v0.4.0 升级与回滚在合成库上通过，原来写的回滚步骤会让已删除的数据回来，已改正（[E27](../eval/experiments/E27-upgrade-rollback/README.md)）；经用户同意在日常数据库的本地副本上又演练一遍，数据完整、迁移不到半秒、删掉的数据没有恢复（[E28](../eval/experiments/E28-daily-copy-rehearsal/README.md)）。`TestIdle_OnDemandHubExpiresOnlyWithoutConnections` 在两套全量测试同时运行时失败过一次，单独重跑 15 次通过：空闲上限只有 1 秒，受负载影响 |
-| 2026-12-26 | `feat/remote-node-poc` 合并到本地 `main`，版本号改为 0.5.0（未发布，[发布说明草稿](releases/v0.5.0.md)）；上面各行写的"未合并"是当时的状态 |
+| 2026-12-26 | `feat/remote-node-poc` 合并到本地 `main`，版本号改为 0.5.0（未发布，说明并入 [v0.6.0](releases/v0.6.0.md)）；上面各行写的"未合并"是当时的状态 |
 | 2026-12-26 | 0.5.0（`452baba`，未发布）部署到日常实例：接管、安装包升级与回滚、备用回滚都先在隔离环境里通过（[E27](../eval/experiments/E27-upgrade-rollback/README.md)）；另一台 Mac 上的 `amai-agent` 经 Hub 的 TLS 端口读取记忆，不经 SSH，令牌与授权独立。没有推送、没有发布 |
 | 2026-12-26 | 跨平台 Node 的 Phase 0（分支 `research/cross-platform-node`，未合并）：审计 macOS Node 与界面、研究参考项目、Go 与 Rust 的对照探针（[E29](../eval/experiments/E29-windows-node-bindings/README.md)），推荐见[报告](cross-platform-node-plan.md)与 [ADR-0029](decisions/0029-cross-platform-node.md)（Proposed）。没有改生产代码。同日经用户同意在其 Windows 台式机上运行：Rust 探针全部成功，Go 探针因手写绑定的内存错误崩溃 |
 | 2026-12-27 | 跨平台 Node 开始完整开发（分支 `research/cross-platform-node`，未合并）：[ADR-0029](decisions/0029-cross-platform-node.md) 由 Proposed 改为 Accepted，并建立[功能对齐清单](node-parity.md)（对照 `main` 的 `acf83a1`），作为替代 Swift 版的验收依据 |
