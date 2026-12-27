@@ -5,7 +5,8 @@
 // 两份用同一个测试身份（com.amai.app.test-takeover），轮流放在同一个位置，像升级那样换掉文件：
 //
 //   1. Swift 版从 v0.3 的库升级，收下合成的记录；再在 Hub 停住的时候收下一批，带着没有送出的退出。
-//   2. 换成新的应用：不再引导、保持暂停，设置都在，没有送出的全部送达。改几项设置，写一条笔记，再留下一批没有送出的。
+//   2. 换成新的应用：不再引导、保持暂停，设置都在，0.3 存在钥匙串里的 API Key 交给了 Hub，没有送出的全部送达。改几项设置，写一条
+//      笔记，再留下一批没有送出的。
 //   3. 换回 Swift 版：新的应用改过的都认得，没有送出的也全部送达。它的 Hub 认得的 L4 规则比新的应用旧时（更早的版本）不收
 //      这些，留在设备上，不丢。
 //   4. 再换成新的应用：全部送达。
@@ -19,7 +20,7 @@
 //   (cd src/node && cargo build -p amai-node-probe)
 //   scripts/node/verify-takeover.mjs <Swift 版> <新的应用> --probe <amai-node-probe> [--keep]
 //
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -44,6 +45,7 @@ const { InterfaceLanguage, NodeService, RecordingState } = await contract('amai/
 const { AssistantService } = await contract('amai/node/v1/assistant_pb')
 const { ExportService } = await contract('amai/node/v1/export_pb')
 const { NoteService } = await contract('amai/v1/note_pb')
+const { SecretName, SettingsService } = await contract('amai/v1/settings_pb')
 const { PrivacyLevel } = await contract('amai/v1/common_pb')
 
 const [swift, rust] = positionals.map((path) => new Installation(resolve(path)))
@@ -72,6 +74,10 @@ const DELIVERED = 30
 const WITHHELD = 60
 const LATER = 24
 const NOTE = 'A note written by the new app.'
+const API_KEY = 'synthetic-key-of-0.3-7Q4M'
+/** 0.3 在钥匙串里的条目：包标识后面加提供商的名字。 */
+const CREDENTIAL = `${IDENTIFIER}.anthropic`
+const HANDED_OVER = 'amai.hostSecretsImportedFor'
 
 /** Hub 认得第几版 L4 规则。 */
 const rulesOf = ({ programs }) => Number(/L4 rules rules-(\d+)/.exec(execFileSync(join(programs, 'amai-hub'), ['version'], { encoding: 'utf8' }))[1])
@@ -109,6 +115,8 @@ async function prepare() {
   await delivered(device, [[A, DELIVERED]])
   const report = await app.ask('export', { directory: exported })
   check(report.written.length > 0 && report.conflicts.length === 0, `it exported ${report.written.length} files`, JSON.stringify(report))
+  keychain('delete-generic-password')
+  same('it stored an API key as 0.3 did', await app.ask('credential', { service: CREDENTIAL, value: API_KEY }), 0)
 
   const [hub] = installed.running('amai-hub')
   process.kill(hub, 'SIGSTOP')
@@ -118,6 +126,8 @@ async function prepare() {
   await sleep(1500)
   process.kill(hub, 'SIGCONT')
   await gone()
+  // 它升级 0.3 的库时已经看过一次钥匙串，那时还没有这个条目。忘掉这件事，就像从 0.3 直接换成了新的应用。
+  execFileSync('defaults', ['delete', IDENTIFIER, HANDED_OVER])
   const { batches, images } = waiting()
   check(batches > 0 && images > 0, `it quit with ${batches} batches and ${images} images not sent`)
   return device
@@ -142,6 +152,10 @@ async function takeOver(device) {
   same('what it may record is kept',
     [perception.intervalSeconds, perception.spoolMaxAgeSeconds, Number(perception.spoolMaxBytes), perception.excludedApps, perception.excludesPrivateWindows, perception.excludedWindows.map(({ titleContains }) => titleContains)],
     [20, 86_400, 1 << 30, ['com.example.takeover'], false, ['Synthetic secret']])
+  const isHandedOver = ({ name, isSet, masked }) => name === SecretName.ANTHROPIC_API_KEY && isSet && masked.endsWith(API_KEY.slice(-4))
+  check(await until(async () => (await app.client(SettingsService).listSecrets({})).secrets.some(isHandedOver)), 'the Hub has the API key of 0.3')
+  const isRemembered = () => spawnSync('defaults', ['read', IDENTIFIER, HANDED_OVER], { stdio: 'ignore' }).status === 0
+  check(await until(isRemembered) && keychain('find-generic-password'), 'it stays in the keychain, and is not handed over again')
   const assistant = app.client(AssistantService)
   const panel = await first(assistant.watchPanel({}))
   check(panel.state.pinned && panel.state.attachScreen, "the assistant's options are kept")
@@ -245,6 +259,8 @@ const CONFIGURATION = {
   assistant: { chatHotKey: { keyCode: 17, modifiers: 4096 + 2048 } },
 }
 
+/** 0.3 的那个条目在不在（`find-…`），或者删掉它（`delete-…`）。只看属性，系统不会弹出授权框。 */
+const keychain = (what) => spawnSync('security', [what, '-s', CREDENTIAL], { stdio: 'ignore' }).status === 0
 const preference = (key) => execFileSync('defaults', ['read', IDENTIFIER, key], { encoding: 'utf8' }).trim()
 const settingsOf = ({ settings }) => [settings.hot_key, settings.interface_language, settings.interval, settings.excluded_windows, settings.private_windows]
 
@@ -381,6 +397,17 @@ class SwiftApp {
   }
 }
 
+/** 给还在运行的发信号；它们可能刚好自己走了。 */
+function signal(what, name) {
+  for (const pid of installed?.running(name) ?? []) {
+    try {
+      process.kill(pid, what)
+    } catch (error) {
+      if (error.code !== 'ESRCH') throw error
+    }
+  }
+}
+
 try {
   requirements()
   const device = await prepare()
@@ -391,12 +418,16 @@ try {
 } catch (error) {
   fail(error.message)
 } finally {
-  for (const pid of installed?.running() ?? []) process.kill(pid, 'SIGCONT')
-  for (const pid of installed?.running('Amai') ?? []) process.kill(pid, 'SIGTERM')
-  await until(() => (installed?.running() ?? []).length === 0, 40_000)
+  signal('SIGCONT')
+  // 新的应用收到信号会收尾，也请它的 Hub 退出；Swift 版不会，它的 Hub 要另外结束。
+  for (const name of ['Amai', 'amai-hub']) {
+    signal('SIGTERM', name)
+    await until(() => (installed?.running(name) ?? []).length === 0, 40_000)
+  }
   if (options.keep) console.log(`  the data was kept: ${data}, ${work}`)
   else {
     rust.erase()
+    keychain('delete-generic-password')
     rmSync(work, { recursive: true, force: true })
   }
 }

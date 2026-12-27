@@ -16,6 +16,9 @@ mod ime;
 mod pages;
 mod panel;
 
+#[cfg(target_os = "macos")]
+pub(super) use system::keep_menu_open;
+
 use std::fmt::Debug;
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -44,7 +47,6 @@ const ALL: &[&str] = &[
     #[cfg(windows)]
     "material",
     "pairing",
-    #[cfg(windows)]
     "folders",
     "single",
     "crash",
@@ -91,7 +93,6 @@ pub(super) async fn run(app: AppHandle, node: FakeNode, state_directory: PathBuf
             "ime" => ime::ime(&mut check).await,
             #[cfg(windows)]
             "session" => app::session(&mut check).await,
-            #[cfg(windows)]
             "folders" => app::folders(&mut check).await,
             "hot-key" => panel::hot_key(&mut check).await,
             "panel" => panel::panel(&mut check).await,

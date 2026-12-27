@@ -27,7 +27,7 @@ impl Look {
 }
 
 /// 这个线程上有没有菜单正开着。菜单打开期间消息照常分发，更新会在这中间到来；此时换掉它，系统会销毁正在显示的那个。
-pub(super) fn is_menu_open() -> bool {
+pub(super) fn is_menu_open(_: &TrayIcon) -> bool {
     let mut info = GUITHREADINFO { cbSize: size_of::<GUITHREADINFO>() as u32, ..Default::default() };
     // SAFETY: `info` 可写，大小已经填好；0 表示前台线程，所以给出自己的线程编号。
     let read = unsafe { GetGUIThreadInfo(GetCurrentThreadId(), &mut info) };

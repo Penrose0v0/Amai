@@ -34,7 +34,7 @@
              configuration.environment[AmaiInstance.environmentKey] = instance.variant.rawValue
 --- a/src/node/macos/Sources/Amai/VerifyControl.swift
 +++ b/src/node/macos/Sources/Amai/VerifyControl.swift
-@@ -11,6 +11,7 @@
+@@ -11,9 +11,11 @@
  import struct AmaiCore.WindowSurface
  import AmaiHubClient
  import AmaiHubIngest
@@ -42,7 +42,11 @@
  import AmaiModels
  import enum AmaiPerception.ScreenRecordingPermission
  import Foundation
-@@ -23,7 +24,7 @@
++import Security
+ 
+ /// 双机功能验收时从外面操作隔离实例（eval/experiments/E24-remote-app）：两台 Mac 上的 App 都是真的，界面背后的模型也是同一份，
+ /// 只是按钮由脚本来按。**只在 `com.amai.app.verify…` 变体包里、并且它的偏好 `verifyControl` 给出目录时生效。**
+@@ -23,7 +25,7 @@
  @MainActor
  enum VerifyControl {
      static func startIfRequested(model: AppModel) {
@@ -51,7 +55,7 @@
                let path = UserDefaults.standard.string(forKey: "verifyControl"), !path.isEmpty
          else { return }
          let directory = URL(fileURLWithPath: path, isDirectory: true)
-@@ -83,12 +84,15 @@
+@@ -83,12 +86,22 @@
              return devices.recoveryMessage ?? ""
          case "sample":
              guard let sink = devices.ingest?.batches else { throw Unknown() }
@@ -65,10 +69,17 @@
 +        case "export":
 +            let report = try await HubMarkdownExport(hub: hub, root: URL(fileURLWithPath: text("directory"), isDirectory: true)).run()
 +            return ["written": report.written, "unchanged": report.unchanged, "conflicts": report.conflicts.map(\.path)]
++        case "credential":
++            // 0.3 就是这样存 API Key 的；现在的 KeychainStore 只读不写。
++            let status = SecItemAdd([
++                kSecClass: kSecClassGenericPassword, kSecAttrService: text("service"), kSecAttrAccount: "api-key",
++                kSecAttrLabel: "Amai anthropic", kSecValueData: Data(text("value").utf8),
++            ] as CFDictionary, nil)
++            return Int(status)
          case "search":
              var query = ObservationQuery()
              query.keywords = text("text")
-@@ -155,36 +159,22 @@
+@@ -155,36 +168,22 @@
          case .failed(let r, let message): out["approval"] = ["state": "failed", "name": r.deviceName, "message": message]
          case nil: break
          }

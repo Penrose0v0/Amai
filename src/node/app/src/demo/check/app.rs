@@ -3,10 +3,15 @@
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+use amai_contract::node::RecordingState;
 use amai_node_core::config::Language;
-#[cfg(windows)]
 use amai_node_core::node::shell::Reveal;
 use tauri::Manager;
+#[cfg(target_os = "macos")]
+use {
+    crate::app::Parts, crate::strings::Strings, crate::tray::model::Input, crate::update::UpdateState,
+    amai_contract::node as pb, jiff::Timestamp, tauri::AppHandle,
+};
 
 use super::{Check, pause, system};
 use crate::app::IN_BACKGROUND;
@@ -17,24 +22,113 @@ pub(super) async fn tray(check: &mut Check) {
     let place = check.on_main(|app| app.tray_by_id("amai").and_then(|tray| tray.rect().ok().flatten())).await;
     check.expect("the icon is in the menu bar or the tray", place.is_some(), place);
 
-    if !check.on_main(|_| system::is_desktop_usable()).await {
-        check.note("skipping the menu: the screen is locked", "");
-        return;
-    }
     // 菜单开着的时候状态变了：开着的菜单不能消失，关掉之后换成新的。
-    for language in [Language::En, Language::ZhHans, Language::Ja] {
+    for (language, state) in [
+        (Language::En, RecordingState::Paused),
+        (Language::ZhHans, RecordingState::Running),
+        (Language::Ja, RecordingState::Paused),
+    ] {
         check.node.set_language(language);
         pause(300).await;
         let name = format!("menu-{}", language.tag());
         let menu = system::menu_while(check, &name, async |check: &Check| {
-            check.node.change_status(|status| status.node.onboarding_required = false);
-            check.node.set_language(Language::En);
+            check.node.change_status(|status| status.node.recording.get_or_insert_default().state = state.into());
             pause(300).await;
         });
         let stayed = menu.await;
         check.expect("an open menu survives a change", stayed, language.tag());
     }
+    check.node.set_language(Language::En);
     pause(800).await;
+    #[cfg(target_os = "macos")]
+    menu_bar(check).await;
+}
+
+/// 每一种状态的图标与菜单里的每一行；点一项要走到它该做的事。锁着屏也能检查。
+#[cfg(target_os = "macos")]
+async fn menu_bar(check: &mut Check) {
+    use pb::{IssueAction, IssueKind};
+    const REST: &str = "— / Open Amai / Ask Amai (⌃⌥T) / — / Settings… ⌘, / — / Quit Amai ⌘Q";
+    const GRANT: &str = "Open Screen Recording Settings…";
+
+    let shows = async |check: &mut Check, name: &str, description: &str, is_template: bool, rows: &str| {
+        let icon = Some((is_template, format!("Amai Test shell {description}")));
+        let has_changed =
+            check.within(super::LIMIT, async || (check.on_main(system::icon).await == icon).then_some(()));
+        let has_changed = has_changed.await.is_some();
+        let menu = system::menu_rows(check).await.map(|rows| rows.join(" / "));
+        let is_right = has_changed && menu.as_deref() == Some(rows);
+        check.expect(&format!("the menu bar while {name}"), is_right, (has_changed, menu));
+        let picture = format!("tray-{}", name.replace(' ', "-"));
+        check.on_main(move |app| system::draw_status_item(app, picture)).await;
+    };
+
+    let paused = format!("(Amai is paused) / — / Resume Recording / {REST}");
+    shows(check, "paused", "is paused", true, &paused).await;
+    let windows = [("Open Amai", Page::Main), ("Settings…", Page::Settings), ("Ask Amai (⌃⌥T)", Page::Assistant)];
+    for (title, page) in windows {
+        let chosen = system::choose(check, title).await;
+        let shown = check.shown(page).await.is_some();
+        check.expect("an entry of the menu opens its window", chosen && shown, (title, chosen, shown));
+        check.close(page).await;
+    }
+    let chosen = system::choose(check, "Resume Recording").await;
+    let recording = format!("(Amai is recording) / — / Pause Recording / {REST}");
+    shows(check, "recording", "is recording", true, &recording).await;
+    let is_asked = check.has_event(0, "set recording: true");
+    check.expect("recording is resumed from the menu", chosen && is_asked, (chosen, is_asked));
+
+    check.node.change_status(|status| {
+        status.node.recording.get_or_insert_default().state = RecordingState::PermissionMissing.into();
+        status.node.issues.push(pb::Issue {
+            kind: IssueKind::ScreenRecordingPermission.into(),
+            actions: vec![IssueAction::GrantScreenRecording.into(), IssueAction::Relaunch.into()],
+            ..Default::default()
+        });
+    });
+    let needs_permission = format!(
+        "(Amai is waiting for screen recording permission) / — / \
+         (⚠︎ Screen recording permission is required to record. After allowing it in) / \
+         (\u{2003} System Settings, restart Amai for it to take effect) / {GRANT} / Restart Amai / — / \
+         Pause Recording / {REST}"
+    );
+    let waiting = "is waiting for screen recording permission";
+    shows(check, "permission missing", waiting, true, &needs_permission).await;
+    let chosen = system::choose(check, GRANT).await;
+    let asked = check.until(|check| check.has_event(0, "request permission")).await;
+    check.expect("what to do about a problem is one click away", chosen && asked, (chosen, asked));
+
+    check.node.change_status(|status| {
+        status.node.issues.clear();
+        status.node.onboarding_required = true;
+    });
+    let onboarding = "(Amai hasn't started recording) / — / Continue Setup… / — / Quit Amai ⌘Q";
+    shows(check, "onboarding", waiting, true, onboarding).await;
+    check.close(Page::Onboarding).await;
+    let chosen = system::choose(check, "Continue Setup…").await;
+    let shown = check.shown(Page::Onboarding).await.is_some();
+    check.expect("setup is continued from the menu", chosen && shown, (chosen, shown));
+    check.node.change_status(|status| {
+        status.node.recording.get_or_insert_default().state = RecordingState::Paused.into();
+        status.node.onboarding_required = false;
+    });
+    check.close(Page::Onboarding).await;
+    shows(check, "paused again", "is paused", true, &paused).await;
+
+    // 演示查不到新版本，直接给出。
+    let update = UpdateState { available: Some("0.6.0".into()), ..Default::default() };
+    let content = {
+        let status = check.node.status().borrow().clone();
+        let input = Input { status: &status, update: &update, hot_key: Some("⌃⌥T"), now: Timestamp::now() };
+        check.parts().tray.changed(&input, Strings::of(Language::En))
+    };
+    let show = |app: &AppHandle| {
+        let parts = app.state::<Parts>();
+        content.is_some_and(|content| parts.tray.show(app, &parts.commands, content).is_ok())
+    };
+    check.on_main(show).await;
+    let update = format!("Update to v0.6.0 / — / {paused}");
+    shows(check, "an update is available", "is paused", false, &update).await;
 }
 
 /// 升级与卸载时安装程序请应用退出，那时菜单可能还开着。
@@ -56,31 +150,39 @@ pub(super) async fn quit_with_an_open_menu(check: &mut Check) {
     check.expect("the app quits while its menu is open", opened && has_quit, (opened, took));
 }
 
-/// 系统的选文件夹的对话框，与在资源管理器里显示。只取消，不选：选过的位置系统会记住。
-#[cfg(windows)]
+/// 系统的选文件夹的对话框，与在资源管理器里显示。只取消，不选：macOS 只让用户自己按「打开」，Windows 会记住选过的位置。
 pub(super) async fn folders(check: &mut Check) {
     let shell = check.node.shell().clone();
     check.parts().pages.open(&check.app, Page::Settings);
     check.shown(Page::Settings).await;
-    check.until_focused(Page::Settings).await;
+    let is_in_use = check.until_focused(Page::Settings).await;
     let choice = tokio::spawn(shell.choose_folder());
     let belongs = check.within(super::LIMIT, async || check.on_main(system::cancel_dialog_of_settings).await).await;
     let choice = tokio::time::timeout(super::LIMIT, choice).await;
-    let is_cancelled = matches!(choice, Ok(Ok(None)));
-    check.expect("a folder is chosen in a dialog of the window in use", belongs == Some(true), belongs);
-    check.expect("cancelling it chooses nothing", is_cancelled, "");
+    // macOS 锁着屏的时候没有哪个窗口在用，对话框是单独的。
+    let is_right = if is_in_use || cfg!(windows) { belongs == Some(true) } else { belongs.is_some() };
+    check.expect("a folder is chosen in a dialog of the window in use", is_right, (is_in_use, belongs));
+    check.expect("cancelling it chooses nothing", matches!(choice, Ok(Ok(None))), "");
 
     let folder = check.state_directory.join("Synthetic folder 合成 フォルダ");
-    let file = folder.join("synthetic.md");
-    std::fs::create_dir_all(&folder).and_then(|()| std::fs::write(&file, "synthetic")).expect("a writable directory");
-    for (what, reveal) in [("a folder", Reveal::Folder(&folder)), ("a file in its folder", Reveal::Item(&file))] {
-        let already_open = system::explorer_windows();
-        let asked = shell.reveal(reveal);
-        let shown = check.until(|_| system::close_explorer("Synthetic folder", &already_open)).await;
-        check.expect("Explorer shows it", asked.is_ok() && shown, what);
+    std::fs::create_dir_all(&folder).expect("a writable directory");
+    #[cfg(windows)]
+    {
+        let file = folder.join("synthetic.md");
+        std::fs::write(&file, "synthetic").expect("a writable directory");
+        for (what, reveal) in [("a folder", Reveal::Folder(&folder)), ("a file in its folder", Reveal::Item(&file))] {
+            let already_open = system::explorer_windows();
+            let asked = shell.reveal(reveal);
+            let shown = check.until(|_| system::close_explorer("Synthetic folder", &already_open)).await;
+            check.expect("Explorer shows it", asked.is_ok() && shown, what);
+        }
     }
-    let missing = shell.reveal(Reveal::Folder(&folder.join("missing")));
-    check.expect("a folder that is gone is an error", missing.is_err(), "");
+    // 访达的窗口没有授权就关不掉，不替用户打开。
+    #[cfg(target_os = "macos")]
+    check.note("not checked here: choosing one, and showing it in the Finder", "");
+    let missing = [Reveal::Folder(&folder.join("missing")), Reveal::Item(&folder.join("missing.md"))];
+    let is_error = missing.map(|missing| shell.reveal(missing).is_err());
+    check.expect("showing what is gone is an error", is_error == [true, true], is_error);
 }
 
 pub(super) async fn single_instance(check: &mut Check) {
@@ -112,14 +214,17 @@ pub(super) async fn signals(check: &mut Check) {
     use rustix::process::{Pid, Signal, kill_process};
 
     let program = std::env::current_exe().expect("this program has a path");
-    for (what, signal, stop_takes, is_impatient) in [
-        ("SIGTERM winds the app down", Signal::TERM, "0.5", false),
-        ("SIGINT winds the app down", Signal::INT, "0.5", false),
-        ("a second signal does not wait", Signal::TERM, "60", true),
+    for (what, signal, options, is_impatient) in [
+        ("SIGTERM winds the app down", Signal::TERM, &["--stop-takes", "0.5"][..], false),
+        ("SIGINT winds the app down", Signal::INT, &["--stop-takes", "0.5"], false),
+        ("an open menu does not hold it up", Signal::TERM, &["--stop-takes", "0.5", "--open-menu"], false),
+        ("a second signal does not wait", Signal::TERM, &["--stop-takes", "60"], true),
     ] {
         // 另一份应用，用自己的数据目录：这一份还要接着检查。
         let mut copy = Command::new(&program)
-            .args([IN_BACKGROUND, "--stop-takes", stop_takes, "--state"])
+            .arg(IN_BACKGROUND)
+            .args(options)
+            .arg("--state")
             .arg(check.state_directory.join("another"))
             .stderr(Stdio::piped())
             .spawn()
@@ -132,7 +237,8 @@ pub(super) async fn signals(check: &mut Check) {
         let copy = RefCell::new(copy);
         let logged = async |line: &str| check.until(|_| log.lock().unwrap().iter().any(|logged| logged == line)).await;
 
-        let started = logged("node: started").await;
+        let started =
+            logged("node: started").await && (!options.contains(&"--open-menu") || logged("menu: open").await);
         let asked = Instant::now();
         let _ = kill_process(process, signal);
         let stopping = logged("node: stopping").await;
