@@ -72,6 +72,7 @@ AMAI_INSTANCE=test-mine AMAI_HUB_BIN="$PWD/.build/amai-hub" cargo run --manifest
 | 打包（`AMAI_VARIANT`：`dev`、`official`、`test-<名字>`） | `scripts/node/bundle-macos.sh [debug\|release]` | `node scripts\node\bundle-windows.mjs [debug\|release]` |
 | 包里的内容、签名、安装与卸载 | `scripts/node/verify-bundle-macos.sh` | `scripts/node/verify-bundle-windows.mjs` |
 | 第一次打开、各个窗口、重新打开、退出 | `scripts/node/verify-instance.mjs` | 同左 |
+| 两份应用真的配对：确认的窗口、换 Hub、换回来、移除 | `scripts/node/verify-pairing.mjs` | 同左 |
 | 每一页的样子，三种语言，给人看 | `scripts/node/tour-instance.mjs` | 同左 |
 | 大小、启动时间、内存与 CPU | `scripts/node/measure-instance.mjs` | 同左 |
 | 升级 | Homebrew 换掉整个应用，没有另外的机制 | `scripts/node/verify-update-windows.mjs`（应用内升级） |

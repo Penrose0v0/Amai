@@ -4,7 +4,7 @@
 //
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
-import { rmSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -65,22 +65,25 @@ export class Installation {
     if (!windows) execFileSync('sh', ['-c', 'defaults delete "$1" 2>/dev/null || true', 'sh', this.identifier])
   }
 
-  /** 它在自己的 Hub 上登记用的密钥，在系统的凭据存储里：macOS 的钥匙串，Windows 的凭据管理器（从 SSH 里碰不到）。 */
-  forgetDeviceKey() {
+  /** 它登录 Hub 用的密钥，自己的 Hub 与配对过的各一把，在系统的凭据存储里：macOS 的钥匙串，Windows 的凭据管理器（从 SSH 里碰不到）。 */
+  forgetDeviceKeys() {
     this.#onlyTest()
     const service = `${this.name} Host Client`
     if (windows) {
       // 与 src/node/core/src/instance.rs 的 pipe_name 相同。
       const digest = createHash('sha256').update(join(this.data, 'host').toLowerCase()).digest('hex')
-      return onDesktop('cmdkey.exe', [`"/delete:${service}:\\\\.\\pipe\\amai-hub-${digest.slice(0, 16)}"`], { wait: true }) === 0
-    }
-    return spawnSync('security', ['delete-generic-password', '-s', service], { stdio: 'ignore' }).status === 0
+      const accounts = [`\\\\.\\pipe\\amai-hub-${digest.slice(0, 16)}`]
+      const preferences = join(this.data, 'preferences.json')
+      const paired = existsSync(preferences) && JSON.parse(readFileSync(preferences, 'utf8')).hostRemoteFingerprint
+      if (paired) accounts.push(paired)
+      for (const account of accounts) onDesktop('cmdkey.exe', [`"/delete:${service}:${account}"`], { wait: true })
+    } else while (spawnSync('security', ['delete-generic-password', '-s', service], { stdio: 'ignore' }).status === 0);
   }
 
   /** 删掉这个测试实例运行时留下的一切。 */
   erase() {
     this.forgetPreferences()
-    this.forgetDeviceKey()
+    this.forgetDeviceKeys()
     const left = [this.data, join(homedir(), `.amai-${this.variant}`)]
     if (!windows) {
       for (const place of ['WebKit', 'Caches', 'HTTPStorages']) left.push(join(homedir(), 'Library', place, this.identifier))
