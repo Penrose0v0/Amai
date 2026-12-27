@@ -88,10 +88,6 @@ impl Node for CoreNode {
         self.0.assistant().watch_panel().borrow().pinned
     }
 
-    fn is_answering(&self) -> bool {
-        self.0.assistant().is_answering()
-    }
-
     fn update_changed(&self, update: pb::Update) {
         self.0.update_changed(update);
     }

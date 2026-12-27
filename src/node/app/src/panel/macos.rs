@@ -1,5 +1,6 @@
 //! macOS 的助手面板：浮在别的窗口之上，得到键盘而不切换应用；玻璃材质，始终是深色。位置记在应用的偏好里。
 
+use std::cell::RefCell;
 use std::ptr::NonNull;
 
 use amai_node_core::preferences::keys::CHAT_FRAME;
@@ -45,7 +46,7 @@ const APPEAR_TIMES: [f64; 3] = [0.0, 0.55, 1.0];
 pub(crate) fn decorate(builder: WebviewWindowBuilder<'_, Wry, AppHandle>) -> WebviewWindowBuilder<'_, Wry, AppHandle> {
     builder
         .transparent(true)
-        // 收起之后回答还在生成，页面不能停下来。
+        // 收起的几分钟里照常收着对话的变化，再打开时是最新的。
         .background_throttling(BackgroundThrottlingPolicy::Disabled)
         // 固定着的面板没有焦点时，点一下按钮就要有用，不能只是得到焦点。
         .accept_first_mouse(true)
@@ -58,6 +59,7 @@ pub(crate) fn prepare(app: AppHandle, window: &NSWindow, webview: &WKWebView, ma
         let panel = &app.state::<Parts>().panel;
         match event {
             Event::Close => panel.close(&app),
+            Event::GotKeyboard => panel.got_keyboard(),
             Event::LostFocus => panel.lost_focus(&app),
             Event::Changed => remember_frame(),
         }
@@ -140,14 +142,14 @@ pub(super) fn remove() {
 /// 非激活的面板不改变哪个应用在前面，没有要先记下的。
 pub(super) fn will_open() {}
 
-pub(super) fn show(_: &AppHandle) -> bool {
+pub(super) fn show(takes_keyboard: bool) -> bool {
     let Some(panel) = floating::get(Page::Assistant) else { return false };
     let main = panel.mtm();
     let frame = saved_frame(main)
         .or_else(|| NSScreen::mainScreen(main).map(|screen| bottom_right(&screen, SIZE)))
         .unwrap_or_else(|| panel.frame());
     panel.setFrame_display(frame, false);
-    present(&panel);
+    present(&panel, takes_keyboard);
     true
 }
 
@@ -162,7 +164,7 @@ pub(super) fn hide(_: bool) {
 pub(super) fn come_here() -> bool {
     let Some(panel) = floating::get(Page::Assistant) else { return false };
     if !panel.isOnActiveSpace() {
-        present(&panel);
+        present(&panel, true);
         return true;
     }
     let mouse = NSEvent::mouseLocation();
@@ -170,7 +172,7 @@ pub(super) fn come_here() -> bool {
     match under_mouse {
         Some(screen) if panel.screen().is_some_and(|current| current != screen) => {
             panel.setFrame_display(bottom_right(&screen, panel.frame().size), true);
-            present(&panel);
+            present(&panel, true);
             true
         }
         _ => false,
@@ -186,10 +188,70 @@ pub(super) fn focus_page() {
     floating::focus_page(Page::Assistant);
 }
 
-fn present(panel: &FloatingPanel) {
+/// 已经显示着的面板拿过键盘。
+pub(super) fn take_keyboard() {
+    if let Some(panel) = floating::get(Page::Assistant) {
+        panel.makeKeyAndOrderFront(None);
+        floating::focus_page(Page::Assistant);
+    }
+}
+
+// MARK: 给 Agent 的操作让开
+
+/// 键盘在不切换应用的面板上（助手或配对确认）。
+pub(super) fn has_keyboard() -> bool {
+    MainThreadMarker::new().is_some_and(|main| {
+        let app = NSApplication::sharedApplication(main);
+        !app.isActive() && app.keyWindow().is_some()
+    })
+}
+
+/// 应用自己在前面：主窗口或设置，键盘属于它。
+pub(super) fn is_app_in_front() -> bool {
+    MainThreadMarker::new().is_none_or(|main| NSApplication::sharedApplication(main).isActive())
+}
+
+/// 把面板移出屏幕，键盘就回到前台应用；再放回来，但不要键盘。
+pub(super) fn give_keyboard_back() -> bool {
+    let Some(window) = MainThreadMarker::new().and_then(|main| NSApplication::sharedApplication(main).keyWindow())
+    else {
+        return true;
+    };
+    window.orderOut(None);
+    window.orderFrontRegardless();
+    true
+}
+
+thread_local! {
+    /// 为了让点击穿过而改过的窗口，之后只恢复它们。
+    static TRANSPARENT: RefCell<Vec<Retained<NSWindow>>> = const { RefCell::new(Vec::new()) };
+}
+
+/// 自己的窗口对鼠标透明：点击穿过它们，落在下面的窗口上。在主线程上调用。
+pub(crate) fn set_mouse_transparent(transparent: bool) -> bool {
+    let Some(main) = MainThreadMarker::new() else { return false };
+    if transparent {
+        let windows = NSApplication::sharedApplication(main).windows();
+        for window in windows.iter().filter(|window| !window.ignoresMouseEvents()) {
+            window.setIgnoresMouseEvents(true);
+            TRANSPARENT.with_borrow_mut(|changed| changed.push(window));
+        }
+    } else {
+        for window in TRANSPARENT.take() {
+            window.setIgnoresMouseEvents(false);
+        }
+    }
+    true
+}
+
+fn present(panel: &FloatingPanel, takes_keyboard: bool) {
     panel.setAlphaValue(0.0);
-    panel.makeKeyAndOrderFront(None);
-    floating::focus_page(Page::Assistant);
+    if takes_keyboard {
+        panel.makeKeyAndOrderFront(None);
+        floating::focus_page(Page::Assistant);
+    } else {
+        panel.orderFrontRegardless();
+    }
 
     if let Some(layer) = panel.contentView().and_then(|content| content.layer()) {
         layer.addAnimation_forKey(&pop(&layer), Some(ns_string!("appear")));

@@ -9,7 +9,7 @@ use std::ptr;
 
 use tauri::utils::config::Color;
 use tauri::{AppHandle, Manager, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry};
-use windows::Win32::Foundation::{HWND, POINT, RECT};
+use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, POINT, RECT};
 use windows::Win32::Graphics::Dwm::{
     DWM_SYSTEMBACKDROP_TYPE, DWMSBT_TRANSIENTWINDOW, DWMWA_CLOAKED, DWMWA_SYSTEMBACKDROP_TYPE,
     DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWINDOWATTRIBUTE, DwmGetWindowAttribute, DwmSetWindowAttribute,
@@ -21,10 +21,11 @@ use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_MOUSE, SendInput};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EVENT_SYSTEM_FOREGROUND, GWL_EXSTYLE, GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect,
-    GetWindowThreadProcessId, HWND_TOPMOST, IsIconic, IsWindowVisible, SW_HIDE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-    SWP_NOZORDER, SWP_SHOWWINDOW, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, ShowWindow,
-    WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
+    EVENT_SYSTEM_FOREGROUND, EnumWindows, GWL_EXSTYLE, GetCursorPos, GetForegroundWindow, GetWindowLongPtrW,
+    GetWindowRect, GetWindowThreadProcessId, HWND_TOPMOST, IsIconic, IsWindow, IsWindowVisible, LWA_ALPHA, SW_HIDE,
+    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SetForegroundWindow,
+    SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, ShowWindow, WINEVENT_OUTOFCONTEXT,
+    WINEVENT_SKIPOWNPROCESS, WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
 };
 use windows::core::{BOOL, Owned, Result};
 
@@ -74,9 +75,11 @@ pub(crate) fn prepare(window: &WebviewWindow, state_directory: &Path) -> tauri::
         Ok(hwnd) => {
             style(&window, hwnd);
             let app = window.app_handle().clone();
-            window.on_window_event(|event| {
+            let events = app.clone();
+            window.on_window_event(move |event| {
                 if matches!(event, WindowEvent::Focused(true)) {
                     note_front();
+                    events.state::<Parts>().panel.got_keyboard();
                 }
             });
             SURFACE.set(Some(Surface { app, window, hwnd, file, foreground: None, was_in_front: false }));
@@ -129,7 +132,7 @@ pub(super) fn will_open() {
     PREVIOUS.set(unsafe { GetForegroundWindow() });
 }
 
-pub(super) fn show(_: &AppHandle) -> bool {
+pub(super) fn show(takes_keyboard: bool) -> bool {
     let taken = SURFACE.with_borrow(|surface| {
         surface.as_ref().map(|surface| (surface.window.clone(), surface.hwnd, surface.file.clone()))
     });
@@ -157,10 +160,19 @@ pub(super) fn show(_: &AppHandle) -> bool {
             surface.was_in_front = false;
         }
     });
-    bring_to_foreground(hwnd);
-    note_front();
-    focus_page();
+    if takes_keyboard {
+        take_keyboard();
+    }
     true
+}
+
+/// 已经显示着的面板拿过键盘。
+pub(super) fn take_keyboard() {
+    if let Some(hwnd) = hwnd() {
+        bring_to_foreground(hwnd);
+        note_front();
+        focus_page();
+    }
 }
 
 pub(super) fn hide(give_back: bool) {
@@ -173,13 +185,20 @@ pub(super) fn hide(give_back: bool) {
     unsafe {
         // 固定着、用户在别处时面板不是前台，没有要还的。
         if give_back && GetForegroundWindow() == hwnd {
-            let previous = PREVIOUS.get();
-            // 开始菜单这类窗口离开前台就被系统藏起来：不还给它，系统会换到它下面的应用。
-            if IsWindowVisible(previous).as_bool() && !IsIconic(previous).as_bool() && !is_cloaked(previous) {
-                let _ = SetForegroundWindow(previous);
-            }
+            give_to_previous();
         }
         let _ = ShowWindow(hwnd, SW_HIDE);
+    }
+}
+
+/// 前台还给之前的窗口。它已经不在了就不动，返回 false。
+fn give_to_previous() -> bool {
+    let previous = PREVIOUS.get();
+    // SAFETY: 之前的窗口可能已经没有了，那时各个调用只是失败。
+    unsafe {
+        // 开始菜单这类窗口离开前台就被系统藏起来：不还给它，系统会换到它下面的应用。
+        let is_there = IsWindowVisible(previous).as_bool() && !IsIconic(previous).as_bool() && !is_cloaked(previous);
+        is_there && SetForegroundWindow(previous).as_bool()
     }
 }
 
@@ -190,6 +209,90 @@ fn is_cloaked(hwnd: HWND) -> bool {
         DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, ptr::from_mut(&mut cloaked).cast(), size_of::<u32>() as u32)
     };
     read.is_ok() && cloaked != 0
+}
+
+// MARK: 给 Agent 的操作让开
+
+pub(super) fn has_keyboard() -> bool {
+    // SAFETY: 没有调用条件。
+    hwnd().is_some_and(|hwnd| unsafe { GetForegroundWindow() } == hwnd)
+}
+
+/// 前台是应用的窗口。正在切换时不知道，也算是。
+pub(super) fn is_app_in_front() -> bool {
+    process_in_front().is_none_or(|process| process == std::process::id())
+}
+
+/// 键盘还给之前的窗口。面板置顶，不拿键盘也留在原处。
+pub(super) fn give_keyboard_back() -> bool {
+    give_to_previous()
+}
+
+/// 为了让点击穿过而改过的窗口，与它们原来的扩展样式。
+struct Changed {
+    hwnd: HWND,
+    style: isize,
+}
+
+thread_local! {
+    static TRANSPARENT: RefCell<Vec<Changed>> = const { RefCell::new(Vec::new()) };
+}
+
+/// 自己的窗口对鼠标透明：点击穿过它们，落在下面的窗口上。在主线程上调用。
+///
+/// 穿到别的进程的窗口要同时有这两个样式；分层的窗口要设过不透明度才画得出来。
+pub(crate) fn set_mouse_transparent(transparent: bool) -> bool {
+    const THROUGH: isize = (WS_EX_TRANSPARENT.0 | WS_EX_LAYERED.0) as isize;
+    if !transparent {
+        return TRANSPARENT.take().into_iter().fold(true, |restored, Changed { hwnd, style }| {
+            // SAFETY: 窗口由本进程创建；已经关掉时没有要恢复的。
+            restored & unsafe { !IsWindow(Some(hwnd)).as_bool() || set_extended_style(hwnd, style) }
+        });
+    }
+    let mut windows: Vec<HWND> = Vec::new();
+    // SAFETY: `add_own_window` 只在调用期间使用这个地址。
+    let listed = unsafe { EnumWindows(Some(add_own_window), LPARAM(ptr::from_mut(&mut windows) as isize)) };
+    let changed = listed.is_ok()
+        && windows.into_iter().all(|hwnd| {
+            // SAFETY: 窗口由本进程创建，刚列出来。
+            unsafe {
+                let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+                if style & THROUGH == THROUGH {
+                    return true;
+                }
+                TRANSPARENT.with_borrow_mut(|changed| changed.push(Changed { hwnd, style }));
+                let is_new = style & WS_EX_LAYERED.0 as isize == 0;
+                set_extended_style(hwnd, style | THROUGH)
+                    && (!is_new || SetLayeredWindowAttributes(hwnd, COLORREF(0), 255, LWA_ALPHA).is_ok())
+            }
+        });
+    if !changed {
+        tracing::warn!("a window of the app would still take clicks");
+    }
+    changed
+}
+
+/// # Safety
+///
+/// `hwnd` 是本进程的窗口。
+unsafe fn set_extended_style(hwnd: HWND, style: isize) -> bool {
+    // SAFETY: 由调用的一方保证。返回的是原来的值，再读一次才知道成没成。
+    unsafe {
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style);
+        GetWindowLongPtrW(hwnd, GWL_EXSTYLE) == style
+    }
+}
+
+unsafe extern "system" fn add_own_window(hwnd: HWND, windows: LPARAM) -> BOOL {
+    let mut process = 0;
+    // SAFETY: `process` 可写；`windows` 是 `set_mouse_transparent` 给的地址，那里还在用。
+    unsafe {
+        GetWindowThreadProcessId(hwnd, Some(&mut process));
+        if process == std::process::id() && IsWindowVisible(hwnd).as_bool() {
+            (*(windows.0 as *mut Vec<HWND>)).push(hwnd);
+        }
+    }
+    true.into()
 }
 
 /// 固定着的面板在一块显示器上，鼠标在另一块上：搬过去。

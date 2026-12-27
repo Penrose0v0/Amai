@@ -304,6 +304,18 @@ pub(super) fn click_panel(app: &AppHandle) -> bool {
     })
 }
 
+/// 在这个窗口的中心点一下，会不会落在它上面。
+pub(super) fn takes_clicks(app: &AppHandle, page: Page) -> bool {
+    window(app, page).is_some_and(|window| {
+        let RECT { left, top, right, bottom } = rect(window);
+        // SAFETY: 没有调用条件；网页视图是它的子窗口。
+        unsafe {
+            let hit = WindowFromPoint(POINT { x: (left + right) / 2, y: (top + bottom) / 2 });
+            GetAncestor(hit, GA_ROOT) == window
+        }
+    })
+}
+
 /// 打开开始菜单，或者关掉它。
 pub(super) async fn toggle_start_menu(check: &Check, opens: bool) -> bool {
     let is_open = || {

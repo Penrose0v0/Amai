@@ -25,25 +25,29 @@ pub(super) async fn bridge(check: &mut Check) {
     let stream = "const at = []
         let answer = ''
         const started = performance.now()
-        await demo.stream(`${demo.ASSISTANT}/Ask`, [[2, '会议纪要🙂']], ({ 1: event }) => {
-          answer += demo.text(demo.nested(event)[2])
+        let isOrdered = true
+        await demo.ask('会议纪要🙂', (text) => {
+          isOrdered &&= text.startsWith(answer)
+          answer = text
           at.push(performance.now() - started)
         })
-        return { answer, first: at[0], last: at.at(-1) }";
+        return { answer, isOrdered, first: at[0], last: at.at(-1) }";
     let stream = check.script(Page::Main, stream).await.unwrap_or_default();
-    check.expect("a stream arrives complete and in order", stream["answer"] == "会议纪要🙂".repeat(8), &stream);
+    let is_complete = stream["answer"] == "会议纪要🙂".repeat(8) && stream["isOrdered"] == true;
+    check.expect("a stream arrives complete and in order", is_complete, &stream);
     let is_progressive = stream["first"].as_f64() < stream["last"].as_f64().map(|last| last / 4.0);
     check.expect("a stream arrives piece by piece", is_progressive, "");
 
     let cancel = "const stop = new AbortController()
         let count = 0
         const receive = () => { if (++count === 3) stop.abort() }
-        const outcome = await demo.stream(`${demo.ASSISTANT}/Ask`, [[2, 'abc']], receive, stop.signal).catch(String)
+        const outcome = await demo.ask('abc', receive, stop.signal).catch(String)
         return [outcome, count]";
     let cancelled = check.script(Page::Main, cancel).await;
     check.expect("the page can cancel a stream", cancelled == Ok(json!(["Error: aborted", 3])), cancelled);
-    let ended = check.until(|check| !check.node.is_answering()).await;
-    check.expect("cancelling reaches the node", ended, "");
+    let left = check.until(|check| check.count_events("conversation left") == 2).await;
+    check.expect("cancelling reaches the node", left, "");
+    check.until(|check| !check.node.is_answering()).await;
 
     let large = "const bytes = new Uint8Array(8 << 20)
         for (let at = 0; at < bytes.length; at += 1021) bytes[at] = at
@@ -54,8 +58,8 @@ pub(super) async fn bridge(check: &mut Check) {
     let large = check.script(Page::Main, large).await.unwrap_or_default();
     check.expect("8 MB go there and back unchanged", large["same"] == true, large);
 
-    let burst = "let pieces = 0
-        const answer = demo.stream(`${demo.ASSISTANT}/Ask`, [[2, 'abc']], () => { pieces++ })
+    let burst = "let answer = ''
+        const answered = demo.ask('abc', (text) => { answer = text })
         const load = (id) => new Promise((resolve, reject) => {
           const image = new Image()
           image.onload = () => resolve(image.naturalWidth)
@@ -69,10 +73,10 @@ pub(super) async fn bridge(check: &mut Check) {
           Promise.all(thirty.map(() => demo.call(`${demo.NODE}/GetStatus`))),
         ])
         const milliseconds = Math.round(performance.now() - started)
-        await answer
-        return { images: widths.filter((width) => width === 64).length, milliseconds, pieces }";
+        await answered
+        return { images: widths.filter((width) => width === 64).length, milliseconds, answer: answer.length }";
     let burst = check.script(Page::Main, burst).await.unwrap_or_default();
-    let is_complete = burst["images"] == 30 && burst["pieces"] == 40;
+    let is_complete = burst["images"] == 30 && burst["answer"] == 40;
     check.expect("30 pictures and 30 calls load beside a stream", is_complete, burst);
 
     let missing = "const response = await fetch(demo.imageUrl('missing'))
@@ -80,12 +84,12 @@ pub(super) async fn bridge(check: &mut Check) {
     let missing = check.script(Page::Main, missing).await;
     check.expect("a missing picture says why", missing == Ok(json!([404, "expired"])), missing);
 
-    let endless = "demo.stream(`${demo.ASSISTANT}/Ask`, [[2, 'abc']], () => {}).catch(() => {})";
+    let endless = "demo.ask('abc', () => {}).catch(() => {})";
     let _ = check.script(Page::Main, endless).await;
     let answering = check.until(|check| check.node.is_answering()).await;
     let closed = check.close(Page::Main).await;
     check.expect("closing the window destroys its web view", answering && closed, "");
-    let ended = check.until(|check| !check.node.is_answering()).await;
+    let ended = check.until(|check| check.count_events("conversation left") == 4).await;
     let active = check.app.state::<Bridge>().calls.active(Page::Main);
     check.expect("closing the window cancels its streams", ended && active == 0, active);
     closed_while_waiting(check).await;

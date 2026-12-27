@@ -22,6 +22,7 @@ use crate::bridge::Page;
 pub(crate) enum Event {
     /// 用户要关掉它：关闭按钮、⌘W、页面的 `window.close()`。面板自己不关，由收到的一方决定。
     Close,
+    GotKeyboard,
     /// 键盘给了别的窗口。
     LostFocus,
     /// 移动了，或者改了大小。
@@ -171,6 +172,11 @@ define_class!(
         fn should_close(&self, _: &NSWindow) -> bool {
             self.ivars()(Event::Close);
             false
+        }
+
+        #[unsafe(method(windowDidBecomeKey:))]
+        fn did_become_key(&self, _: &NSNotification) {
+            self.ivars()(Event::GotKeyboard);
         }
 
         #[unsafe(method(windowDidResignKey:))]

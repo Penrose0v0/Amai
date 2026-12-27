@@ -1,7 +1,6 @@
 //! 假的 Node：状态在内存里，内容是合成的。外壳要的每一样它都给得出来，页面能走到的每一条路它都接得住。
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -36,7 +35,7 @@ pub struct Behavior {
     pub stop_takes: Duration,
     /// 面板打开之前读焦点要多久。
     pub focus_takes: Duration,
-    /// 回答的每一段之间隔多久。
+    /// 回答的每一段之间隔多久。看着对话的流在回答完成时结束，检查才看得到流的末尾；真的 Node 一直开着。
     pub answer_pace: Duration,
     /// 识别人物要多久。
     pub identify_takes: Duration,
@@ -74,7 +73,7 @@ struct State {
     pairing: watch::Sender<Option<PairingPrompt>>,
     panel: watch::Sender<pb::PanelState>,
     destinations: HashMap<i32, watch::Sender<Option<pb::WatchNavigationResponse>>>,
-    answering: AtomicUsize,
+    conversation: watch::Sender<pb::Conversation>,
     /// 外壳与页面做过什么，给检查用。
     events: Mutex<Vec<String>>,
 }
@@ -109,7 +108,7 @@ impl FakeNode {
             pairing: watch::Sender::new(None),
             panel: watch::Sender::default(),
             destinations: destinations.into(),
-            answering: AtomicUsize::default(),
+            conversation: watch::Sender::default(),
             events: Mutex::default(),
             behavior: Mutex::new(behavior),
         }))
@@ -137,6 +136,10 @@ impl FakeNode {
 
     pub fn panel_state(&self) -> pb::PanelState {
         self.0.panel.borrow().clone()
+    }
+
+    pub fn is_answering(&self) -> bool {
+        self.0.conversation.borrow().busy
     }
 
     pub fn set_pinned(&self, pinned: bool) {
@@ -295,10 +298,6 @@ impl Node for FakeNode {
         self.0.panel.borrow().pinned
     }
 
-    fn is_answering(&self) -> bool {
-        self.0.answering.load(Ordering::SeqCst) > 0
-    }
-
     fn update_changed(&self, update: pb::Update) {
         self.0.status.send_modify(|status| status.node.update = Some(update).into());
     }
@@ -439,6 +438,10 @@ fn router(state: &Arc<State>) -> Router {
         state.handles.shell.hide_panel();
         pb::ClosePanelResponse::default()
     });
+    unary!(router, state, ASSISTANT, "Ask", pb::AskRequest, |state, request| {
+        ask(state, request.question);
+        pb::AskResponse { outcome: pb::AskOutcome::Started.into(), ..Default::default() }
+    });
     unary!(router, state, DEVICES, "DismissPairingRequest", pb::DismissPairingRequestRequest, |state, request| {
         state.note(format!("pairing dismissed: {}", request.request_id));
         state.pairing.send_replace(None);
@@ -484,38 +487,73 @@ fn router(state: &Arc<State>) -> Router {
     let given = state.clone();
     router.route_server_stream(
         ASSISTANT,
-        "Ask",
-        streaming_handler_fn(move |_, request: pb::AskRequest| {
-            let answer = answer(given.clone(), request.question);
-            async move { RpcResponse::stream_ok(answer) }
+        "WatchConversation",
+        streaming_handler_fn(move |_, _: pb::WatchConversationRequest| {
+            let conversation = conversation(given.clone());
+            async move { RpcResponse::stream_ok(conversation) }
         }),
     )
 }
 
-/// 登记着一个正在生成的回答；页面取消、流被丢弃时注销。
-struct Answering(Arc<State>);
+/// 合成的回答：把问题逐字说回去，说够 40 段。页面看不看都照样说完。
+fn ask(state: Arc<State>, question: String) {
+    state.note(format!("asked: {question}"));
+    let id = state.conversation.borrow().exchanges.len().to_string();
+    state.conversation.send_modify(|conversation| {
+        conversation.busy = true;
+        conversation.exchanges.push(pb::Exchange {
+            id,
+            question: question.clone(),
+            status: pb::ExchangeStatus::Running.into(),
+            ..Default::default()
+        });
+    });
+    let pace = state.behavior().answer_pace;
+    tokio::spawn(async move {
+        for word in question.chars().cycle().take(40) {
+            tokio::time::sleep(pace).await;
+            state.conversation.send_modify(|conversation| {
+                if let Some(exchange) = conversation.exchanges.last_mut() {
+                    exchange.answer.push(word);
+                }
+            });
+        }
+        state.note("answered");
+        state.conversation.send_modify(|conversation| {
+            conversation.busy = false;
+            if let Some(exchange) = conversation.exchanges.last_mut() {
+                exchange.status = pb::ExchangeStatus::Complete.into();
+            }
+        });
+    });
+}
 
-impl Drop for Answering {
+/// 有一个页面在看着对话；它取消、流被丢弃时记下来。
+struct Watching(Arc<State>);
+
+impl Drop for Watching {
     fn drop(&mut self) {
-        self.0.answering.fetch_sub(1, Ordering::SeqCst);
-        self.0.note("answer ended");
+        self.0.note("conversation left");
     }
 }
 
-/// 合成的回答：把问题逐字说回去，说够 40 段。
-fn answer(
+/// 每次变化给出最后一问一答，回答完成时结束。
+fn conversation(
     state: Arc<State>,
-    question: String,
-) -> impl futures::Stream<Item = Result<pb::AskResponse, ConnectError>> + Send + 'static {
-    state.note(format!("asked: {question}"));
-    state.answering.fetch_add(1, Ordering::SeqCst);
-    let pace = state.behavior().answer_pace;
-    let words: Vec<String> = question.chars().cycle().take(40).map(String::from).collect();
-    futures::stream::unfold((Answering(state), words.into_iter()), move |(guard, mut words)| async move {
-        let word = words.next()?;
-        tokio::time::sleep(pace).await;
-        let event = hub::AskResponse { event: Some(hub::ask_response::Event::TextDelta(word)), ..Default::default() };
-        Some((Ok(pb::AskResponse { event: Some(event).into(), ..Default::default() }), (guard, words)))
+) -> impl futures::Stream<Item = Result<pb::WatchConversationResponse, ConnectError>> + Send + 'static {
+    use pb::watch_conversation_response::Update;
+
+    let changes = state.conversation.subscribe();
+    futures::stream::unfold((Some(changes), Watching(state)), |(changes, watching)| async move {
+        let mut changes = changes?;
+        changes.changed().await.ok()?;
+        let (exchange, busy) = {
+            let conversation = changes.borrow_and_update();
+            (conversation.exchanges.last().cloned().unwrap_or_default(), conversation.busy)
+        };
+        let update = Some(Update::Exchange(Box::new(exchange)));
+        let response = pb::WatchConversationResponse { update, ..Default::default() };
+        Some((Ok(response), (busy.then_some(changes), watching)))
     })
 }
 

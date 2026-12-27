@@ -196,6 +196,83 @@ pub(super) async fn panel(check: &mut Check) {
     check.expect("a second press while it opens cancels", never_shown, "");
 }
 
+/// 有操作等用户批准时面板自己出现；Agent 点击与输入时，应用自己的窗口让开。
+pub(super) async fn approvals(check: &mut Check) {
+    let shell = check.node.shell().clone();
+    let mut other = another_app(check).await;
+
+    let from = check.node.events().len();
+    shell.show_panel_for_approvals();
+    let shown = check.shown(Page::Assistant).await;
+    pause(500).await;
+    let seen = check.seen(Page::Assistant).await;
+    let is_quiet = !check.has_event(from, "panel will open") && check.has_event(from, "panel did open");
+    check.expect("the panel appears by itself when something waits", shown.is_some() && is_quiet, &seen);
+    let has_keyboard = seen.as_ref().is_some_and(|seen| seen.has_keyboard);
+    let is_with_user = other.as_ref().is_none_or(|other| other.seen().has_keyboard);
+    check.expect("the keyboard stays where the user is", !has_keyboard && is_with_user, seen);
+    shell.approvals_settled();
+    let closed = hidden(check).await;
+    check.expect("it goes away once everything is decided", closed, "");
+
+    shell.show_panel_for_approvals();
+    shell.approvals_settled();
+    pause(1000).await;
+    check.expect("what is decided at once does not leave a panel behind", hidden(check).await, "");
+
+    shell.show_panel_for_approvals();
+    check.shown(Page::Assistant).await;
+    let takes = async || check.on_main(|app| system::takes_clicks(app, Page::Assistant)).await;
+    let before = takes().await;
+    let agreed = shell.set_mouse_transparent(true).await;
+    let during = takes().await;
+    let restored = shell.set_mouse_transparent(false).await;
+    let after = takes().await;
+    let outcome = (before, agreed, during, restored, after);
+    // 锁着屏时最上面的不是任何应用的窗口。
+    let is_through = outcome == (other.is_some(), true, false, true, other.is_some());
+    check.expect("clicks can be made to pass through the panel", is_through, outcome);
+
+    let Some(other) = &mut other else {
+        shell.approvals_settled();
+        hidden(check).await;
+        return;
+    };
+    toggle(check).await;
+    let focused = check.until_focused(Page::Assistant).await;
+    check.expect("the hot key takes the keyboard to it instead of closing it", focused, "");
+    give_keyboard(check, other).await;
+    pause(1000).await;
+    let stays = check.seen(Page::Assistant).await;
+    let is_kept = stays.as_ref().is_some_and(|seen| seen.is_visible && !seen.has_keyboard);
+    check.expect("while something waits it stays when the user goes elsewhere", is_kept, stays);
+    shell.approvals_settled();
+    pause(500).await;
+    let stays = check.seen(Page::Assistant).await;
+    check.expect("a panel the user has touched is theirs to close", stays.is_some_and(|seen| seen.is_visible), "");
+    toggle(check).await;
+    hidden(check).await;
+
+    toggle(check).await;
+    check.shown(Page::Assistant).await;
+    check.until_focused(Page::Assistant).await;
+    let yielded = shell.yield_keyboard().await;
+    let is_with_other = other.seen().has_keyboard;
+    pause(1000).await;
+    let stays = check.seen(Page::Assistant).await;
+    let is_kept = stays.as_ref().is_some_and(|seen| seen.is_visible && !seen.has_keyboard);
+    check.expect("the keyboard can be lent to the app in front", yielded && is_with_other && is_kept, stays);
+    check.expect("lending it again changes nothing", shell.yield_keyboard().await && other.seen().has_keyboard, "");
+    toggle(check).await;
+    hidden(check).await;
+
+    check.parts().pages.open(&check.app, Page::Settings);
+    check.shown(Page::Settings).await;
+    check.until_focused(Page::Settings).await;
+    let refused = !shell.yield_keyboard().await;
+    check.expect("a window of the app in front keeps its keyboard", refused, "");
+}
+
 /// 开始菜单在前台时，系统不让面板拿走键盘。
 #[cfg(windows)]
 pub(super) async fn start_menu(check: &mut Check) {

@@ -10,13 +10,13 @@ use amai_node_core::update::RELEASES_PAGE;
 use futures::future::BoxFuture;
 use tauri::{AppHandle, Manager};
 
-use crate::app::Parts;
+use crate::app::{Parts, on_main};
 use crate::bridge::Page;
 use crate::dialogs::{self, Question};
 use crate::lifecycle;
 use crate::login::{self, LoginItem};
 use crate::strings::fill;
-use crate::{external, update};
+use crate::{external, panel, update};
 
 pub(crate) struct Actions {
     app: AppHandle,
@@ -61,17 +61,27 @@ impl Shell for Actions {
         self.with_parts(|parts| parts.panel.close(&self.app));
     }
 
-    fn show_panel_for_approvals(&self) {}
+    fn show_panel_for_approvals(&self) {
+        self.with_parts(|parts| parts.panel.show_for_approvals(&self.app));
+    }
 
-    fn approvals_settled(&self) {}
+    fn approvals_settled(&self) {
+        self.with_parts(|parts| parts.panel.approvals_settled(&self.app));
+    }
 
-    // 还做不到时不能点击与输入。
     fn set_mouse_transparent(&self, transparent: bool) -> BoxFuture<'static, bool> {
-        Box::pin(ready(!transparent))
+        let app = self.app.clone();
+        Box::pin(async move { on_main(&app, move |_| panel::set_mouse_transparent(transparent)).await == Some(true) })
     }
 
     fn yield_keyboard(&self) -> BoxFuture<'static, bool> {
-        Box::pin(ready(false))
+        let app = self.app.clone();
+        Box::pin(async move {
+            match app.try_state::<Parts>() {
+                Some(parts) => parts.panel.yield_keyboard(&app).await,
+                None => false,
+            }
+        })
     }
 
     fn choose_folder(&self) -> BoxFuture<'static, Option<PathBuf>> {

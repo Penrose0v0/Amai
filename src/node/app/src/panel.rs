@@ -1,7 +1,9 @@
 //! 助手面板：什么时候出现，什么时候收起。窗口本身两个平台很不一样，见 `panel/`。
 //!
 //! 出现之前先请核心读焦点与选区——面板一出现，有的应用就不再给出选区；同时准备网页视图，两样都好了才显示。收起之后网页视图留几分钟，
-//! 马上再打开时不用重新加载，回答也接着生成；之后销毁，空闲时不占那几十 MB。
+//! 马上再打开时不用重新加载；之后销毁，空闲时不占那几十 MB。
+//!
+//! 有操作等用户批准时面板自己出现（ADR-0030、ADR-0031），键盘留在用户正在用的应用里：用户正在打的字不能落到批准的按钮上。
 
 #[cfg(target_os = "macos")]
 #[path = "panel/macos.rs"]
@@ -11,7 +13,7 @@ mod system;
 mod system;
 
 use std::sync::{Mutex, MutexGuard};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Manager};
 
@@ -21,7 +23,7 @@ use crate::pages;
 
 #[cfg(all(feature = "demo", windows))]
 pub(crate) use system::paint;
-pub(crate) use system::{decorate, prepare};
+pub(crate) use system::{decorate, prepare, set_mouse_transparent};
 
 /// 等核心读焦点的时间。平常几十毫秒；要经目标应用的"复制"才读得到选区、对方又迟迟没有反应时才会等到头，那时先显示。
 const FOCUS_LIMIT: Duration = Duration::from_secs(2);
@@ -29,8 +31,6 @@ const FOCUS_LIMIT: Duration = Duration::from_secs(2);
 const LEAVE_DELAY: Duration = Duration::from_millis(300);
 /// 收起多久之后销毁网页视图。
 const KEEP: Duration = Duration::from_secs(3 * 60);
-/// 到时还在回答，隔多久再看一次。
-const WHILE_ANSWERING: Duration = Duration::from_secs(10);
 
 #[derive(Default)]
 pub(crate) struct Panel(Mutex<State>);
@@ -44,12 +44,27 @@ enum Focus {
     Leave,
 }
 
+/// 键盘还给前台应用要多久才算没有还成。
+const YIELD_LIMIT: Duration = Duration::from_millis(500);
+/// 前台应用的窗口接过键盘也要一点时间。
+const YIELD_SETTLES: Duration = Duration::from_millis(80);
+
 impl Panel {
     /// 按了快捷键，或者选了菜单里的那一项。在主线程上调用，立即返回。
     pub fn toggle(&self, app: &AppHandle) {
-        let phase = self.state().phase;
+        let (phase, is_uninvited) = {
+            let state = self.state();
+            (state.phase, state.is_uninvited)
+        };
         match phase {
-            Phase::Hidden => self.open(app),
+            // 正要自己出现：用户要的是带着键盘、读过焦点的那一种。
+            Phase::Opening if is_uninvited => self.open(app, Invited::ByUser),
+            Phase::Hidden => self.open(app, Invited::ByUser),
+            // 自己出现的面板还没有键盘：快捷键是要用它，不是要关掉。
+            Phase::Shown if is_uninvited => {
+                self.got_keyboard();
+                system::take_keyboard();
+            }
             // 面板开在别的空间或别的显示器上：用户是要它过来，不是要它收起。
             Phase::Shown if system::come_here() => {}
             Phase::Opening | Phase::Shown => self.hide(app, Focus::GiveBack),
@@ -59,6 +74,69 @@ impl Panel {
     /// 收起。可以在任意线程上调用。
     pub fn close(&self, app: &AppHandle) {
         self.hide(app, Focus::GiveBack);
+    }
+
+    /// 有操作在等用户决定。已经开着时不动它。可以在任意线程上调用。
+    pub fn show_for_approvals(&self, app: &AppHandle) {
+        self.state().awaits_decision = true;
+        self.on_main(app, |panel, app| {
+            // 转到主线程的这段时间里可能已经有了结果。
+            let is_needed = {
+                let state = panel.state();
+                state.phase == Phase::Hidden && state.awaits_decision
+            };
+            if is_needed {
+                panel.open(app, Invited::ByApprovals);
+            }
+        });
+    }
+
+    /// 都决定了，或者到时间了。用户没有碰过的面板不留在屏幕上。可以在任意线程上调用。
+    pub fn approvals_settled(&self, app: &AppHandle) {
+        self.state().awaits_decision = false;
+        self.on_main(app, |panel, app| {
+            let is_unwanted = {
+                let state = panel.state();
+                state.is_uninvited && !state.awaits_decision
+            };
+            if is_unwanted {
+                panel.hide(app, Focus::Leave);
+            }
+        });
+    }
+
+    /// 键盘到了面板上：用户在用它了。在主线程上调用。
+    pub fn got_keyboard(&self) {
+        self.state().got_keyboard();
+    }
+
+    /// 键盘在面板上时还给前台应用，面板留在原处。返回 false 表示交不出去：键盘在应用的另一个窗口上。
+    pub async fn yield_keyboard(&self, app: &AppHandle) -> bool {
+        let begin = |app: &AppHandle| {
+            if !system::has_keyboard() {
+                return Some(!system::is_app_in_front());
+            }
+            let panel = &app.state::<Parts>().panel;
+            {
+                let mut state = panel.state();
+                state.is_yielding = state.phase == Phase::Shown;
+            }
+            (!system::give_keyboard_back()).then_some(false)
+        };
+        match on_main(app, begin).await {
+            None => return false,
+            Some(Some(outcome)) => return outcome,
+            Some(None) => {}
+        }
+        let deadline = Instant::now() + YIELD_LIMIT;
+        while on_main(app, |_| system::has_keyboard() || system::is_app_in_front()).await != Some(false) {
+            if Instant::now() > deadline {
+                return false;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        tokio::time::sleep(YIELD_SETTLES).await;
+        true
     }
 
     /// 焦点离开了面板，或者离开了应用的另一个窗口。过一会儿还没有回来就收起。
@@ -75,7 +153,7 @@ impl Panel {
             tokio::time::sleep(LEAVE_DELAY).await;
             on_main(&app, move |app| {
                 let parts = app.state::<Parts>();
-                let is_open = parts.panel.state().is_shown(turn);
+                let is_open = parts.panel.state().may_leave(turn);
                 // 焦点到了应用的另一个窗口（设置、来源）时，用户还在用它。
                 if is_open && !parts.node.panel_pinned() && system::user_has_left() {
                     parts.panel.hide(app, Focus::Leave);
@@ -101,17 +179,28 @@ impl Panel {
         }
     }
 
+    fn on_main(&self, app: &AppHandle, work: impl FnOnce(&Self, &AppHandle) + Send + 'static) {
+        let handle = app.clone();
+        if let Err(error) = app.run_on_main_thread(move || work(&handle.state::<Parts>().panel, &handle)) {
+            tracing::warn!(%error, "the assistant panel could not be reached");
+        }
+    }
+
     fn state(&self) -> MutexGuard<'_, State> {
         self.0.lock().unwrap()
     }
 
-    fn open(&self, app: &AppHandle) {
-        let turn = self.state().begin();
+    fn open(&self, app: &AppHandle, invited: Invited) {
+        let turn = self.state().begin(invited);
         system::will_open();
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
             let parts = app.state::<Parts>();
             let focus = async {
+                // 自己出现时不读：用户没有要问什么。
+                if invited == Invited::ByApprovals {
+                    return;
+                }
                 if tokio::time::timeout(FOCUS_LIMIT, parts.node.panel_will_open()).await.is_err() {
                     tracing::warn!("the focus was not read in time; the panel opens without it");
                 }
@@ -124,11 +213,15 @@ impl Panel {
     /// 准备好了，在主线程上显示。
     fn appear(&self, app: &AppHandle, turn: u64, is_ready: bool) {
         // 中途又按了一次。
-        if !self.state().appear(turn) {
-            return;
-        }
+        let takes_keyboard = {
+            let mut state = self.state();
+            if !state.appear(turn) {
+                return;
+            }
+            !state.is_uninvited
+        };
         let parts = app.state::<Parts>();
-        if is_ready && system::show(app) {
+        if is_ready && system::show(takes_keyboard) {
             parts.node.panel_did_open();
         } else {
             tracing::error!("the assistant panel could not be shown");
@@ -154,18 +247,11 @@ impl Panel {
     }
 }
 
-/// 一直没有再打开就销毁网页视图。正在回答时等它说完：用户可能过一会儿回来看。
+/// 一直没有再打开就销毁网页视图。对话在核心里，回答还没有完时也照样接着生成。
 async fn discard(app: AppHandle, turn: u64) {
     let parts = app.state::<Parts>();
     tokio::time::sleep(KEEP).await;
-    while parts.panel.state().is_hidden(turn) {
-        if !parts.node.is_answering() {
-            let app = app.clone();
-            parts.pages.discard(&app, Page::Assistant, move |parts| parts.panel.state().is_hidden(turn)).await;
-            return;
-        }
-        tokio::time::sleep(WHILE_ANSWERING).await;
-    }
+    parts.pages.discard(&app, Page::Assistant, move |parts| parts.panel.state().is_hidden(turn)).await;
 }
 
 // MARK: 状态
@@ -179,16 +265,30 @@ enum Phase {
     Shown,
 }
 
+/// 面板为什么打开。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Invited {
+    ByUser,
+    ByApprovals,
+}
+
 #[derive(Debug, Default)]
 struct State {
     phase: Phase,
+    /// 自己出现的，用户还没有碰过它：不拿键盘，都决定了就收起。
+    is_uninvited: bool,
+    /// 有操作在等用户决定：失去键盘时不收起。
+    awaits_decision: bool,
+    /// 接下来失去键盘是要让给别的应用（Agent 要在那里输入），不是用户点了别处。
+    is_yielding: bool,
     /// 每次打开与收起加一。等着的任务醒来之后，靠它知道这期间有没有变过。
     turn: u64,
 }
 
 impl State {
-    fn begin(&mut self) -> u64 {
+    fn begin(&mut self, invited: Invited) -> u64 {
         self.phase = Phase::Opening;
+        self.is_uninvited = invited == Invited::ByApprovals;
         self.turn += 1;
         self.turn
     }
@@ -205,14 +305,22 @@ impl State {
     /// 返回收起之前的样子。
     fn hide(&mut self) -> Phase {
         let was = std::mem::take(&mut self.phase);
+        self.is_uninvited = false;
+        self.is_yielding = false;
         if was != Phase::Hidden {
             self.turn += 1;
         }
         was
     }
 
-    fn is_shown(&self, turn: u64) -> bool {
-        self.phase == Phase::Shown && self.turn == turn
+    fn got_keyboard(&mut self) {
+        self.is_uninvited = false;
+        self.is_yielding = false;
+    }
+
+    /// 失去键盘的面板该不该收起。
+    fn may_leave(&self, turn: u64) -> bool {
+        self.phase == Phase::Shown && self.turn == turn && !self.is_yielding && !self.awaits_decision
     }
 
     fn is_hidden(&self, turn: u64) -> bool {
@@ -227,14 +335,14 @@ mod tests {
     #[test]
     fn a_second_press_while_opening_cancels() {
         let mut state = State::default();
-        let first = state.begin();
+        let first = state.begin(Invited::ByUser);
         assert_eq!(state.hide(), Phase::Opening);
         // 第一次的准备这时才做完。
         assert!(!state.appear(first));
         assert_eq!(state.phase, Phase::Hidden);
 
         // 又打开了一次：只认最近的这一次。
-        let second = state.begin();
+        let second = state.begin(Invited::ByUser);
         assert!(!state.appear(first));
         assert!(state.appear(second));
         assert!(!state.appear(second), "it appears once");
@@ -243,20 +351,56 @@ mod tests {
     #[test]
     fn waiting_tasks_only_act_on_their_own_turn() {
         let mut state = State::default();
-        let turn = state.begin();
-        assert!(!state.is_shown(turn), "it has not appeared yet");
+        let turn = state.begin(Invited::ByUser);
+        assert!(!state.may_leave(turn), "it has not appeared yet");
         state.appear(turn);
-        assert!(state.is_shown(turn));
+        assert!(state.may_leave(turn));
 
         assert_eq!(state.hide(), Phase::Shown);
         let hidden = state.turn;
-        assert!(!state.is_shown(turn));
+        assert!(!state.may_leave(turn));
         assert!(state.is_hidden(hidden));
         // 已经收起时再收起，什么也不变：等着销毁网页视图的任务照旧。
         assert_eq!(state.hide(), Phase::Hidden);
         assert!(state.is_hidden(hidden));
 
-        state.begin();
+        state.begin(Invited::ByUser);
         assert!(!state.is_hidden(hidden), "opened again before it was discarded");
+    }
+
+    #[test]
+    fn a_panel_that_came_by_itself_is_the_users_once_touched() {
+        let mut state = State::default();
+        let turn = state.begin(Invited::ByApprovals);
+        state.appear(turn);
+        assert!(state.is_uninvited);
+        state.got_keyboard();
+        assert!(!state.is_uninvited);
+        state.hide();
+        state.begin(Invited::ByApprovals);
+        // 用户在它出现之前按了快捷键：变成用户要的那一种，只出现一次。
+        let asked = state.begin(Invited::ByUser);
+        assert!(state.appear(asked) && !state.is_uninvited);
+    }
+
+    #[test]
+    fn it_stays_while_something_waits_or_the_keyboard_was_lent() {
+        let mut state = State::default();
+        let turn = state.begin(Invited::ByUser);
+        state.appear(turn);
+        state.awaits_decision = true;
+        assert!(!state.may_leave(turn));
+        state.awaits_decision = false;
+        state.is_yielding = true;
+        assert!(!state.may_leave(turn));
+        // 用户又回到面板上，之后离开就是真的离开。
+        state.got_keyboard();
+        assert!(state.may_leave(turn));
+
+        state.is_yielding = true;
+        state.awaits_decision = true;
+        state.hide();
+        assert!(!state.is_yielding);
+        assert!(state.awaits_decision, "closing the panel decides nothing");
     }
 }

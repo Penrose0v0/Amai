@@ -145,7 +145,13 @@ function stream(path, fields, receive, signal) {
 /** 画面的地址。WebView2 把自定义的协议换成 http 的子域名。 */
 const imageUrl = (id) => `${isMac ? 'amai-image://localhost' : 'http://amai-image.localhost'}/${id}?max_height=64`
 
-window.demo = { NODE, ASSISTANT, invoke, call, stream, nested, text, imageUrl }
+/** 提一个问题，直到回答完成；每次变化把到目前为止的回答交给 `receive`。 */
+async function ask(question, receive, signal) {
+  const answered = stream(`${ASSISTANT}/WatchConversation`, [], ({ 2: exchange }) => receive(text(nested(exchange)[3])), signal)
+  await Promise.all([answered, call(`${ASSISTANT}/Ask`, [[1, question]])])
+}
+
+window.demo = { NODE, ASSISTANT, invoke, call, stream, ask, nested, text, imageUrl }
 
 // MARK: 页面
 
@@ -220,10 +226,10 @@ const pages = {
       field.value = ''
       say('user').textContent = question
       const answer = say('amai')
-      follow(`${ASSISTANT}/Ask`, [[2, question]], ({ 1: event }) => {
-        answer.textContent += text(nested(event)[2])
+      ask(question, (text) => {
+        answer.textContent = text
         log.scrollTop = log.scrollHeight
-      })
+      }).catch((error) => console.error('ask', error))
     }
     // 输入法里确认候选的回车不是发送。WebKit 先结束组字、再送来这个回车：那时 isComposing 已经是假，只有 keyCode 是 229。
     field.onkeydown = (event) => {

@@ -54,8 +54,6 @@ pub trait Node: Send + Sync + 'static {
     fn panel_did_close(&self);
     /// 失去焦点时不自动收起面板。
     fn panel_pinned(&self) -> bool;
-    /// 有回答正在生成。这时不丢掉隐藏着的面板页面，再打开时还能接着看。
-    fn is_answering(&self) -> bool;
 
     /// 有没有新版本、上一次升级成没成功，写进状态给页面用。
     fn update_changed(&self, update: pb::Update);

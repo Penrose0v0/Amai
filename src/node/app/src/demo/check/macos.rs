@@ -127,6 +127,16 @@ pub(super) fn move_panel(app: &AppHandle) {
     }
 }
 
+/// 在这个窗口的中心点一下，会不会落在它上面。
+pub(super) fn takes_clicks(app: &AppHandle, page: Page) -> bool {
+    window(app, page).is_some_and(|window| {
+        let frame = window.frame();
+        let center = NSPoint::new(frame.origin.x + frame.size.width / 2.0, frame.origin.y + frame.size.height / 2.0);
+        let hit = NSWindow::windowNumberAtPoint_belowWindowWithWindowNumber(center, 0, main_thread());
+        hit == window.windowNumber()
+    })
+}
+
 /// 不能替用户移动鼠标：拖动要手动试。
 pub(super) async fn drag_panel(check: &mut Check) {
     check.note("not checked here: dragging by the title bar", "");

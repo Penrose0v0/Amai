@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::time::Duration;
 
-use amai_contract::{hub, node as pb};
+use amai_contract::node as pb;
 use buffa::Message;
 use tauri::WebviewWindowBuilder;
 use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response};
@@ -33,15 +33,14 @@ fn with_channel(mut headers: HeaderMap) -> HeaderMap {
     headers
 }
 
-const ASK: &str = "/amai.node.v1.AssistantService/Ask";
-
-/// 提一个问题的请求体：Connect 的流式请求里，消息前面有一字节标志与四字节长度。
-fn question() -> Vec<u8> {
-    let message = pb::AskRequest { question: "abc".into(), ..Default::default() }.encode_to_vec();
-    let mut bytes = vec![0];
-    bytes.extend_from_slice(&u32::try_from(message.len()).unwrap().to_be_bytes());
-    bytes.extend_from_slice(&message);
-    bytes
+/// 提一个问题，返回看着这段对话的请求。
+async fn ask(node: &FakeNode) -> Request<Bytes> {
+    let question = pb::AskRequest { question: "abc".into(), ..Default::default() }.encode_to_vec();
+    let path = "/amai.node.v1.AssistantService/Ask";
+    let asked = call_unary(&node.api(), request(path, "application/proto", question)).await;
+    assert_eq!(parse_frame(&asked).0["status"], 200);
+    // Connect 的流式请求里，消息前面有一字节标志与四字节长度。这一条是空的。
+    request("/amai.node.v1.AssistantService/WatchConversation", "application/connect+proto", vec![0; 5])
 }
 
 fn parse_frame(frame: &[u8]) -> (serde_json::Value, &[u8]) {
@@ -131,7 +130,7 @@ async fn an_interrupted_response_becomes_a_connect_error() {
 
 /// 收集一次流式调用交付的每一条；第 `cancel_after` 条之后取消。
 async fn stream(node: &FakeNode, cancel_after: Option<usize>) -> Vec<Vec<u8>> {
-    let request = request(ASK, "application/connect+proto", question());
+    let request = ask(node).await;
     let cancelled = CancellationToken::new();
     let received = Mutex::new(Vec::new());
     call_streaming(node.api(), request, &cancelled, |bytes| {
@@ -146,7 +145,7 @@ async fn stream(node: &FakeNode, cancel_after: Option<usize>) -> Vec<Vec<u8>> {
     received.into_inner().unwrap()
 }
 
-/// 把流式响应体里的消息拼起来的回答。
+/// 流式响应体里最后一条消息带来的回答。前面的每一条都是它的开头。
 fn answer_text(mut body: &[u8]) -> String {
     let mut text = String::new();
     while let Some((prefix, rest)) = body.split_at_checked(5) {
@@ -155,9 +154,10 @@ fn answer_text(mut body: &[u8]) -> String {
         body = rest;
         // 最后一条是结束帧（标志 2），不是消息。
         if prefix[0] == 0 {
-            let event = pb::AskResponse::decode_from_slice(message).unwrap().event.into_option().unwrap();
-            let Some(hub::ask_response::Event::TextDelta(delta)) = event.event else { panic!() };
-            text.push_str(&delta);
+            let update = pb::WatchConversationResponse::decode_from_slice(message).unwrap().update;
+            let Some(pb::watch_conversation_response::Update::Exchange(exchange)) = update else { panic!() };
+            assert!(exchange.answer.starts_with(&text));
+            text = exchange.answer;
         }
     }
     text
@@ -181,14 +181,14 @@ async fn cancelling_a_stream_drops_the_call_in_the_core() {
     let received = stream(&node, Some(3)).await;
     assert_eq!(received.len(), 3);
     assert!(!received.last().unwrap().is_empty(), "a cancelled stream has no end marker");
-    assert_eq!(node.events(), ["asked: abc", "answer ended"]);
-    assert!(!node.is_answering());
+    assert_eq!(node.events(), ["asked: abc", "conversation left"]);
+    assert!(node.is_answering(), "nobody asked the node to stop");
 }
 
 #[tokio::test(start_paused = true)]
 async fn a_page_that_is_gone_stops_the_stream() {
     let node = node(Behavior::default());
-    let request = request(ASK, "application/connect+proto", question());
+    let request = ask(&node).await;
     let sent = Mutex::new(0);
     call_streaming(node.api(), request, &CancellationToken::new(), |_| {
         let mut sent = sent.lock().unwrap();
@@ -197,7 +197,7 @@ async fn a_page_that_is_gone_stops_the_stream() {
     })
     .await;
     assert_eq!(*sent.lock().unwrap(), 3);
-    assert!(!node.is_answering());
+    assert_eq!(node.events(), ["asked: abc", "conversation left"]);
 }
 
 fn begin(calls: &Calls, page: Page, id: &str) -> Result<Call, Rejection> {
@@ -292,6 +292,11 @@ fn pages_showing_foreign_content_are_narrowed() {
         "/amai.node.v1.NodeService/UpdatePreferences",
         "/amai.node.v1.NodeService/InstallUpdate",
         "/amai.v1.PairingService/RevokeDevice",
+        "/amai.v1.DeviceControlService/SetDeviceGrant",
+        "/amai.node.v1.NodeService/SetDeviceControl",
+        "/amai.node.v1.AgentService/ApplyMemoryAccess",
+        "/amai.node.v1.AgentService/ChangeAgentSettings",
+        "/amai.node.v1.AgentService/InstallAgent",
     ];
     for path in settings_only {
         assert!(Page::Settings.may_call(path));
@@ -306,6 +311,9 @@ fn pages_showing_foreign_content_are_narrowed() {
         "/amai.v1.AssistantService/DeleteSession",
         "/amai.node.v1.NodeService/OpenExternal",
         "/amai.node.v1.NodeService/OpenSettings",
+        "/amai.node.v1.AssistantService/DecideApproval",
+        "/amai.node.v1.AgentService/WatchAgent",
+        "/amai.node.v1.AgentService/RetryAgent",
     ] {
         assert!(Page::Assistant.may_call(path), "{path}");
     }
@@ -479,14 +487,16 @@ async fn image_failures_keep_their_reason_and_stay_with_the_page() {
 /// 一次流式调用从页面到核心再回来：先答复 invoke，再逐条交付。
 #[test]
 fn streams_are_delivered_through_the_channel_of_the_page() {
-    let node = node(Behavior { answer_pace: Duration::from_millis(1), ..Default::default() });
+    let node = node(Behavior { answer_pace: Duration::from_millis(5), ..Default::default() });
     let app = app(&node);
-    let headers = with_channel(page_headers(ASK, "application/connect+proto"));
-    let body = InvokeBody::Raw(question());
+    tauri::async_runtime::block_on(ask(&node));
+    let headers =
+        with_channel(page_headers("/amai.node.v1.AssistantService/WatchConversation", "application/connect+proto"));
+    let body = InvokeBody::Raw(vec![0; 5]);
     let Ok(InvokeResponseBody::Raw(answer)) = invoke(&app, "assistant", "node_call", headers, body) else { panic!() };
     assert!(answer.is_empty());
 
-    wait_until(|| node.events().last().is_some_and(|event| event == "answer ended"));
+    wait_until(|| node.events().last().is_some_and(|event| event == "conversation left"));
     let bridge = app.state::<Bridge>();
     assert_eq!(bridge.calls.active(Page::Assistant), 0);
 }

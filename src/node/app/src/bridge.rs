@@ -87,7 +87,7 @@ impl Page {
                                 | "OpenPermissionSettings"
                                 | "RetryHubConnection"
                                 | "Relaunch"
-                        )
+                        ) | ("amai.node.v1.AgentService", "RetryAgent")
                     )
             }
             Self::Pairing => {

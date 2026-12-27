@@ -42,6 +42,7 @@ const ALL: &[&str] = &[
     "tray",
     "hot-key",
     "panel",
+    "approvals",
     #[cfg(windows)]
     "start-menu",
     #[cfg(windows)]
@@ -96,6 +97,7 @@ pub(super) async fn run(app: AppHandle, node: FakeNode, state_directory: PathBuf
             "folders" => app::folders(&mut check).await,
             "hot-key" => panel::hot_key(&mut check).await,
             "panel" => panel::panel(&mut check).await,
+            "approvals" => panel::approvals(&mut check).await,
             #[cfg(windows)]
             "start-menu" => panel::start_menu(&mut check).await,
             #[cfg(windows)]
@@ -244,6 +246,10 @@ impl Check {
                 None => Ok(outcome.get("value").cloned().unwrap_or(Value::Null)),
             },
         }
+    }
+
+    fn count_events(&self, event: &str) -> usize {
+        self.node.events().iter().filter(|noted| *noted == event).count()
     }
 
     /// 假的 Node 记下的事里，从第 `from` 件起有没有这一件。
