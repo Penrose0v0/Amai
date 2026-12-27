@@ -136,7 +136,8 @@ async fn connect(
         let greeting = timeout(timing.patience, receive(&mut socket, "greeting", || {})).await;
         match greeting.map_err(|_| AgentError::Unreachable("no greeting"))?? {
             Some(StreamMessage::Hello(hello)) => Ok((settings, hello, socket)),
-            _ => Err(AgentError::Malformed("greeting")),
+            Some(_) => Err(AgentError::Malformed("greeting")),
+            None => Err(AgentError::Unreachable("closed")),
         }
     };
     let (settings, hello, socket) = match opening.await {

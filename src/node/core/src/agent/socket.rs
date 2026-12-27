@@ -7,6 +7,7 @@ use http::{HeaderValue, header};
 use serde::de::DeserializeOwned;
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use tokio_tungstenite::tungstenite::error::ProtocolError;
 use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 use tokio_tungstenite::tungstenite::{Error as SocketError, Message};
 
@@ -64,6 +65,13 @@ pub(super) async fn receive<T: DeserializeOwned>(
 pub(super) fn closed(error: &SocketError) -> AgentError {
     match error {
         SocketError::Capacity(_) => AgentError::Malformed("message: too large"),
+        // 对方没有告别就断开了：进程被杀，或机器断了网。
+        SocketError::Protocol(
+            ProtocolError::HandshakeIncomplete
+            | ProtocolError::ResetWithoutClosingHandshake
+            | ProtocolError::SendAfterClosing
+            | ProtocolError::ReceivedAfterClosing,
+        ) => AgentError::Unreachable("closed"),
         SocketError::Protocol(_) | SocketError::Utf8(_) => AgentError::Malformed("WebSocket messages"),
         _ => AgentError::Unreachable("closed"),
     }

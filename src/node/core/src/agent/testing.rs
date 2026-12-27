@@ -35,6 +35,7 @@ use tokio_tungstenite::tungstenite::protocol::Role;
 use tokio_util::sync::CancellationToken;
 
 use super::endpoint::AgentEndpoint;
+use super::local::LocalAgent;
 use crate::hub::auth::PairingCode;
 use crate::hub::endpoint::Fingerprint;
 use crate::hub::keys::random;
@@ -96,8 +97,11 @@ impl FakeAgent {
     /// 监听本机的一个空闲端口。
     pub async fn start() -> Self {
         let directory = tempfile::tempdir().unwrap();
-        std::fs::write(directory.path().join("api-token"), format!("{TOKEN}\n")).unwrap();
         let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let config = format!("listen = \"{}\"\n", listener.local_addr().unwrap());
+        std::fs::write(directory.path().join("config.toml"), config).unwrap();
+        std::fs::create_dir(directory.path().join("credentials")).unwrap();
+        std::fs::write(directory.path().join("credentials/api-token"), format!("{TOKEN}\n")).unwrap();
         let state = State {
             running: CancellationToken::new(),
             settings: json!({
@@ -175,7 +179,13 @@ impl FakeAgent {
     }
 
     pub fn token_file(&self) -> PathBuf {
-        self.0.directory.path().join("api-token")
+        self.0.directory.path().join("credentials/api-token")
+    }
+
+    /// 它是用户自己在这台设备上安装的那一个：不是由应用安装的，也没有附带程序。
+    pub fn local(&self) -> LocalAgent {
+        let home = self.0.directory.path().to_owned();
+        LocalAgent { home: home.clone(), bundled: None, port: 1, shell: "/bin/sh".into(), user_home: home }
     }
 
     /// 改它的设置，不重新开始。

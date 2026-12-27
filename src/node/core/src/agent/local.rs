@@ -16,6 +16,7 @@ use tokio::process::Command;
 
 use super::endpoint::AgentEndpoint;
 use crate::files;
+use crate::instance::Instance;
 
 /// 配置里没有写监听地址时 Agent 用的端口。
 const STANDARD_PORT: u16 = 7717;
@@ -56,6 +57,17 @@ pub struct LocalAgent {
 }
 
 impl LocalAgent {
+    /// 这个安装用的那一份：数据目录与端口各实例不同（[`Instance::agent_directory_name`]），互不影响。
+    pub fn of_instance(instance: &Instance, user_home: &Path, bundled: Option<PathBuf>, shell: PathBuf) -> Self {
+        Self {
+            home: user_home.join(instance.agent_directory_name()),
+            bundled,
+            port: instance.agent_port(),
+            shell,
+            user_home: user_home.to_owned(),
+        }
+    }
+
     pub fn is_bundled(&self) -> bool {
         self.bundled.is_some()
     }

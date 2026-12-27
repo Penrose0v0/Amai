@@ -4,9 +4,9 @@
 
 use std::future::Future;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use tokio::sync::oneshot;
+use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use super::client::AgentClient;
@@ -97,7 +97,7 @@ pub enum SendError {
 /// 正在发送的一条。
 struct Sending {
     is_retry: bool,
-    is_canceled: Arc<AtomicBool>,
+    is_canceled: Arc<CancellationToken>,
     /// 已经发出，等 Agent 确认；从第几次连接发出的。
     sent: Option<(u64, oneshot::Sender<Result<(), SendError>>)>,
 }
@@ -110,7 +110,7 @@ impl Sending {
         }
     }
 
-    fn is(&self, other: &Arc<AtomicBool>) -> bool {
+    fn is(&self, other: &Arc<CancellationToken>) -> bool {
         Arc::ptr_eq(&self.is_canceled, other)
     }
 }
@@ -217,7 +217,7 @@ impl Agent {
         retry: bool,
         attach: impl Future<Output = Attachment>,
     ) -> Result<(), SendError> {
-        let is_canceled = Arc::new(AtomicBool::new(false));
+        let is_canceled = Arc::new(CancellationToken::new());
         let begun = self.update(|state| {
             let client = state.client.clone()?;
             let conversation = &mut state.conversation;
@@ -249,15 +249,17 @@ impl Agent {
         &self,
         client: &AgentClient,
         generation: u64,
-        mine: &Arc<AtomicBool>,
+        mine: &Arc<CancellationToken>,
         target: Option<String>,
         request: impl FnOnce(String, Attachment) -> Request,
         attach: impl Future<Output = Attachment>,
     ) -> Result<(), SendError> {
-        let check = || if mine.load(Ordering::SeqCst) { Err(SendError::Canceled) } else { Ok(()) };
-        let attachment = attach.await;
-        self.connected(self.patience()).await?;
-        check()?;
+        let check = || if mine.is_cancelled() { Err(SendError::Canceled) } else { Ok(()) };
+        let ready = async {
+            let attachment = attach.await;
+            self.connected(self.patience()).await.map(|()| attachment)
+        };
+        let attachment = mine.run_until_cancelled(ready).await.ok_or(SendError::Canceled)??;
         let target = match target {
             Some(target) => target,
             None => {
@@ -300,7 +302,7 @@ impl Agent {
                 let session = state.conversation.session.as_ref()?;
                 return Some((state.generation, session.id.clone()));
             };
-            sending.is_canceled.store(true, Ordering::SeqCst);
+            sending.is_canceled.cancel();
             // 已经发出的，等它开始再中断。连接断了就不等：它要是到了，重新连上时会显示出来。
             if sending.sent.is_none() || !is_connected {
                 let sending = state.conversation.sending.take().expect("just found");
@@ -355,7 +357,7 @@ impl Agent {
             state.conversation.history.pop();
         }
         state.conversation.replaces_last = false;
-        if sending.is_canceled.load(Ordering::SeqCst)
+        if sending.is_canceled.is_cancelled()
             && let Some(session) = state.conversation.session.as_ref().map(|session| session.id.clone())
         {
             let (agent, generation) = (self.clone(), state.generation);
