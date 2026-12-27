@@ -48,8 +48,10 @@ src/node/
 | `outbox` | 发件箱（SQLite）、上传、缺口与墓碑、换下来的发件箱 | AmaiHubIngest |
 | `hub` | 端点与指纹固定、登录、配对、连接监视、本机 Hub 的监管、就绪之后的同步、MCP 令牌 | AmaiHubClient、AmaiHubSupervisor、AmaiHubReadPath |
 | `config` `preferences` `instance` | 配置文件、设备偏好；各个变体的目录与标识 | ConfigStore、UserDefaults、AmaiInstance |
+| `agent` | 与 Amai Agent 的连接（ADR-0030）：常驻的 WebSocket、对话、配对、装在这台设备上的那一份、执行层的登录 | AmaiAgentClient、Amai/Agent |
+| `control` | 设备操控在设备上的一半（ADR-0031）：接操作、至多执行一次、中止、截图坐标的绑定；读屏的出口检查与助手的是同一个 | AmaiDeviceControl |
 | `export` `update` | 导出成文件；查有没有新版本（安装由外壳做） | HubMarkdownExport、UpdateChecker |
-| `node` | 组合根：启停、暂停、删除的顺序，状态与问题列表，助手在这台设备上的一半 | AppModel |
+| `node` | 组合根：启停、暂停、删除的顺序，状态与问题列表 | AppModel |
 | `service` | `amai.node.v1` 的实现、到 Hub 的转发、图像；一个进程内的 `tower::Service` | AppModel、HubEnvironments |
 
 ### 3.1 约定
@@ -112,6 +114,16 @@ macOS 的系统通知要由主线程的 run loop 送达：应用里就是 Tauri 
   而解码、裁剪、缩小出来的画面大小各不相同，留下的很少能再用上。评测里采集时平均少占 35 MB、峰值少 24 MB，代价是 CPU 时间多约 8%（[benchmark.md](benchmark.md) §7.13）。
   Windows 的堆本来就把这么大的内存直接还给系统，不需要这一层。
 
+### 3.8 助手与设备操控
+
+助手由 Amai Agent 执行（[ADR-0030](decisions/0030-assistant-runs-on-amai-agent.md)），它是另一个程序：装在这台设备上时由系统的后台服务运行，不是应用的子进程；在另一台机器上时经 TLS 与配对连接。Node 直接连它，不经过 Hub。对话、正在执行的一轮都属于 Agent，断线、收起面板、退出应用都不影响它们。
+
+- **随问题带上什么在 Node 里决定**：实时上下文与截图经过与封装同样的规则（凭据、L4、排除名单），界面只说要不要带上屏幕，拿不到内容，也跳不过检查。
+- **两种批准在同一处合并**：Agent 要在它那台机器上做的事，与经 Hub 对某台设备的操作（ADR-0031）。没有答复、没有送到、显示不了全部内容时都按拒绝处理。
+- **Agent 读取记忆走 Hub**，与别的外部 Agent 一样按授权（`external:mcp:amai-agent`）；Node 只告诉它怎样连过去。
+- **设备操控默认关闭**，要依次通过这台设备上的开关、按 Agent × 设备 × 能力的授权、逐次批准。开关只在本机，Hub 打不开它。操作由平台适配层执行（`macos::control`、`windows::control`），能不能做、有没有过期、坐标对应哪一张截图由核心判断。
+- Amai Agent 目前不能在 Windows 上运行：Windows 的 Node 只能连接别的机器上的，`AgentState.platform_supported` 为假时界面不提供安装。
+
 ## 4. 界面与 Node
 
 ### 4.1 传输
@@ -136,7 +148,9 @@ macOS 的系统通知要由主线程的 run loop 送达：应用里就是 Tauri 
 
 契约里的每个方法都在 `core::service::routes` 里归类，漏了的一律拒绝，测试也会失败。
 
-其余路径一律拒绝：上报、登录、配对的设备一侧、`AssistantService/Ask` 与 `PrepareTurn`（界面必须用 `amai.node.v1.AssistantService`，由 Node 读屏并检查）。
+其余路径一律拒绝：上报、登录、配对的设备一侧、`DeviceControlService` 里设备一侧的两个方法（`Attach`、`Complete`），以及 Hub 上已经停用的 `AssistantService/Ask` 与 `PrepareTurn`。
+
+每个窗口能调用的方法另有名单（`app/src/bridge.rs` 的 `Page::may_call`）。助手面板的那一页要显示 Agent 给出的文字，所以能做的最少：对话、批准与重试，不能改授权、设备操控的开关与 Agent 的设置。
 
 Hub 对每台设备限制同时进行的请求数，转发在 Node 里排队：流式调用与界面的读写优先，图像靠后。
 
@@ -160,11 +174,15 @@ Hub 对每台设备限制同时进行的请求数，转发在 Node 里排队：�
 |---|---|---|
 | 常驻 | 菜单栏图标，无 Dock 图标 | 托盘图标 |
 | 助手面板 | 非激活的 `NSPanel`，不打断之前的应用 | 置顶的窗口，打开时成为前台（否则收不到按键），收起时还给原来的应用 |
+| 等用户批准时 | 面板自己出现，不拿键盘 | 同左（`SW_SHOWNOACTIVATE`） |
+| Agent 操作这台设备时 | 键盘先还给用户的应用；点击穿过自己的窗口（`ignoresMouseEvents`），截图里也没有它们 | 同左（`WS_EX_TRANSPARENT`） |
 | 权限 | 屏幕录制、辅助功能 | 不需要 |
 | 登录启动 | `SMAppService` | 当前用户的 `Run` 项；用户在系统设置里关掉的，以系统的为准 |
 | 凭据 | 钥匙串 | Credential Manager |
 | 到本机 Hub 的通道 | 数据目录里的 Unix socket | 命名管道，连接后核对对方属于同一个用户 |
 | 安装与升级 | Homebrew cask，沿用现有的升级流程 | 按用户安装的安装包；应用内下载，用编译进来的公钥核对后安装 |
+
+助手面板的网页可以随时销毁：对话的状态在核心里，收起几分钟后页面就不在了，再打开时从头取一次。因为要批准而自己出现的面板不拿键盘、不读用户的焦点，全部答复之后自己收起；有批准在等时，失去键盘也不收起。
 
 暂停、退出与意外情况的次序：
 
@@ -185,6 +203,7 @@ macOS 版沿用现有的包标识符、数据目录、钥匙串条目与偏好�
 | 单元 | 假的平台与假的时钟；AmaiPerceptionTests 等逐条移植 | 各模块 |
 | 集成 | 真实的 `amai-hub`（隔离的数据目录）：上传、重放、重启、换 Hub、吊销、删除；整个 Node 在假的桌面上 | `core/tests`、`core/src/node/tests.rs`、`probe` |
 | 界面 | 组件测试（Vitest）；浏览器里的测试（Playwright，Chromium 与 WebKit）用模拟数据 | `ui/src`、`ui/e2e` |
+| 助手 | 假的 Agent（`core::agent::testing`）；给出真的 `amai-agent` 与它的模拟执行层时换成真的，不调用模型。打好的应用从头走一遍：`scripts/node/verify-agent.mjs` | `core/tests`、`scripts/node` |
 | 端到端 | 真的界面、真的 Node 与真的 Hub，屏幕是合成的 | `ui/e2e-node`，被测的是 `probe serve` |
 | 真机 | 只截测试自己创建的合成窗口；Windows 在交互式桌面会话里运行 | `platform/tests`、`platform/examples`、`app/src/demo` |
 | 与 Swift 版的对照 | 同一组场景逐步驱动两个版本，同一个 Hub、同一套评分 | `probe bench-node`、`amai-bench`（`docs/benchmark.md` §7.13） |
