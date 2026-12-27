@@ -4,6 +4,9 @@ import { AgentProblemKind, AgentService, BackendLogin, type AgentProblem, type A
 import { t } from './i18n'
 import { watch } from './streams'
 
+/** 它在授权表里的主体：对 Hub 来说它也是一个外部 Agent（经 MCP 连接的 amai-agent）。 */
+export const AGENT_PRINCIPAL = 'external:mcp:amai-agent'
+
 let state: AgentState | undefined
 let following: AbortController | undefined
 const listeners = new Set<() => void>()

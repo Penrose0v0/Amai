@@ -4,10 +4,11 @@
  */
 import type { DescMessage, DescMethod, DescMethodUnary, MessageInitShape, MessageShape } from '@bufbuild/protobuf'
 import type { ConnectError, HandlerContext } from '@connectrpc/connect'
-import { HubPhase, type NodeStatusSchema, OpenAtLogin, Platform, RecordingState, type WatchNavigationResponseSchema, type Window } from '@/gen/amai/node/v1/node_pb'
+import { type DeviceControl, DeviceControlState, HubPhase, type NodeStatusSchema, OpenAtLogin, Platform, RecordingState, type WatchNavigationResponseSchema, type Window } from '@/gen/amai/node/v1/node_pb'
 import type { IdentifyPeopleResult } from '@/gen/amai/v1/people_pb'
 import type { Locale } from '@/lib/i18n'
 import { platform } from '@/lib/platform'
+import { MockAgent } from './agent'
 import { MockAssistant } from './assistant'
 import { Cell } from './cell'
 import { ExportScenario } from './exports'
@@ -22,6 +23,10 @@ export interface MockOptions {
   /** 每次调用之前等多久（毫秒）：看读取中的样子。 */
   delay: number
   now: Date
+  /** 第一次运行：什么都还没有选过。 */
+  fresh: boolean
+  /** 助手用的 Amai Agent 的状况，见 agent.ts。没有给出、或不认识时按平台与是否第一次运行。 */
+  agent: string | null
 }
 
 export interface NodeState {
@@ -29,6 +34,8 @@ export interface NodeState {
   hub: HubPhase
   remote: boolean
   onboardingRequired: boolean
+  /** 允不允许这台设备被操作。 */
+  deviceControl: Pick<DeviceControl, 'allowed' | 'state'>
   /** 盖在由上面几项推出来的状态之上，见 `report`。 */
   reported?: NodeReport
 }
@@ -40,7 +47,13 @@ export type Destination = NonNullable<MessageInitShape<typeof WatchNavigationRes
 export class MockWorld {
   readonly store = new Store()
   readonly exports = new ExportScenario()
-  readonly node = new Cell<NodeState>({ recording: RecordingState.RUNNING, hub: HubPhase.CONNECTED, remote: false, onboardingRequired: false })
+  readonly node = new Cell<NodeState>({
+    recording: RecordingState.RUNNING,
+    hub: HubPhase.CONNECTED,
+    remote: false,
+    onboardingRequired: false,
+    deviceControl: { allowed: false, state: DeviceControlState.UNSPECIFIED },
+  })
   readonly navigation = new Cell<{ window: Window; destination: Destination } | undefined>(undefined)
   /** 交给系统打开的地址、页面、文件夹与设置页，重新启动，以及不用再问的配对请求：只记下来，不真的做。 */
   readonly opened: string[] = []
@@ -49,6 +62,7 @@ export class MockWorld {
   /** 删不掉的旧数据（正被别的程序打开、没有权限）。 */
   readonly lockedLeftovers = new Set<string>()
   readonly options: MockOptions
+  readonly agent: MockAgent
   readonly assistant: MockAssistant
   /** 换掉"识别人物"的缺省做法（没有模型，稍等一会儿、什么也没找到）：制造有发现、没做完与出错的情况。 */
   identifyPeople: ((context: HandlerContext) => Promise<IdentifyPeopleResult>) | undefined
@@ -58,6 +72,7 @@ export class MockWorld {
   constructor(options: MockOptions) {
     this.options = options
     seedStore(this.store, options)
+    this.agent = new MockAgent(options.agent, { fresh: options.fresh, empty: options.scale === 'empty' })
     this.assistant = new MockAssistant(options)
   }
 

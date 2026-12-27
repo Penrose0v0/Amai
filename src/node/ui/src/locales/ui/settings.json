@@ -97,5 +97,9 @@
     "ja": "保存すると、{0} 日より前の画面の画像は自動的に削除され、元に戻せません。それらの記録のテキストには影響しません。"
   },
   "保存并删除更早的图像": { "en": "Save and Delete Older Images", "ja": "保存して古い画像を削除" },
-  "一条记录的文本到期时，它的图像也一起删除。": { "en": "When the text of a record expires, its image is deleted with it.", "ja": "記録のテキストが期限切れになると、その画像も一緒に削除されます。" }
+  "一条记录的文本到期时，它的图像也一起删除。": { "en": "When the text of a record expires, its image is deleted with it.", "ja": "記録のテキストが期限切れになると、その画像も一緒に削除されます。" },
+  "这台设备上还不能安装 Amai Agent，要连接另一台机器上的。": {
+    "en": "Amai Agent can't be installed on this device yet. Connect to one on another machine.",
+    "ja": "このデバイスにはまだ Amai Agent をインストールできません。別のマシンのものに接続してください。"
+  }
 }

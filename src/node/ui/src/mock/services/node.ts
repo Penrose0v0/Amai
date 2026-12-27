@@ -2,6 +2,7 @@
 import { Code, ConnectError, type ServiceImpl } from '@connectrpc/connect'
 import { ExportConflictReason, type ExportService } from '@/gen/amai/node/v1/export_pb'
 import {
+  DeviceControlState,
   Folder,
   HubPhase,
   InterfaceLanguage,
@@ -45,7 +46,7 @@ export function nodeServices(world: MockWorld) {
   )
 
   const status = () => {
-    const { recording, hub, remote, onboardingRequired, reported } = node.value
+    const { recording, hub, remote, onboardingRequired, deviceControl, reported } = node.value
     const issues = [
       ...(hub !== HubPhase.UNREACHABLE
         ? []
@@ -70,6 +71,7 @@ export function nodeServices(world: MockWorld) {
       platform: world.platform,
       appVersion: '0.6.0',
       deviceId: 'mock-device',
+      deviceControl,
       ...reported,
     }
   }
@@ -132,6 +134,14 @@ export function nodeServices(world: MockWorld) {
     setRecording({ recording }) {
       node.set({ ...node.value, recording: recording ? RecordingState.RUNNING : RecordingState.PAUSED })
       return { recording: { state: node.value.recording, systemBlocked: false } }
+    },
+    setDeviceControl({ allowed }) {
+      const become = (state: DeviceControlState) => node.set({ ...node.value, deviceControl: { allowed, state } })
+      become(allowed ? DeviceControlState.CONNECTING : DeviceControlState.UNSPECIFIED)
+      setTimeout(() => {
+        if (node.value.deviceControl.state === DeviceControlState.CONNECTING) become(DeviceControlState.READY)
+      }, 300)
+      return { deviceControl: node.value.deviceControl }
     },
     getCaptureMetrics() {
       const paused = node.value.recording === RecordingState.PAUSED
