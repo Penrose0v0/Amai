@@ -76,6 +76,7 @@ AMAI_INSTANCE=test-mine AMAI_HUB_BIN="$PWD/.build/amai-hub" cargo run --manifest
 | 大小、启动时间、内存与 CPU | `scripts/node/measure-instance.mjs` | 同左 |
 | 升级 | Homebrew 换掉整个应用，没有另外的机制 | `scripts/node/verify-update-windows.mjs`（应用内升级） |
 | 原地接手 Swift 版，再换回去 | `scripts/node/verify-takeover.mjs` | – |
+| 只有 v0.2 的记忆：不接管、不改动，说明怎样先迁移 | `scripts/node/verify-legacy-data.mjs` | – |
 
 版本号用 `scripts/set-version.sh` 改，发布的步骤见 [docs/release.md](../../docs/release.md)「跨平台 Node 的发布」。
 
