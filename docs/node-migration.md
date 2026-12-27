@@ -12,12 +12,14 @@
 
 ## 2. 次序
 
-1. **先换 Hub。** 新的 Node 用 `rules-3` 封装，规则较旧的 Hub（v0.4.0，以及日常实例上的 0.6.0，都是 `rules-2`）一条也不收，全部记录留在设备上等它更新
-   （设备页写明原因，更新后自动补传）。建议先发一个带新 Hub 的 Swift 版：它同时解决换回的问题。
-2. 在隔离的实例上原地换一次再换回：`scripts/node/verify-takeover.mjs`。2026-12-27 对 0.5.0（`452baba`）、集成分支上的 Swift 版与
-   0.6.0（`feat/agent-assistant`，含助手的连接与设备操控）各跑过一次，都通过；替换之前用最终的两份再跑一次。
-3. 用日常数据库的副本升级一次（做法见 [E28](../eval/experiments/E28-daily-copy-rehearsal/README.md)）。
-4. 换掉日常实例。**先退出 Swift 版**：它不认识新版的 `app.lock`，两个同时开着会同时采集。
+macOS 先替换；Windows 上还没有做完的检查（§5）不挡 macOS。
+
+1. **换包时 Hub 一起换。** 新的 Node 用 `rules-3` 封装，规则较旧的 Hub（v0.4.0 与 0.6.0，都是 `rules-2`）一条也不收，全部记录留在设备上等它更新（设备页写明原因，更新后自动补传）。
+   同一台机器上 Hub 在应用包里，随 Node 一起换，不会出现这种情况；**Hub 在另一台机器上时先更新那一台**。退路用一份带新 Hub 的 Swift 版（§4）。
+2. 在隔离的实例上原地换一次再换回：`scripts/node/verify-takeover.mjs <正在用的 Swift 版> <新版> --back <带新 Hub 的 Swift 版>`。
+   2026-12-27 用 0.6.0、新版与集成分支上的 Swift 版跑过，57 项全过；替换之前用最终的包再跑一次。
+3. 用日常数据库的副本升级一次（做法见 [E28](../eval/experiments/E28-daily-copy-rehearsal/README.md)），要先征得用户同意。新的 Hub 没有新增迁移，与 0.6.0 都是第 9 版。
+4. 换掉日常实例：命令见 [switch-to-host.md §3「升级」](switch-to-host.md)。脚本**先让 Swift 版退出**再换包：它不认识新版的 `app.lock`，两个同时开着会同时采集。
 5. 用一段时间没有问题之后，合并 `main`、发布（步骤见 [release.md](release.md)「跨平台 Node 的发布」），最后移除 `src/node/macos`。移除之前先搬走 `src/node/core` 的测试用到的
    `src/node/macos/Tests/AmaiBenchmarkTests/Fixtures/frozen-v0.3-store`，以及由 `src/node/macos/Resources/Localizable.xcstrings` 导出的译文的来源。
 
@@ -48,7 +50,8 @@
   - **数据库的版本**。Hub 拒绝打开比自己新的数据库，文件不动。集成分支、`main` 与 0.6.0（日常实例）都到第 9 版，0.5.0 到第 8 版，**v0.4.0 只到第 6 版**，退回更旧的只能用升级前的备份。
   - **L4 规则的版本**。带 `rules-2` 的 Hub 收不下新版没有送出的记录（留在设备上，再换到新版才送达，满 30 天变成缺口）；它启动时按自己的规则重新判一遍，
     只有 `rules-3` 认得的应用（Windows 的密码管理器）不再是 L4。这些应用缺省不采集，只影响用户自己移出了排除名单的情况。
-- 所以回退的目标应当是一个带集成分支这份 Hub 的 Swift 版，两条限制都不存在。
+- 所以回退的目标应当是一个带集成分支这份 Hub 的 Swift 版，两条限制都不存在：`scripts/switch/build-official.sh` 从集成分支打出的就是它
+  （Swift 的产品源码与 0.6.0 只差 L4 规则的版本）。
 
 ## 5. 要有人在场的检查
 
@@ -56,20 +59,34 @@
 
 ### macOS
 
+**先跑自动的一组**，约四分钟，替代了原来大部分的手工检查：在系统设置里给终端「屏幕录制」与「辅助功能」，解锁屏幕，离开鼠标与键盘，
+
+```sh
+scripts/node/check-desktop-macos.sh --wait
+```
+
+它用自己打开的合成窗口检查真实的截图与排除（S1、S2、S10、S11、X3）、换应用（T4）、按键与点击（P12）、打开文件与网址（P10）、选区与剪贴板（A3、A4、A9、R7）、
+Chrome 的无痕窗口（X4）、快捷键、面板的焦点与全屏（A10–A12、A29）、配对窗口（F13）、选文件夹的对话框（G11）、中文与日文输入法（A16）。
+
+剩下的分两组。**试用时顺手看**，不挡开始试用：
+
 | 检查 | 怎样做 | 清单 |
 |---|---|---|
-| 真实的截图与窗口（含半透明窗口下面被排除的窗口） | 屏幕亮着、已授权屏幕录制：先 `cargo build -p amai-node-platform --examples`，再 `cargo test -p amai-node-platform --test mac_screen_live -- --ignored --test-threads 1`；再用 release 的 `examples/mac_screen_soak --minutes 10 --interval-ms 500 --screen` 看内存与句柄 | S1–S11、X3 |
-| 读别的应用 | 给终端辅助功能权限：`cargo run -p amai-node-platform --example mac_system_ax`，分别加 `-- --front`、`-- --selection`、`-- --app com.google.Chrome` | R7、A3、A4、A9 |
-| 无痕窗口 | Safari、Chrome、Edge、Firefox 各开一个，在里面打开地址栏的建议、下拉列表与右键菜单，看时间线里有没有 | X4 |
-| 快捷键与面板 | 先跑 `cargo run -p amai-node-app --features demo --bin amai-shell-demo -- --check panel hot-key pairing approvals`；再真的按快捷键（选中一段文字时）；在全屏应用上、第二块屏幕上打开；中文与日文输入法；在别处打字时弹出不抢焦点 | A1、A8–A13、A16、F13、T4 |
-| 导出 | 在设置与记忆页里各导出一次，在系统的对话框里选文件夹，再按"在访达中显示" | G11 |
+| 同一个标识换应用 | 换上之后看设置里的权限：屏幕录制与辅助功能仍是"已授权"，没有再弹出请求 | Z8 |
+| 真的按一次快捷键 | 在浏览器与编辑器里选中一段文字，按快捷键，面板上写着那个应用与选中的字数；这时正在记录的画面里没有面板 | A1、S4 |
+| 登录、睡眠与显示器 | 打开"登录时启动"后注销再登录；合盖睡眠再唤醒；接上、拔掉第二块屏幕，在上面打开面板 | U4、S1、S3、S7、A13 |
+| Safari 的无痕窗口 | 打开一个，在地址栏输入几个字，看时间线里有没有 | X4 |
+| 导出 | 在记忆页里导出一次，再按"在访达中显示" | G11 |
+| 设备操控 | 允许操作这台设备，请 Agent 截一次屏；锁上屏再试，应当拒绝 | P9 |
+
+**发布给别人之前**要做：
+
+| 检查 | 怎样做 | 清单 |
+|---|---|---|
 | 权限的引导 | 新的标识从没有授权开始，依次授予，按"重新启动 Amai" | E3、U7 |
-| 同一个标识换应用 | 先装 Swift 版并授权，换成新版：不再要求授权 | Z8 |
-| 登录、睡眠与显示器 | 打开"登录时启动"后注销再登录；合盖睡眠再唤醒；拔插显示器 | U4、S3、S7 |
-| 设备操控 | 给终端辅助功能与屏幕录制权限：`cargo run -p amai-node-platform --example mac_control_stage`（只操作它自己的窗口；`-- --look` 只看状态）。再在应用里允许操作这台设备，请 Agent 截一次屏、打开一个文件与一个网址、在合成的窗口里点击与输入；锁上屏再试，应当拒绝 | P9、P10、P12 |
-| 批准面板 | 在别的应用里打字时让 Agent 请求批准：面板出现，键盘留在原处 | A29 |
 | 读屏 | 打开 VoiceOver 走一遍主窗口、设置与助手 | J2 |
-| 登录 ChatGPT | 在设置里登录一次并问一个问题 | F6 |
+| 登录 ChatGPT | 在设置里登录一次并问一个问题（已有的登录随 Hub 沿用，不受替换影响） | F6 |
+| Edge、Firefox 的无痕窗口 | 各开一个 | X4 |
 | Homebrew | 发布时真的升级一次 | U6 |
 
 ### Windows

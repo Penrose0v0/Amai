@@ -4,7 +4,8 @@ use std::ptr::NonNull;
 use block2::RcBlock;
 use objc2::{MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
-    NSApplication, NSApplicationActivationPolicy, NSBackingStoreType, NSTextView, NSWindow, NSWindowStyleMask,
+    NSApplication, NSApplicationActivationPolicy, NSBackingStoreType, NSTextView, NSWindow, NSWindowCollectionBehavior,
+    NSWindowStyleMask,
 };
 use objc2_foundation::{NSPoint, NSRect, NSRunLoop, NSRunLoopCommonModes, NSSize, NSString, NSTimer};
 
@@ -20,7 +21,7 @@ pub(super) fn run(bystander: Bystander) -> ExitCode {
         let window = NSWindow::initWithContentRect_styleMask_backing_defer(
             NSWindow::alloc(main),
             frame,
-            NSWindowStyleMask::Titled | NSWindowStyleMask::Closable,
+            NSWindowStyleMask::Titled | NSWindowStyleMask::Closable | NSWindowStyleMask::Resizable,
             NSBackingStoreType::Buffered,
             false,
         );
@@ -30,6 +31,7 @@ pub(super) fn run(bystander: Bystander) -> ExitCode {
     let text = NSTextView::initWithFrame(NSTextView::alloc(main), frame);
     window.setTitle(&NSString::from_str(TITLE));
     window.setContentView(Some(&text));
+    window.setCollectionBehavior(NSWindowCollectionBehavior::FullScreenPrimary);
     window.center();
 
     let timer = {
@@ -49,6 +51,7 @@ pub(super) fn run(bystander: Bystander) -> ExitCode {
                         window.setFrame_display(screen.visibleFrame(), true);
                     }
                 }
+                Act::FullScreen => window.toggleFullScreen(None),
                 Act::Leave => std::process::exit(0),
             };
             bystander.tick(act, has_keyboard, text.string().to_string());

@@ -2,6 +2,8 @@
 
 use std::cell::RefCell;
 use std::ffi::{c_int, c_void};
+use std::path::Path;
+use std::process::Command;
 use std::ptr;
 use std::time::Duration;
 
@@ -15,16 +17,17 @@ use objc2_app_kit::{
     NSMenuItem, NSOpenPanel, NSRunningApplication, NSScreen, NSStatusItem, NSTextField, NSView, NSWindow,
     NSWindowButton, NSWindowCollectionBehavior, NSWindowStyleMask, NSWorkspace,
 };
-use objc2_foundation::{NSDictionary, NSPoint, NSSize, NSString, NSUserDefaults};
+use objc2_foundation::{NSArray, NSDictionary, NSPoint, NSSize, NSString, NSUserDefaults};
 use objc2_web_kit::WKWebView;
 use tauri::tray::TrayIcon;
 use tauri::{AppHandle, Manager};
 use tokio::sync::oneshot;
 
-use super::{Check, Seen};
+use super::{Check, Seen, pause};
 use crate::bridge::Page;
 use crate::demo::bystander::Running;
 use crate::floating;
+use crate::hot_key::{Combination, Modifiers};
 use crate::macos::{When, on_main_loop};
 use crate::pages::FRAME_NAME;
 
@@ -112,6 +115,25 @@ pub(super) fn problems_of_panel(app: &AppHandle) -> Vec<String> {
     require(!application.isActive(), "the app is active");
     require(!panel.isOpaque(), "it is opaque");
     require(panel.hasShadow(), "it has no shadow");
+    // 换掉整个应用的外观，与系统切到浅色时相同。
+    // SAFETY: 系统的常量。
+    let (light, dark) = unsafe { (NSAppearanceNameAqua, NSAppearanceNameDarkAqua) };
+    application.setAppearance(NSAppearance::appearanceNamed(light).as_deref());
+    let is_dark = panel.contentView().is_some_and(|content| {
+        let mut views = vec![content];
+        while let Some(view) = views.pop() {
+            let is_web = view.downcast_ref::<WKWebView>().is_some();
+            if is_web {
+                let known = NSArray::from_slice(&[light, dark]);
+                let best = view.effectiveAppearance().bestMatchFromAppearancesWithNames(&known);
+                return best.is_some_and(|best| *best == *dark);
+            }
+            views.extend(view.subviews());
+        }
+        false
+    });
+    application.setAppearance(None);
+    require(is_dark, "it follows the light appearance of the system");
     let visible = NSScreen::mainScreen(main_thread()).map(|screen| screen.visibleFrame());
     let corner = visible.map(|visible| (visible.origin.x + visible.size.width - 20.0, visible.origin.y + 20.0));
     let frame = panel.frame();
@@ -161,7 +183,54 @@ pub(super) fn switch_to(other: &mut Running) {
     other.tell("activate");
 }
 
-/// 系统不让没有授权的程序模拟按键，这里把"按下了"的事件直接交给登记的处理函数：登记本身有没有用要手动按一次。
+/// 这个终端有没有辅助功能权限。没有时发出的按键会被系统悄悄丢掉。
+pub(super) fn may_press_keys() -> bool {
+    // SAFETY: 只读查询。
+    unsafe { AXIsProcessTrusted() }
+}
+
+/// 真的按一下键盘上的键。
+pub(super) fn press_key(code: u16) {
+    press_with(code, Modifiers::default());
+}
+
+/// 真的按一次组合键：先按下修饰键，松开的次序相反。
+pub(super) fn press_combination(combination: Combination) {
+    press_with(combination.key as u16, combination.modifiers);
+}
+
+fn press_with(code: u16, modifiers: Modifiers) {
+    let held = [
+        (modifiers.control, 1 << 18, 59),
+        (modifiers.option, 1 << 19, 58),
+        (modifiers.shift, 1 << 17, 56),
+        (modifiers.command, 1 << 20, 55),
+    ];
+    let held: Vec<(u64, u16)> = held.into_iter().filter(|(is_held, ..)| *is_held).map(|it| (it.1, it.2)).collect();
+    let post = |code: u16, is_down: bool, flags: u64| {
+        // SAFETY: 事件由这里创建，也由这里释放。
+        unsafe {
+            let event = CGEventCreateKeyboardEvent(ptr::null(), code, is_down);
+            CGEventSetFlags(event, flags);
+            CGEventPost(0, event);
+            CFRelease(event);
+        }
+        std::thread::sleep(Duration::from_millis(15));
+    };
+    let mut flags = 0;
+    for (flag, code) in &held {
+        flags |= flag;
+        post(*code, true, flags);
+    }
+    post(code, true, flags);
+    post(code, false, flags);
+    for (flag, code) in held.iter().rev() {
+        flags &= !flag;
+        post(*code, false, flags);
+    }
+}
+
+/// 没有辅助功能权限时系统不让程序模拟按键，这里把"按下了"的事件直接交给登记的处理函数：登记本身有没有用由 [`press_combination`] 检查。
 pub(super) async fn press_hot_key(check: &Check) {
     let sent = check.on_main(|_| {
         let mut event = ptr::null_mut();
@@ -189,6 +258,70 @@ unsafe extern "C" {
     fn SendEventToEventTarget(event: *mut c_void, target: *mut c_void) -> c_int;
     fn ReleaseEvent(event: *mut c_void);
     fn GetApplicationEventTarget() -> *mut c_void;
+}
+
+#[link(name = "ApplicationServices", kind = "framework")]
+unsafe extern "C" {
+    fn AXIsProcessTrusted() -> bool;
+    fn CGEventCreateKeyboardEvent(source: *const c_void, code: u16, is_down: bool) -> *mut c_void;
+    fn CGEventSetFlags(event: *mut c_void, flags: u64);
+    fn CGEventPost(tap: u32, event: *mut c_void);
+    fn CFRelease(object: *const c_void);
+}
+
+// MARK: 图像
+
+/// 存下来的图像的格式。
+pub(super) const PICTURE: &str = "png";
+
+/// 把窗口连同周围的一圈存成图像。只在后面垫着检查自己的窗口时使用。
+pub(super) async fn capture_around(check: &Check, page: Page, file: &Path) -> bool {
+    const MARGIN: f64 = 160.0;
+    let area = check.on_main(move |app| {
+        let own = window(app, page)?.frame();
+        // AppKit 的原点在主屏左下，命令要的在左上。
+        let height = NSScreen::screens(main_thread()).firstObject()?.frame().size.height;
+        let top = height - own.origin.y - own.size.height;
+        let (width, height) = (own.size.width + 2.0 * MARGIN, own.size.height + 2.0 * MARGIN);
+        Some(format!("{},{},{width},{height}", own.origin.x - MARGIN, top - MARGIN))
+    });
+    let Some(area) = area.await else { return false };
+    let status = Command::new("/usr/sbin/screencapture").args(["-x", "-R", &area]).arg(file).status();
+    status.is_ok_and(|status| status.success())
+}
+
+// MARK: 全屏的应用
+
+/// 面板能出现在别的应用的全屏空间里，前台应用不变。
+pub(super) async fn full_screen(check: &mut Check) {
+    let Some(mut other) = super::panel::another_app(check).await else { return };
+    other.tell("cover");
+    other.tell("full-screen");
+    // 进入全屏有动画。
+    pause(2500).await;
+    let before = other.seen();
+    super::panel::toggle(check).await;
+    let shown = check.shown(Page::Assistant).await;
+    let focused = check.until_focused(Page::Assistant).await;
+    let is_here = check.on_main(|app| window(app, Page::Assistant).is_some_and(|it| it.isOnActiveSpace())).await;
+    let front = other.id() as i32;
+    let is_behind = check.on_main(move |_| {
+        let app = NSWorkspace::sharedWorkspace().frontmostApplication();
+        app.is_some_and(|app| app.processIdentifier() == front)
+    });
+    let is_behind = is_behind.await;
+    let outcome = (before.has_keyboard, shown.is_some(), focused, is_here, is_behind);
+    check.expect("the panel appears above a full screen app", outcome == (true, true, true, true, true), outcome);
+    let file = Path::new("full-screen.png");
+    if capture_around(check, Page::Assistant, file).await {
+        check.note("look at the picture", std::path::absolute(file));
+    }
+    super::panel::toggle(check).await;
+    super::panel::hidden(check).await;
+    let returned = check.until(|_| other.seen().has_keyboard).await;
+    check.expect("closing it gives the keyboard back to the full screen app", returned, "");
+    other.tell("full-screen");
+    pause(1500).await;
 }
 
 // MARK: 菜单栏

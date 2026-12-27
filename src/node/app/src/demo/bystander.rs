@@ -58,6 +58,9 @@ enum Act {
     Clear,
     /// 占满屏幕，写满合成的文字：看面板的材质与候选窗口时垫在下面。
     Cover,
+    /// 进入或离开全屏。
+    #[cfg(target_os = "macos")]
+    FullScreen,
     Leave,
 }
 
@@ -69,6 +72,8 @@ impl Bystander {
                 Ok("activate") => act(Act::Activate),
                 Ok("clear") => act(Act::Clear),
                 Ok("cover") => act(Act::Cover),
+                #[cfg(target_os = "macos")]
+                Ok("full-screen") => act(Act::FullScreen),
                 Ok(command) => {
                     if let Some(combination) = command.strip_prefix("hold ").and_then(Combination::parse) {
                         let mut hot_keys = HotKeys::new(|| {}).expect("hot keys are available");

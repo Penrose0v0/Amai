@@ -4,8 +4,8 @@
 //! cargo run -p amai-node-platform --example mac_system_ax -- [选项]
 //!
 //! （没有选项）          只读自己启动的合成应用，不打断使用；全部通过时以 0 退出
-//! --front              再检查要它在前台的部分：网页（看不见的网页会被系统挂起），与"复制"的后备。要点一下合成窗口，
-//!                      期间短暂借用剪贴板并还原
+//! --front              再检查要它在前台的部分：网页（看不见的网页会被系统挂起），与"复制"的后备。它会自己到前台，
+//!                      期间不要动鼠标与键盘；短暂借用剪贴板并还原
 //! --app <应用标识>      读一个正在运行的应用最前面的窗口，并像正式运行时那样让它提供网页内容；只打印数量与耗时
 //! --selection [秒]     过几秒读一次你在别的应用里选中的文字，读不到时会让它复制一次；只打印长度与来源
 //! ```
@@ -18,6 +18,9 @@ fn main() {}
 #[cfg(target_os = "macos")]
 #[path = "../tests/mac_system_support/fixture.rs"]
 mod fixture;
+#[cfg(target_os = "macos")]
+#[path = "../tests/mac_system_support/front.rs"]
+mod front;
 
 #[cfg(target_os = "macos")]
 fn main() -> std::process::ExitCode {
@@ -45,6 +48,7 @@ mod checks {
     use objc2_app_kit::NSPasteboard;
 
     use super::fixture::{self, TWIN_TITLES};
+    use super::front;
 
     const HOW_TO_GRANT: &str = "Accessibility permission is missing. Allow the application this command runs in \
         (Terminal, iTerm, …) under System Settings → Privacy & Security → Accessibility \
@@ -114,7 +118,7 @@ mod checks {
                 check_web_selection(&mut report, &mut app, &source);
                 check_clipboard(&mut report, &mut app, &source);
             } else {
-                report.skip("the application in front", "nobody clicked its window");
+                report.skip("the application in front", "the system did not bring it there");
             }
         }
         println!("{} failed", report.failed);
@@ -288,10 +292,7 @@ mod checks {
 
     fn bring_to_front(app: &mut Fixture) -> bool {
         app.send("show");
-        println!("Click the window \"{}\" and leave it in front for a few seconds.", fixture::TITLE);
-        eventually(Duration::from_secs(60), || {
-            SystemFrontmostAppSource.frontmost_app().is_some_and(|front| front.pid == app.identity.pid)
-        })
+        front::bring_to_front(app.identity.pid)
     }
 
     fn check_web_page(report: &mut Report, app: &mut Fixture) {

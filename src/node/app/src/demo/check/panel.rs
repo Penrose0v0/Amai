@@ -62,6 +62,19 @@ pub(super) async fn hot_key(check: &mut Check) {
     let registered = check.until(|check| check.has_event(from, "hot key registered: true")).await;
     let issues = check.node.status().borrow().node.issues.len();
     check.expect("choosing a free one clears the report", registered && issues == 0, issues);
+
+    #[cfg(target_os = "macos")]
+    if system::may_press_keys() && check.on_main(|_| system::is_desktop_usable()).await {
+        let keys = crate::hot_key::Combination::parse(&own.id()).expect("a preset");
+        system::press_combination(keys);
+        let opened = check.shown(Page::Assistant).await;
+        check.expect("pressing it on the keyboard opens the assistant", opened.is_some(), own.id());
+        system::press_combination(keys);
+        let closed = self::hidden(check).await;
+        check.expect("and closes it", closed, "");
+    } else {
+        check.note("skipping the real key press: locked, or this terminal may not press keys", "");
+    }
 }
 
 /// 与按下快捷键相同。

@@ -11,7 +11,6 @@ mod system;
 #[path = "check/windows.rs"]
 mod system;
 
-#[cfg(windows)]
 mod ime;
 mod pages;
 mod panel;
@@ -34,7 +33,8 @@ use crate::app::{Parts, on_main};
 use crate::bridge::Page;
 use crate::lifecycle;
 
-/// 不指名时做的检查，按这个次序。另有 `memory`（要好几分钟）；Windows 上还有 `ime`（会换输入法）与 `session`（之后假的 Node 就停了）。
+/// 不指名时做的检查，按这个次序。另有 `memory`（要好几分钟）与 `ime`（会换输入法）；macOS 上还有 `full-screen`（会换到全屏的空间），
+/// Windows 上还有 `session`（之后假的 Node 就停了）。
 const ALL: &[&str] = &[
     "bridge",
     "confinement",
@@ -90,13 +90,14 @@ pub(super) async fn run(app: AppHandle, node: FakeNode, state_directory: PathBuf
             "memory" => app::memory(&mut check).await,
             #[cfg(target_os = "macos")]
             "signals" => app::signals(&mut check).await,
-            #[cfg(windows)]
             "ime" => ime::ime(&mut check).await,
             #[cfg(windows)]
             "session" => app::session(&mut check).await,
             "folders" => app::folders(&mut check).await,
             "hot-key" => panel::hot_key(&mut check).await,
             "panel" => panel::panel(&mut check).await,
+            #[cfg(target_os = "macos")]
+            "full-screen" => system::full_screen(&mut check).await,
             "approvals" => panel::approvals(&mut check).await,
             #[cfg(windows)]
             "start-menu" => panel::start_menu(&mut check).await,

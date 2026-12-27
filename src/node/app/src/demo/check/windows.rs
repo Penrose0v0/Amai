@@ -249,6 +249,10 @@ fn key(code: VIRTUAL_KEY, is_down: bool) {
 }
 
 /// 依次按下，再倒着松开。
+pub(super) fn may_press_keys() -> bool {
+    true
+}
+
 pub(super) fn press(keys: &[VIRTUAL_KEY]) {
     for &code in keys {
         key(code, true);
@@ -464,6 +468,9 @@ fn window_of_class(process: u32, class: PCWSTR) -> Option<HWND> {
         }
     }
 }
+
+/// 存下来的图像的格式。
+pub(super) const PICTURE: &str = "bmp";
 
 /// 把一个窗口与它周围的一圈存成图像。只在周围也都是检查自己的窗口时用。
 ///
