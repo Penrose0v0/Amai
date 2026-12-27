@@ -136,7 +136,7 @@ test.describe('with an agent on another machine', () => {
     const memory = 'CALL amai/get_memory {"category": "general"}'
     let page = await pair(node, agent)
     const access = page.getByRole('region', { name: '个人记忆' })
-    await choose(access, '综合档案', 'L1 中')
+    await choose(access, '综合', 'L1 中')
     await button(page, '保存并应用').click()
     await page.getByRole('alertdialog').getByRole('button', { name: '允许' }).click()
     await expect(access.getByText(/已连接，可以使用 \d+ 个工具/)).toBeVisible({ timeout: 30_000 })
