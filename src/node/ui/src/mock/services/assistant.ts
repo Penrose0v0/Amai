@@ -1,141 +1,123 @@
 /**
- * 助手的两个服务：界面经 Node 提问（它读屏幕），直接向 Hub 读写对话记录。
- * 行为以 src/node/core/src/node/assistant.rs 与 src/hub/internal/{assistant,assistantrpc} 为准。
+ * 助手的两个服务：面板里的对话由 Node 进行（回答来自 Amai Agent），以前的内置助手留下的对话在 Hub 上。
+ * 行为以契约的注释（src/proto/amai/node/v1/assistant.proto）为准。
  */
-import type { MessageInitShape } from '@bufbuild/protobuf'
-import { Code, ConnectError, type ServiceImpl } from '@connectrpc/connect'
-import type { AskRequest, AskResponseSchema, AssistantService as NodeAssistantService } from '@/gen/amai/node/v1/assistant_pb'
-import type { AssistantService, TurnContextSummarySchema } from '@/gen/amai/v1/assistant_pb'
-import { HUB_UNREACHABLE } from '@/lib/errors'
-import { type RecordedConversation, type Reply, type ReplyFailure, titleOf } from '../assistant'
+import { create } from '@bufbuild/protobuf'
+import type { ServiceImpl } from '@connectrpc/connect'
+import { AgentProblemKind } from '@/gen/amai/node/v1/agent_pb'
+import {
+  ApprovalChoice,
+  AskOutcome,
+  type AssistantService as NodeAssistantService,
+  type Conversation,
+  type Exchange,
+  ExchangeSchema,
+  ExchangeStatus,
+  type ToolCall,
+  ToolCallSchema,
+  ToolStatus,
+} from '@/gen/amai/node/v1/assistant_pb'
+import type { AssistantService } from '@/gen/amai/v1/assistant_pb'
+import { DeviceLeaseSchema } from '@/gen/amai/v1/device_control_pb'
+import { type MockConversation, type Problem, type Reply, titleOf } from '../assistant'
 import { stamp } from '../records'
 import { answerTo } from '../seed/assistant'
 import type { MockWorld } from '../world'
 import { pause } from './hub'
 
-const FAILURES: Record<Exclude<ReplyFailure, 'cut off'>, readonly [Code, string]> = {
-  unreachable: [Code.Unavailable, HUB_UNREACHABLE],
-  'not configured': [Code.Unavailable, 'the assistant is not available'],
-  model: [Code.Unavailable, 'the model is not available'],
-  busy: [Code.FailedPrecondition, 'the previous turn has not finished'],
-  unpaired: [Code.Unauthenticated, 'this device is not paired'],
+const BUSY: Problem = { kind: AgentProblemKind.REFUSED, code: 'busy', message: 'a turn is running' }
+
+interface Outcome {
+  outcome: AskOutcome
+  problem?: Problem
 }
-
-const failure = (how: Exclude<ReplyFailure, 'cut off'>) => new ConnectError(FAILURES[how][1], FAILURES[how][0])
-
-/** 到了安排好出错的那一步：抛出错误；断开时返回 true，由调用处直接结束。 */
-function failsAt(stage: 'start' | 'context' | 'middle', { fails }: Reply): boolean {
-  if (fails?.at !== stage) return false
-  if (fails.how === 'cut off') return true
-  throw failure(fails.how)
-}
-
-type Event = MessageInitShape<typeof AskResponseSchema>
 
 export function assistantServices(world: MockWorld) {
   const { assistant, store } = world
   const { conversations } = assistant
-  /** 正在回答的会话，以及停止之后还没收尾的。 */
-  const busy = new Set<string>()
-  /** 开始一轮，返回结束它的函数。对面停止读取之后，这里的生成器不一定还会继续，所以取消另外监听。 */
-  const begin = (sessionId: string, signal: AbortSignal) => {
-    const stopped = () => setTimeout(() => busy.delete(sessionId), assistant.windsDownFor)
-    busy.add(sessionId)
-    signal.addEventListener('abort', stopped, { once: true })
-    return () => {
-      if (signal.aborted) return
-      signal.removeEventListener('abort', stopped)
-      busy.delete(sessionId)
+
+  /** 问一个问题，等到开始执行；没有执行时对话回到原来的样子。`kept` 是保留在前面的问答。 */
+  const begin = async (question: string, kept: readonly Exchange[]): Promise<Outcome> => {
+    const conversation = assistant.current
+    if (conversation.running) return { outcome: AskOutcome.FAILED, problem: BUSY }
+    const reply = assistant.takeReply()
+    if (reply.refused === 'withheld') return { outcome: AskOutcome.WITHHELD }
+
+    const before = conversation.exchanges
+    const running = new AbortController()
+    let exchange = create(ExchangeSchema, { id: store.nextId('exchange'), question, status: ExchangeStatus.SENDING })
+    assistant.update(conversation, { running, exchanges: [...kept, exchange] })
+    const withdraw = (outcome: Outcome) => {
+      assistant.update(conversation, { running: undefined, exchanges: before })
+      return outcome
     }
-  }
-
-  const summary = (includesScreenshot = false, sources = 0): MessageInitShape<typeof TurnContextSummarySchema> => {
-    const { appName = '', windowTitle = '', hasSelection = false } = assistant.panel.value.focus ?? {}
-    const { blockedReason } = assistant
-    return {
-      ...(appName ? { appName, windowTitle } : {}),
-      hasSelection,
-      includesScreenText: blockedReason === undefined,
-      includesScreenshot,
-      recentStateCount: 3,
-      memorySourceCount: sources,
-      ...(blockedReason === undefined ? {} : { blockedReason }),
+    try {
+      await pause(assistant.pace.sending, running.signal)
+      if (reply.holdAt === 'sending') await assistant.hold(running.signal)
+      running.signal.throwIfAborted()
+    } catch {
+      return withdraw({ outcome: AskOutcome.CANCELED })
     }
+    if (reply.refused) return withdraw({ outcome: AskOutcome.FAILED, problem: reply.refused })
+
+    exchange = { ...exchange, status: ExchangeStatus.RUNNING }
+    conversations.add(conversation)
+    assistant.update(conversation, {
+      id: conversation.id || store.nextId('session'),
+      title: conversation.title || titleOf(question),
+      updatedAt: Date.now(),
+      exchanges: [...kept, exchange],
+    })
+    void execute(conversation, exchange, reply, running.signal)
+    return { outcome: AskOutcome.STARTED }
   }
 
-  const find = (id: string): RecordedConversation => {
-    const found = conversations.get(id) ?? { title: '', updatedAt: Date.now(), messages: [] }
-    conversations.set(id, found)
-    return found
-  }
-
-  async function* answer(reply: Reply, question: string, { sessionId, includeMemory, attachScreen }: AskRequest, finished: () => void, signal: AbortSignal): AsyncGenerator<Event> {
+  const execute = async (conversation: MockConversation, started: Exchange, reply: Reply, signal: AbortSignal) => {
     const { pace } = assistant
-    const typical = answerTo(question, { locale: world.options.locale, now: world.options.now, usesMemory: includeMemory })
-    const { text = typical.text, sources = reply.text === undefined ? typical.sources : [] } = reply
-
-    if (reply.holdAt === -1) await assistant.hold(signal)
-    await pause(pace.searching, signal)
-    yield { event: { event: { case: 'context', value: summary(attachScreen, sources.length) } } }
-    if (failsAt('context', reply)) return
-    await pause(pace.thinking, signal)
-
-    const characters = [...text]
-    const stops = [...new Set([reply.holdAt ?? 0, Math.floor(characters.length / 2), characters.length])].filter((at) => at >= 0).sort((a, b) => a - b)
-    let shown = 0
-    for (const stop of stops) {
-      while (shown < stop) {
-        const part = characters.slice(shown, Math.min(shown + 6, stop)).join('')
-        shown = Math.min(shown + 6, stop)
-        yield { event: { event: { case: 'textDelta', value: part } } }
-        await pause(pace.writing, signal)
-      }
-      if (shown === reply.holdAt) await assistant.hold(signal)
-      if (shown >= Math.floor(characters.length / 2) && failsAt('middle', reply)) return
+    let exchange = started
+    const show = (change: Partial<Exchange>, rest: Partial<MockConversation> = {}) => {
+      exchange = { ...exchange, ...change }
+      assistant.update(conversation, { ...rest, exchanges: [...conversation.exchanges.slice(0, -1), exchange] })
     }
-    signal.throwIfAborted()
+    const finish = (change: Partial<Exchange>) => show(change, { running: undefined, updatedAt: Date.now() })
+    const typical = answerTo(exchange.question, world.options)
+    const { text = typical.text, sources = reply.text === undefined ? typical.sources : [], tools = [], denied = [] } = reply
+    try {
+      for (const [index, { fails, ...tool }] of tools.entries()) {
+        const step = (status: ToolStatus): ToolCall => create(ToolCallSchema, { id: `tool-${index}`, ...tool, status })
+        const earlier = exchange.tools
+        show({ tools: [...earlier, step(ToolStatus.RUNNING)] })
+        await pause(pace.tool, signal)
+        if (reply.holdAt === 'tool' && index === tools.length - 1) await assistant.hold(signal)
+        signal.throwIfAborted()
+        show({ tools: [...earlier, step(fails ? ToolStatus.FAILED : ToolStatus.COMPLETED)] })
+      }
+      if (denied.length > 0) show({ denied: [...denied] })
+      await pause(pace.thinking, signal)
 
-    const conversation = find(sessionId)
-    // 空的回答不写进记录。
-    const id = text === '' ? '' : store.nextId('message')
-    if (id) conversation.messages.push({ id, role: 'assistant', text, at: Date.now(), sources })
-    conversation.updatedAt = Date.now()
-    finished()
-    yield { event: { event: { case: 'finished', value: { text: text.trim(), sources: [...sources], messageId: id } } } }
+      const characters = [...text]
+      const half = Math.floor(characters.length / 2)
+      const stops = [...new Set([typeof reply.holdAt === 'number' ? reply.holdAt : 0, half, characters.length])].sort((a, b) => a - b)
+      let shown = 0
+      for (const stop of stops) {
+        while (shown < stop) {
+          shown = Math.min(shown + 6, stop)
+          show({ answer: characters.slice(0, shown).join('') })
+          await pause(pace.writing, signal)
+        }
+        if (shown === reply.holdAt) await assistant.hold(signal)
+        signal.throwIfAborted()
+        if (reply.fails && shown >= half) return finish({ status: ExchangeStatus.FAILED, problem: create(ExchangeSchema, { problem: reply.fails }).problem })
+      }
+      finish({ status: ExchangeStatus.COMPLETE, sources: create(ExchangeSchema, { sources: [...sources] }).sources })
+    } catch {
+      finish({ status: ExchangeStatus.INTERRUPTED })
+    }
   }
+
+  const find = (id: string, archived: boolean) => [...conversations].find((conversation) => conversation.id === id && conversation.archived === archived)
 
   const nodeAssistantService: ServiceImpl<typeof NodeAssistantService> = {
-    async prepareTurn({ sessionId }) {
-      assistant.prepared.push(sessionId)
-      if (!world.reachable) throw failure('unreachable')
-      return { summary: busy.has(sessionId) ? {} : summary() }
-    },
-    async *ask(request, { signal }) {
-      const { sessionId, regenerate } = request
-      assistant.asked.push(request)
-      if (!world.reachable) throw failure('unreachable')
-      if (assistant.problem) throw failure('not configured')
-      if (busy.has(sessionId)) throw failure('busy')
-      if (regenerate && conversations.get(sessionId)?.messages.at(-1)?.role !== 'assistant') throw new ConnectError('nothing to regenerate', Code.FailedPrecondition)
-      if (!regenerate && request.question.trim() === '') throw new ConnectError('the question is empty', Code.InvalidArgument)
-      const reply = assistant.takeReply()
-      if (failsAt('start', reply)) return
-
-      const conversation = find(sessionId)
-      if (regenerate) conversation.messages.pop()
-      const question = regenerate ? (conversation.messages.findLast((message) => message.role === 'user')?.text ?? '') : request.question.trim()
-      if (!regenerate) {
-        conversation.title ||= titleOf(question)
-        conversation.messages.push({ id: store.nextId('message'), role: 'user', text: question, at: Date.now(), sources: [] })
-        conversation.updatedAt = Date.now()
-      }
-      const finished = begin(sessionId, signal)
-      try {
-        yield* answer(reply, question, { ...request, attachScreen: request.attachScreen && !regenerate }, finished, signal)
-      } finally {
-        finished()
-      }
-    },
     async *watchPanel(_, { signal }) {
       for await (const state of assistant.panel.watch(signal)) yield { state }
     },
@@ -151,34 +133,102 @@ export function assistantServices(world: MockWorld) {
       if (source) assistant.openedSources.push(source)
       return {}
     },
-  }
 
-  const assistantService: Partial<ServiceImpl<typeof AssistantService>> = {
-    listAssistantSessions: ({ limit }) => ({
-      sessions: [...conversations]
-        .sort(([, a], [, b]) => b.updatedAt - a.updatedAt)
-        .slice(0, limit || 50)
-        .map(([id, { title, updatedAt }]) => ({ id, title, updateTime: stamp(updatedAt) })),
-    }),
-    // 不认识的标识是空的记录，不是错误：新的对话在第一次提问之前就是这样。
-    getAssistantTranscript: ({ sessionId }) => ({
-      messages: (conversations.get(sessionId)?.messages ?? []).map(({ id, role, text, at, sources }) => ({ id, role, text, sources: [...sources], createTime: stamp(at) })),
-    }),
-    deleteAssistantSession({ sessionId }) {
-      if (sessionId === '') conversations.clear()
-      else conversations.delete(sessionId)
+    async *watchConversation(_, { signal }) {
+      let previous: Conversation | undefined
+      for await (const conversation of assistant.shown.watch(signal)) {
+        const changed = previous && onlyChange(previous, conversation)
+        previous = conversation
+        yield { update: changed ? { case: 'exchange', value: changed } : { case: 'conversation', value: conversation } }
+      }
+    },
+    ask({ question }) {
+      assistant.asked.push(question)
+      return begin(question.trim(), assistant.current.exchanges)
+    },
+    async regenerate(): Promise<Outcome> {
+      const { exchanges } = assistant.current
+      const last = exchanges.at(-1)
+      if (!last) return { outcome: AskOutcome.FAILED, problem: { kind: AgentProblemKind.FAILED } }
+      return begin(last.question, exchanges.slice(0, -1))
+    },
+    stop() {
+      assistant.current.running?.abort()
       return {}
     },
-    deleteAssistantMessage({ messageId }) {
-      for (const conversation of conversations.values()) {
-        const index = conversation.messages.findIndex((message) => message.id === messageId)
-        if (index < 0) continue
-        conversation.messages.splice(index, 1)
-        return {}
+    startConversation() {
+      assistant.show()
+      return {}
+    },
+    async openConversation({ id, archived }, { signal }) {
+      const conversation = find(id, archived)
+      if (!conversation) return { problem: { kind: AgentProblemKind.REFUSED, code: 'not_found', message: 'session not found' } }
+      assistant.show({ id, archived, title: conversation.title, updatedAt: conversation.updatedAt, loading: true, exchanges: [] })
+      await pause(world.options.delay, signal)
+      if (assistant.current.id === id) assistant.show(conversation)
+      return {}
+    },
+    // 连不上的一边只是缺这一边。
+    listConversations: () => ({
+      conversations: [...conversations]
+        .filter(({ archived }) => !archived || world.reachable)
+        .sort((a, b) => b.updatedAt - a.updatedAt)
+        .map(({ id, archived, title, updatedAt, running }) => ({ id, archived, title, updateTime: stamp(updatedAt), running: running !== undefined })),
+    }),
+    deleteConversation({ id, archived }) {
+      const conversation = find(id, archived)
+      if (conversation?.running) return { problem: BUSY }
+      if (conversation) conversations.delete(conversation)
+      return {}
+    },
+    deleteAllConversations() {
+      for (const conversation of [...conversations]) if (!conversation.running) conversations.delete(conversation)
+      assistant.show()
+      return { left: conversations.size }
+    },
+
+    async *watchApprovals(_, { signal }) {
+      yield* assistant.approvals.watch(signal)
+    },
+    decideApproval({ id, choice }) {
+      assistant.decisions.push({ id, choice })
+      const { approvals, leases } = assistant.approvals.value
+      const source = approvals.find((approval) => approval.id === id)?.source
+      if (choice === ApprovalChoice.LONGER && source?.case === 'device') {
+        const { principal, deviceId, deviceName, capability, leaseSeconds } = source.value
+        const lease = create(DeviceLeaseSchema, { principal, deviceId, deviceName, capability, expireTime: stamp(Date.now() + leaseSeconds * 1000) })
+        assistant.approvals.set({ ...assistant.approvals.value, leases: [...leases, lease] })
       }
-      throw new ConnectError('message not found', Code.NotFound)
+      assistant.settle(id)
+      return {}
+    },
+    stopLease(request) {
+      assistant.stoppedLeases.push(request)
+      const leases = assistant.approvals.value.leases.filter(
+        ({ principal, deviceId, capability }) => principal !== request.principal || deviceId !== request.deviceId || capability !== request.capability,
+      )
+      assistant.approvals.set({ ...assistant.approvals.value, leases })
+      return {}
+    },
+  }
+
+  /** 界面只经 Node 查看与删除（上面的服务）；这里留着 Hub 自己的列表与删除。 */
+  const archive = () => [...conversations].filter(({ archived }) => archived)
+  const assistantService: Partial<ServiceImpl<typeof AssistantService>> = {
+    listAssistantSessions: () => ({ sessions: archive().map(({ id, title, updatedAt }) => ({ id, title, updateTime: stamp(updatedAt) })) }),
+    deleteAssistantSession({ sessionId }) {
+      for (const conversation of archive()) if (sessionId === '' || conversation.id === sessionId) conversations.delete(conversation)
+      return {}
     },
   }
 
   return { nodeAssistantService, assistantService }
+}
+
+/** 只有一问一答变了时给出它，与 Node 一样只发这一个。 */
+function onlyChange(before: Conversation, after: Conversation): Exchange | undefined {
+  if (before.id !== after.id || before.archived !== after.archived || before.loading !== after.loading || before.busy !== after.busy) return undefined
+  if (before.exchanges.length !== after.exchanges.length) return undefined
+  const changed = after.exchanges.filter((exchange, index) => exchange !== before.exchanges[index])
+  return changed.length === 1 && before.exchanges.some(({ id }) => id === changed[0]!.id) ? changed[0] : undefined
 }

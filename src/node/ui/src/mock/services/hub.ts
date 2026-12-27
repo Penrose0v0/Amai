@@ -75,7 +75,6 @@ export function hubServices(world: MockWorld) {
     return engine ? { ...engine, confirmed: engine.cloud && settings.confirmedCloudEngine === engine.principalName } : { cloud: false, principalName: '', confirmed: false }
   }
   const assistantStatus = () => {
-    if (world.assistant.problem) return world.assistant.problem
     const model = settings.assistant?.model
     const engine = engineOf(model)
     if (!model || !engine) return { readiness: AssistantReadiness.NO_MODEL }

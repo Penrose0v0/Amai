@@ -12,6 +12,7 @@ import { MockAssistant } from './assistant'
 import { Cell } from './cell'
 import { ExportScenario } from './exports'
 import { seedStore, type Scale } from './seed'
+import { MockAgent } from './services/agent'
 import { Store } from './store'
 
 export interface MockOptions {
@@ -49,6 +50,7 @@ export class MockWorld {
   /** 删不掉的旧数据（正被别的程序打开、没有权限）。 */
   readonly lockedLeftovers = new Set<string>()
   readonly options: MockOptions
+  readonly agent = new MockAgent()
   readonly assistant: MockAssistant
   /** 换掉"识别人物"的缺省做法（没有模型，稍等一会儿、什么也没找到）：制造有发现、没做完与出错的情况。 */
   identifyPeople: ((context: HandlerContext) => Promise<IdentifyPeopleResult>) | undefined

@@ -1,43 +1,65 @@
 /**
- * 助手的一部分状态：面板（Node）、对话记录与下一次回答（Hub）。
+ * 助手的一部分状态：面板、对话与下一次回答、等待批准的操作。
  *
- * 真的面板由快捷键唤出、跟着前台应用变化，浏览器里没有这些：经 `amaiMock.assistant` 制造，例如
- * `amaiMock.assistant.hide()`、`amaiMock.assistant.summon({ newSession: true })`、`amaiMock.assistant.next({ text: '…', holdAt: 5 })`。
+ * 真的面板由快捷键唤出、跟着前台应用变化，回答与要批准的操作来自 Amai Agent，浏览器里没有这些：经 `amaiMock.assistant` 制造，例如
+ * `amaiMock.assistant.summon()`、`amaiMock.assistant.next({ text: '…', holdAt: 5 })`、`amaiMock.assistant.request({ … })`。
  */
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
-import { type AskRequest, PanelFocusSchema, type PanelState, PanelStateSchema } from '@/gen/amai/node/v1/assistant_pb'
+import { timestampFromMs } from '@bufbuild/protobuf/wkt'
+import type { AgentProblemSchema } from '@/gen/amai/node/v1/agent_pb'
+import {
+  type ApprovalChoice,
+  type Conversation,
+  ConversationSchema,
+  type Exchange,
+  ExchangeSchema,
+  ExchangeStatus,
+  PanelFocusSchema,
+  type PanelState,
+  PanelStateSchema,
+  type PendingApproval,
+  PendingApprovalSchema,
+  type StopLeaseRequest,
+  type WatchApprovalsResponse,
+  WatchApprovalsResponseSchema,
+} from '@/gen/amai/node/v1/assistant_pb'
 import type { AssistantMemorySource } from '@/gen/amai/v1/assistant_pb'
-import type { AssistantStatusSchema } from '@/gen/amai/v1/settings_pb'
 import { Cell } from './cell'
 import { seedConversations, type SeedSource } from './seed/assistant'
 import type { MockOptions } from './world'
 
-export interface RecordedMessage {
-  id: string
-  role: 'user' | 'assistant'
-  text: string
-  at: number
-  sources: readonly SeedSource[]
-}
-
-export interface RecordedConversation {
-  title: string
-  updatedAt: number
-  messages: RecordedMessage[]
-}
-
-/** 出错的方式。'cut off' 是流没有结束就断了，其余是 Node 与 Hub 会给出的几种错误。 */
-export type ReplyFailure = 'unreachable' | 'not configured' | 'model' | 'busy' | 'unpaired' | 'cut off'
+export type Problem = MessageInitShape<typeof AgentProblemSchema>
 
 /** 一次回答怎样进行。没有给出的项照常。 */
 export interface Reply {
   text?: string
   sources?: readonly SeedSource[]
-  /** 给出这么多个字之后停住，直到 `release()`；0 是上下文已经给出、还没有一个字，-1 是还在检索。 */
-  holdAt?: number
-  /** 一开始就被拒绝（start，问题没有写进记录）、给出上下文之后（context）或文字给到一半时（middle）出错。 */
-  fails?: { at: 'start' | 'context' | 'middle'; how: ReplyFailure }
+  /** 依次用过的工具。`fails` 是没有做成。 */
+  tools?: readonly { name?: string; title?: string; input?: Record<string, string>; fails?: boolean }[]
+  /** 没有得到允许的操作。 */
+  denied?: readonly string[]
+  /** 停在这里，直到 `release()`：给出这么多个字之后（0 是还没有一个字），`'sending'` 是还没有交给 Agent，`'tool'` 是正在用最后一个工具。 */
+  holdAt?: number | 'sending' | 'tool'
+  /** 没有执行：全是不能发出的内容，或者是别的原因。 */
+  refused?: 'withheld' | Problem
+  /** 执行了，文字给到一半时出错。 */
+  fails?: Problem
 }
+
+/** 一段对话。标识在第一次交给 Agent 之后才有。 */
+export interface MockConversation {
+  id: string
+  archived: boolean
+  title: string
+  updatedAt: number
+  loading: boolean
+  exchanges: readonly Exchange[]
+  /** 正在发送或执行的一轮。 */
+  running?: AbortController | undefined
+}
+
+/** 发出之前被拦下的行，与 Node 写给模型看的一句相同。 */
+export const WITHHELD_LINE = '[line withheld: it mentions a password, verification code or similar]'
 
 type Focus = MessageInitShape<typeof PanelFocusSchema>
 
@@ -45,35 +67,40 @@ const EDITOR: Focus = { appId: 'com.apple.dt.Xcode', appName: 'Xcode', windowTit
 
 export class MockAssistant {
   readonly panel: Cell<PanelState>
-  readonly conversations = new Map<string, RecordedConversation>()
-  /** 前台是被排除的应用时，屏幕没有读取的原因。 */
-  blockedReason: string | undefined
-  /** 助手为什么不能用：给出时代替按设置得出的结论。 */
-  problem: MessageInitShape<typeof AssistantStatusSchema> | undefined
-  /** 各个阶段等多久（毫秒）：检索、想第一个字、每一小段文字。 */
-  pace = { searching: 450, thinking: 350, writing: 24 }
-  /** 停止之后还要这么久（毫秒），同一段对话才能再提问。 */
-  windsDownFor = 0
+  /** 面板里的这一段。 */
+  readonly shown: Cell<Conversation>
+  /** Agent 的与以前的内置助手留下的，不含还没有问过的。 */
+  readonly conversations = new Set<MockConversation>()
+  readonly approvals = new Cell<WatchApprovalsResponse>(create(WatchApprovalsResponseSchema))
+  /** 各个阶段等多久（毫秒）：发送、用一个工具、想第一个字、每一小段文字。 */
+  pace = { sending: 350, tool: 500, thinking: 350, writing: 24 }
 
   // 收到过的调用，按先后。
-  readonly asked: AskRequest[] = []
-  readonly prepared: string[] = []
+  readonly asked: string[] = []
   readonly openedSources: AssistantMemorySource[] = []
+  readonly decisions: { id: string; choice: ApprovalChoice }[] = []
+  readonly stoppedLeases: StopLeaseRequest[] = []
 
+  #current: MockConversation = newConversation()
   readonly #replies: Reply[] = []
   readonly #waiting = new Set<() => void>()
   #released = false
 
   constructor({ locale, now, scale }: MockOptions) {
-    this.panel = new Cell(create(PanelStateSchema, { visible: true, shownCount: 1n, focus: { ...EDITOR, revision: 1n } }))
+    this.panel = new Cell(create(PanelStateSchema, { visible: true, shownCount: 1n, focus: EDITOR }))
+    this.shown = new Cell(asShown(this.#current))
     if (scale === 'empty') return
-    for (const { id, updatedAt, turns } of seedConversations({ locale, now, large: scale === 'large' })) {
-      const messages = turns.flatMap(({ question, answer }, index): RecordedMessage[] => {
-        const at = updatedAt - (turns.length - index) * 60_000
-        const asked: RecordedMessage = { id: `${id}-${index}-question`, role: 'user', text: question, at, sources: [] }
-        return answer ? [asked, { id: `${id}-${index}-answer`, role: 'assistant', text: answer.text, at: at + 9000, sources: answer.sources }] : [asked]
-      })
-      this.conversations.set(id, { title: titleOf(messages[0]!.text), updatedAt, messages })
+    for (const { id, archived = false, updatedAt, turns } of seedConversations({ locale, now, large: scale === 'large' })) {
+      const exchanges = turns.map(({ question, answer }, index) =>
+        create(ExchangeSchema, {
+          id: `${id}-${index}`,
+          question,
+          answer: answer?.text ?? '',
+          sources: [...(answer?.sources ?? [])],
+          status: answer ? ExchangeStatus.COMPLETE : ExchangeStatus.INTERRUPTED,
+        }),
+      )
+      this.conversations.add({ id, archived, title: titleOf(turns[0]!.question), updatedAt, loading: false, exchanges })
     }
   }
 
@@ -83,10 +110,8 @@ export class MockAssistant {
     this.panel.set({ ...this.panel.value, ...state })
   }
 
-  /** 像按了快捷键那样唤出面板。`newSession` 是关上了三分钟以上。 */
-  summon({ newSession = false }: { newSession?: boolean } = {}): void {
-    // 与 Node 一样分两步：先读好焦点、决定要不要新的对话，再显示。
-    this.#change({ startNewSession: newSession })
+  /** 像按了快捷键那样唤出面板。 */
+  summon(): void {
     this.#change({ visible: true, shownCount: this.panel.value.shownCount + 1n })
   }
 
@@ -96,18 +121,47 @@ export class MockAssistant {
 
   /** 前台换成另一个窗口，或选中了别的文字。没有给出的项是空的。 */
   look(focus: Focus = EDITOR): void {
-    this.blockedReason = undefined
-    this.#change({ focus: create(PanelFocusSchema, { ...focus, revision: (this.panel.value.focus?.revision ?? 0n) + 1n }) })
+    this.#change({ focus: create(PanelFocusSchema, focus) })
   }
 
-  /** 前台换成一个不允许读取的应用：焦点是空的，原因只在准备与提问的摘要里。 */
-  block(reason = 'excluded_app'): void {
-    this.look({})
-    this.blockedReason = reason
+  /** 前台换成一个不允许读取的应用。 */
+  block(): void {
+    this.look({ screenBlocked: true })
   }
 
   setOptions(options: Partial<Pick<PanelState, 'pinned' | 'attachScreen'>>): void {
     this.#change(options)
+  }
+
+  // 对话
+
+  get current(): MockConversation {
+    return this.#current
+  }
+
+  /** 面板换成另一段；没有给出时是新的一段。原来的那段照常执行。 */
+  show(conversation: MockConversation = newConversation()): void {
+    this.#current = conversation
+    this.shown.set(asShown(conversation))
+  }
+
+  update(conversation: MockConversation, change: Partial<MockConversation>): void {
+    Object.assign(conversation, change)
+    if (conversation === this.#current) this.shown.set(asShown(conversation))
+  }
+
+  // 等待批准的操作
+
+  /** 又有一项操作等用户决定。缺省两分钟后到期。 */
+  request(approval: MessageInitShape<typeof PendingApprovalSchema>): PendingApproval {
+    const pending = create(PendingApprovalSchema, { expireTime: timestampFromMs(Date.now() + 120_000), ...approval })
+    this.approvals.set({ ...this.approvals.value, approvals: [...this.approvals.value.approvals, pending] })
+    return pending
+  }
+
+  /** 这一项有了结果，或者到时间了。 */
+  settle(id: string): void {
+    this.approvals.set({ ...this.approvals.value, approvals: this.approvals.value.approvals.filter((approval) => approval.id !== id) })
   }
 
   // 回答
@@ -146,7 +200,23 @@ export class MockAssistant {
   }
 }
 
-/** 与 Hub 相同：第一行，至多 60 个字。 */
+function newConversation(): MockConversation {
+  return { id: '', archived: false, title: '', updatedAt: 0, loading: false, exchanges: [] }
+}
+
+function asShown({ id, archived, loading, exchanges, running }: MockConversation): Conversation {
+  return create(ConversationSchema, {
+    id,
+    archived,
+    loading,
+    backend: id && !archived ? 'claude' : '',
+    exchanges: [...exchanges],
+    busy: running !== undefined,
+    withheldLine: WITHHELD_LINE,
+  })
+}
+
+/** 第一行，至多 60 个字。 */
 export function titleOf(question: string): string {
   return [...(question.trim().split('\n')[0] ?? '')].slice(0, 60).join('')
 }

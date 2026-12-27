@@ -9,6 +9,7 @@
  * - `delay`（毫秒）：每次调用等多久；`offline=1`：连不上 Hub；`onboarding=1`：第一次运行；`remote=1`：Hub 在另一台设备上。
  */
 import { Code, ConnectError, createRouterTransport, type Interceptor } from '@connectrpc/connect'
+import { AgentService } from '@/gen/amai/node/v1/agent_pb'
 import { AssistantService as NodeAssistantService } from '@/gen/amai/node/v1/assistant_pb'
 import { DeviceService } from '@/gen/amai/node/v1/devices_pb'
 import { ExportService } from '@/gen/amai/node/v1/export_pb'
@@ -31,6 +32,7 @@ import { matchLocale } from '@/lib/i18n'
 import { setPlatform } from '@/lib/platform'
 import { renderScreen } from './screen'
 import type { Scale } from './seed'
+import { agentService } from './services/agent'
 import { assistantServices } from './services/assistant'
 import { activityService, evidenceService, memoryService, noteService, observationService } from './services/content'
 import { hubServices, pause } from './services/hub'
@@ -77,6 +79,7 @@ export function createMockBackend(params: URLSearchParams): Backend & { world: M
       service(NodeService, node.nodeService)
       service(DeviceService, node.deviceService)
       service(ExportService, node.exportService)
+      service(AgentService, agentService(world))
       service(NodeAssistantService, assistant.nodeAssistantService)
     },
     { transport: { interceptors: [network(world)] } },
