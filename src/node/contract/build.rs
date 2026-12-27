@@ -6,6 +6,7 @@
 const FILES: &[&str] = &[
     "amai/v1/assistant.proto",
     "amai/v1/common.proto",
+    "amai/v1/device_control.proto",
     "amai/v1/evidence.proto",
     "amai/v1/export.proto",
     "amai/v1/ingest.proto",
@@ -16,6 +17,7 @@ const FILES: &[&str] = &[
     "amai/v1/session.proto",
     "amai/v1/settings.proto",
     "amai/v1/status.proto",
+    "amai/node/v1/agent.proto",
     "amai/node/v1/assistant.proto",
     "amai/node/v1/devices.proto",
     "amai/node/v1/export.proto",

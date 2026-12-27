@@ -27,6 +27,8 @@ service NodeService {
   rpc OpenSettings(OpenSettingsRequest) returns (OpenSettingsResponse);
   // 开始或暂停记录。用户的选择跨重启保留。
   rpc SetRecording(SetRecordingRequest) returns (SetRecordingResponse);
+  // 允不允许这台设备被得到授权的 Agent 操作（ADR-0031）。缺省不允许，选择跨重启保留；授权与批准在 Hub 上。
+  rpc SetDeviceControl(SetDeviceControlRequest) returns (SetDeviceControlResponse);
   // 设置「运行状态」页的采集指标。只有数量与时刻。
   rpc GetCaptureMetrics(GetCaptureMetricsRequest) returns (GetCaptureMetricsResponse);
   // 立刻重试到远程 Hub 的连接，不等下一次退避。
@@ -96,6 +98,21 @@ message NodeStatus {
   string app_version = 9;
   // 这台设备在 Hub 上的标识；还没有登录过时为空。
   string device_id = 10;
+  DeviceControl device_control = 11;
+}
+
+enum DeviceControlState {
+  // 没有运行：没有允许，或还没有准备好。
+  DEVICE_CONTROL_STATE_UNSPECIFIED = 0;
+  // 正在连接 Hub。
+  DEVICE_CONTROL_STATE_CONNECTING = 1;
+  // 已经连上，等着操作。
+  DEVICE_CONTROL_STATE_READY = 2;
+}
+
+message DeviceControl {
+  bool allowed = 1;
+  DeviceControlState state = 2;
 }
 
 enum Platform {
@@ -340,6 +357,13 @@ message SetRecordingRequest {
 }
 message SetRecordingResponse {
   Recording recording = 1;
+}
+
+message SetDeviceControlRequest {
+  bool allowed = 1;
+}
+message SetDeviceControlResponse {
+  DeviceControl device_control = 1;
 }
 
 message GetCaptureMetricsRequest {}

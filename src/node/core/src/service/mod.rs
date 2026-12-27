@@ -9,7 +9,7 @@ use std::convert::Infallible;
 use std::sync::Arc;
 use std::task::{Context, Poll};
 
-use amai_contract::node::{AssistantServiceExt, DeviceServiceExt, ExportServiceExt, NodeServiceExt};
+use amai_contract::node::{AgentServiceExt, AssistantServiceExt, DeviceServiceExt, ExportServiceExt, NodeServiceExt};
 use bytes::Bytes;
 use connectrpc::{ConnectError, ConnectRpcService, Router};
 use futures::future::BoxFuture;
@@ -18,6 +18,7 @@ use http_body_util::BodyExt;
 use http_body_util::combinators::UnsyncBoxBody;
 use tower::ServiceExt;
 
+pub mod agent;
 pub mod assistant;
 pub mod devices;
 pub mod export;
@@ -48,6 +49,7 @@ pub trait HubForward: Send + Sync + 'static {
 /// 本机实现的全部服务。
 pub struct Services {
     pub node: node::NodeApi,
+    pub agent: agent::AgentApi,
     pub assistant: assistant::AssistantApi,
     pub devices: devices::DevicesApi,
     pub export: export::ExportApi,
@@ -58,6 +60,7 @@ pub struct Services {
 impl Services {
     pub fn router(self) -> Router {
         let router = NodeServiceExt::register(Arc::new(self.node), Router::new());
+        let router = AgentServiceExt::register(Arc::new(self.agent), router);
         let router = AssistantServiceExt::register(Arc::new(self.assistant), router);
         let router = DeviceServiceExt::register(Arc::new(self.devices), router);
         let router = ExportServiceExt::register(Arc::new(self.export), router);

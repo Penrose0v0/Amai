@@ -61,6 +61,19 @@ impl Shell for Actions {
         self.with_parts(|parts| parts.panel.close(&self.app));
     }
 
+    fn show_panel_for_approvals(&self) {}
+
+    fn approvals_settled(&self) {}
+
+    // 还做不到时不能点击与输入。
+    fn set_mouse_transparent(&self, transparent: bool) -> BoxFuture<'static, bool> {
+        Box::pin(ready(!transparent))
+    }
+
+    fn yield_keyboard(&self) -> BoxFuture<'static, bool> {
+        Box::pin(ready(false))
+    }
+
     fn choose_folder(&self) -> BoxFuture<'static, Option<PathBuf>> {
         match self.chosen_folder.clone() {
             Some(folder) => Box::pin(ready(folder.is_dir().then_some(folder))),

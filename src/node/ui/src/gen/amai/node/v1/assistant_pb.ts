@@ -2,121 +2,26 @@
 // @generated from file amai/node/v1/assistant.proto (package amai.node.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
-import type { AskResponse as AskResponse$1, AssistantMemorySource, TurnContextSummary } from "../../v1/assistant_pb";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { AssistantMemorySource } from "../../v1/assistant_pb";
 import { file_amai_v1_assistant } from "../../v1/assistant_pb";
+import type { DeviceApproval, DeviceCapability, DeviceLease } from "../../v1/device_control_pb";
+import { file_amai_v1_device_control } from "../../v1/device_control_pb";
+import type { AgentProblem } from "./agent_pb";
+import { file_amai_node_v1_agent } from "./agent_pb";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file amai/node/v1/assistant.proto.
  */
 export const file_amai_node_v1_assistant: GenFile = /*@__PURE__*/
-  fileDesc("ChxhbWFpL25vZGUvdjEvYXNzaXN0YW50LnByb3RvEgxhbWFpLm5vZGUudjEiKAoSUHJlcGFyZVR1cm5SZXF1ZXN0EhIKCnNlc3Npb25faWQYASABKAkiQwoTUHJlcGFyZVR1cm5SZXNwb25zZRIsCgdzdW1tYXJ5GAEgASgLMhsuYW1haS52MS5UdXJuQ29udGV4dFN1bW1hcnkikwEKCkFza1JlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCRIQCghxdWVzdGlvbhgCIAEoCRISCgpyZWdlbmVyYXRlGAMgASgIEhwKFGluY2x1ZGVfbGl2ZV9jb250ZXh0GAQgASgIEhYKDmluY2x1ZGVfbWVtb3J5GAUgASgIEhUKDWF0dGFjaF9zY3JlZW4YBiABKAgiMgoLQXNrUmVzcG9uc2USIwoFZXZlbnQYASABKAsyFC5hbWFpLnYxLkFza1Jlc3BvbnNlIowBCgpQYW5lbEZvY3VzEg4KBmFwcF9pZBgBIAEoCRIQCghhcHBfbmFtZRgCIAEoCRIUCgx3aW5kb3dfdGl0bGUYAyABKAkSFQoNaGFzX3NlbGVjdGlvbhgEIAEoCBIdChVhY2Nlc3NpYmlsaXR5X21pc3NpbmcYBSABKAgSEAoIcmV2aXNpb24YBiABKAMinQEKClBhbmVsU3RhdGUSDwoHdmlzaWJsZRgBIAEoCBITCgtzaG93bl9jb3VudBgCIAEoAxIZChFzdGFydF9uZXdfc2Vzc2lvbhgDIAEoCBInCgVmb2N1cxgEIAEoCzIYLmFtYWkubm9kZS52MS5QYW5lbEZvY3VzEg4KBnBpbm5lZBgFIAEoCBIVCg1hdHRhY2hfc2NyZWVuGAYgASgIIhMKEVdhdGNoUGFuZWxSZXF1ZXN0Ij0KEldhdGNoUGFuZWxSZXNwb25zZRInCgVzdGF0ZRgBIAEoCzIYLmFtYWkubm9kZS52MS5QYW5lbFN0YXRlImYKFlNldFBhbmVsT3B0aW9uc1JlcXVlc3QSEwoGcGlubmVkGAEgASgISACIAQESGgoNYXR0YWNoX3NjcmVlbhgCIAEoCEgBiAEBQgkKB19waW5uZWRCEAoOX2F0dGFjaF9zY3JlZW4iQgoXU2V0UGFuZWxPcHRpb25zUmVzcG9uc2USJwoFc3RhdGUYASABKAsyGC5hbWFpLm5vZGUudjEuUGFuZWxTdGF0ZSITChFDbG9zZVBhbmVsUmVxdWVzdCIUChJDbG9zZVBhbmVsUmVzcG9uc2UiQwoRT3BlblNvdXJjZVJlcXVlc3QSLgoGc291cmNlGAEgASgLMh4uYW1haS52MS5Bc3Npc3RhbnRNZW1vcnlTb3VyY2UiFAoST3BlblNvdXJjZVJlc3BvbnNlMvkDChBBc3Npc3RhbnRTZXJ2aWNlElIKC1ByZXBhcmVUdXJuEiAuYW1haS5ub2RlLnYxLlByZXBhcmVUdXJuUmVxdWVzdBohLmFtYWkubm9kZS52MS5QcmVwYXJlVHVyblJlc3BvbnNlEjwKA0FzaxIYLmFtYWkubm9kZS52MS5Bc2tSZXF1ZXN0GhkuYW1haS5ub2RlLnYxLkFza1Jlc3BvbnNlMAESUQoKV2F0Y2hQYW5lbBIfLmFtYWkubm9kZS52MS5XYXRjaFBhbmVsUmVxdWVzdBogLmFtYWkubm9kZS52MS5XYXRjaFBhbmVsUmVzcG9uc2UwARJeCg9TZXRQYW5lbE9wdGlvbnMSJC5hbWFpLm5vZGUudjEuU2V0UGFuZWxPcHRpb25zUmVxdWVzdBolLmFtYWkubm9kZS52MS5TZXRQYW5lbE9wdGlvbnNSZXNwb25zZRJPCgpDbG9zZVBhbmVsEh8uYW1haS5ub2RlLnYxLkNsb3NlUGFuZWxSZXF1ZXN0GiAuYW1haS5ub2RlLnYxLkNsb3NlUGFuZWxSZXNwb25zZRJPCgpPcGVuU291cmNlEh8uYW1haS5ub2RlLnYxLk9wZW5Tb3VyY2VSZXF1ZXN0GiAuYW1haS5ub2RlLnYxLk9wZW5Tb3VyY2VSZXNwb25zZWIGcHJvdG8z", [file_amai_v1_assistant]);
+  fileDesc("ChxhbWFpL25vZGUvdjEvYXNzaXN0YW50LnByb3RvEgxhbWFpLm5vZGUudjEikgEKClBhbmVsRm9jdXMSDgoGYXBwX2lkGAEgASgJEhAKCGFwcF9uYW1lGAIgASgJEhQKDHdpbmRvd190aXRsZRgDIAEoCRIVCg1oYXNfc2VsZWN0aW9uGAQgASgIEh0KFWFjY2Vzc2liaWxpdHlfbWlzc2luZxgFIAEoCBIWCg5zY3JlZW5fYmxvY2tlZBgGIAEoCCKCAQoKUGFuZWxTdGF0ZRIPCgd2aXNpYmxlGAEgASgIEhMKC3Nob3duX2NvdW50GAIgASgDEicKBWZvY3VzGAMgASgLMhguYW1haS5ub2RlLnYxLlBhbmVsRm9jdXMSDgoGcGlubmVkGAQgASgIEhUKDWF0dGFjaF9zY3JlZW4YBSABKAgiEwoRV2F0Y2hQYW5lbFJlcXVlc3QiPQoSV2F0Y2hQYW5lbFJlc3BvbnNlEicKBXN0YXRlGAEgASgLMhguYW1haS5ub2RlLnYxLlBhbmVsU3RhdGUiZgoWU2V0UGFuZWxPcHRpb25zUmVxdWVzdBITCgZwaW5uZWQYASABKAhIAIgBARIaCg1hdHRhY2hfc2NyZWVuGAIgASgISAGIAQFCCQoHX3Bpbm5lZEIQCg5fYXR0YWNoX3NjcmVlbiJCChdTZXRQYW5lbE9wdGlvbnNSZXNwb25zZRInCgVzdGF0ZRgBIAEoCzIYLmFtYWkubm9kZS52MS5QYW5lbFN0YXRlIhMKEUNsb3NlUGFuZWxSZXF1ZXN0IhQKEkNsb3NlUGFuZWxSZXNwb25zZSJDChFPcGVuU291cmNlUmVxdWVzdBIuCgZzb3VyY2UYASABKAsyHi5hbWFpLnYxLkFzc2lzdGFudE1lbW9yeVNvdXJjZSIUChJPcGVuU291cmNlUmVzcG9uc2UivQEKCFRvb2xDYWxsEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDQoFdGl0bGUYAyABKAkSKAoGc3RhdHVzGAQgASgOMhguYW1haS5ub2RlLnYxLlRvb2xTdGF0dXMSMAoFaW5wdXQYBSADKAsyIS5hbWFpLm5vZGUudjEuVG9vbENhbGwuSW5wdXRFbnRyeRosCgpJbnB1dEVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEi+wEKCEV4Y2hhbmdlEgoKAmlkGAEgASgJEhAKCHF1ZXN0aW9uGAIgASgJEg4KBmFuc3dlchgDIAEoCRIsCgZzdGF0dXMYBCABKA4yHC5hbWFpLm5vZGUudjEuRXhjaGFuZ2VTdGF0dXMSLwoHc291cmNlcxgFIAMoCzIeLmFtYWkudjEuQXNzaXN0YW50TWVtb3J5U291cmNlEiUKBXRvb2xzGAYgAygLMhYuYW1haS5ub2RlLnYxLlRvb2xDYWxsEg4KBmRlbmllZBgHIAMoCRIrCgdwcm9ibGVtGAggASgLMhouYW1haS5ub2RlLnYxLkFnZW50UHJvYmxlbSKeAQoMQ29udmVyc2F0aW9uEgoKAmlkGAEgASgJEhAKCGFyY2hpdmVkGAIgASgIEg8KB2xvYWRpbmcYAyABKAgSDwoHYmFja2VuZBgEIAEoCRIpCglleGNoYW5nZXMYBSADKAsyFi5hbWFpLm5vZGUudjEuRXhjaGFuZ2USDAoEYnVzeRgGIAEoCBIVCg13aXRoaGVsZF9saW5lGAcgASgJIhoKGFdhdGNoQ29udmVyc2F0aW9uUmVxdWVzdCKFAQoZV2F0Y2hDb252ZXJzYXRpb25SZXNwb25zZRIyCgxjb252ZXJzYXRpb24YASABKAsyGi5hbWFpLm5vZGUudjEuQ29udmVyc2F0aW9uSAASKgoIZXhjaGFuZ2UYAiABKAsyFi5hbWFpLm5vZGUudjEuRXhjaGFuZ2VIAEIICgZ1cGRhdGUiHgoKQXNrUmVxdWVzdBIQCghxdWVzdGlvbhgBIAEoCSJlCgtBc2tSZXNwb25zZRIpCgdvdXRjb21lGAEgASgOMhguYW1haS5ub2RlLnYxLkFza091dGNvbWUSKwoHcHJvYmxlbRgCIAEoCzIaLmFtYWkubm9kZS52MS5BZ2VudFByb2JsZW0iEwoRUmVnZW5lcmF0ZVJlcXVlc3QibAoSUmVnZW5lcmF0ZVJlc3BvbnNlEikKB291dGNvbWUYASABKA4yGC5hbWFpLm5vZGUudjEuQXNrT3V0Y29tZRIrCgdwcm9ibGVtGAIgASgLMhouYW1haS5ub2RlLnYxLkFnZW50UHJvYmxlbSINCgtTdG9wUmVxdWVzdCI7CgxTdG9wUmVzcG9uc2USKwoHcHJvYmxlbRgBIAEoCzIaLmFtYWkubm9kZS52MS5BZ2VudFByb2JsZW0iGgoYU3RhcnRDb252ZXJzYXRpb25SZXF1ZXN0IhsKGVN0YXJ0Q29udmVyc2F0aW9uUmVzcG9uc2UiNwoXT3BlbkNvbnZlcnNhdGlvblJlcXVlc3QSCgoCaWQYASABKAkSEAoIYXJjaGl2ZWQYAiABKAgiRwoYT3BlbkNvbnZlcnNhdGlvblJlc3BvbnNlEisKB3Byb2JsZW0YASABKAsyGi5hbWFpLm5vZGUudjEuQWdlbnRQcm9ibGVtIoQBChNDb252ZXJzYXRpb25TdW1tYXJ5EgoKAmlkGAEgASgJEhAKCGFyY2hpdmVkGAIgASgIEg0KBXRpdGxlGAMgASgJEi8KC3VwZGF0ZV90aW1lGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIPCgdydW5uaW5nGAUgASgIIhoKGExpc3RDb252ZXJzYXRpb25zUmVxdWVzdCJVChlMaXN0Q29udmVyc2F0aW9uc1Jlc3BvbnNlEjgKDWNvbnZlcnNhdGlvbnMYASADKAsyIS5hbWFpLm5vZGUudjEuQ29udmVyc2F0aW9uU3VtbWFyeSI5ChlEZWxldGVDb252ZXJzYXRpb25SZXF1ZXN0EgoKAmlkGAEgASgJEhAKCGFyY2hpdmVkGAIgASgIIkkKGkRlbGV0ZUNvbnZlcnNhdGlvblJlc3BvbnNlEisKB3Byb2JsZW0YASABKAsyGi5hbWFpLm5vZGUudjEuQWdlbnRQcm9ibGVtIh8KHURlbGV0ZUFsbENvbnZlcnNhdGlvbnNSZXF1ZXN0IlsKHkRlbGV0ZUFsbENvbnZlcnNhdGlvbnNSZXNwb25zZRIMCgRsZWZ0GAEgASgFEisKB3Byb2JsZW0YAiABKAsyGi5hbWFpLm5vZGUudjEuQWdlbnRQcm9ibGVtInQKDUFnZW50QXBwcm92YWwSDAoEa2luZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIOCgZkZXRhaWwYAyABKAkSDQoFZ3JhbnQYBCABKAkSDwoHbWFjaGluZRgFIAEoCRIWCg5vdGhlcl9xdWVzdGlvbhgGIAEoCSLKAQoPUGVuZGluZ0FwcHJvdmFsEgoKAmlkGAEgASgJEi8KC2V4cGlyZV90aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCgVhZ2VudBgDIAEoCzIbLmFtYWkubm9kZS52MS5BZ2VudEFwcHJvdmFsSAASKQoGZGV2aWNlGAQgASgLMhcuYW1haS52MS5EZXZpY2VBcHByb3ZhbEgAEhcKD3Vua25vd25fY29udGVudBgFIAEoCEIICgZzb3VyY2UiFwoVV2F0Y2hBcHByb3ZhbHNSZXF1ZXN0InAKFldhdGNoQXBwcm92YWxzUmVzcG9uc2USMAoJYXBwcm92YWxzGAEgAygLMh0uYW1haS5ub2RlLnYxLlBlbmRpbmdBcHByb3ZhbBIkCgZsZWFzZXMYAiADKAsyFC5hbWFpLnYxLkRldmljZUxlYXNlIlEKFURlY2lkZUFwcHJvdmFsUmVxdWVzdBIKCgJpZBgBIAEoCRIsCgZjaG9pY2UYAiABKA4yHC5hbWFpLm5vZGUudjEuQXBwcm92YWxDaG9pY2UiGAoWRGVjaWRlQXBwcm92YWxSZXNwb25zZSJnChBTdG9wTGVhc2VSZXF1ZXN0EhEKCXByaW5jaXBhbBgBIAEoCRIRCglkZXZpY2VfaWQYAiABKAkSLQoKY2FwYWJpbGl0eRgDIAEoDjIZLmFtYWkudjEuRGV2aWNlQ2FwYWJpbGl0eSITChFTdG9wTGVhc2VSZXNwb25zZSqOAQoKVG9vbFN0YXR1cxIbChdUT09MX1NUQVRVU19VTlNQRUNJRklFRBAAEhcKE1RPT0xfU1RBVFVTX1BFTkRJTkcQARIXChNUT09MX1NUQVRVU19SVU5OSU5HEAISGQoVVE9PTF9TVEFUVVNfQ09NUExFVEVEEAMSFgoSVE9PTF9TVEFUVVNfRkFJTEVEEAQqxgEKDkV4Y2hhbmdlU3RhdHVzEh8KG0VYQ0hBTkdFX1NUQVRVU19VTlNQRUNJRklFRBAAEhsKF0VYQ0hBTkdFX1NUQVRVU19TRU5ESU5HEAESGwoXRVhDSEFOR0VfU1RBVFVTX1JVTk5JTkcQAhIcChhFWENIQU5HRV9TVEFUVVNfQ09NUExFVEUQAxIfChtFWENIQU5HRV9TVEFUVVNfSU5URVJSVVBURUQQBBIaChZFWENIQU5HRV9TVEFUVVNfRkFJTEVEEAUqjgEKCkFza091dGNvbWUSGwoXQVNLX09VVENPTUVfVU5TUEVDSUZJRUQQABIXChNBU0tfT1VUQ09NRV9TVEFSVEVEEAESGAoUQVNLX09VVENPTUVfV0lUSEhFTEQQAhIYChRBU0tfT1VUQ09NRV9DQU5DRUxFRBADEhYKEkFTS19PVVRDT01FX0ZBSUxFRBAEKoEBCg5BcHByb3ZhbENob2ljZRIfChtBUFBST1ZBTF9DSE9JQ0VfVU5TUEVDSUZJRUQQABIYChRBUFBST1ZBTF9DSE9JQ0VfREVOWRABEhgKFEFQUFJPVkFMX0NIT0lDRV9PTkNFEAISGgoWQVBQUk9WQUxfQ0hPSUNFX0xPTkdFUhADMrILChBBc3Npc3RhbnRTZXJ2aWNlElEKCldhdGNoUGFuZWwSHy5hbWFpLm5vZGUudjEuV2F0Y2hQYW5lbFJlcXVlc3QaIC5hbWFpLm5vZGUudjEuV2F0Y2hQYW5lbFJlc3BvbnNlMAESXgoPU2V0UGFuZWxPcHRpb25zEiQuYW1haS5ub2RlLnYxLlNldFBhbmVsT3B0aW9uc1JlcXVlc3QaJS5hbWFpLm5vZGUudjEuU2V0UGFuZWxPcHRpb25zUmVzcG9uc2USTwoKQ2xvc2VQYW5lbBIfLmFtYWkubm9kZS52MS5DbG9zZVBhbmVsUmVxdWVzdBogLmFtYWkubm9kZS52MS5DbG9zZVBhbmVsUmVzcG9uc2USTwoKT3BlblNvdXJjZRIfLmFtYWkubm9kZS52MS5PcGVuU291cmNlUmVxdWVzdBogLmFtYWkubm9kZS52MS5PcGVuU291cmNlUmVzcG9uc2USZgoRV2F0Y2hDb252ZXJzYXRpb24SJi5hbWFpLm5vZGUudjEuV2F0Y2hDb252ZXJzYXRpb25SZXF1ZXN0GicuYW1haS5ub2RlLnYxLldhdGNoQ29udmVyc2F0aW9uUmVzcG9uc2UwARI6CgNBc2sSGC5hbWFpLm5vZGUudjEuQXNrUmVxdWVzdBoZLmFtYWkubm9kZS52MS5Bc2tSZXNwb25zZRJPCgpSZWdlbmVyYXRlEh8uYW1haS5ub2RlLnYxLlJlZ2VuZXJhdGVSZXF1ZXN0GiAuYW1haS5ub2RlLnYxLlJlZ2VuZXJhdGVSZXNwb25zZRI9CgRTdG9wEhkuYW1haS5ub2RlLnYxLlN0b3BSZXF1ZXN0GhouYW1haS5ub2RlLnYxLlN0b3BSZXNwb25zZRJkChFTdGFydENvbnZlcnNhdGlvbhImLmFtYWkubm9kZS52MS5TdGFydENvbnZlcnNhdGlvblJlcXVlc3QaJy5hbWFpLm5vZGUudjEuU3RhcnRDb252ZXJzYXRpb25SZXNwb25zZRJhChBPcGVuQ29udmVyc2F0aW9uEiUuYW1haS5ub2RlLnYxLk9wZW5Db252ZXJzYXRpb25SZXF1ZXN0GiYuYW1haS5ub2RlLnYxLk9wZW5Db252ZXJzYXRpb25SZXNwb25zZRJkChFMaXN0Q29udmVyc2F0aW9ucxImLmFtYWkubm9kZS52MS5MaXN0Q29udmVyc2F0aW9uc1JlcXVlc3QaJy5hbWFpLm5vZGUudjEuTGlzdENvbnZlcnNhdGlvbnNSZXNwb25zZRJnChJEZWxldGVDb252ZXJzYXRpb24SJy5hbWFpLm5vZGUudjEuRGVsZXRlQ29udmVyc2F0aW9uUmVxdWVzdBooLmFtYWkubm9kZS52MS5EZWxldGVDb252ZXJzYXRpb25SZXNwb25zZRJzChZEZWxldGVBbGxDb252ZXJzYXRpb25zEisuYW1haS5ub2RlLnYxLkRlbGV0ZUFsbENvbnZlcnNhdGlvbnNSZXF1ZXN0GiwuYW1haS5ub2RlLnYxLkRlbGV0ZUFsbENvbnZlcnNhdGlvbnNSZXNwb25zZRJdCg5XYXRjaEFwcHJvdmFscxIjLmFtYWkubm9kZS52MS5XYXRjaEFwcHJvdmFsc1JlcXVlc3QaJC5hbWFpLm5vZGUudjEuV2F0Y2hBcHByb3ZhbHNSZXNwb25zZTABElsKDkRlY2lkZUFwcHJvdmFsEiMuYW1haS5ub2RlLnYxLkRlY2lkZUFwcHJvdmFsUmVxdWVzdBokLmFtYWkubm9kZS52MS5EZWNpZGVBcHByb3ZhbFJlc3BvbnNlEkwKCVN0b3BMZWFzZRIeLmFtYWkubm9kZS52MS5TdG9wTGVhc2VSZXF1ZXN0Gh8uYW1haS5ub2RlLnYxLlN0b3BMZWFzZVJlc3BvbnNlYgZwcm90bzM", [file_amai_v1_assistant, file_amai_v1_device_control, file_amai_node_v1_agent, file_google_protobuf_timestamp]);
 
 /**
- * @generated from message amai.node.v1.PrepareTurnRequest
- */
-export type PrepareTurnRequest = Message<"amai.node.v1.PrepareTurnRequest"> & {
-  /**
-   * @generated from field: string session_id = 1;
-   */
-  sessionId: string;
-};
-
-/**
- * Describes the message amai.node.v1.PrepareTurnRequest.
- * Use `create(PrepareTurnRequestSchema)` to create a new message.
- */
-export const PrepareTurnRequestSchema: GenMessage<PrepareTurnRequest> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_assistant, 0);
-
-/**
- * @generated from message amai.node.v1.PrepareTurnResponse
- */
-export type PrepareTurnResponse = Message<"amai.node.v1.PrepareTurnResponse"> & {
-  /**
-   * @generated from field: amai.v1.TurnContextSummary summary = 1;
-   */
-  summary?: TurnContextSummary | undefined;
-};
-
-/**
- * Describes the message amai.node.v1.PrepareTurnResponse.
- * Use `create(PrepareTurnResponseSchema)` to create a new message.
- */
-export const PrepareTurnResponseSchema: GenMessage<PrepareTurnResponse> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_assistant, 1);
-
-/**
- * @generated from message amai.node.v1.AskRequest
- */
-export type AskRequest = Message<"amai.node.v1.AskRequest"> & {
-  /**
-   * @generated from field: string session_id = 1;
-   */
-  sessionId: string;
-
-  /**
-   * @generated from field: string question = 2;
-   */
-  question: string;
-
-  /**
-   * @generated from field: bool regenerate = 3;
-   */
-  regenerate: boolean;
-
-  /**
-   * 是否带上现在的焦点（应用、窗口标题、选中的文字）、屏幕文字与最近状态。false 时只带打开面板时经复制读到的选区。
-   *
-   * @generated from field: bool include_live_context = 4;
-   */
-  includeLiveContext: boolean;
-
-  /**
-   * 是否检索记忆。
-   *
-   * @generated from field: bool include_memory = 5;
-   */
-  includeMemory: boolean;
-
-  /**
-   * 带一张当前窗口的截图（发出之前在这台设备上检查并涂黑）。
-   *
-   * @generated from field: bool attach_screen = 6;
-   */
-  attachScreen: boolean;
-};
-
-/**
- * Describes the message amai.node.v1.AskRequest.
- * Use `create(AskRequestSchema)` to create a new message.
- */
-export const AskRequestSchema: GenMessage<AskRequest> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_assistant, 2);
-
-/**
- * @generated from message amai.node.v1.AskResponse
- */
-export type AskResponse = Message<"amai.node.v1.AskResponse"> & {
-  /**
-   * 与 Hub 给出的事件相同。
-   *
-   * @generated from field: amai.v1.AskResponse event = 1;
-   */
-  event?: AskResponse$1 | undefined;
-};
-
-/**
- * Describes the message amai.node.v1.AskResponse.
- * Use `create(AskResponseSchema)` to create a new message.
- */
-export const AskResponseSchema: GenMessage<AskResponse> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_assistant, 3);
-
-/**
- * 面板打开时正在看的窗口。只有界面要显示的几项，不含选中的文字本身。
+ * 用户正在看的窗口。只有界面要显示的几项，不含选中的文字本身。
  *
  * @generated from message amai.node.v1.PanelFocus
  */
@@ -151,11 +56,11 @@ export type PanelFocus = Message<"amai.node.v1.PanelFocus"> & {
   accessibilityMissing: boolean;
 
   /**
-   * 应用、窗口或选中的文字每变一次加一：界面据此重新调用 PrepareTurn（只看上面几项看不出选中的文字换了）。
+   * 屏幕被隐私规则拦下，没有读。
    *
-   * @generated from field: int64 revision = 6;
+   * @generated from field: bool screen_blocked = 6;
    */
-  revision: bigint;
+  screenBlocked: boolean;
 };
 
 /**
@@ -163,7 +68,7 @@ export type PanelFocus = Message<"amai.node.v1.PanelFocus"> & {
  * Use `create(PanelFocusSchema)` to create a new message.
  */
 export const PanelFocusSchema: GenMessage<PanelFocus> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_assistant, 4);
+  messageDesc(file_amai_node_v1_assistant, 0);
 
 /**
  * @generated from message amai.node.v1.PanelState
@@ -175,35 +80,28 @@ export type PanelState = Message<"amai.node.v1.PanelState"> & {
   visible: boolean;
 
   /**
-   * 每次唤出加一：界面据此决定要不要开始新的对话、把焦点放进输入框。
+   * 每次唤出加一：界面据此把焦点放进输入框。
    *
    * @generated from field: int64 shown_count = 2;
    */
   shownCount: bigint;
 
   /**
-   * 关上很久之后再次唤出：换成新的对话。
-   *
-   * @generated from field: bool start_new_session = 3;
-   */
-  startNewSession: boolean;
-
-  /**
-   * @generated from field: amai.node.v1.PanelFocus focus = 4;
+   * @generated from field: amai.node.v1.PanelFocus focus = 3;
    */
   focus?: PanelFocus | undefined;
 
   /**
    * 失去焦点时不自动收起。
    *
-   * @generated from field: bool pinned = 5;
+   * @generated from field: bool pinned = 4;
    */
   pinned: boolean;
 
   /**
    * 每条消息都带上当前窗口的截图。
    *
-   * @generated from field: bool attach_screen = 6;
+   * @generated from field: bool attach_screen = 5;
    */
   attachScreen: boolean;
 };
@@ -213,7 +111,7 @@ export type PanelState = Message<"amai.node.v1.PanelState"> & {
  * Use `create(PanelStateSchema)` to create a new message.
  */
 export const PanelStateSchema: GenMessage<PanelState> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_assistant, 5);
+  messageDesc(file_amai_node_v1_assistant, 1);
 
 /**
  * @generated from message amai.node.v1.WatchPanelRequest
@@ -226,7 +124,7 @@ export type WatchPanelRequest = Message<"amai.node.v1.WatchPanelRequest"> & {
  * Use `create(WatchPanelRequestSchema)` to create a new message.
  */
 export const WatchPanelRequestSchema: GenMessage<WatchPanelRequest> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_assistant, 6);
+  messageDesc(file_amai_node_v1_assistant, 2);
 
 /**
  * @generated from message amai.node.v1.WatchPanelResponse
@@ -243,7 +141,7 @@ export type WatchPanelResponse = Message<"amai.node.v1.WatchPanelResponse"> & {
  * Use `create(WatchPanelResponseSchema)` to create a new message.
  */
 export const WatchPanelResponseSchema: GenMessage<WatchPanelResponse> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_assistant, 7);
+  messageDesc(file_amai_node_v1_assistant, 3);
 
 /**
  * @generated from message amai.node.v1.SetPanelOptionsRequest
@@ -265,7 +163,7 @@ export type SetPanelOptionsRequest = Message<"amai.node.v1.SetPanelOptionsReques
  * Use `create(SetPanelOptionsRequestSchema)` to create a new message.
  */
 export const SetPanelOptionsRequestSchema: GenMessage<SetPanelOptionsRequest> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_assistant, 8);
+  messageDesc(file_amai_node_v1_assistant, 4);
 
 /**
  * @generated from message amai.node.v1.SetPanelOptionsResponse
@@ -282,7 +180,7 @@ export type SetPanelOptionsResponse = Message<"amai.node.v1.SetPanelOptionsRespo
  * Use `create(SetPanelOptionsResponseSchema)` to create a new message.
  */
 export const SetPanelOptionsResponseSchema: GenMessage<SetPanelOptionsResponse> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_assistant, 9);
+  messageDesc(file_amai_node_v1_assistant, 5);
 
 /**
  * @generated from message amai.node.v1.ClosePanelRequest
@@ -295,7 +193,7 @@ export type ClosePanelRequest = Message<"amai.node.v1.ClosePanelRequest"> & {
  * Use `create(ClosePanelRequestSchema)` to create a new message.
  */
 export const ClosePanelRequestSchema: GenMessage<ClosePanelRequest> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_assistant, 10);
+  messageDesc(file_amai_node_v1_assistant, 6);
 
 /**
  * @generated from message amai.node.v1.ClosePanelResponse
@@ -308,7 +206,7 @@ export type ClosePanelResponse = Message<"amai.node.v1.ClosePanelResponse"> & {
  * Use `create(ClosePanelResponseSchema)` to create a new message.
  */
 export const ClosePanelResponseSchema: GenMessage<ClosePanelResponse> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_assistant, 11);
+  messageDesc(file_amai_node_v1_assistant, 7);
 
 /**
  * @generated from message amai.node.v1.OpenSourceRequest
@@ -325,7 +223,7 @@ export type OpenSourceRequest = Message<"amai.node.v1.OpenSourceRequest"> & {
  * Use `create(OpenSourceRequestSchema)` to create a new message.
  */
 export const OpenSourceRequestSchema: GenMessage<OpenSourceRequest> = /*@__PURE__*/
-  messageDesc(file_amai_node_v1_assistant, 12);
+  messageDesc(file_amai_node_v1_assistant, 8);
 
 /**
  * @generated from message amai.node.v1.OpenSourceResponse
@@ -338,35 +236,911 @@ export type OpenSourceResponse = Message<"amai.node.v1.OpenSourceResponse"> & {
  * Use `create(OpenSourceResponseSchema)` to create a new message.
  */
 export const OpenSourceResponseSchema: GenMessage<OpenSourceResponse> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_assistant, 9);
+
+/**
+ * 一次工具调用。
+ *
+ * @generated from message amai.node.v1.ToolCall
+ */
+export type ToolCall = Message<"amai.node.v1.ToolCall"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * 执行层的叫法，例如 Bash、mcp__amai__search_memory；有的不给。
+   *
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string title = 3;
+   */
+  title: string;
+
+  /**
+   * @generated from field: amai.node.v1.ToolStatus status = 4;
+   */
+  status: ToolStatus;
+
+  /**
+   * MCP 工具的参数（它们的标题里没有）。
+   *
+   * @generated from field: map<string, string> input = 5;
+   */
+  input: { [key: string]: string };
+};
+
+/**
+ * Describes the message amai.node.v1.ToolCall.
+ * Use `create(ToolCallSchema)` to create a new message.
+ */
+export const ToolCallSchema: GenMessage<ToolCall> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_assistant, 10);
+
+/**
+ * 一问一答。
+ *
+ * @generated from message amai.node.v1.Exchange
+ */
+export type Exchange = Message<"amai.node.v1.Exchange"> & {
+  /**
+   * 在这个应用运行期间不变。
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * 其中发出之前被拦下的行是 withheld_line 那一句。
+   *
+   * @generated from field: string question = 2;
+   */
+  question: string;
+
+  /**
+   * @generated from field: string answer = 3;
+   */
+  answer: string;
+
+  /**
+   * @generated from field: amai.node.v1.ExchangeStatus status = 4;
+   */
+  status: ExchangeStatus;
+
+  /**
+   * @generated from field: repeated amai.v1.AssistantMemorySource sources = 5;
+   */
+  sources: AssistantMemorySource[];
+
+  /**
+   * 工具调用与没有得到允许的操作：Agent 不保存，只有在这里看着执行的一轮才有。
+   *
+   * @generated from field: repeated amai.node.v1.ToolCall tools = 6;
+   */
+  tools: ToolCall[];
+
+  /**
+   * @generated from field: repeated string denied = 7;
+   */
+  denied: string[];
+
+  /**
+   * @generated from field: amai.node.v1.AgentProblem problem = 8;
+   */
+  problem?: AgentProblem | undefined;
+};
+
+/**
+ * Describes the message amai.node.v1.Exchange.
+ * Use `create(ExchangeSchema)` to create a new message.
+ */
+export const ExchangeSchema: GenMessage<Exchange> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_assistant, 11);
+
+/**
+ * @generated from message amai.node.v1.Conversation
+ */
+export type Conversation = Message<"amai.node.v1.Conversation"> & {
+  /**
+   * 还没有问过时为空。
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * 以前的内置助手留下的：只能查看。
+   *
+   * @generated from field: bool archived = 2;
+   */
+  archived: boolean;
+
+  /**
+   * @generated from field: bool loading = 3;
+   */
+  loading: boolean;
+
+  /**
+   * 执行这段对话的执行层；还没有问过时为空。
+   *
+   * @generated from field: string backend = 4;
+   */
+  backend: string;
+
+  /**
+   * @generated from field: repeated amai.node.v1.Exchange exchanges = 5;
+   */
+  exchanges: Exchange[];
+
+  /**
+   * 正在发送或执行。
+   *
+   * @generated from field: bool busy = 6;
+   */
+  busy: boolean;
+
+  /**
+   * 发出之前被拦下的行在问题里写成的那一句（给模型看的英文），界面换成自己的说法。
+   *
+   * @generated from field: string withheld_line = 7;
+   */
+  withheldLine: string;
+};
+
+/**
+ * Describes the message amai.node.v1.Conversation.
+ * Use `create(ConversationSchema)` to create a new message.
+ */
+export const ConversationSchema: GenMessage<Conversation> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_assistant, 12);
+
+/**
+ * @generated from message amai.node.v1.WatchConversationRequest
+ */
+export type WatchConversationRequest = Message<"amai.node.v1.WatchConversationRequest"> & {
+};
+
+/**
+ * Describes the message amai.node.v1.WatchConversationRequest.
+ * Use `create(WatchConversationRequestSchema)` to create a new message.
+ */
+export const WatchConversationRequestSchema: GenMessage<WatchConversationRequest> = /*@__PURE__*/
   messageDesc(file_amai_node_v1_assistant, 13);
 
 /**
- * 助手面板。会话、检索、模型调用与对话记录在 Hub（amai.v1.AssistantService，界面直接用它读写记录）；
- * 读屏幕、检查能不能发出、截图都在 Node：界面只说"要不要带上屏幕"，不能自己给出屏幕内容，也不能跳过检查。
+ * @generated from message amai.node.v1.WatchConversationResponse
+ */
+export type WatchConversationResponse = Message<"amai.node.v1.WatchConversationResponse"> & {
+  /**
+   * @generated from oneof amai.node.v1.WatchConversationResponse.update
+   */
+  update: {
+    /**
+     * @generated from field: amai.node.v1.Conversation conversation = 1;
+     */
+    value: Conversation;
+    case: "conversation";
+  } | {
+    /**
+     * 替换编号相同的那一个。
+     *
+     * @generated from field: amai.node.v1.Exchange exchange = 2;
+     */
+    value: Exchange;
+    case: "exchange";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message amai.node.v1.WatchConversationResponse.
+ * Use `create(WatchConversationResponseSchema)` to create a new message.
+ */
+export const WatchConversationResponseSchema: GenMessage<WatchConversationResponse> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_assistant, 14);
+
+/**
+ * @generated from message amai.node.v1.AskRequest
+ */
+export type AskRequest = Message<"amai.node.v1.AskRequest"> & {
+  /**
+   * @generated from field: string question = 1;
+   */
+  question: string;
+};
+
+/**
+ * Describes the message amai.node.v1.AskRequest.
+ * Use `create(AskRequestSchema)` to create a new message.
+ */
+export const AskRequestSchema: GenMessage<AskRequest> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_assistant, 15);
+
+/**
+ * @generated from message amai.node.v1.AskResponse
+ */
+export type AskResponse = Message<"amai.node.v1.AskResponse"> & {
+  /**
+   * @generated from field: amai.node.v1.AskOutcome outcome = 1;
+   */
+  outcome: AskOutcome;
+
+  /**
+   * @generated from field: amai.node.v1.AgentProblem problem = 2;
+   */
+  problem?: AgentProblem | undefined;
+};
+
+/**
+ * Describes the message amai.node.v1.AskResponse.
+ * Use `create(AskResponseSchema)` to create a new message.
+ */
+export const AskResponseSchema: GenMessage<AskResponse> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_assistant, 16);
+
+/**
+ * @generated from message amai.node.v1.RegenerateRequest
+ */
+export type RegenerateRequest = Message<"amai.node.v1.RegenerateRequest"> & {
+};
+
+/**
+ * Describes the message amai.node.v1.RegenerateRequest.
+ * Use `create(RegenerateRequestSchema)` to create a new message.
+ */
+export const RegenerateRequestSchema: GenMessage<RegenerateRequest> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_assistant, 17);
+
+/**
+ * @generated from message amai.node.v1.RegenerateResponse
+ */
+export type RegenerateResponse = Message<"amai.node.v1.RegenerateResponse"> & {
+  /**
+   * @generated from field: amai.node.v1.AskOutcome outcome = 1;
+   */
+  outcome: AskOutcome;
+
+  /**
+   * @generated from field: amai.node.v1.AgentProblem problem = 2;
+   */
+  problem?: AgentProblem | undefined;
+};
+
+/**
+ * Describes the message amai.node.v1.RegenerateResponse.
+ * Use `create(RegenerateResponseSchema)` to create a new message.
+ */
+export const RegenerateResponseSchema: GenMessage<RegenerateResponse> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_assistant, 18);
+
+/**
+ * @generated from message amai.node.v1.StopRequest
+ */
+export type StopRequest = Message<"amai.node.v1.StopRequest"> & {
+};
+
+/**
+ * Describes the message amai.node.v1.StopRequest.
+ * Use `create(StopRequestSchema)` to create a new message.
+ */
+export const StopRequestSchema: GenMessage<StopRequest> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_assistant, 19);
+
+/**
+ * @generated from message amai.node.v1.StopResponse
+ */
+export type StopResponse = Message<"amai.node.v1.StopResponse"> & {
+  /**
+   * 没有设置表示成功。
+   *
+   * @generated from field: amai.node.v1.AgentProblem problem = 1;
+   */
+  problem?: AgentProblem | undefined;
+};
+
+/**
+ * Describes the message amai.node.v1.StopResponse.
+ * Use `create(StopResponseSchema)` to create a new message.
+ */
+export const StopResponseSchema: GenMessage<StopResponse> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_assistant, 20);
+
+/**
+ * @generated from message amai.node.v1.StartConversationRequest
+ */
+export type StartConversationRequest = Message<"amai.node.v1.StartConversationRequest"> & {
+};
+
+/**
+ * Describes the message amai.node.v1.StartConversationRequest.
+ * Use `create(StartConversationRequestSchema)` to create a new message.
+ */
+export const StartConversationRequestSchema: GenMessage<StartConversationRequest> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_assistant, 21);
+
+/**
+ * @generated from message amai.node.v1.StartConversationResponse
+ */
+export type StartConversationResponse = Message<"amai.node.v1.StartConversationResponse"> & {
+};
+
+/**
+ * Describes the message amai.node.v1.StartConversationResponse.
+ * Use `create(StartConversationResponseSchema)` to create a new message.
+ */
+export const StartConversationResponseSchema: GenMessage<StartConversationResponse> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_assistant, 22);
+
+/**
+ * @generated from message amai.node.v1.OpenConversationRequest
+ */
+export type OpenConversationRequest = Message<"amai.node.v1.OpenConversationRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: bool archived = 2;
+   */
+  archived: boolean;
+};
+
+/**
+ * Describes the message amai.node.v1.OpenConversationRequest.
+ * Use `create(OpenConversationRequestSchema)` to create a new message.
+ */
+export const OpenConversationRequestSchema: GenMessage<OpenConversationRequest> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_assistant, 23);
+
+/**
+ * @generated from message amai.node.v1.OpenConversationResponse
+ */
+export type OpenConversationResponse = Message<"amai.node.v1.OpenConversationResponse"> & {
+  /**
+   * @generated from field: amai.node.v1.AgentProblem problem = 1;
+   */
+  problem?: AgentProblem | undefined;
+};
+
+/**
+ * Describes the message amai.node.v1.OpenConversationResponse.
+ * Use `create(OpenConversationResponseSchema)` to create a new message.
+ */
+export const OpenConversationResponseSchema: GenMessage<OpenConversationResponse> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_assistant, 24);
+
+/**
+ * @generated from message amai.node.v1.ConversationSummary
+ */
+export type ConversationSummary = Message<"amai.node.v1.ConversationSummary"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: bool archived = 2;
+   */
+  archived: boolean;
+
+  /**
+   * @generated from field: string title = 3;
+   */
+  title: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp update_time = 4;
+   */
+  updateTime?: Timestamp | undefined;
+
+  /**
+   * @generated from field: bool running = 5;
+   */
+  running: boolean;
+};
+
+/**
+ * Describes the message amai.node.v1.ConversationSummary.
+ * Use `create(ConversationSummarySchema)` to create a new message.
+ */
+export const ConversationSummarySchema: GenMessage<ConversationSummary> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_assistant, 25);
+
+/**
+ * @generated from message amai.node.v1.ListConversationsRequest
+ */
+export type ListConversationsRequest = Message<"amai.node.v1.ListConversationsRequest"> & {
+};
+
+/**
+ * Describes the message amai.node.v1.ListConversationsRequest.
+ * Use `create(ListConversationsRequestSchema)` to create a new message.
+ */
+export const ListConversationsRequestSchema: GenMessage<ListConversationsRequest> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_assistant, 26);
+
+/**
+ * @generated from message amai.node.v1.ListConversationsResponse
+ */
+export type ListConversationsResponse = Message<"amai.node.v1.ListConversationsResponse"> & {
+  /**
+   * @generated from field: repeated amai.node.v1.ConversationSummary conversations = 1;
+   */
+  conversations: ConversationSummary[];
+};
+
+/**
+ * Describes the message amai.node.v1.ListConversationsResponse.
+ * Use `create(ListConversationsResponseSchema)` to create a new message.
+ */
+export const ListConversationsResponseSchema: GenMessage<ListConversationsResponse> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_assistant, 27);
+
+/**
+ * @generated from message amai.node.v1.DeleteConversationRequest
+ */
+export type DeleteConversationRequest = Message<"amai.node.v1.DeleteConversationRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: bool archived = 2;
+   */
+  archived: boolean;
+};
+
+/**
+ * Describes the message amai.node.v1.DeleteConversationRequest.
+ * Use `create(DeleteConversationRequestSchema)` to create a new message.
+ */
+export const DeleteConversationRequestSchema: GenMessage<DeleteConversationRequest> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_assistant, 28);
+
+/**
+ * @generated from message amai.node.v1.DeleteConversationResponse
+ */
+export type DeleteConversationResponse = Message<"amai.node.v1.DeleteConversationResponse"> & {
+  /**
+   * @generated from field: amai.node.v1.AgentProblem problem = 1;
+   */
+  problem?: AgentProblem | undefined;
+};
+
+/**
+ * Describes the message amai.node.v1.DeleteConversationResponse.
+ * Use `create(DeleteConversationResponseSchema)` to create a new message.
+ */
+export const DeleteConversationResponseSchema: GenMessage<DeleteConversationResponse> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_assistant, 29);
+
+/**
+ * @generated from message amai.node.v1.DeleteAllConversationsRequest
+ */
+export type DeleteAllConversationsRequest = Message<"amai.node.v1.DeleteAllConversationsRequest"> & {
+};
+
+/**
+ * Describes the message amai.node.v1.DeleteAllConversationsRequest.
+ * Use `create(DeleteAllConversationsRequestSchema)` to create a new message.
+ */
+export const DeleteAllConversationsRequestSchema: GenMessage<DeleteAllConversationsRequest> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_assistant, 30);
+
+/**
+ * @generated from message amai.node.v1.DeleteAllConversationsResponse
+ */
+export type DeleteAllConversationsResponse = Message<"amai.node.v1.DeleteAllConversationsResponse"> & {
+  /**
+   * 没能删掉的数目：正在执行的，或中途断开了。
+   *
+   * @generated from field: int32 left = 1;
+   */
+  left: number;
+
+  /**
+   * 没有做完；已经删掉的不会回来。
+   *
+   * @generated from field: amai.node.v1.AgentProblem problem = 2;
+   */
+  problem?: AgentProblem | undefined;
+};
+
+/**
+ * Describes the message amai.node.v1.DeleteAllConversationsResponse.
+ * Use `create(DeleteAllConversationsResponseSchema)` to create a new message.
+ */
+export const DeleteAllConversationsResponseSchema: GenMessage<DeleteAllConversationsResponse> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_assistant, 31);
+
+/**
+ * Agent 在它那台机器上要做的一件事。
+ *
+ * @generated from message amai.node.v1.AgentApproval
+ */
+export type AgentApproval = Message<"amai.node.v1.AgentApproval"> & {
+  /**
+   * 是哪一类操作：execute、edit、delete、move、read、search、fetch 等（ACP 的类别）。
+   *
+   * @generated from field: string kind = 1;
+   */
+  kind: string;
+
+  /**
+   * @generated from field: string title = 2;
+   */
+  title: string;
+
+  /**
+   * 关于这个操作的全部已知信息，多行，一字不改。隐藏的字符已由 Agent 转义。
+   *
+   * @generated from field: string detail = 3;
+   */
+  detail: string;
+
+  /**
+   * "本次对话都允许"会包括什么（固定的几种英文说法，见 amai-agent 的 docs/api.md）；空：只能逐次批准。
+   *
+   * @generated from field: string grant = 4;
+   */
+  grant: string;
+
+  /**
+   * Agent 所在的机器。
+   *
+   * @generated from field: string machine = 5;
+   */
+  machine: string;
+
+  /**
+   * 不是正在显示的对话时，那段对话里的问题。
+   *
+   * @generated from field: string other_question = 6;
+   */
+  otherQuestion: string;
+};
+
+/**
+ * Describes the message amai.node.v1.AgentApproval.
+ * Use `create(AgentApprovalSchema)` to create a new message.
+ */
+export const AgentApprovalSchema: GenMessage<AgentApproval> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_assistant, 32);
+
+/**
+ * @generated from message amai.node.v1.PendingApproval
+ */
+export type PendingApproval = Message<"amai.node.v1.PendingApproval"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * 到这时还没有回答就按拒绝处理。
+   *
+   * @generated from field: google.protobuf.Timestamp expire_time = 2;
+   */
+  expireTime?: Timestamp | undefined;
+
+  /**
+   * @generated from oneof amai.node.v1.PendingApproval.source
+   */
+  source: {
+    /**
+     * @generated from field: amai.node.v1.AgentApproval agent = 3;
+     */
+    value: AgentApproval;
+    case: "agent";
+  } | {
+    /**
+     * 经 Hub 对某台设备的操作（ADR-0031）。
+     *
+     * @generated from field: amai.v1.DeviceApproval device = 4;
+     */
+    value: DeviceApproval;
+    case: "device";
+  } | { case: undefined; value?: undefined };
+
+  /**
+   * 这个版本没法如实显示它的全部内容：只能拒绝。
+   *
+   * @generated from field: bool unknown_content = 5;
+   */
+  unknownContent: boolean;
+};
+
+/**
+ * Describes the message amai.node.v1.PendingApproval.
+ * Use `create(PendingApprovalSchema)` to create a new message.
+ */
+export const PendingApprovalSchema: GenMessage<PendingApproval> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_assistant, 33);
+
+/**
+ * @generated from message amai.node.v1.WatchApprovalsRequest
+ */
+export type WatchApprovalsRequest = Message<"amai.node.v1.WatchApprovalsRequest"> & {
+};
+
+/**
+ * Describes the message amai.node.v1.WatchApprovalsRequest.
+ * Use `create(WatchApprovalsRequestSchema)` to create a new message.
+ */
+export const WatchApprovalsRequestSchema: GenMessage<WatchApprovalsRequest> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_assistant, 34);
+
+/**
+ * @generated from message amai.node.v1.WatchApprovalsResponse
+ */
+export type WatchApprovalsResponse = Message<"amai.node.v1.WatchApprovalsResponse"> & {
+  /**
+   * Agent 的在前，按到期的先后；然后是设备的，从旧到新。
+   *
+   * @generated from field: repeated amai.node.v1.PendingApproval approvals = 1;
+   */
+  approvals: PendingApproval[];
+
+  /**
+   * @generated from field: repeated amai.v1.DeviceLease leases = 2;
+   */
+  leases: DeviceLease[];
+};
+
+/**
+ * Describes the message amai.node.v1.WatchApprovalsResponse.
+ * Use `create(WatchApprovalsResponseSchema)` to create a new message.
+ */
+export const WatchApprovalsResponseSchema: GenMessage<WatchApprovalsResponse> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_assistant, 35);
+
+/**
+ * @generated from message amai.node.v1.DecideApprovalRequest
+ */
+export type DecideApprovalRequest = Message<"amai.node.v1.DecideApprovalRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: amai.node.v1.ApprovalChoice choice = 2;
+   */
+  choice: ApprovalChoice;
+};
+
+/**
+ * Describes the message amai.node.v1.DecideApprovalRequest.
+ * Use `create(DecideApprovalRequestSchema)` to create a new message.
+ */
+export const DecideApprovalRequestSchema: GenMessage<DecideApprovalRequest> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_assistant, 36);
+
+/**
+ * @generated from message amai.node.v1.DecideApprovalResponse
+ */
+export type DecideApprovalResponse = Message<"amai.node.v1.DecideApprovalResponse"> & {
+};
+
+/**
+ * Describes the message amai.node.v1.DecideApprovalResponse.
+ * Use `create(DecideApprovalResponseSchema)` to create a new message.
+ */
+export const DecideApprovalResponseSchema: GenMessage<DecideApprovalResponse> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_assistant, 37);
+
+/**
+ * @generated from message amai.node.v1.StopLeaseRequest
+ */
+export type StopLeaseRequest = Message<"amai.node.v1.StopLeaseRequest"> & {
+  /**
+   * @generated from field: string principal = 1;
+   */
+  principal: string;
+
+  /**
+   * @generated from field: string device_id = 2;
+   */
+  deviceId: string;
+
+  /**
+   * @generated from field: amai.v1.DeviceCapability capability = 3;
+   */
+  capability: DeviceCapability;
+};
+
+/**
+ * Describes the message amai.node.v1.StopLeaseRequest.
+ * Use `create(StopLeaseRequestSchema)` to create a new message.
+ */
+export const StopLeaseRequestSchema: GenMessage<StopLeaseRequest> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_assistant, 38);
+
+/**
+ * @generated from message amai.node.v1.StopLeaseResponse
+ */
+export type StopLeaseResponse = Message<"amai.node.v1.StopLeaseResponse"> & {
+};
+
+/**
+ * Describes the message amai.node.v1.StopLeaseResponse.
+ * Use `create(StopLeaseResponseSchema)` to create a new message.
+ */
+export const StopLeaseResponseSchema: GenMessage<StopLeaseResponse> = /*@__PURE__*/
+  messageDesc(file_amai_node_v1_assistant, 39);
+
+/**
+ * @generated from enum amai.node.v1.ToolStatus
+ */
+export enum ToolStatus {
+  /**
+   * @generated from enum value: TOOL_STATUS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: TOOL_STATUS_PENDING = 1;
+   */
+  PENDING = 1,
+
+  /**
+   * @generated from enum value: TOOL_STATUS_RUNNING = 2;
+   */
+  RUNNING = 2,
+
+  /**
+   * @generated from enum value: TOOL_STATUS_COMPLETED = 3;
+   */
+  COMPLETED = 3,
+
+  /**
+   * @generated from enum value: TOOL_STATUS_FAILED = 4;
+   */
+  FAILED = 4,
+}
+
+/**
+ * Describes the enum amai.node.v1.ToolStatus.
+ */
+export const ToolStatusSchema: GenEnum<ToolStatus> = /*@__PURE__*/
+  enumDesc(file_amai_node_v1_assistant, 0);
+
+/**
+ * @generated from enum amai.node.v1.ExchangeStatus
+ */
+export enum ExchangeStatus {
+  /**
+   * @generated from enum value: EXCHANGE_STATUS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * 还没有得到 Agent 的确认。
+   *
+   * @generated from enum value: EXCHANGE_STATUS_SENDING = 1;
+   */
+  SENDING = 1,
+
+  /**
+   * @generated from enum value: EXCHANGE_STATUS_RUNNING = 2;
+   */
+  RUNNING = 2,
+
+  /**
+   * @generated from enum value: EXCHANGE_STATUS_COMPLETE = 3;
+   */
+  COMPLETE = 3,
+
+  /**
+   * 中断：有多少算多少。
+   *
+   * @generated from enum value: EXCHANGE_STATUS_INTERRUPTED = 4;
+   */
+  INTERRUPTED = 4,
+
+  /**
+   * 没有得到回答，原因在 problem。
+   *
+   * @generated from enum value: EXCHANGE_STATUS_FAILED = 5;
+   */
+  FAILED = 5,
+}
+
+/**
+ * Describes the enum amai.node.v1.ExchangeStatus.
+ */
+export const ExchangeStatusSchema: GenEnum<ExchangeStatus> = /*@__PURE__*/
+  enumDesc(file_amai_node_v1_assistant, 1);
+
+/**
+ * @generated from enum amai.node.v1.AskOutcome
+ */
+export enum AskOutcome {
+  /**
+   * @generated from enum value: ASK_OUTCOME_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: ASK_OUTCOME_STARTED = 1;
+   */
+  STARTED = 1,
+
+  /**
+   * 一句都不剩：全是密码、验证码一类的字样，没有发出。
+   *
+   * @generated from enum value: ASK_OUTCOME_WITHHELD = 2;
+   */
+  WITHHELD = 2,
+
+  /**
+   * 用户自己撤回了。
+   *
+   * @generated from enum value: ASK_OUTCOME_CANCELED = 3;
+   */
+  CANCELED = 3,
+
+  /**
+   * 没有执行，原因在 problem。
+   *
+   * @generated from enum value: ASK_OUTCOME_FAILED = 4;
+   */
+  FAILED = 4,
+}
+
+/**
+ * Describes the enum amai.node.v1.AskOutcome.
+ */
+export const AskOutcomeSchema: GenEnum<AskOutcome> = /*@__PURE__*/
+  enumDesc(file_amai_node_v1_assistant, 2);
+
+/**
+ * @generated from enum amai.node.v1.ApprovalChoice
+ */
+export enum ApprovalChoice {
+  /**
+   * 按拒绝处理。
+   *
+   * @generated from enum value: APPROVAL_CHOICE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: APPROVAL_CHOICE_DENY = 1;
+   */
+  DENY = 1,
+
+  /**
+   * @generated from enum value: APPROVAL_CHOICE_ONCE = 2;
+   */
+  ONCE = 2,
+
+  /**
+   * 本次对话都允许（Agent），或一段时间内允许（设备）。
+   *
+   * @generated from enum value: APPROVAL_CHOICE_LONGER = 3;
+   */
+  LONGER = 3,
+}
+
+/**
+ * Describes the enum amai.node.v1.ApprovalChoice.
+ */
+export const ApprovalChoiceSchema: GenEnum<ApprovalChoice> = /*@__PURE__*/
+  enumDesc(file_amai_node_v1_assistant, 3);
+
+/**
+ * 助手面板。对话由 Amai Agent 执行并保存（ADR-0030），Node 保持着与它的连接（agent.proto）；以前的内置助手留下的对话在 Hub 上，只能查看与删除。
+ * 读屏幕、检查能不能发出、截图都在 Node：界面只说"要不要带上屏幕"，看不到屏幕内容，不能自己给出一份，也不能跳过检查。
  *
  * @generated from service amai.node.v1.AssistantService
  */
 export const AssistantService: GenService<{
-  /**
-   * 面板唤出、换了窗口、上一轮结束时调用：读屏幕交给 Hub 做准备。Hub 正在回答时返回空的摘要。
-   *
-   * @generated from rpc amai.node.v1.AssistantService.PrepareTurn
-   */
-  prepareTurn: {
-    methodKind: "unary";
-    input: typeof PrepareTurnRequestSchema;
-    output: typeof PrepareTurnResponseSchema;
-  },
-  /**
-   * 发送一条消息，或重新生成最后一条回答。断开这个流就是取消：Hub 撤回这一轮。
-   *
-   * @generated from rpc amai.node.v1.AssistantService.Ask
-   */
-  ask: {
-    methodKind: "server_streaming";
-    input: typeof AskRequestSchema;
-    output: typeof AskResponseSchema;
-  },
   /**
    * 面板的状态：先发一次当前的，之后每次变化发一次完整的。
    *
@@ -404,6 +1178,122 @@ export const AssistantService: GenService<{
     methodKind: "unary";
     input: typeof OpenSourceRequestSchema;
     output: typeof OpenSourceResponseSchema;
+  },
+  /**
+   * 面板里的这段对话：先发一次完整的，之后每次变化发一次（只有一问一答变了时只发那一个）。
+   *
+   * @generated from rpc amai.node.v1.AssistantService.WatchConversation
+   */
+  watchConversation: {
+    methodKind: "server_streaming";
+    input: typeof WatchConversationRequestSchema;
+    output: typeof WatchConversationResponseSchema;
+  },
+  /**
+   * 问一个问题，等到 Agent 开始执行才返回；回答从 WatchConversation 来。没有执行时说明原因，界面把文字还给用户。
+   *
+   * @generated from rpc amai.node.v1.AssistantService.Ask
+   */
+  ask: {
+    methodKind: "unary";
+    input: typeof AskRequestSchema;
+    output: typeof AskResponseSchema;
+  },
+  /**
+   * 重新回答最后一问。沿用上次带上的屏幕上下文。
+   *
+   * @generated from rpc amai.node.v1.AssistantService.Regenerate
+   */
+  regenerate: {
+    methodKind: "unary";
+    input: typeof RegenerateRequestSchema;
+    output: typeof RegenerateResponseSchema;
+  },
+  /**
+   * 停止正在执行的一轮；还没有交给 Agent 的问题直接撤回（Ask 以 CANCELED 返回）。
+   *
+   * @generated from rpc amai.node.v1.AssistantService.Stop
+   */
+  stop: {
+    methodKind: "unary";
+    input: typeof StopRequestSchema;
+    output: typeof StopResponseSchema;
+  },
+  /**
+   * 换成新的对话。正在执行的一轮属于 Agent，照常执行。
+   *
+   * @generated from rpc amai.node.v1.AssistantService.StartConversation
+   */
+  startConversation: {
+    methodKind: "unary";
+    input: typeof StartConversationRequestSchema;
+    output: typeof StartConversationResponseSchema;
+  },
+  /**
+   * @generated from rpc amai.node.v1.AssistantService.OpenConversation
+   */
+  openConversation: {
+    methodKind: "unary";
+    input: typeof OpenConversationRequestSchema;
+    output: typeof OpenConversationResponseSchema;
+  },
+  /**
+   * Agent 的对话与以前的内置助手留下的，最近的在前。连不上的一边只是缺这一边。
+   *
+   * @generated from rpc amai.node.v1.AssistantService.ListConversations
+   */
+  listConversations: {
+    methodKind: "unary";
+    input: typeof ListConversationsRequestSchema;
+    output: typeof ListConversationsResponseSchema;
+  },
+  /**
+   * @generated from rpc amai.node.v1.AssistantService.DeleteConversation
+   */
+  deleteConversation: {
+    methodKind: "unary";
+    input: typeof DeleteConversationRequestSchema;
+    output: typeof DeleteConversationResponseSchema;
+  },
+  /**
+   * 从 Amai（和其他用接口的客户端）开始的对话，以及以前的内置助手留下的。在 Agent 那台机器的终端里开始的不动。
+   *
+   * @generated from rpc amai.node.v1.AssistantService.DeleteAllConversations
+   */
+  deleteAllConversations: {
+    methodKind: "unary";
+    input: typeof DeleteAllConversationsRequestSchema;
+    output: typeof DeleteAllConversationsResponseSchema;
+  },
+  /**
+   * 等用户决定的操作，与还没到期的"一段时间内允许"：先发一次当前的，之后每次变化发一次完整的。
+   *
+   * @generated from rpc amai.node.v1.AssistantService.WatchApprovals
+   */
+  watchApprovals: {
+    methodKind: "server_streaming";
+    input: typeof WatchApprovalsRequestSchema;
+    output: typeof WatchApprovalsResponseSchema;
+  },
+  /**
+   * 没有送到的决定按拒绝处理，方法返回 UNAVAILABLE。
+   *
+   * @generated from rpc amai.node.v1.AssistantService.DecideApproval
+   */
+  decideApproval: {
+    methodKind: "unary";
+    input: typeof DecideApprovalRequestSchema;
+    output: typeof DecideApprovalResponseSchema;
+  },
+  /**
+   * 提前结束"一段时间内允许"：之后又要逐次批准，正在执行的一并中止。
+   *
+   * @generated from rpc amai.node.v1.AssistantService.StopLease
+   */
+  stopLease: {
+    methodKind: "unary";
+    input: typeof StopLeaseRequestSchema;
+    output: typeof StopLeaseResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_amai_node_v1_assistant, 0);

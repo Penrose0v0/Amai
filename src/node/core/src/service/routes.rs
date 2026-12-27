@@ -39,7 +39,8 @@ pub fn route(path: &str) -> Route {
 fn classify(service: &str, method: &str) -> Option<Route> {
     use Route::{Denied, Forward, Local};
     if let Some(name) = service.strip_prefix("amai.node.v1.") {
-        return matches!(name, "NodeService" | "ExportService" | "AssistantService" | "DeviceService").then_some(Local);
+        return matches!(name, "NodeService" | "AgentService" | "AssistantService" | "DeviceService" | "ExportService")
+            .then_some(Local);
     }
     let route = match (service.strip_prefix("amai.v1.")?, method) {
         (
@@ -52,8 +53,12 @@ fn classify(service: &str, method: &str) -> Option<Route> {
             "AssistantService",
             "ListAssistantSessions" | "GetAssistantTranscript" | "DeleteAssistantSession" | "DeleteAssistantMessage",
         ) => Forward,
-        // 屏幕内容由 Node 读取并检查：界面用 amai.node.v1.AssistantService，不能自己给出一份。
+        // 已停用：助手由 Amai Agent 执行（ADR-0030）。
         ("AssistantService", "PrepareTurn" | "Ask") => Denied,
+
+        ("DeviceControlService", "GetDeviceControl" | "SetDeviceGrant") => Forward,
+        // 设备的一侧由 Node 自己做；等待批准的操作与 Agent 的合在一起，界面用 amai.node.v1.AssistantService。
+        ("DeviceControlService", "Attach" | "Complete" | "WatchApprovals" | "DecideApproval") => Denied,
 
         ("EvidenceService", "ListEvidence" | "DescribeEvidence") => Forward,
 
@@ -220,6 +225,9 @@ mod tests {
             "SessionService/CreateChallenge",
             "PairingService/CompletePairing",
             "ExportService/ExportMarkdown",
+            "DeviceControlService/Attach",
+            "DeviceControlService/Complete",
+            "DeviceControlService/DecideApproval",
         ] {
             assert_eq!(route(&format!("/amai.v1.{method}")), Route::Denied, "{method}");
         }

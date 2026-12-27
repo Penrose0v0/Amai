@@ -125,6 +125,14 @@ impl NodeService for NodeApi {
         Response::ok(pb::SetRecordingResponse { recording: Some(recording).into(), ..Default::default() })
     }
 
+    async fn set_device_control(
+        &self,
+        _: RequestContext,
+        _: ServiceRequest<'_, pb::SetDeviceControlRequest>,
+    ) -> ServiceResult<pb::SetDeviceControlResponse> {
+        Err(ConnectError::unimplemented("not available yet"))
+    }
+
     async fn get_capture_metrics(
         &self,
         _: RequestContext,

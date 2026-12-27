@@ -122,10 +122,7 @@ export const AssistantRecentStateSchema: GenMessage<AssistantRecentState> = /*@_
   messageDesc(file_amai_v1_assistant, 1);
 
 /**
- * Node 交来的屏幕上下文。与 ContextBuilder.LiveContext 一一对应：
- *   time → capture_time；focus → focus；screenText → screen_text；recent → recent_states；blockedReason → blocked_reason。
- * screenUnchanged 由 Hub 按会话里上一轮带过的屏幕文字判断（会话状态在 Hub），Node 不填。
- * 所有文字字段都已在设备上经过外发闸门（ADR-0020）；Hub 组装时幂等地再过一遍。
+ * Node 交来的屏幕上下文。所有文字字段都已在设备上经过外发闸门（ADR-0020）；Hub 交给下游之前幂等地再过一遍。
  *
  * @generated from message amai.v1.ScreenContext
  */
@@ -675,20 +672,17 @@ export const DeleteAssistantMessageResponseSchema: GenMessage<DeleteAssistantMes
   messageDesc(file_amai_v1_assistant, 20);
 
 /**
- * 内置助手（docs/host-client-architecture.md §4.7、§5.8）。这里只定义消息与方法签名，实现由另一个任务完成。
+ * 0.5.0 及之前的内置助手（docs/host-client-architecture.md §4.7、§5.8）。助手改由 Amai Agent 执行（ADR-0030）之后，
+ * Hub 只提供它留下的对话记录：列出、读取与删除。提问的两个方法 PrepareTurn、Ask 返回 UNIMPLEMENTED，
+ * 只有它们用到的消息留在契约里（ScreenContext 与它的各部分仍由设备操控使用，见 device_control.proto）。
  *
- * 分工：屏幕读取（焦点、选区、截图、OCR、最近状态）在设备上进行；**屏幕上下文离开设备之前在设备上经过外发闸门**
- * （凭据替换 + 本地 L4 检测，命中的行换成说明；前台是密码管理器时整段不给；截图在设备上涂黑凭据与 L4 行）。
- * Hub 负责会话状态、提示词组装（ContextBuilder 的其余部分）、记忆检索、模型调用与对话记录。
- *
- * 访问主体：Hub 以内置助手的身份（assistant）检索记忆，按它的授权过滤；调用方必须是 owner 设备（PERMISSION_DENIED）。
+ * 每台设备只看得到自己的会话；调用方必须是 owner 设备（PERMISSION_DENIED）。
  *
  * @generated from service amai.v1.AssistantService
  */
 export const AssistantService: GenService<{
   /**
-   * 面板唤出、用户换了窗口、上一轮结束后调用：交来屏幕上下文，Hub 预热模型、更新检索索引，并把上下文预先算进模型缓存。
-   * 可以反复调用；会话正在回答时返回空摘要。对应 AssistantSession.prepare(focus:)。
+   * 已停用：UNIMPLEMENTED。原来由面板唤出时调用，交来屏幕上下文、预热模型。
    *
    * @generated from rpc amai.v1.AssistantService.PrepareTurn
    */
@@ -698,9 +692,7 @@ export const AssistantService: GenService<{
     output: typeof PrepareTurnResponseSchema;
   },
   /**
-   * 发送一条消息，流式返回：先一条上下文摘要，然后若干段文字，最后一条完整回答与来源。
-   * 客户端取消即中止这一轮，这一轮从历史中撤回。上一轮还没结束时 FAILED_PRECONDITION；问题为空时 INVALID_ARGUMENT；
-   * 模型不可用时 UNAVAILABLE。对应 AssistantSession.send。
+   * 已停用：UNIMPLEMENTED。原来发送一条消息，流式返回回答。
    *
    * @generated from rpc amai.v1.AssistantService.Ask
    */

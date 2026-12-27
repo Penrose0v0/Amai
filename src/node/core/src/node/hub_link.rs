@@ -1,4 +1,4 @@
-//! Node 的各部分怎样用到同一个 [`HubClient`]：界面的转发、变更订阅、助手的提问、导出。
+//! Node 的各部分怎样用到同一个 [`HubClient`]：界面的转发、变更订阅、导出。
 //!
 //! 交给界面的错误只有两类要特别处理：没有得到 Hub 的结论，与 Hub 不再接受这台设备（[`interface_error`]）。
 
@@ -9,11 +9,10 @@ use bytes::Bytes;
 use connectrpc::ConnectError;
 use connectrpc::client::CallOptions;
 use futures::future::BoxFuture;
-use futures::stream::{BoxStream, StreamExt, TryStreamExt};
+use futures::stream::{StreamExt, TryStreamExt};
 use http::{Request, Response};
 use http_body_util::BodyExt;
 
-use super::assistant::{AnswerStream, AssistantHub};
 use super::changes::{ChangeSource, ChangeStream};
 use crate::export::{ExportHub, JsonStream, MarkdownStream};
 use crate::hub::{HubClient, HubError, Priority};
@@ -55,28 +54,6 @@ impl ChangeSource for HubClient {
             let request = hub::WatchChangesRequest { cursor, ..Default::default() };
             let stream = client.watch_changes(request).await?;
             Ok(messages!(stream))
-        })
-    }
-}
-
-impl AssistantHub for HubClient {
-    fn prepare_turn(
-        &self,
-        request: hub::PrepareTurnRequest,
-    ) -> BoxFuture<'static, Result<hub::PrepareTurnResponse, ConnectError>> {
-        let client = self.with_priority(Priority::Interactive).service(hub::AssistantServiceClient::new);
-        Box::pin(async move {
-            let response = client.prepare_turn(request).await.map_err(|error| interface_error(error.into()))?;
-            Ok(response.into_owned())
-        })
-    }
-
-    fn ask(&self, request: hub::AskRequest) -> BoxFuture<'static, Result<AnswerStream, ConnectError>> {
-        let client = self.with_priority(Priority::Interactive).service(hub::AssistantServiceClient::new);
-        Box::pin(async move {
-            let stream = client.ask(request).await.map_err(|error| interface_error(error.into()))?;
-            let answer: BoxStream<'static, _> = messages!(stream);
-            Ok(answer)
         })
     }
 }

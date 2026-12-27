@@ -258,6 +258,19 @@ impl Shell for Browser {
 
     fn hide_panel(&self) {}
 
+    fn show_panel_for_approvals(&self) {}
+
+    fn approvals_settled(&self) {}
+
+    /// 浏览器的窗口不是这个进程的，与桌面上的操作无关。
+    fn set_mouse_transparent(&self, transparent: bool) -> BoxFuture<'static, bool> {
+        NoShell.set_mouse_transparent(transparent)
+    }
+
+    fn yield_keyboard(&self) -> BoxFuture<'static, bool> {
+        NoShell.yield_keyboard()
+    }
+
     fn choose_folder(&self) -> BoxFuture<'static, Option<PathBuf>> {
         let folder = self.folder.clone();
         Box::pin(async move { std::fs::create_dir_all(&folder).is_ok().then_some(folder) })

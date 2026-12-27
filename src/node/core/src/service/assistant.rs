@@ -1,12 +1,12 @@
 //! `amai.node.v1.AssistantService`：助手面板。
 //!
-//! 对话记录由界面直接向 Hub 读写；这里只有要读屏幕的两个方法，以及面板自己的状态。
+//! 面板自己的状态，与 Amai Agent 的对话，以及等待批准的操作。
 
 use std::sync::Arc;
 
 use amai_contract::node as pb;
 use amai_contract::node::AssistantService;
-use connectrpc::{RequestContext, Response, ServiceRequest, ServiceResult, ServiceStream};
+use connectrpc::{ConnectError, RequestContext, Response, ServiceRequest, ServiceResult, ServiceStream};
 use futures::StreamExt;
 use tokio_stream::wrappers::WatchStream;
 
@@ -23,24 +23,92 @@ pub struct AssistantApi {
 
 #[expect(refining_impl_trait, reason = "返回具体的消息类型，调用方只有生成的路由")]
 impl AssistantService for AssistantApi {
-    async fn prepare_turn(
-        &self,
-        _: RequestContext,
-        request: ServiceRequest<'_, pb::PrepareTurnRequest>,
-    ) -> ServiceResult<pb::PrepareTurnResponse> {
-        let summary = self.assistant.prepare_turn(request.session_id.to_owned()).await?;
-        Response::ok(pb::PrepareTurnResponse { summary: Some(summary).into(), ..Default::default() })
+    async fn ask(&self, _: RequestContext, _: ServiceRequest<'_, pb::AskRequest>) -> ServiceResult<pb::AskResponse> {
+        Err(ConnectError::unimplemented("not connected to an agent yet"))
     }
 
-    async fn ask(
+    async fn regenerate(
         &self,
         _: RequestContext,
-        request: ServiceRequest<'_, pb::AskRequest>,
-    ) -> ServiceResult<ServiceStream<pb::AskResponse>> {
-        let answer = self.assistant.ask(request.to_owned_message()).await?;
-        Response::stream_ok(
-            answer.map(|event| event.map(|event| pb::AskResponse { event: Some(event).into(), ..Default::default() })),
-        )
+        _: ServiceRequest<'_, pb::RegenerateRequest>,
+    ) -> ServiceResult<pb::RegenerateResponse> {
+        Err(ConnectError::unimplemented("not connected to an agent yet"))
+    }
+
+    async fn stop(&self, _: RequestContext, _: ServiceRequest<'_, pb::StopRequest>) -> ServiceResult<pb::StopResponse> {
+        Err(ConnectError::unimplemented("not connected to an agent yet"))
+    }
+
+    async fn start_conversation(
+        &self,
+        _: RequestContext,
+        _: ServiceRequest<'_, pb::StartConversationRequest>,
+    ) -> ServiceResult<pb::StartConversationResponse> {
+        Err(ConnectError::unimplemented("not connected to an agent yet"))
+    }
+
+    async fn open_conversation(
+        &self,
+        _: RequestContext,
+        _: ServiceRequest<'_, pb::OpenConversationRequest>,
+    ) -> ServiceResult<pb::OpenConversationResponse> {
+        Err(ConnectError::unimplemented("not connected to an agent yet"))
+    }
+
+    async fn list_conversations(
+        &self,
+        _: RequestContext,
+        _: ServiceRequest<'_, pb::ListConversationsRequest>,
+    ) -> ServiceResult<pb::ListConversationsResponse> {
+        Err(ConnectError::unimplemented("not connected to an agent yet"))
+    }
+
+    async fn delete_conversation(
+        &self,
+        _: RequestContext,
+        _: ServiceRequest<'_, pb::DeleteConversationRequest>,
+    ) -> ServiceResult<pb::DeleteConversationResponse> {
+        Err(ConnectError::unimplemented("not connected to an agent yet"))
+    }
+
+    async fn delete_all_conversations(
+        &self,
+        _: RequestContext,
+        _: ServiceRequest<'_, pb::DeleteAllConversationsRequest>,
+    ) -> ServiceResult<pb::DeleteAllConversationsResponse> {
+        Err(ConnectError::unimplemented("not connected to an agent yet"))
+    }
+
+    async fn decide_approval(
+        &self,
+        _: RequestContext,
+        _: ServiceRequest<'_, pb::DecideApprovalRequest>,
+    ) -> ServiceResult<pb::DecideApprovalResponse> {
+        Err(ConnectError::unimplemented("not connected to an agent yet"))
+    }
+
+    async fn stop_lease(
+        &self,
+        _: RequestContext,
+        _: ServiceRequest<'_, pb::StopLeaseRequest>,
+    ) -> ServiceResult<pb::StopLeaseResponse> {
+        Err(ConnectError::unimplemented("not connected to an agent yet"))
+    }
+
+    async fn watch_conversation(
+        &self,
+        _: RequestContext,
+        _: ServiceRequest<'_, pb::WatchConversationRequest>,
+    ) -> ServiceResult<ServiceStream<pb::WatchConversationResponse>> {
+        Err(ConnectError::unimplemented("not connected to an agent yet"))
+    }
+
+    async fn watch_approvals(
+        &self,
+        _: RequestContext,
+        _: ServiceRequest<'_, pb::WatchApprovalsRequest>,
+    ) -> ServiceResult<ServiceStream<pb::WatchApprovalsResponse>> {
+        Err(ConnectError::unimplemented("not connected to an agent yet"))
     }
 
     async fn watch_panel(
@@ -107,7 +175,7 @@ mod tests {
     use connectrpc::client::{ClientConfig, ServiceTransport};
 
     use super::*;
-    use crate::node::assistant::testing::{assistant, hub_with};
+    use crate::node::screen_context::testing::{FakeLive, reader};
     use crate::node::shell::RecordingShell;
 
     type Client = AssistantServiceClient<ServiceTransport<connectrpc::ConnectRpcService<Router>>>;
@@ -119,12 +187,15 @@ mod tests {
         saved: Arc<Mutex<Vec<PanelOptions>>>,
     }
 
-    fn fixture(answer: Vec<hub::AskResponse>) -> Fixture {
+    fn fixture() -> Fixture {
         let shell = Arc::new(RecordingShell::default());
         let navigator = Navigator::new(shell.clone());
         let saved = Arc::new(Mutex::new(Vec::new()));
         let api = AssistantApi {
-            assistant: assistant(hub_with(answer)),
+            assistant: Assistant::new(
+                reader(Arc::new(FakeLive::new(Vec::new())), Arc::default()),
+                PanelOptions::default(),
+            ),
             shell: shell.clone(),
             navigator: navigator.clone(),
             save_options: Box::new({
@@ -138,24 +209,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn the_answer_of_the_hub_is_streamed_unchanged() {
-        let delta = |text: &str| hub::AskResponse {
-            event: Some(hub::ask_response::Event::TextDelta(text.to_owned())),
-            ..Default::default()
-        };
-        let fixture = fixture(vec![delta("one "), delta("two")]);
-        let request = pb::AskRequest { session_id: "s".into(), question: "?".into(), ..Default::default() };
-        let mut answer = fixture.client.ask(request).await.unwrap();
-        let mut events = Vec::new();
-        while let Some(message) = answer.message().await.unwrap() {
-            events.push(message.to_owned_message().event.into_option().unwrap());
-        }
-        assert_eq!(events, [delta("one "), delta("two")]);
-    }
-
-    #[tokio::test]
     async fn panel_options_change_one_at_a_time_and_are_remembered() {
-        let fixture = fixture(Vec::new());
+        let fixture = fixture();
         let set = |pinned, attach_screen| {
             fixture.client.set_panel_options(pb::SetPanelOptionsRequest { pinned, attach_screen, ..Default::default() })
         };
@@ -171,7 +226,7 @@ mod tests {
 
     #[tokio::test]
     async fn sources_open_in_the_main_window() {
-        let fixture = fixture(Vec::new());
+        let fixture = fixture();
         let open = async |category: &str, date: Option<&str>| {
             let source = hub::AssistantMemorySource {
                 category: category.into(),

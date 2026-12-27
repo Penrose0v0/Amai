@@ -37,6 +37,17 @@ pub trait Shell: Send + Sync + 'static {
     fn close_onboarding(&self);
     /// 收起助手面板，焦点还给之前的应用。
     fn hide_panel(&self);
+    /// 有操作在等用户决定：面板自己出现，键盘留在用户正在用的应用里。已经开着时不动它。
+    fn show_panel_for_approvals(&self);
+    /// 没有等着决定的了：自己出现、用户又没有碰过的面板收起。
+    fn approvals_settled(&self);
+
+    // Agent 操作这台设备时（ADR-0031），点击与输入从不落到 Amai 自己的窗口上：批准的按钮在那里，否则它可以批准自己。
+
+    /// 自己的窗口对鼠标透明（或恢复原样）。做完才完成；返回 false 表示没有做到，这时不能点击。
+    fn set_mouse_transparent(&self, transparent: bool) -> BoxFuture<'static, bool>;
+    /// 交出键盘：键盘在助手面板上时还给前台应用，面板留在原处。返回 false 表示交不出去（Amai 自己是前台应用），这时不能输入。
+    fn yield_keyboard(&self) -> BoxFuture<'static, bool>;
 
     /// 系统的文件夹选择框；用户取消时为 `None`。
     fn choose_folder(&self) -> BoxFuture<'static, Option<PathBuf>>;
@@ -74,6 +85,14 @@ impl Shell for NoShell {
     fn show_onboarding(&self) {}
     fn close_onboarding(&self) {}
     fn hide_panel(&self) {}
+    fn show_panel_for_approvals(&self) {}
+    fn approvals_settled(&self) {}
+    fn set_mouse_transparent(&self, _: bool) -> BoxFuture<'static, bool> {
+        Box::pin(std::future::ready(true))
+    }
+    fn yield_keyboard(&self) -> BoxFuture<'static, bool> {
+        Box::pin(std::future::ready(true))
+    }
     fn choose_folder(&self) -> BoxFuture<'static, Option<PathBuf>> {
         Box::pin(std::future::ready(None))
     }
@@ -199,6 +218,20 @@ impl Shell for RecordingShell {
     }
     fn hide_panel(&self) {
         self.record("hide panel");
+    }
+    fn show_panel_for_approvals(&self) {
+        self.record("show panel for approvals");
+    }
+    fn approvals_settled(&self) {
+        self.record("approvals settled");
+    }
+    fn set_mouse_transparent(&self, transparent: bool) -> BoxFuture<'static, bool> {
+        self.record(format!("mouse transparent {transparent}"));
+        Box::pin(std::future::ready(true))
+    }
+    fn yield_keyboard(&self) -> BoxFuture<'static, bool> {
+        self.record("yield keyboard");
+        Box::pin(std::future::ready(true))
     }
     fn choose_folder(&self) -> BoxFuture<'static, Option<PathBuf>> {
         self.record("choose folder");

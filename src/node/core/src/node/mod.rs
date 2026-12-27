@@ -36,16 +36,18 @@ use crate::platform::Platform;
 use crate::preferences::{self, ImagePolicy, Preference, PreferenceStore};
 use crate::rules::{L4Rules, PrivacyRules};
 use crate::seal::egress::EgressGate;
+use crate::service::agent::AgentApi;
 use crate::service::assistant::AssistantApi;
 use crate::service::devices::DevicesApi;
 use crate::service::export::ExportApi;
 use crate::service::intercept::Intercepted;
 use crate::service::node::NodeApi;
 use crate::service::{Api, Services};
-use assistant::{Assistant, PanelOptions, ScreenReader};
+use assistant::{Assistant, PanelOptions};
 use changes::ChangeFeed;
 use connection::{HubChange, HubConnection, HubSource};
 use recording::{Recording, RecordingOptions};
+use screen_context::ScreenReader;
 use settings::{DeviceSettings, DeviceSettingsOptions, Folders};
 use shell::{Navigator, Shell, Updater};
 use status::{Status, StatusBoard, StatusInputs};
@@ -56,6 +58,7 @@ pub mod changes;
 pub mod connection;
 mod hub_link;
 pub mod recording;
+pub mod screen_context;
 pub mod sealing;
 pub mod settings;
 pub mod shell;
@@ -287,7 +290,7 @@ impl Node {
             recognizer: platform.recognizer.clone(),
             clock: clock.clone(),
         };
-        let assistant = Assistant::new(reader, admin.clone(), panel_options(&*preferences));
+        let assistant = Assistant::new(reader, panel_options(&*preferences));
 
         // 界面用的服务。
         let (capture, ingest) = (Started::default(), Started::default());
@@ -335,6 +338,7 @@ impl Node {
                 updater,
                 connection: connection.clone(),
             },
+            agent: AgentApi,
             assistant: AssistantApi {
                 assistant: assistant.clone(),
                 shell: shell.clone(),
