@@ -11,8 +11,9 @@ use objc2::{MainThreadMarker, MainThreadOnly, Message, available};
 use objc2_app_kit::{
     NSAnimatablePropertyContainer, NSAnimationContext, NSAppearance, NSAppearanceCustomization,
     NSAppearanceNameDarkAqua, NSApplication, NSAutoresizingMaskOptions, NSColor, NSEvent, NSGlassEffectView,
-    NSGlassEffectViewStyle, NSScreen, NSView, NSVisualEffectBlendingMode, NSVisualEffectMaterial, NSVisualEffectState,
-    NSVisualEffectView, NSWindow, NSWindowAnimationBehavior, NSWindowCollectionBehavior, NSWindowStyleMask,
+    NSGlassEffectViewStyle, NSRunningApplication, NSScreen, NSView, NSVisualEffectBlendingMode, NSVisualEffectMaterial,
+    NSVisualEffectState, NSVisualEffectView, NSWindow, NSWindowAnimationBehavior, NSWindowCollectionBehavior,
+    NSWindowStyleMask,
 };
 use objc2_core_foundation::CGFloat;
 use objc2_foundation::{
@@ -200,15 +201,13 @@ pub(super) fn take_keyboard() {
 
 /// 键盘在不切换应用的面板上（助手或配对确认）。
 pub(super) fn has_keyboard() -> bool {
-    MainThreadMarker::new().is_some_and(|main| {
-        let app = NSApplication::sharedApplication(main);
-        !app.isActive() && app.keyWindow().is_some()
-    })
+    MainThreadMarker::new()
+        .is_some_and(|main| !is_app_in_front() && NSApplication::sharedApplication(main).keyWindow().is_some())
 }
 
-/// 应用自己在前面：主窗口或设置，键盘属于它。
+/// 应用自己在前面：主窗口或设置，键盘属于它。面板拿着键盘时 `NSApplication` 也说自己是激活的，不能问它。
 pub(super) fn is_app_in_front() -> bool {
-    MainThreadMarker::new().is_none_or(|main| NSApplication::sharedApplication(main).isActive())
+    NSRunningApplication::currentApplication().isActive()
 }
 
 /// 把面板移出屏幕，键盘就回到前台应用；再放回来，但不要键盘。

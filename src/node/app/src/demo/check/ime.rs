@@ -98,21 +98,25 @@ async fn type_with(check: &mut Check, language: Language, name: &str) {
     let is_right = typed && !composing.is_empty() && after.is_empty() && is_open;
     check.expect("escape gives up the composition, not the panel", is_right, (name, composing, after));
 
-    // 选词，再确认。日文的空格只是换成汉字，要再按回车才确认。
-    let (letters, confirm, expected) = match language {
-        Language::Chinese => ("nihao", &[Key::Space][..], "你好"),
-        Language::Japanese => ("nihongo", &[Key::Space, Key::Return][..], "日本語"),
+    // 选词，再确认。日文的空格只是换一个候选，换到哪一个看用过哪些词；要再按回车才确认，候选列表开着时先收起它，又多一次。
+    let (letters, expected) = match language {
+        Language::Chinese => ("nihao", "你好"),
+        Language::Japanese => ("nihongo", "日本"),
     };
     let mut typed = type_keys(check, letters).await;
     pause(700).await;
     let composing = field(check).await;
     let _ = system::capture_around(check, Page::Assistant, Path::new(&format!("ime-{name}.{}", system::PICTURE))).await;
-    for &key in confirm {
-        typed &= press(check, key).await;
-        pause(500).await;
+    typed &= press(check, Key::Space).await;
+    pause(500).await;
+    for _ in 0..3 {
+        if is_composing(check).await {
+            typed &= press(check, Key::Return).await;
+            pause(500).await;
+        }
     }
     let chosen = field(check).await;
-    let is_right = typed && chosen == expected && asked(check).is_none();
+    let is_right = typed && !is_composing(check).await && chosen.starts_with(expected) && asked(check).is_none();
     check.expect("choosing a candidate enters it and sends nothing", is_right, (name, composing, &chosen));
 
     // 中文输入法里，组字时按回车是把字母原样留下。
@@ -140,6 +144,11 @@ async fn field(check: &Check) -> String {
         Ok(Value::String(text)) => text,
         _ => String::new(),
     }
+}
+
+async fn is_composing(check: &Check) -> bool {
+    let last = "return keys.findLast(([type]) => type.startsWith('composition'))?.[0] === 'compositionstart'";
+    check.script(Page::Assistant, last).await == Ok(Value::Bool(true))
 }
 
 async fn type_keys(check: &Check, letters: &str) -> bool {

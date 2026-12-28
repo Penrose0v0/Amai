@@ -20,6 +20,7 @@ struct Node {
     parameterized: HashMap<String, Answer>,
     actions: Vec<&'static str>,
     is_unresponsive: bool,
+    refuses_changes: bool,
 }
 
 /// 每个控件用一个不存在的进程号标识：同一个进程号的两个应用元素相等，正好充当控件的句柄。
@@ -69,6 +70,11 @@ impl FakeServer {
 
     pub fn stop_responding(&self, element: &Element) {
         self.node(element, |node| node.is_unresponsive = true);
+    }
+
+    /// 不认识要设置的属性。
+    pub fn refuse_changes(&self, element: &Element) {
+        self.node(element, |node| node.refuses_changes = true);
     }
 
     pub fn stop_responding_after(&self, queries: usize) {
@@ -140,7 +146,7 @@ impl Server for FakeServer {
     fn set(&self, element: &AXUIElement, attribute: &CFString, value: &CFType) -> AxResult<()> {
         assert!(CFEqual(Some(value), Some(CFBoolean::new(true))), "only switches are turned on");
         self.effects.borrow_mut().push((id(element), attribute.to_string()));
-        self.ask(element, "(set)", |_| Some(()))
+        self.ask(element, "(set)", |node| (!node.refuses_changes).then_some(()))
     }
 
     fn perform(&self, element: &AXUIElement, action: &CFString) -> AxResult<()> {

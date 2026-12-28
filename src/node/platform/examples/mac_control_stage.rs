@@ -14,6 +14,10 @@
 fn main() {}
 
 #[cfg(target_os = "macos")]
+#[path = "../tests/mac_system_support/front.rs"]
+mod front;
+
+#[cfg(target_os = "macos")]
 fn main() -> std::process::ExitCode {
     if std::env::args().nth(1).as_deref() == Some("--fixture") {
         fixture::run();
@@ -32,12 +36,18 @@ mod checks {
     use amai_node_core::control::keys::{KeyStroke, TypingStep};
     use amai_node_core::geometry::{Point, Rect};
     use amai_node_core::platform::{
-        FrontmostAppSource, InputPoster, MouseButton, Permission, PermissionSource, SessionLock, WindowListSource,
+        FrontmostAppSource, InputPoster, MouseButton, Permission, PermissionSource, RawWindow, SessionLock,
+        WindowListSource,
     };
     use amai_node_platform::macos::control::{SystemInputPoster, SystemSessionLock, layout_key};
     use amai_node_platform::macos::{
         SystemFrontmostAppSource, SystemPermissionSource, SystemWindowListSource, main_loop,
     };
+
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::NSApplication;
+
+    use super::front::bring_to_front;
 
     pub fn main() -> ExitCode {
         let runtime = tokio::runtime::Runtime::new().expect("starting the runtime");
@@ -49,6 +59,8 @@ mod checks {
                 return ExitCode::from(64);
             }
         };
+        // 没有连上窗口服务器的进程问不出一个位置上是哪个窗口，点击会全部被拒绝。
+        NSApplication::sharedApplication(MainThreadMarker::new().expect("main thread"));
         // 输入法与"前台应用是谁"都要主线程的 run loop。
         main_loop::block_on(&runtime, async move { if only_looks { look() } else { operate() } })
     }
@@ -103,7 +115,9 @@ mod checks {
         /// 可以操作：那个位置最前面的窗口是它的，它也是前台应用。
         fn is_in_front(&self, at: Point) -> bool {
             let list = SystemWindowListSource.snapshot().expect("the window list");
-            let top = list.windows.iter().find(|window| window.alpha > 0.0 && window.frame.contains(at));
+            // 程序坞与通知中心各有一个铺满屏幕、让鼠标穿过的窗口，层级比普通窗口高。
+            let is_ordinary = |window: &&RawWindow| window.layer == 0 && window.alpha > 0.0;
+            let top = list.windows.iter().filter(is_ordinary).find(|window| window.frame.contains(at));
             top.is_some_and(|window| window.pid == self.child.id()) && self.has_keyboard()
         }
 
@@ -152,13 +166,12 @@ mod checks {
         }
         let mut stage = Stage::launch();
         let middle = stage.point(200.0, 150.0);
-        let started = Instant::now();
-        while !stage.is_in_front(middle) {
-            if started.elapsed() > Duration::from_secs(5) {
-                eprintln!("The synthetic window did not come to the front. Nothing was sent.");
-                return ExitCode::FAILURE;
-            }
-            std::thread::sleep(Duration::from_millis(50));
+        bring_to_front(stage.child.id());
+        // 窗口列表比"前台应用是谁"晚一点跟上。
+        std::thread::sleep(Duration::from_millis(300));
+        if !stage.is_in_front(middle) {
+            eprintln!("The synthetic window did not come to the front. Nothing was sent.");
+            return ExitCode::FAILURE;
         }
         let mut failed = 0;
         let mut check = |what: &str, is_right: bool, seen: String| {
@@ -191,7 +204,7 @@ mod checks {
         let seen = stage.events("left", 1);
         check("nothing reached it", seen.is_empty(), format!("{seen:?}"));
         let through = stage.ask("through");
-        check("a window that lets the mouse through is not in the way", through == "through true", through);
+        check("a window that lets the mouse through is not in the way", through == "through true false", through);
         may_act(&stage);
         input.scroll(middle, 0, 3).expect("scrolling");
         let seen = stage.events("scroll", 1);
@@ -244,7 +257,7 @@ mod fixture {
         NSApplication, NSApplicationActivationPolicy, NSBackingStoreType, NSColor, NSEvent, NSEventModifierFlags,
         NSEventType, NSScreen, NSTextView, NSWindow, NSWindowStyleMask,
     };
-    use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
+    use objc2_foundation::{NSDate, NSPoint, NSRect, NSRunLoop, NSSize, NSString};
 
     const SIZE: (f64, f64) = (400.0, 300.0);
 
@@ -384,11 +397,11 @@ mod fixture {
                 };
                 let before = is_hit(&window);
                 window.setIgnoresMouseEvents(true);
-                // 窗口服务器过一会儿才知道。
-                std::thread::sleep(std::time::Duration::from_millis(200));
+                // 主循环把改动交给窗口服务器，过一会儿才生效。
+                NSRunLoop::currentRunLoop().runUntilDate(&NSDate::dateWithTimeIntervalSinceNow(0.2));
                 let after = is_hit(&window);
                 window.setIgnoresMouseEvents(false);
-                println!("through {}", before && !after);
+                println!("through {before} {after}");
             }
             "modifiers" => {
                 let held = NSEvent::modifierFlags_class() & NSEventModifierFlags::DeviceIndependentFlagsMask;

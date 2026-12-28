@@ -7,7 +7,11 @@ use std::process::Command;
 use std::ptr;
 use std::time::Duration;
 
+use amai_node_core::geometry::Point;
+use amai_node_core::platform::{InputPoster, MouseButton, RawWindow, WindowListSource};
 use amai_node_core::preferences::keys::CHAT_FRAME;
+use amai_node_platform::macos::SystemWindowListSource;
+use amai_node_platform::macos::control::SystemInputPoster;
 use objc2::rc::Retained;
 use objc2::runtime::NSObjectProtocol;
 use objc2::{MainThreadMarker, msg_send, sel};
@@ -112,7 +116,7 @@ pub(super) fn problems_of_panel(app: &AppHandle) -> Vec<String> {
     require(panel.styleMask().contains(NSWindowStyleMask::NonactivatingPanel), "it activates the app");
     require(behavior.contains(NSWindowCollectionBehavior::MoveToActiveSpace), "it stays on another space");
     require(behavior.contains(NSWindowCollectionBehavior::FullScreenAuxiliary), "it is not above full screen apps");
-    require(!application.isActive(), "the app is active");
+    require(!NSRunningApplication::currentApplication().isActive(), "the app came to the front");
     require(!panel.isOpaque(), "it is opaque");
     require(panel.hasShadow(), "it has no shadow");
     // 换掉整个应用的外观，与系统切到浅色时相同。
@@ -178,9 +182,30 @@ pub(super) fn window_of(process: u32) -> bool {
         .is_some_and(|app| app.isFinishedLaunching())
 }
 
-/// 可以在任意线程上调用。
+/// 点一下它的窗口，像用户那样：它已经是前台应用、键盘却在面板上时，只有点它才拿得回键盘。可以在任意线程上调用。
+///
+/// 只点露在最上面的地方。一处也没有，或者这个终端没有辅助功能权限时，让它自己到前面来。
 pub(super) fn switch_to(other: &mut Running) {
-    other.tell("activate");
+    let place = may_press_keys().then(|| place_on_top(other.id())).flatten();
+    if place.is_none_or(|place| SystemInputPoster.click(place, MouseButton::Left, 1).is_err()) {
+        other.tell("activate");
+    }
+}
+
+/// 这个应用的窗口里，上面没有别的窗口的一处。
+fn place_on_top(process: u32) -> Option<Point> {
+    const STEP: f64 = 20.0;
+    let windows = SystemWindowListSource.snapshot().ok()?.windows;
+    // 面板的层级比普通窗口高一点；再高的是程序坞与通知中心的，铺满屏幕、让鼠标穿过。
+    const PANEL_LAYER: i64 = NSFloatingWindowLevel as i64;
+    let is_solid = |window: &&RawWindow| window.alpha > 0.0 && i64::from(window.layer) <= PANEL_LAYER;
+    let windows: Vec<_> = windows.iter().filter(is_solid).collect();
+    let frame = windows.iter().find(|window| window.pid == process)?.frame;
+    let steps = |from: f64, length: f64| (1..(length / STEP) as u32).map(move |step| from + f64::from(step) * STEP);
+    let places = steps(frame.y, frame.height).flat_map(|y| steps(frame.x, frame.width).map(move |x| Point::new(x, y)));
+    places
+        .filter(|place| place.y > frame.y + 2.0 * STEP)
+        .find(|place| windows.iter().find(|window| window.frame.contains(*place)).is_some_and(|top| top.pid == process))
 }
 
 /// 这个终端有没有辅助功能权限。没有时发出的按键会被系统悄悄丢掉。

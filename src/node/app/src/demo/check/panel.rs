@@ -235,11 +235,15 @@ pub(super) async fn approvals(check: &mut Check) {
 
     shell.show_panel_for_approvals();
     check.shown(Page::Assistant).await;
+    // 点击在鼠标移过去之后又等了这么久才按下，见平台层的 `click`。
+    const SETTLES: u64 = 30;
     let takes = async || check.on_main(|app| system::takes_clicks(app, Page::Assistant)).await;
     let before = takes().await;
     let agreed = shell.set_mouse_transparent(true).await;
+    pause(SETTLES).await;
     let during = takes().await;
     let restored = shell.set_mouse_transparent(false).await;
+    pause(SETTLES).await;
     let after = takes().await;
     let outcome = (before, agreed, during, restored, after);
     // 锁着屏时最上面的不是任何应用的窗口。

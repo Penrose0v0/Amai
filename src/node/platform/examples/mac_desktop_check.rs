@@ -59,7 +59,7 @@ mod checks {
     use objc2_app_kit::NSPasteboard;
     use tempfile::TempDir;
 
-    use super::front::{bring_to_front, is_in_front};
+    use super::front::{bring_to_front, clipboard_is_from_another_device, is_in_front};
     use super::mac_screen_support::images;
     use super::mac_screen_support::stage::{Stage, unavailable};
     use super::receiver;
@@ -85,6 +85,7 @@ mod checks {
         if names == ["--ready"] {
             return ExitCode::SUCCESS;
         }
+        tracing_subscriber::fmt().with_env_filter("amai_node_platform=debug").with_writer(std::io::stderr).init();
         if names.is_empty() {
             names = ALL.map(str::to_owned).into();
         }
@@ -443,7 +444,11 @@ mod checks {
         let reading = source.read(&app, true);
         let text = reading.selected_text.as_deref().map(str::trim_end);
         let seen = (text.map(str::len), reading.selection_is_copied, started.elapsed());
-        report.check("the selection in the editor is read", text == Some(TEXT), seen);
+        if clipboard_is_from_another_device() {
+            println!("skipped: the selection in the editor; the clipboard was copied on another device");
+        } else {
+            report.check("the selection in the editor is read", text == Some(TEXT), seen);
+        }
         std::thread::sleep(Duration::from_millis(500));
         report.check("the clipboard is as before", clipboard() == before, "");
         if let Some(out) = out {

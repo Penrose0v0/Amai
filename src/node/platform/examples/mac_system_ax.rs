@@ -343,6 +343,9 @@ mod checks {
     }
 
     fn check_clipboard(report: &mut Report, app: &mut Fixture, source: &SystemSelectionSource) {
+        if front::clipboard_is_from_another_device() {
+            return report.skip("the copy", "the clipboard was copied on another device; it is left alone");
+        }
         let original = clipboard();
         app.send("focus editor");
 

@@ -18,7 +18,7 @@ use objc2_core_foundation::{CFRange, CFRetained, CFType};
 use regex::Regex;
 
 use super::accessibility::is_secure;
-use super::ax::{self, AxResult, Element, System};
+use super::ax::{self, AxFailure, AxResult, Element, System};
 use super::clipboard;
 use super::input::is_secure_event_input_enabled;
 use super::permissions::is_accessibility_trusted;
@@ -341,7 +341,11 @@ enum WebEngine {
 fn expose_web_content(app: &Element, engine: WebEngine) {
     let result = match engine {
         // Chromium 给辅助工具用的开关。`AXEnhancedUserInterface` 也有同样的作用，但会让窗口的移动带上动画。
-        WebEngine::Chromium => app.turn_on("AXManualAccessibility"),
+        // 不认识这个开关的版本（Chrome 159）与 Electron 一样，读一次角色就够。
+        WebEngine::Chromium => match app.turn_on("AXManualAccessibility") {
+            Err(AxFailure::Unavailable | AxFailure::Broken) => app.get("AXRole").map(drop),
+            result => result,
+        },
         // 只读一次应用的角色，它就会进入基本的辅助模式。上面的开关在它们那里等于"有屏幕阅读器"：
         // VS Code 会弹出提示，并把编辑器切换到读屏模式。
         WebEngine::Electron => app.get("AXRole").map(drop),
@@ -655,6 +659,15 @@ mod tests {
             assert_eq!(server.queries(&app), queries, "{engine:?}");
             assert_eq!(server.effects(&app), effects, "{engine:?}");
         }
+    }
+
+    #[test]
+    fn a_browser_without_the_switch_is_asked_for_its_role() {
+        let server = FakeServer::default();
+        let app = server.element(&[("AXRole", fake::text("AXApplication"))]);
+        server.refuse_changes(&app);
+        expose_web_content(&app, WebEngine::Chromium);
+        assert_eq!(server.queries(&app), ["(set)", "AXRole"]);
     }
 
     #[test]
