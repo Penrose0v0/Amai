@@ -69,7 +69,8 @@ struct ToolSteps: View {
 
     /// 给用户看的说法。两套记忆与设备操控的工具有自己的说法，其余用后端给的标题。
     static func describe(_ tool: AgentTool) -> String {
-        let device = tool.input["device"] ?? ""
+        // 没有写明设备时（只有一台可用时模型常常不写），说法里也不提设备。
+        let device = tool.input["device"].flatMap { $0.isEmpty ? nil : $0 }
         func with(_ text: String, _ key: String) -> String {
             guard let value = tool.input[key], !value.isEmpty else { return text }
             return String(localized: "\(text)：\(value)")
@@ -82,12 +83,14 @@ struct ToolSteps: View {
         case "mcp__amai__get_observation": String(localized: "读取一条屏幕历史")
         case "mcp__amai__get_evidence": String(localized: "查看记忆的依据")
         case "mcp__amai__list_devices": String(localized: "查看可以操作的设备")
-        case "mcp__amai__get_current_context": String(localized: "读取「\(device)」当前的窗口")
-        case "mcp__amai__get_current_screen": String(localized: "查看「\(device)」的屏幕")
+        case "mcp__amai__get_current_context":
+            device.map { String(localized: "读取「\($0)」当前的窗口") } ?? String(localized: "读取当前的窗口")
+        case "mcp__amai__get_current_screen":
+            device.map { String(localized: "查看「\($0)」的屏幕") } ?? String(localized: "查看屏幕")
         case "mcp__amai__open_on_device":
-            String(localized: "在「\(device)」上打开 \(["path", "url", "application"].compactMap { tool.input[$0] }.first { !$0.isEmpty } ?? "")")
-        case "mcp__amai__run_command": String(localized: "在「\(device)」上运行 \(tool.input["command"] ?? "")")
-        case "mcp__amai__control_screen": String(localized: "在「\(device)」上\(control(tool.input["action"] ?? ""))")
+            on(device, String(localized: "打开 \(["path", "url", "application"].compactMap { tool.input[$0] }.first { !$0.isEmpty } ?? "")"))
+        case "mcp__amai__run_command": on(device, String(localized: "运行 \(tool.input["command"] ?? "")"))
+        case "mcp__amai__control_screen": on(device, control(tool.input["action"] ?? ""))
         case "mcp__amai-agent__memory_search": with(String(localized: "检索 Agent 的记忆"), "query")
         case "mcp__amai-agent__memory_write": with(String(localized: "记住"), "text")
         case "mcp__amai-agent__memory_update": with(String(localized: "更新 Agent 的记忆"), "text")
@@ -95,6 +98,10 @@ struct ToolSteps: View {
         case "mcp__amai-agent__session_history": String(localized: "查看以前的对话")
         default: tool.title.isEmpty ? tool.name : tool.title
         }
+    }
+
+    private static func on(_ device: String?, _ operation: String) -> String {
+        device.map { String(localized: "在「\($0)」上\(operation)") } ?? operation
     }
 
     private static func control(_ action: String) -> String {

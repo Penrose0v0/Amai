@@ -6159,28 +6159,6 @@
         }
       }
     },
-    "在「%@」上打开 %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open %2$@ on “%1$@”"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「%1$@」で %2$@ を開く"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "new",
-            "value": "在「%1$@」上打开 %2$@"
-          }
-        }
-      }
-    },
     "在「%@」上输入验证码": {
       "localizations": {
         "en": {
@@ -6193,28 +6171,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "「%@」でコードを入力してください"
-          }
-        }
-      }
-    },
-    "在「%@」上运行 %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Run %2$@ on “%1$@”"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「%1$@」で %2$@ を実行"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "new",
-            "value": "在「%1$@」上运行 %2$@"
           }
         }
       }
@@ -8997,6 +8953,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "すべてのネットワーク"
+          }
+        }
+      }
+    },
+    "打开 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ を開く"
           }
         }
       }
@@ -12279,6 +12251,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ウィンドウと画面を見る"
+          }
+        }
+      }
+    },
+    "查看屏幕": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View the screen"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面を見る"
           }
         }
       }
@@ -16951,6 +16939,22 @@
         }
       }
     },
+    "读取当前的窗口": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read the current window"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在のウィンドウを読み取る"
+          }
+        }
+      }
+    },
     "读取直接允许，其余先问我": {
       "localizations": {
         "en": {
@@ -17187,6 +17191,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "移行時の初期値"
+          }
+        }
+      }
+    },
+    "运行 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ を実行"
           }
         }
       }
