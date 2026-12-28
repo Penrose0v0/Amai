@@ -34,7 +34,8 @@ public final class OwnWindows: OwnWindowsYielding {
 
     public func yieldKeyboard() async -> Bool {
         // 主窗口或设置在前台：键盘属于 Amai，要用户自己换到别的应用（或由一次点击换过去）。
-        guard !NSApp.isActive else { return false }
+        // 不能问 `NSApp.isActive`：不激活应用的面板拿着键盘时，它也说是。
+        guard !NSRunningApplication.current.isActive else { return false }
         guard let panel = NSApp.keyWindow else { return true }
         willYieldKeyboard()
         // 不激活应用的面板拿着键盘时，把它移出屏幕，键盘就回到前台应用；再放回来，但不要键盘。

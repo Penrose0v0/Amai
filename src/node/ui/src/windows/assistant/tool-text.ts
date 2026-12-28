@@ -3,7 +3,9 @@ import { t } from '@/lib/i18n'
 
 /** 一次工具调用给用户看的说法。两套记忆与设备操控的工具有自己的说法，其余用执行层给的标题。 */
 export function describeTool({ name, title, input }: ToolCall): string {
-  const device = input.device ?? ''
+  // 没有写明设备时（只有一台可用时模型常常不写），说法里也不提设备。
+  const { device } = input
+  const on = (operation: string) => (device ? t('在「{0}」上{1}', device, operation) : operation)
   const withInput = (text: string, key: string) => (input[key] ? t('{0}：{1}', text, input[key]) : text)
   switch (name) {
     case 'mcp__amai__search_memory':
@@ -21,15 +23,15 @@ export function describeTool({ name, title, input }: ToolCall): string {
     case 'mcp__amai__list_devices':
       return t('查看可以操作的设备')
     case 'mcp__amai__get_current_context':
-      return t('读取「{0}」当前的窗口', device)
+      return device ? t('读取「{0}」当前的窗口', device) : t('读取当前的窗口')
     case 'mcp__amai__get_current_screen':
-      return t('查看「{0}」的屏幕', device)
+      return device ? t('查看「{0}」的屏幕', device) : t('查看屏幕')
     case 'mcp__amai__open_on_device':
-      return t('在「{0}」上打开 {1}', device, input.path || input.url || input.application || '')
+      return on(t('打开 {0}', input.path || input.url || input.application || ''))
     case 'mcp__amai__run_command':
-      return t('在「{0}」上运行 {1}', device, input.command ?? '')
+      return on(t('运行 {0}', input.command ?? ''))
     case 'mcp__amai__control_screen':
-      return t('在「{0}」上{1}', device, describeControl(input.action ?? ''))
+      return on(describeControl(input.action ?? ''))
     case 'mcp__amai-agent__memory_search':
       return withInput(t('检索 Agent 的记忆'), 'query')
     case 'mcp__amai-agent__memory_write':
