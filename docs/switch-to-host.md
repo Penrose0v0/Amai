@@ -122,7 +122,7 @@ host-client-architecture.md §8.7、§8.8）。在此之前，从仓库打包的
 | 步骤 | 命令 | 说明 |
 |---|---|---|
 | 0 | `scripts/switch/build-official.sh` | 同上 |
-| 1 | `switch-daily.sh upgrade-preflight <包>` | 只读：正式变体、带 Hub 与 `amai-mcp`、签名有效、与已安装的包签名身份相同；列出外部客户端拉起的 `amai-hub mcp` / `amai-host mcp` 转发进程 |
+| 1 | `switch-daily.sh upgrade-preflight <包>` | 只读：正式变体、带 Hub 与 `amai-mcp`、签名有效、与已安装的包签名身份相同；并列两边附带的 Amai Agent 的版本（包里的较旧说明 `AMAI_AGENT_SOURCE` 该换了）；列出外部客户端拉起的 `amai-hub mcp` / `amai-host mcp` 转发进程 |
 | 2 | `switch-daily.sh upgrade <包>` | 退出 `/Applications/Amai.app` → `backup-daily.sh --label pre-upgrade`（App 已退出，快照是静止的）→ 原来的包原样移进备份目录 `replaced-Amai.app` → `ditto` 安装新包 |
 | 3 | `switch-daily.sh launch` | 打开新包，等 Hub 就绪 |
 | 4 | `switch-daily.sh verify --backup <第 2 步的备份>` | 同上，另外检查运行的 `serve` 进程来自新包 |
