@@ -96,10 +96,6 @@ enum VerifyControl {
             return try await hub.searchObservations(query).map { ["id": $0.id, "title": $0.windowTitle ?? "", "count": $0.count] as [String: Any] }
         case "privacy":
             try await hub.setObservationPrivacy(id: text("observation"), level: PrivacyLevel(rawValue: Int(number("level"))) ?? .personal)
-        case "assistant":
-            var configuration = model.assistantConfiguration
-            configuration.memoryAccess.set(.memory(text("topic")), PrivacyLevel(rawValue: Int(number("level"))))
-            return model.applyAssistant(configuration) ?? ""
         case "language": return model.setMemoryLanguage(MemoryLanguage(rawValue: text("language")) ?? .default) ?? ""
         case "grant":
             let privacy = model.privacySettings
@@ -124,7 +120,9 @@ enum VerifyControl {
             // 暂停会跨重启保留，这时要「继续」而不是「开始」，与菜单一致。
             if number("on") == 0 { model.pause() } else if model.status?.state == .paused { model.resume() } else { model.start() }
         case "quit": model.quit()
-        default: throw Unknown()
+        default:
+            guard let result = await performAgent(command, model) else { throw Unknown() }
+            return result
         }
         return "ok"
     }
@@ -141,13 +139,11 @@ enum VerifyControl {
             "joining": devices.joining.map { String(describing: $0) } ?? "", "joining_error": devices.joiningError ?? "",
             "address_message": devices.addressMessage ?? "", "issues": model.issues.map(\.id), "onboarding": model.showsOnboarding,
             "language": model.hubModelSettings?.memoryLanguage ?? "", "settings_error": model.hubSettingsError ?? "",
-            "assistant": model.assistantAccess.map { access in
-                Dictionary(uniqueKeysWithValues: access.ceilings.map { ($0.key.storageValue, $0.value.rawValue) })
-            } ?? [:],
             "set_aside": devices.setAside.map { ["records": $0.records, "same_hub": devices.isSameHub($0)] as [String: Any] },
             "main_window": model.mainWindow != nil, "screen_recording": ScreenRecordingPermission.isGranted(),
             "capture": model.status.map { ["state": $0.state.rawValue, "blocked": $0.systemBlocked, "interval": $0.effectiveInterval] as [String: Any] } ?? [:],
         ]
+        out.merge(await agentStatus(model)) { $1 }
         switch devices.approval {
         case .asking(let r): out["approval"] = ["state": "asking", "name": r.deviceName]
         case .code(let r, let code): out["approval"] = ["state": "code", "name": r.deviceName, "code": code]

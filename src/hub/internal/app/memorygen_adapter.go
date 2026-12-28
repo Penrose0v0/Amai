@@ -19,7 +19,7 @@ import (
 // 记忆生成的缺省实现：把 memorygen.Scheduler 接到 Hub 上。
 //
 // 放在 app 包而不是 memorygen 包：适配的另一边全是 Hub 的东西——设置表的解析（memoryModelConfiguration、主时区）、
-// 契约里的结果枚举（amaiv1.IdentifyPeopleResult）、运行时提示的两个来源（同机 Node 的上报与 Hub 自己的助手）、
+// 契约里的结果枚举（amaiv1.IdentifyPeopleResult）、同机 Node 上报的运行时提示、
 // Hub 里唯一的 privacy.Service 与它的 Resolver。memorygen 保持不依赖契约与装配，单独可测。
 //
 // 与 Swift（AppModel.syncMemoryGeneration、AppModel.swift:408-450）的对应：
@@ -29,10 +29,6 @@ import (
 //     由 memorygen.NativeLoopEngine 包上 llm.NewGatedModel。
 //   - 读后分类只在分类器可用时注入（与 Swift 的 readClassification 闭包相同）。
 //   - 初次回填的小时数在创建调度器时读一次（Swift 同样只在创建时读）。
-
-// assistantRecentWindow：助手一轮结束之后多久之内仍算"用户正在用助手"（30 秒，与 Swift 的
-// InferenceGate.interactiveRecentlyActive 相同）：用户读完回答常常紧接着再问，不在两轮之间插进一次后台运行。
-const assistantRecentWindow = 30 * time.Second
 
 // DefaultMemoryGeneration 是缺省的记忆生成工厂（Config.MemoryGeneration 为 nil 时用它）。
 func DefaultMemoryGeneration(deps MemoryGenerationDeps) (MemoryGeneration, error) {
@@ -58,7 +54,7 @@ func DefaultMemoryGeneration(deps MemoryGenerationDeps) (MemoryGeneration, error
 	g.settings.Store(&settings)
 	options.InitialBackfill = time.Duration(settings.InitialBackfillHours) * time.Hour
 
-	gate := memorygen.HeavyWorkGate{Hints: &g.hints, AssistantActive: g.interactive, Now: g.now}
+	gate := memorygen.HeavyWorkGate{Hints: &g.hints, Now: g.now}
 	g.scheduler = memorygen.NewScheduler(memorygen.SchedulerDependencies{
 		Store:     deps.Store,
 		Language:  func(context.Context) memorygen.Language { return memoryLanguage(g.currentSettings().MemoryLanguage) },
@@ -85,10 +81,6 @@ type schedulerGeneration struct {
 	scheduler *memorygen.Scheduler
 	// hints：同机 Node 上报的运行时提示（有效期由 HeavyWorkGate 判断）。
 	hints memorygen.RuntimeHintBox
-	// assistant：Hub 自己的助手正在回答的轮数与最近一轮结束的时刻。
-	assistantMu     sync.Mutex
-	assistantActive int
-	assistantEnded  time.Time
 
 	// settings：最近读到的设置（每次取引擎、每次设置变化时更新）。时区与语言从这里取，不必每次读数据库。
 	settings atomic.Pointer[store.HubSettings]
@@ -174,32 +166,6 @@ func (g *schedulerGeneration) readClassification(ctx context.Context) *memorygen
 	}
 	classification := memorygen.ReadClassificationFromService(g.deps.Privacy)
 	return &classification
-}
-
-// interactive 是"用户正在用助手"：Hub 自己的助手在回答（或刚答完）。
-func (g *schedulerGeneration) interactive(context.Context) bool { return g.assistantRecentlyActive() }
-
-func (g *schedulerGeneration) assistantRecentlyActive() bool {
-	g.assistantMu.Lock()
-	defer g.assistantMu.Unlock()
-	if g.assistantActive > 0 {
-		return true
-	}
-	return !g.assistantEnded.IsZero() && g.now().Sub(g.assistantEnded) < assistantRecentWindow
-}
-
-// AssistantTurn 实现 MemoryGeneration。几轮可以同时进行（不同的设备、不同的会话），按轮数计。
-func (g *schedulerGeneration) AssistantTurn(active bool) {
-	g.assistantMu.Lock()
-	defer g.assistantMu.Unlock()
-	if active {
-		g.assistantActive++
-		return
-	}
-	if g.assistantActive > 0 {
-		g.assistantActive--
-	}
-	g.assistantEnded = g.now()
 }
 
 // SetRuntimeHints 实现 MemoryGeneration。

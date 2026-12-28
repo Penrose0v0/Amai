@@ -9,22 +9,22 @@ struct HistoryPopover: View {
 
     /// Refetched on appear and after a delete — the popover is small
     /// enough that a fresh full read is cheaper than incremental updates.
-    @State private var sessions: [SessionSummary] = []
+    @State private var sessions: [ChatSession]?
     /// Non-nil → the delete-confirm alert is up for this session.
-    @State private var pendingDelete: SessionSummary?
+    @State private var pendingDelete: ChatSession?
 
     var body: some View {
         VStack(spacing: 0) {
             header
             Divider()
-            if sessions.isEmpty {
-                emptyState
+            if let sessions {
+                if sessions.isEmpty { emptyState } else { list(sessions) }
             } else {
-                list
+                ProgressView().controlSize(.small).padding(.vertical, 32)
             }
         }
         .frame(width: 320)
-        .onAppear { reload() }
+        .task { sessions = await viewModel.recentSessions() }
         .alert(
             String(localized: "删除这个对话？"),
             isPresented: deleteAlertPresented,
@@ -34,11 +34,13 @@ struct HistoryPopover: View {
                 pendingDelete = nil
             }
             Button(String(localized: "删除"), role: .destructive) {
-                viewModel.deleteSession(id: session.id)
                 pendingDelete = nil
-                // 经 Hub 时删除是异步的：先从列表里拿掉，不等重读。
-                sessions.removeAll { $0.id == session.id }
-                reload(excluding: session.id)
+                // 删除要等 Agent 或 Hub：先从列表里拿掉，再以重新读到的为准。
+                sessions?.removeAll { $0.id == session.id }
+                Task {
+                    await viewModel.delete(session)
+                    sessions = await viewModel.recentSessions()
+                }
             }
         } message: { session in
             Text(String(localized: "「\(session.title)」此操作无法撤销。"))
@@ -69,15 +71,16 @@ struct HistoryPopover: View {
         .frame(maxWidth: .infinity)
     }
 
-    private var list: some View {
+    private func list(_ sessions: [ChatSession]) -> some View {
         ScrollView {
             LazyVStack(spacing: 1) {
                 ForEach(sessions) { session in
                     SessionRow(
                         session: session,
                         isCurrent: session.id == viewModel.currentSessionId,
+                        isRunning: viewModel.isRunning(session),
                         onSelect: {
-                            viewModel.loadSession(id: session.id)
+                            viewModel.open(session)
                         },
                         onDelete: {
                             pendingDelete = session
@@ -97,17 +100,12 @@ struct HistoryPopover: View {
             set: { if !$0 { pendingDelete = nil } }
         )
     }
-
-    private func reload(excluding deleted: UUID? = nil) {
-        Task { @MainActor in
-            sessions = await viewModel.recentSessions().filter { $0.id != deleted }
-        }
-    }
 }
 
 private struct SessionRow: View {
-    let session: SessionSummary
+    let session: ChatSession
     let isCurrent: Bool
+    let isRunning: Bool
     let onSelect: () -> Void
     let onDelete: () -> Void
 
@@ -135,7 +133,9 @@ private struct SessionRow: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            if hovering {
+            if isRunning {
+                ProgressView().controlSize(.mini).help(String(localized: "正在执行"))
+            } else if hovering {
                 Button(action: onDelete) {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 12))

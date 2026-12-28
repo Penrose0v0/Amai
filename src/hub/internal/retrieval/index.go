@@ -15,7 +15,7 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/textrules"
 )
 
-// Index 是助手的检索索引：建在 store.RecallIndex 之上，负责分词、内容哈希、向量的补算与混合检索。
+// Index 是一个访问主体的检索索引：建在 store.RecallIndex 之上，负责分词、内容哈希、向量的补算与混合检索。
 // 对应 MemoryIndex（actor）。可以并发使用。
 type Index struct {
 	db  *store.RecallIndex
@@ -209,18 +209,18 @@ type DerivedIDs interface {
 
 // Cleaner 在用户删除数据之后清理检索索引。对应 Sources/AmaiAssistant/RecallIndexCleaner.swift。
 //
-// 索引里有记忆与活动的正文、分词与向量。索引的同步只在助手被使用时运行，所以删除不能等它：
+// 索引里有记忆与活动的正文、分词与向量。索引的同步只在有人检索时运行，所以删除不能等它：
 // **删除的编排与 Hub 启动时都要调用 ScrubDeleted**，把主数据库已经没有的记录从索引里删掉，
 // 再重建全文索引、截断 WAL，让被删内容不再留在索引文件里。
 //
-// 不依赖助手的配置：没有选模型、没有任何授权时也能清理。只删不加——哪些记录该进索引仍由助手的同步按授权决定；
+// 没有任何授权时也能清理。只删不加——哪些记录该进索引仍由检索来源的同步按授权决定；
 // 没被删除的块原样保留（连同向量），检索结果不变。
 type Cleaner struct {
 	database DerivedIDs
 	index    *Index
 }
 
-// NewCleaner 只用主数据库与索引构造，与助手的任何对象无关。
+// NewCleaner 只用主数据库与索引构造。
 func NewCleaner(database DerivedIDs, index *Index) *Cleaner {
 	return &Cleaner{database: database, index: index}
 }

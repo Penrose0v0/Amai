@@ -30,7 +30,6 @@ struct SettingsView: View {
                 .tabItem { Label("模型", systemImage: "cpu") }
                 .tag(SettingsTab.model.rawValue)
             AssistantSettingsView(model: model)
-                .remoteHubNotice(model.remoteHub)
                 .tabItem { Label("助手", systemImage: "sparkles") }
                 .tag(SettingsTab.assistant.rawValue)
             PrivacySettingsView(model: model.privacySettings)

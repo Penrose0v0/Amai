@@ -55,11 +55,20 @@ func TestRecall_PerPrincipalIndexFilesAreScrubbedAndReopened(t *testing.T) {
 		t.Fatal("the deleted memory is still in the client's index")
 	}
 
-	// 重启：已有的索引文件在启动时打开（删除后的清理覆盖它）。
+	// 重启：已有的索引文件在启动时打开（删除后的清理覆盖它）；0.5.0 的内置助手留下的那一份删掉。
 	shutdown(t, th)
+	retired := filepath.Join(dir, indexDirectory, store.RecallIndexFileName)
+	for _, suffix := range []string{"", "-wal"} {
+		if err := os.WriteFile(retired+suffix, []byte(canary), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	th = startHub(t, configure)
-	if n := len(th.hub.recalls.all()); n != 2 {
+	if n := len(th.hub.recalls.all()); n != 1 {
 		t.Fatalf("indexes after restart = %d", n)
+	}
+	if containsInFiles(t, retired, canary) {
+		t.Fatal("the retired assistant's index is still there")
 	}
 }
 

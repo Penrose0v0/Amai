@@ -75,7 +75,7 @@ service TestControlService {
   // 只是不等下游来读。评测用它在作答之后核对"这个主体最终读不读得到"。
   rpc ClassifyForReader(ClassifyForReaderRequest) returns (ClassifyForReaderResponse);
 
-  // 助手问一轮（与进程内驱动的 AssistantSession 同样的装配：助手主体、新安装的默认授权、没有屏幕上下文），
+  // 0.5.0 及之前的内置助手（只编译进测试构建，ADR-0030）问一轮（助手主体、新安装的默认授权、没有屏幕上下文），
   // 返回发给模型的用户消息原文。时间在请求里给出。
   rpc AskAssistant(AskAssistantRequest) returns (AskAssistantResponse);
 }
@@ -289,7 +289,7 @@ message ClassificationCoverage {
 }
 
 message GetOnDemandClassificationResponse {
-  // Hub 启动以来，正式的按需分类（对外 MCP、助手）实际发出的模型调用次数。类别判定每一批是两次调用。
+  // Hub 启动以来，正式的按需分类（对外 MCP）实际发出的模型调用次数。类别判定每一批是两次调用。
   int64 model_calls = 1;
   repeated ClassificationEvent events = 2;
   repeated ClassificationCoverage coverage = 3;

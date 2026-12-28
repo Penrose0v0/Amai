@@ -1,10 +1,11 @@
-// Package mcpserver 是对外的只读 MCP 服务：外部 Agent（Claude Desktop、Atd、Claude Code 等）经它检索、读取用户的记忆、
+// Package mcpserver 是对外的 MCP 服务：外部 Agent（Claude Desktop、Atd、Claude Code 等）经它检索、读取用户的记忆、
 // 活动与屏幕记录（ADR-0008、ADR-0015；docs/mcp.md）。对应 Swift 的 Sources/AmaiMCP（数据库来源的部分）与
 // Sources/AmaiMCPServer/main.swift。
 //
 //   - Server：六个只读工具（search_memory、get_timeline、get_memory、get_evidence、search_observations、get_observation）。
 //     工具名、注解、返回的 JSON 写法与 Swift 逐字节一致，有意的差别见下（testdata/spec/mcp/tools.json；
 //     testdata/swift-mcp-golden.jsonl 是 Swift amai-mcp 在同一份数据库上的返回）。
+//   - 设备工具（devices.go，ADR-0031）：只列给得到了设备授权的客户端；授权、批准与执行都在 internal/control。
 //   - 访问主体是 external:mcp:<客户端名>，全部读取经 store 进行，由存储层按授权表过滤（范围、等级上限；未分类与 L4 不交付；
 //     人物没有工具）。这里不做任何权限判断。
 //   - 按需分类：交付之前对命中的未分类内容调用 Hub 里唯一的 privacy.Service（以 Classifier 接口注入），语义照 Swift：

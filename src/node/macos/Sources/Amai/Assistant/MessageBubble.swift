@@ -3,13 +3,11 @@ import SwiftUI
 import AppKit
 
 /// 一条聊天消息的显示（移植自 Eira）：用户消息是气泡，助手回复是直接排在面板上的 Markdown
-///（代码块、表格、引用、标题）。Amai 增加了回答下方的记忆来源。公式不排版，显示 LaTeX 原文。
+///（代码块、表格、引用、标题）。Amai 增加了回答上方的工具步骤与下方的记忆来源。公式不排版，显示 LaTeX 原文。
 struct MessageBubble: View {
     let message: ChatItem
     /// 点击某个记忆来源。
     var onOpenSource: ((MemorySource) -> Void)? = nil
-    /// 回答下方显示复制等按钮（正在生成的那条不显示）。
-    var showsActions = true
     /// 重新生成这条回答（只有最后一条回答提供）。
     var onRegenerate: (() -> Void)? = nil
 
@@ -23,9 +21,6 @@ struct MessageBubble: View {
                 userBubble
             case .assistant:
                 assistantBubble
-                Spacer(minLength: 0)
-            case .system:
-                systemBubble
                 Spacer(minLength: 0)
             }
         }
@@ -52,41 +47,39 @@ struct MessageBubble: View {
     // MARK: - Assistant
 
     // No bubble background — LLM output renders as plain text on the panel.
-    @ViewBuilder
     private var assistantBubble: some View {
-        if message.content.isEmpty {
-            Text(verbatim: message.activity ?? "•••")
-                .font(.system(size: 13))
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        } else {
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(Self.parse(message.content)) { segment in
-                    render(segment)
-                }
-                if let activity = message.activity {
-                    Text(verbatim: activity)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                }
-                if !message.sources.isEmpty {
-                    SourceChips(sources: message.sources, onOpen: onOpenSource)
-                }
-                if showsActions, message.activity == nil {
-                    actionRow
-                }
+        VStack(alignment: .leading, spacing: 8) {
+            if !message.tools.isEmpty || !message.denied.isEmpty {
+                ToolSteps(tools: message.tools, denied: message.denied, isRunning: message.isRunning)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            ForEach(Self.parse(message.content)) { segment in
+                render(segment)
+            }
+            if let line = message.activity ?? message.note {
+                Text(verbatim: line)
+                    .font(.system(size: message.content.isEmpty ? 13 : 11))
+                    .foregroundStyle(.secondary)
+            }
+            if !message.sources.isEmpty {
+                SourceChips(sources: message.sources, onOpen: onOpenSource)
+            }
+            // 正在生成的那条不显示。
+            if !message.isRunning, !message.content.isEmpty || onRegenerate != nil {
+                actionRow
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// 回答下方的操作：复制整条回答（Markdown 原文），最后一条还可以重新生成。
     private var actionRow: some View {
         HStack(spacing: 2) {
-            actionButton(
-                copied ? "checkmark" : "doc.on.doc",
-                help: copied ? String(localized: "已复制") : String(localized: "复制")
-            ) { copyAnswer() }
+            if !message.content.isEmpty {
+                actionButton(
+                    copied ? "checkmark" : "doc.on.doc",
+                    help: copied ? String(localized: "已复制") : String(localized: "复制")
+                ) { copyAnswer() }
+            }
             if let onRegenerate {
                 actionButton("arrow.clockwise", help: String(localized: "重新生成"), action: onRegenerate)
             }
@@ -169,16 +162,6 @@ struct MessageBubble: View {
         case 2: return 15
         default: return 13.5
         }
-    }
-
-    // MARK: - System
-
-    private var systemBubble: some View {
-        Text(message.content)
-            .font(.system(size: 11))
-            .foregroundStyle(.secondary)
-            .italic()
-            .frame(maxWidth: .infinity, alignment: .center)
     }
 
     // MARK: - Inline markdown helper

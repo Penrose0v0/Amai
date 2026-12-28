@@ -287,6 +287,9 @@ public actor LiveContextReader: LiveContextReading, ScreenCaptureObserver {
         return title
     }
 
+    /// 现在生效的窗口级排除规则。设备操控据此不把输入送进被排除的窗口。
+    public var windowPrivacy: WindowPrivacyPolicy { deps.windowPrivacy }
+
     // MARK: - LiveContextReading
 
     /// 只经辅助功能读取焦点与选区，不发送任何按键、不碰剪贴板。聊天面板的定期刷新用它。
@@ -357,12 +360,12 @@ public actor LiveContextReader: LiveContextReading, ScreenCaptureObserver {
 
         if scope == .focusedWindow, let app,
            let frame = try await captureFocusedWindow(of: app, maxHeight: maxHeight) {
-            return try Self.encode(frame.image, scope: .focusedWindow, at: now, maxHeight: maxHeight, reused: false)
+            return try Self.encode(frame, scope: .focusedWindow, at: now, maxHeight: maxHeight, reused: false)
         }
 
         // 下面两条路径上的画面（复用的最新帧、现截的整屏）都已经把被排除的窗口涂黑。
         if let latest, now.timeIntervalSince(latest.capturedAt) <= maxAge, latest.bundleId == app?.bundleId {
-            return try Self.encode(latest.frame.image, scope: .desktop, at: latest.capturedAt, maxHeight: maxHeight, reused: true)
+            return try Self.encode(latest.frame, scope: .desktop, at: latest.capturedAt, maxHeight: maxHeight, reused: true)
         }
         let capture: ScreenCapture
         do {
@@ -376,7 +379,7 @@ public actor LiveContextReader: LiveContextReading, ScreenCaptureObserver {
         }
         guard let frame = Self.focusFrame(capture) else { throw LiveContextError.unavailable("no display") }
         latest = LatestFrame(frame: frame, hash: ImageHashing.dHash(frame.image), capturedAt: now, bundleId: app?.bundleId)
-        return try Self.encode(frame.image, scope: .desktop, at: now, maxHeight: maxHeight, reused: false)
+        return try Self.encode(frame, scope: .desktop, at: now, maxHeight: maxHeight, reused: false)
     }
 
     /// 画面与上一次识别时基本相同（且隔得不久）就直接返回上次的文字，不重复 OCR。
@@ -528,16 +531,16 @@ public actor LiveContextReader: LiveContextReading, ScreenCaptureObserver {
     }
 
     private static func encode(
-        _ image: CGImage, scope: ScreenScope, at time: Date, maxHeight: Int, reused: Bool
+        _ frame: CapturedFrame, scope: ScreenScope, at time: Date, maxHeight: Int, reused: Bool
     ) throws -> (image: ScreenImage, fingerprint: ScreenFingerprint) {
-        let scaled = scale(image, maxHeight: maxHeight)
+        let scaled = scale(frame.image, maxHeight: maxHeight)
         guard let jpeg = try? JPEGEncoder.encode(scaled, quality: 0.8) else {
             throw LiveContextError.unavailable("encode failed")
         }
         let fingerprint = ImageHashing.fingerprint(scaled)
         let screen = ScreenImage(
             jpeg: jpeg, perceptualHash: fingerprint.layoutHash, scope: scope, capturedAt: time,
-            reusedBackgroundFrame: reused
+            reusedBackgroundFrame: reused, displayId: scope == .desktop ? frame.displayId : nil
         )
         return (screen, fingerprint)
     }

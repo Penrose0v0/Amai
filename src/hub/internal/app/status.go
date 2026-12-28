@@ -37,9 +37,6 @@ type Status struct {
 	Backup BackupStatus `json:"backup"`
 	// MCP：对外 MCP 的地址与总开关。
 	MCP MCPStatus `json:"mcp"`
-	// Assistant：助手是否可用（不可用时是固定的原因）。
-	AssistantAvailable bool   `json:"assistant_available"`
-	AssistantReason    string `json:"assistant_reason,omitempty"`
 	// MemoryGeneration：是否装了记忆生成、是否正在运行。
 	MemoryGenerationInstalled bool `json:"memory_generation_installed"`
 	MemoryGenerationRunning   bool `json:"memory_generation_running"`
@@ -207,7 +204,6 @@ func (h *Hub) Status(ctx context.Context) (*Status, error) {
 			}
 		}
 	}
-	out.AssistantAvailable, out.AssistantReason = h.assistant.available(ctx)
 	out.MemoryGenerationInstalled, out.MemoryGenerationRunning = h.memgenReal, h.memgen.Running()
 	out.MemoryGenerationOffForProcess = h.cfg.MemoryGenerationOff
 	out.Store = StoreStatus{

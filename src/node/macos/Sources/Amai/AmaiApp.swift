@@ -295,7 +295,7 @@ private struct MenuContent: View {
         Divider()
         Button("打开 Amai") { showMain() }
         if let assistant = model.assistant {
-            Button("问 Amai（\(assistant.configuration.chatHotKey.title)）") { assistant.toggleChat() }
+            Button("问 Amai（\(assistant.hotKey.title)）") { assistant.toggleChat() }
         }
 
         Divider()

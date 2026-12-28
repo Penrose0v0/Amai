@@ -14,7 +14,7 @@ cd src/hub && go vet ./... && go test ./...
 
 ## amai-hub
 
-`cmd/amai-hub` 是 Hub 的可执行文件：传输层、设备认证与摄入、查询服务、助手 RPC、按需分类、检索、对外 MCP、定时导出、后台任务、备份与恢复、记忆生成。
+`cmd/amai-hub` 是 Hub 的可执行文件：传输层、设备认证与摄入、查询服务、旧助手的对话记录、按需分类、检索、设备操控、对外 MCP、定时导出、后台任务、备份与恢复、记忆生成。
 
 ```sh
 go build -o amai-hub ./cmd/amai-hub
@@ -25,7 +25,7 @@ amai-hub mcp --token-file t --start-hub --hub-socket … [--app-lock …] [--swi
 amai-hub pair         # 让运行中的 Hub 生成配对码，打印地址、Hub 证书指纹与配对码
 amai-hub mcp --url https://<地址>:<端口>/mcp --fingerprint <指纹> --token-file token.txt   # 另一台机器上的 Hub 的 MCP（ADR-0027）
 amai-hub devices list | revoke <标识>   # 登记过的设备；吊销立即生效（令牌、登录、开着的流），已上报的数据保留
-amai-hub doctor       # 不含内容的诊断状态：完整性、水位与积压、缺口、墓碑确认、后台任务、备份、MCP、助手
+amai-hub doctor       # 不含内容的诊断状态：完整性、水位与积压、缺口、墓碑确认、后台任务、备份、MCP
 amai-hub settings --mcp on --export-dir /abs/path --backup on   # 契约里还没有的 Hub 设置与定时备份的开关（经运行中的 Hub）
 amai-hub mcp-token issue --client claude-desktop --out token.txt   # 对外 MCP 的令牌（list / revoke <标识>）
 amai-hub mcp --token-file token.txt                 # 外部 Agent 以子进程启动：stdio 薄转发到运行中的 Hub
@@ -49,7 +49,8 @@ amai-hub version
   （`AMAI_ADOPT_KILL_AT=<检查点>` 时在那里 kill -9 自己；不要部署）。
 - 管理端点 `POST /v1/admin/secrets/import`（owner）：接管时 App 把钥匙串里的 API Key 与 ChatGPT 登录交给 Hub，只填空。
 - 包的分工：`internal/auth`（Hub 身份、设备、配对、挑战与令牌、同机对端校验）、`internal/transport`（监听、拦截器、会话服务、图像上传与管理端点）、
-  `internal/ingest`（`IngestService`）、`internal/query`（查询与管理服务）、`internal/assistantrpc`（`AssistantService`）、
+  `internal/ingest`（`IngestService`）、`internal/query`（查询与管理服务）、`internal/assistantrpc`（`AssistantService`：旧助手的对话记录）、
+  `internal/control`（设备操控，ADR-0031）、
   `internal/jobs`（后台任务的调度器）、`internal/backup`（备份与恢复）、`internal/app`（装配、启动顺序、后台任务清单、管理端点）。全部包见 `docs/architecture.md` §11.2。
 - 备份 = 数据库快照（`VACUUM INTO`）+ 快照引用的图像 + 对话记录 + 清单（哈希、墓碑编号、发件流水位）；不含凭据与可重建的索引。
   恢复时用**当前的**墓碑日志重放备份之后的删除，所以恢复不会让已删除的数据重新出现。
@@ -74,10 +75,10 @@ amai-hub version
   127.0.0.0/8、`::1` 是本机，其他地址包括局域网都是远程）：指向本机的外部模型服务，访问主体是本机引擎、请求不经外发闸门改写、不需要确认；其余来源与云端相同。
 - **向量**（可选）：设置表的 `embedding`（`base_url`、`model`、`confirmed_remote`）与凭据 `embedding`（可空）；`openaicompat.EmbeddingClient`
   （`POST {base}/embeddings`）+ `retrieval.ServiceEmbedder`（标识 `embed:<模型>`，远程时经外发闸门）。没有配置、服务不可用、远程服务还没确认（按地址确认，换地址要重新确认）
-  时检索只用关键词；换模型后索引里的向量由后台任务 `recall.embed` 重算。助手与对外 MCP 共用同一套混合检索，每个访问主体一个索引文件：
-  助手是 `index/assistant-recall.sqlite`，MCP 客户端是 `index/recall/<主体标识的散列>.sqlite`（`internal/app/recall.go`）。
+  时检索只用关键词；换模型后索引里的向量由后台任务 `recall.embed` 重算。对外 MCP 的每个客户端一个索引文件：
+  `index/recall/<主体标识的散列>.sqlite`（`internal/app/recall.go`）。旧助手的 `index/assistant-recall.sqlite` 启动时删掉。
 - 模型账户（`ModelAccountService`，`internal/query/model_accounts.go`）：Hub 里只有一个 ChatGPT 会话（`chatgptplan.Session`，
-  令牌在 Hub 的凭据存储里），记忆生成、助手、按需分类与登录界面共用。`SignInChatGPT` 是服务端流：Hub 在**它自己所在机器的**
+  令牌在 Hub 的凭据存储里），记忆生成、按需分类与登录界面共用。`SignInChatGPT` 是服务端流：Hub 在**它自己所在机器的**
   127.0.0.1 上临时监听回调、先发授权页地址，Node 用浏览器打开，回调到达后换令牌、最后发登录状态；客户端断开即放弃（监听随之关闭）。
   **限制**：SIWC 要求回调到浏览器所在机器的 127.0.0.1，所以只在 Node 与 Hub 同机时可用；跨设备时需要 Node 在自己机器上监听回调、
   把查询参数交给 Hub（`Session.BeginSignIn` / `CompleteSignIn` 已经拆成两步，契约另行追加）。`DetectClaudeCode` 在 Hub 所在机器上
@@ -93,14 +94,13 @@ amai-hub version
   `amai-hub mcp-token issue --client <名称> --out "<数据目录>/mcp-tokens/<名称>.token"`。端到端测试在 Swift 的 `HubMCPForwardingTests`。
   App 的隐私设置页替用户做这一步：给 MCP 客户端加第一条授权时经 `POST /v1/admin/mcp-tokens` 签发并写到这个位置
   （目录 0700、文件 0600），撤销它的最后一条授权时经 `DELETE /v1/admin/mcp-tokens/{id}` 吊销并删掉文件（`AmaiHubReadPath/HubMCPTokens.swift`）。
-  `search_memory` 与助手用同一套混合检索（见上面的"向量"），结果按得分排序；没有索引时退回关键词检索（`docs/mcp.md`）。
-- 助手（`AssistantService`）用设置表里**助手自己的**模型（`assistant.agent`，契约的 `HostSettings.assistant.model`），不是记忆模型：
-  没有选时不可用（没有默认值）；会发出本机的来源要助手自己的确认 `assistant.cloudAcknowledged`（与 `confirmedCloudEngine` 无关），
-  指向本机地址的外部模型服务不需要确认；Claude 订阅经 `claudecode.ClaudeCodeClient` 的流式对话（无工具）；
-  API Key 与 ChatGPT 订阅与记忆模型共用凭据。`assistant.screenUserInput`（缺省开）决定用户亲手输入的问题是否也经过 L4 检测，
-  在 Hub 组装提示词时执行（屏幕上下文与检索到的记忆始终检测）。`GetSettings` / `UpdateSettings` 的 `assistant_status` 给出
-  能不能用与原因（`internal/app/services.go` 的 `selectAssistantModel`）。设置表里这三项的键与 `config.json` 的 `assistant` 段相同；
-  Hub 运行时不读 `config.json`：建库或接管时由 `adoption run` 导入一次（`internal/adopt/config.go`），之后由 Node 在设置页保存时写入（与记忆模型相同）。
+  `search_memory` 用混合检索（见上面的"向量"），结果按得分排序；没有索引时退回关键词检索（`docs/mcp.md`）。
+- 助手由 Amai Agent 执行（ADR-0030），不在 Hub 里。它作为对外 MCP 的客户端 `amai-agent` 读取个人记忆、使用设备工具。`AssistantService` 只提供 0.5.0 及之前
+  内置助手留下的对话记录（每台设备只看得到自己的：列出、读取、删除），`PrepareTurn` 与 `Ask` 返回 UNIMPLEMENTED。旧助手的对话循环只编译进
+  测试构建（`internal/assistant` 里带 `amai_testcontrol` 的文件），给 Benchmark 的 QA 作答。设置表的 `assistant` 段还在用的只有
+  `screenUserInput`（缺省开：用户亲手输入的问题也经过 L4 检测，由 App 在设备上执行）；`agent`、`cloudAcknowledged` 留着原来的值，没有人读。
+- 设备操控（`internal/control`，契约 `src/proto/amai/v1/device_control.proto`，ADR-0031）：Agent 经对外 MCP 的设备工具（`internal/mcpserver/devices.go`）发起，
+  Hub 按授权（设备的操作授权与记忆授权分开）判断、需要时请 App 批准，再经 Node 常开的流交给目标设备执行。
 - 数据目录的锁：`serve`、`adoption`、回滚、离线恢复都先拿 `<数据目录>/host.lock` 的 flock（进程死亡时内核释放）；拿不到时
   `serve` 与 `adoption` 以**退出码 3** 拒绝，什么都不打开。按需启动的 Hub（`mcp --start-hub` 起的 `serve --memory-generation=off
   --exit-when-idle`）不运行记忆生成；App 的监管者启动时让它退出、等锁放开后才起自己的（docs/host-client-architecture.md §8.8）。
@@ -109,7 +109,7 @@ amai-hub version
   `HEAD /v1/blobs` 只看暂存：图像被批次引用之后就不在暂存里了。同一批里几个面引用同一个文件时，暂存留到最后一个引用才用掉
   （`store.AttachImageKeepingUpload`），一次上传一轮附完。
   起真实 Hub 的故障与对照测试在 `src/node/macos/Tests/AmaiHubIngestTests`。
-- `PrivacyService.SyncAssistantGrants`：整体替换助手（`assistant`）的授权，一个事务（`store.SyncAssistantGrants`）。
+- `PrivacyService.SyncAssistantGrants`：整体替换旧助手（`assistant`）的授权，一个事务（`store.SyncAssistantGrants`）。这些授权现在只是给 Agent 授权时的建议值。
 - `GetStatus` 的 `memory_generation.engine_readiness`：没有选记忆模型是 `NOT_CONFIGURED`；造不出引擎（缺 Key、没登录、找不到 Claude Code 等）是
   `UNAVAILABLE`；不发出本机的引擎或已确认的云端引擎是 `READY`；否则是 `CLOUD_NOT_CONFIRMED`。缓存 5 秒；另有本次进程的运行计数、
   连续失败次数与最近一次运行的时刻。
@@ -121,7 +121,7 @@ amai-hub version
     `claudecode.ClaudeCodeExecutor`），会发出本机的引擎没有确认发送范围、或没有选模型时跑兜底时间线。读后分类接 Hub 唯一的 `privacy.Service`（分类器可用时）；
     入库水位是各设备的确认状态（`StoreIngestWatermark`）；"一天"按设置的主时区（没有设置时是进程的本地时区）；初次回填的小时数在启动时读一次。
   - 同机资源避让：同机的 Node 经 `SessionService.ReportRuntimeHints` 上报电源档位与"用户是否在用助手"（只接受本机 socket 上
-    同一用户的连接，提示 2 分钟内有效）；Hub 自己的助手正在回答（及结束后 30 秒内）时同样推迟。
+    同一用户的连接，提示 2 分钟内有效）。
     兜底时间线与用户发起的"识别人物"不受限制。
   - `POST /v1/admin/memory-generation/run`（owner，本机 socket）立即查看一次，返回不含内容的结局（诊断、测试）。
 - 端到端测试在 `internal/app`（进程内）与 `e2e`（子进程启动真实的 `amai-hub serve`，模型是回环地址上的假 OpenAI 兼容服务：对话与向量），进程级的崩溃测试在 `cmd/amai-hub`。
@@ -133,9 +133,10 @@ amai-hub version
 测试控制服务（`internal/testcontrol`，契约 `src/proto/amai/v1/testcontrol.proto`）、
 摄入计数、查询服务上的读取主体切换（请求头 `Amai-Test-Principal`）与服务端耗时（`app.TestBuildHooks`）。`amai-hub version` 会注明是测试构建。**不要部署它。**
 
-- 环境变量 `AMAI_HUB_TEST_ASSISTANT_MODEL=scripted`（只在测试构建里有效）：助手设置通过"选了模型、云端已确认"的检查之后，不按设置构造模型，改用确定的假模型
-  （`testcontrol.ScriptedAssistantModel`，不联网、不支持图像）。回答分三段流式给出，段间隔 20 毫秒：
-  `"Scripted "`、`"answer "`、`"to: <问题>"`（问题是最后一条用户消息的最后一行）；用户消息里含 `[hold]` 时只给出第一段，然后一直等到
-  调用被取消（测试"回答到一半时取消"）。Swift 经 `AssistantService` 的端到端测试用它。
+旧助手的对话循环也只在这个构建里（`TestControlService.AskAssistant`，Benchmark 的 QA）。
+
+- 环境变量 `AMAI_HUB_TEST_ASSISTANT_MODEL=scripted`（只在测试构建里有效）：`AskAssistant` 不管请求的模型，改用确定的假模型
+  （`testcontrol.ScriptedAssistantModel`，不联网、不支持图像），回答 `Scripted answer to: <问题>`（问题是最后一条用户消息的最后一行）。
+
 正式构建的二进制里没有 `internal/testcontrol` 的任何符号：`cmd/amai-hub` 的 `TestProductionBinaryHasNoTestControl` 构建两种二进制并用
 `go tool nm` 检查。测试构建自己的测试：`go test -race -tags amai_testcontrol ./internal/testcontrol/`。

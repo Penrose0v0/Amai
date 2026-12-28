@@ -15,7 +15,7 @@ An open-source app that uses continuous ambient perception to build and organize
 [![macOS 15+](https://img.shields.io/badge/macOS-15%2B-000000?logo=apple&logoColor=white)](#requirements)
 [![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-arm64-555555)](#requirements)
 [![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)](src/node/macos/Package.swift)
-[![MCP](https://img.shields.io/badge/MCP-read--only-6e40c9)](docs/mcp.md)
+[![MCP](https://img.shields.io/badge/MCP-server-6e40c9)](docs/mcp.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 **English** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
@@ -48,13 +48,13 @@ We want AI's understanding of each person to keep growing, without it becoming t
 
 ## Features
 
-These are the features in **v0.4.0**, the current release.
+These are the features in **v0.6.0**, the current release.
 
-The main window has three pages, one for each layer of what Amai keeps: **Activity** (what you did), **Memory** (what Amai learned from it) and **Screen History** (what Amai actually saw). Memory is put to use by the [built-in assistant](#built-in-assistant) and, through a read-only MCP server, by [other AI agents](#connect-your-ai-agents-mcp).
+The main window has three pages, one for each layer of what Amai keeps: **Activity** (what you did), **Memory** (what Amai learned from it) and **Screen History** (what Amai actually saw). Memory is put to use by the [assistant](#assistant) and, through an MCP server, by [other AI agents](#connect-your-ai-agents-mcp).
 
 ### Activity
 
-About every 20 minutes, the memory model turns new screen records into activities, each with a time range, a title, a summary, the apps involved and a screenshot from that time. The Activity page shows one day at a time; opening an activity shows its evidence and lets you edit or delete it. Time away from the computer and paused periods appear as quiet single lines.
+About every 20 minutes, the memory model turns new screen records into activities, each with a time range, a title, a summary, the apps involved and a screenshot from that time. The Activity page shows one day at a time; opening an activity shows its evidence and lets you edit or delete it. Two things done at the same time, such as watching a video while writing code, become two activities side by side, and the overlapping time is counted once in the totals. Time away from the computer and paused periods appear as quiet single lines.
 
 <p align="center"><img src="docs/assets/screenshots/en/activity.png" alt="Amai screenshot: a day of activities" width="860"></p>
 
@@ -98,21 +98,39 @@ Amai keeps what it saw as searchable records: for each window, the app name, the
 
 Screen history does not depend on any model. If no memory model is set up, or the model fails, recording and search keep working.
 
-### Built-in assistant
+### Assistant
 
-Press **⌘⇧Space** in any app to open the chat panel. The shortcut can be changed in Settings.
+Press **⌘⇧Space** in any app to open the chat panel. The shortcut can be changed in Settings. The assistant is optional and off until you enable it.
 
-- **It knows what you are looking at.** Each question carries the current app, window title, selected text and the text on screen. A toggle next to the input attaches a screenshot as well.
-- **It answers from your memory.** Amai retrieves the relevant activities and memory items before the model is called, so even a small model can answer "what did I work on last Tuesday?". The memory it used is listed under the answer, and each source opens in the main window.
-- **Semantic search is optional.** With an embedding service set up, a question also finds memory that is worded differently or written in another language. Without one, or while it is unavailable, retrieval falls back to keywords. It can be any service with an OpenAI-compatible `/embeddings` endpoint, such as Ollama, llama.cpp or LM Studio on your Mac, or OpenAI. You can skip it during onboarding, changing the model rebuilds the index automatically, and external agents' `search_memory` uses the same search.
-- **It works on selected text across apps.** Select text anywhere, then open the panel: translate, polish, explain and summarize appear as one-click suggestions, or ask your own question about the selection. Answers can be copied or regenerated.
-- **It starts preparing early.** Opening the panel reads the screen and prepares memory retrieval while you type.
-- **You choose the model.** There is no default: pick your own API key or model service (Anthropic, or any OpenAI-compatible endpoint), a ChatGPT subscription or a Claude subscription. Until you do, the assistant stays off. You also choose which memory areas it may read; Health and Finance are closed by default.
-- **It is read-only.** The assistant does not change your memory and does not act in other apps. Conversations are stored on your device and can be deleted in Settings.
+It runs on [Amai Agent](https://github.com/Penrose0v0/amai-agent), an independent open-source project that uses Claude Code or Codex with its own sign-in. Install it on this Mac from Settings or onboarding, without a terminal, or connect to one on another Mac by typing its address and a one-time code.
+
+- **It knows what you are looking at.** Each question carries the current app, window title, selected text and the text on screen, read before the panel takes the focus. A toggle next to the input attaches a screenshot as well.
+- **It uses your memory.** The agent looks up your activities and memory items in Amai, within the areas you allow, and keeps a separate long-term memory of its own. The sources it used are listed under the answer.
+- **It carries out tasks.** It can work with files and run commands on the Mac it runs on. By default it asks before anything other than reading in its own workspace; the panel shows the full command or path, and you allow or deny it. You can interrupt it at any time.
+- **It can operate your Macs, if you let it.** Viewing the screen, opening apps and files, running commands, and clicking and typing are four separate permissions per device, all off by default. See [Device control](#device-control).
+- **It works on selected text across apps.** Select text anywhere, then open the panel: translate, polish, explain and summarize appear as one-click suggestions, or ask your own question about the selection.
+- **Conversations continue.** Closing the panel does not stop a task. After a lost connection the panel reconnects and catches up. Earlier conversations can be reopened or deleted.
+- **Semantic search is optional.** With an embedding service set up, memory is also found when it is worded differently or written in another language. Without one, search uses keywords. It can be any service with an OpenAI-compatible `/embeddings` endpoint, such as Ollama, llama.cpp or LM Studio on your Mac, or OpenAI.
+
+Without the agent, recording, activities, memory and the MCP server all work as usual.
+
+### Device control
+
+An agent on any machine can act on a Mac through Amai, without SSH and without opening a port on that Mac. Three things have to be in place, and pairing a device grants none of them:
+
+1. **The Mac allows it**: a switch in that Mac's own settings, off by default.
+2. **The agent has permission** for that Mac and that kind of action, either "ask me each time" or "allow". Commands always ask.
+3. **You approve the action** in the panel, which shows the device and exactly what will be done. No answer within two minutes, a lost connection or a changed permission counts as no.
+
+The assistant's reading of the screen follows the same privacy rules as recording. It cannot read or operate a locked screen, click in Amai's own windows, or type into terminals. An approved command runs with your user account and without a sandbox.
+
+### Several Macs
+
+One Mac can hold the memory for others. Turn on access for other devices in Settings → Devices, then choose to connect to another Mac on the second one and type the one-time code. Screen text is redacted on the Mac that records it, before it is sent over an encrypted connection; while the first Mac cannot be reached, recordings wait and are sent later. Any paired Mac can be removed at any time.
 
 ### Models
 
-Capturing the screen and reading its text needs no model. A model is used for two things, and you choose each one separately.
+Capturing the screen and reading its text needs no model. A model is needed for memory, and the assistant uses its own.
 
 **The memory model** turns screen records into activities and long-term memory, and decides how private each piece of content is. Amai preselects no source. There are three:
 
@@ -128,13 +146,14 @@ Amai no longer includes built-in local models, which v0.3.0 had. To keep everyth
 
 <p align="center"><img src="docs/assets/screenshots/en/memory-model.png" alt="Amai screenshot: choosing the memory model" width="520"></p>
 
-**The assistant's model** is chosen separately, from the same sources.
+**The assistant** does not use the memory model. Amai Agent runs Claude Code or Codex with its own sign-in, which does not touch the one you use in Terminal.
 
 ### More
 
-- **First-run onboarding** covers languages, what is recorded and where data goes, permissions (Screen Recording is required, Accessibility is optional), the memory model and the assistant (which you can skip). Nothing is recorded until you finish it.
+- **First-run onboarding** covers languages, what is recorded and where data goes, permissions (Screen Recording is required, Accessibility is optional), the memory model and the assistant (optional). Nothing is recorded until you finish it.
 - **Menu bar app**: pause or resume recording at any time; the icon always shows the current state, and turns blue when a new version is available. For a Homebrew install, **Update to vX** in the menu upgrades and reopens Amai.
 - **All displays** are captured.
+- **Open at login** is an option in Settings, off by default.
 - **Three languages** (简体中文, English, 日本語) for the interface, set separately from the language memory is written in.
 
 ## How it works
@@ -145,8 +164,8 @@ flowchart LR
     B --> C[("Main database<br/>screen history<br/>activities · memory")]
     G["Memory generation<br/>the memory model you chose"] <--> C
     C --> H["Markdown export<br/>every 10 minutes"]
-    C --> D["Built-in assistant<br/>memory retrieval<br/>+ current screen"]
-    C --> E["External agents<br/>read-only MCP<br/>per-client grants"]
+    C --> E["AI agents over MCP<br/>per-client grants"]
+    E <--> D["Assistant<br/>Amai Agent, on this Mac<br/>or another one"]
     C --> F["You<br/>Activity · Memory<br/>Screen History"]
     A -. "live screen read" .-> D
 ```
@@ -156,10 +175,10 @@ flowchart LR
 3. **The main database** (SQLite, on your Mac) holds screen history, activities, long-term memory, people, the links between them, and a privacy level for every piece of content. Every read states who is asking: you, Amai's own model, or an external agent with a grant.
 4. **Memory generation** runs the memory model you chose as an agent with a fixed set of tools. About every 20 minutes it writes activities; after each day ends it updates long-term memory. Every write is checked by code (evidence required, no credentials, no rewriting what you edited) before it is stored.
 5. **Markdown export** writes your memory and activities to `~/.amai/memory` every 10 minutes.
-6. **Built-in assistant** answers in one fixed pass: it reads the current screen, retrieves memory (the activities of any day you mention, plus keyword and optional semantic search), and calls the model once. It only reads.
-7. **External agents** read through the read-only MCP server, limited to what you granted each client.
+6. **The assistant** is a chat panel connected directly to Amai Agent. The panel sends your question with the current screen, after the same privacy filter as recording; the agent reads your memory through the MCP server like any other external agent.
+7. **External agents** read memory through the MCP server, limited to what you granted each client. Those you also allow to operate a device reach it through the Hub, which checks the permission and asks you.
 
-The main database and everything that works on it (memory generation, retrieval for the assistant, the MCP server, the Markdown export) run in a separate background process, the **Amai Hub** (`amai-hub`, shipped inside the app and started by it). The app itself is a **Node**: it captures the screen, masks credentials, marks content that must never go to a cloud model, and hands the result to the Hub. In the app, the Hub runs on the same Mac.
+The main database and everything that works on it (memory generation, search, the MCP server, the Markdown export) run in a separate background process, the **Amai Hub** (`amai-hub`, shipped inside the app and started by it). The app itself is a **Node**: it captures the screen, masks credentials, marks content that must never go to a cloud model, and hands the result to the Hub. Usually the Hub runs on the same Mac; other Macs can connect to it.
 
 More detail: [architecture](docs/architecture.md) · [memory system](docs/memory.md).
 
@@ -173,29 +192,29 @@ Amai sees your screen, so privacy is part of the design rather than a setting ad
 - **Sensitive moments are skipped.** Nothing is captured while you type into a password field. Password managers (1Password, Bitwarden, KeePassXC, Keychain Access), other apps you exclude and private browsing windows are blacked out. If an exclusion can't be confirmed, the frame is dropped.
 - **Keystrokes are never recorded.** Amai notes only that there was activity, app switches and how long you have been idle.
 - **Credentials are masked** in screen text before it is saved, and logs contain counts and timings only, never screen content.
-- **The assistant reads the screen only when you open it.** It follows the same exclusions as background capture, so it refuses while a password field or an excluded app is in front. Amai does not monitor the keyboard or your selections.
+- **The assistant reads the screen only when you open it**, or when you have allowed it to view a device. It follows the same exclusions as background capture, so it refuses while a password field or an excluded app is in front. Amai does not monitor the keyboard or your selections.
 
 ### What leaves your Mac
 
 - **With a memory model on your Mac, nothing leaves your Mac.** That means a model service at `localhost` or another loopback address.
 - **With a cloud memory model, screen text is sent to the service you chose.** This includes a model service at any other address, even one on your local network. To generate memory, the model searches and reads your screen records: on-screen text, window titles and app names, along with existing activities and memory, may be sent to that service. Never sent: passwords, keys, tokens and other credentials, and the contents of password managers. Screenshots are sent only if you allow images for the cloud model in Settings → Privacy, which is off by default. You confirm this once per model, and again if you change the model. If a cloud call fails, Amai does not fall back to another model.
-- **A cloud assistant sends only what a conversation needs.** If you pick a cloud model for the assistant, Amai shows what will be sent and asks you to confirm once: your questions and the conversation, selected text, the current app name and on-screen text, a screenshot only when you attach one, and memory retrieved from the areas you allow. This happens only while you use the assistant. With a model on your Mac, none of it leaves your device.
+- **The assistant sends what a conversation needs** to the model service its agent uses (Anthropic or OpenAI): your questions and the conversation, selected text, the current app name and on-screen text, a screenshot when you attach one or allow it to view the screen, and the memory it reads from the areas you allow. Credentials are replaced first. If the agent runs on another machine, the conversation is kept there, and the connection is encrypted.
 - **An embedding service that is not on your Mac** receives the memory, activities and questions it computes vectors for, never credentials or Protected (L4) content, and is used only after you confirm it.
 - **External agents read only what you grant.** What an agent reads through MCP goes to that agent's model provider; see [Connect your AI agents](#connect-your-ai-agents-mcp).
-- **Amai's own connections.** Besides the model services you choose, Amai connects only to GitHub every 6 hours to check for a new version, which sends no personal data.
+- **Amai's own connections.** Besides the model services you choose, and other devices or an agent you connect yourself, Amai connects only to GitHub every 6 hours to check for a new version, which sends no personal data. Installing Amai Agent downloads the tool you choose for it.
 
 ### What you control
 
 - **Recording.** Nothing is recorded until you finish onboarding, the menu bar icon always shows whether Amai is recording, and you can pause at any time.
-- **Which model sees your data.** No model source is preselected, for memory or for the assistant. Without a memory model, Amai only keeps screen history.
+- **Which model sees your data.** No model source is preselected, for memory or for the assistant, which is off until you enable it. Without a memory model, Amai only keeps screen history.
 - **Privacy levels.** Content that must never go to a cloud model (credentials, password managers) is detected by local rules before it is stored. Everything else gets a level that decides how far it may be opened to external agents; unclassified content is not opened to them at all. You can change any level.
-- **Who may read what.** Each external agent reads only the areas and privacy levels you grant it, enforced by the database rather than left to the agent. The assistant reads only the memory areas you allow.
+- **Who may read what.** Each external agent reads only the areas and privacy levels you grant it, enforced by the database rather than left to the agent. The assistant follows the same rules. Permission to operate a device is separate and never follows from permission to read.
 - **Correcting and deleting.** Browse what was recorded in Screen History and delete any time range, edit or delete any memory item, and delete assistant conversations in Settings.
 - **Keeping a copy.** Everything is in a database on your own disk (see [Your data](#your-data)). Memory is also exported as Markdown that you can grep, version and back up however you like.
 
 ## Connect your AI agents (MCP)
 
-Amai ships a read-only MCP server, `amai-mcp`, inside the app. It is **off by default**, and once it is on, each client still reads nothing until you grant it access.
+Amai ships an MCP server, `amai-mcp`, inside the app. It is **off by default**, and once it is on, each client still reads nothing until you grant it access.
 
 | Tool | What it returns |
 |---|---|
@@ -225,7 +244,7 @@ claude mcp add amai -- /Applications/Amai.app/Contents/MacOS/amai-mcp --client c
 
 **3. Grant that client access** in Settings → Privacy: choose what it may read (activities, each memory area, screen history) and up to which privacy level. Grants take effect immediately and are enforced by the database, not by the agent's good behaviour. Granting a client access also creates the access token its `amai-mcp` connection uses; the agent's configuration stays the same.
 
-The server never changes your memory. Whatever an agent reads is sent to that agent's model provider, so grant only what you are comfortable sharing. Full guide: [docs/mcp.md](docs/mcp.md).
+The server never changes your memory. Whatever an agent reads is sent to that agent's model provider, so grant only what you are comfortable sharing. An agent on another Mac can connect over an encrypted port with its own token, and a client you allow to operate a device gets six more tools for that. Full guide: [docs/mcp.md](docs/mcp.md).
 
 > Upgrading from 0.2.x: the `mcp.categories` list from 0.2.x is not converted into grants. After the upgrade, external clients cannot read memory until you grant each of them access in Settings → Privacy.
 
@@ -236,6 +255,7 @@ The server never changes your memory. Whatever an agent reads is sent to that ag
 - **Find something you saw.** Search Screen History for a phrase that was on your screen last week.
 - **Ask without setting the scene.** Open the assistant over whatever you are working on. It already has the screen, your selection and your memory.
 - **Handle text where it is.** Select a paragraph in any app and translate, polish, explain or summarize it without switching windows.
+- **Hand over a task.** "Look at this error and fix it on my other Mac." The assistant does it there and asks before each command.
 - **Give agents real context.** Let Claude look up your current projects and goals before it answers, without pasting them in.
 
 ## Install
@@ -266,6 +286,12 @@ Amai is signed but **not yet notarized**. The Homebrew cask removes the quaranti
 
 Amai lives in the menu bar. Open it once to start onboarding. It explains what is recorded and where data goes, asks for Screen Recording permission (Accessibility is optional: with it, Amai reads window text directly and the assistant can read your selection), and lets you choose the memory model or leave that for later. Recording starts only when you click **Start recording** at the end. The assistant can be set up in the same flow or later in Settings.
 
+### Upgrading from 0.4.x
+
+- **The built-in assistant is replaced.** The panel and the shortcut stay the same, but it now needs Amai Agent: enable it in Settings → Assistant and choose which memory it may read. The model you had chosen for the assistant is no longer used. Earlier conversations can still be read and deleted.
+- The first launch updates the database format, which takes seconds. **Version 0.4.0 cannot open the database afterwards**; make a backup first if you may want to go back.
+- Settings, access for external agents and their tokens stay as they are.
+
 ### Upgrading from 0.3.x
 
 The first launch after upgrading hands your existing database over to the Amai Hub and upgrades its format. Nothing needs to be done; with a large screen history this takes a few minutes. Amai backs up the database first and restores it if the takeover fails.
@@ -282,14 +308,15 @@ Amai no longer migrates 0.2.x data itself. Install [v0.3.0](https://github.com/P
 
 | Location | Contents |
 |---|---|
-| `~/Library/Application Support/Amai/` | The main database (screen history, activities, memory, people, access grants) and redacted screenshots; settings, the short-term raw screen buffer, search index and assistant conversations. After an upgrade from 0.2.x, also the old data and the upgrade backups. |
+| `~/Library/Application Support/Amai/` | The main database (screen history, activities, memory, people, access grants) and redacted screenshots; settings, the short-term raw screen buffer, search index and conversations with the assistant before 0.6.0. After an upgrade from 0.2.x, also the old data and the upgrade backups. |
 | `~/.amai/memory/` | Markdown export of your memory, refreshed every 10 minutes. Configurable. |
+| `~/.amai-agent/` | Only if you install Amai Agent on this Mac: its conversations, its own memory, its sign-in and the tools it uses. Removing the agent in Settings → Assistant stops it and keeps this folder. Do that before uninstalling Amai, or the agent keeps running. |
 
 `brew uninstall --cask amai` removes only the app. `brew uninstall --zap --cask amai` also removes `~/Library/Application Support/Amai`, **including the main database**: screen history, activities and memory. The Markdown export in `~/.amai/memory` is never removed, but a later install does not import it: Amai starts with an empty database and leaves those files where they are. If you edited any of them, move the folder away first.
 
 ## Status and roadmap
 
-Amai is at **v0.4.0**, an early release built and used daily by its author. Expect rough edges. It runs on Apple Silicon Macs.
+Amai is at **v0.6.0**, an early release built and used daily by its author. Expect rough edges. It runs on Apple Silicon Macs.
 
 **Released**
 
@@ -298,6 +325,7 @@ Amai is at **v0.4.0**, an early release built and used daily by its author. Expe
 - **v0.2.1**: fixes for switching the interface language.
 - **v0.3.0**: a new architecture. Window-level capture with screen history kept as searchable records; a local database as the store for screen history, activities and memory, with Markdown as an export; memory written by an agent that must cite evidence; memory you can edit in the app; privacy levels and per-client grants for external agents; people as part of Social memory; a redesigned main window (Activity, Memory, Screen History); in-app migration from 0.2.x. Also: assistant retrieval fills a token budget instead of taking a fixed top six, recognizes more date expressions, and starts a new conversation when the panel is reopened after three minutes.
 - **v0.4.0**: storage and the memory engine moved to a separate background process, the Amai Hub; support for a model service you run yourself, and the built-in local models removed; an optional embedding service; grants for memory areas also limit activities and screen history; stricter privacy levels; source dates for memories returned over MCP.
+- **v0.6.0**: the assistant runs on [Amai Agent](https://github.com/Penrose0v0/amai-agent), with tasks, approvals and its own memory; device control through the Hub; one Hub for several Macs; agents on another Mac; overlapping activities; open at login. (0.5.0 was not published.)
 
 **Known limitations**
 
@@ -306,8 +334,10 @@ Amai is at **v0.4.0**, an early release built and used daily by its author. Expe
 - Recognizing text in real time costs CPU: in the author's measurement, capture used about 41% of one core while recognizing, and about 1% when recognition was deferred. Recognition is postponed on low battery, in Low Power Mode and while you use the assistant, and caught up later.
 - Memory imported from 0.2.x has no evidence links and mostly no privacy level yet, so external agents cannot read it until it is classified.
 - Notes you wrote by hand in the 0.2.x Markdown files are imported and shown, but cannot be edited in the app yet.
-- The assistant is only as good as its retrieval and its model. In the author's evaluation on v0.2 (31 days of real memory, 100 questions, Gemma 4 26B running locally), 61% of all questions were answered correctly: 55% of the answerable ones, while 93% of the unanswerable ones were correctly declined. Since 0.3.0 the assistant retrieves from the database, and this has not been re-measured on real memory.
-- Model services such as Ollama have not been evaluated yet, neither with the assistant nor for memory generation.
+- The answers of the assistant have not been evaluated systematically. The first words take about 1 to 4 seconds, a question that needs memory about 10 seconds.
+- Actions the assistant takes are real. Approving is a check, not a sandbox: read a command before you allow it.
+- The Hub runs inside the app: while Amai is closed or the Mac sleeps, other Macs and remote agents cannot reach it.
+- Model services such as Ollama have not been evaluated yet for memory generation.
 - Selected text cannot be read in every app (spreadsheet cells, for example), formulas are shown as raw LaTeX, and the shortcut is chosen from a few presets.
 - The MCP master switch is turned on with a command. Per-client grants are in Settings.
 - Privacy levels, and which areas a piece of content belongs to, are judged by a model and can be wrong. You can correct them in the app.
@@ -322,7 +352,7 @@ Amai is at **v0.4.0**, an early release built and used daily by its author. Expe
 **Exploring, no commitment**
 
 - Other platforms. An iOS screen-capture study and proof of concept exist in the repository; nothing has been measured on a device yet.
-- Agent abilities on top of the assistant. Today it answers questions and does not take actions or write memory.
+- An assistant that offers help on its own.
 
 Details and progress: [docs/roadmap.md](docs/roadmap.md).
 
@@ -355,6 +385,8 @@ src/
 │   ├── AmaiSealing/          Credential masking, Protected (L4) detection and image redaction before anything leaves the capture device
 │   ├── AmaiHubIngest/        Persistent outbox and uploader to the Hub
 │   ├── AmaiHubClient/        Protocol client for the Hub
+│   ├── AmaiAgentClient/      Client for Amai Agent: pairing, conversations, approvals, reconnecting
+│   ├── AmaiDeviceControl/    Carries out what an approved agent asks of this Mac
 │   ├── AmaiHubReadPath/      The main window's data, read from and written through the Hub
 │   ├── AmaiHubSupervisor/    Starts and supervises the bundled amai-hub, including taking over a 0.3.x database
 │   ├── AmaiModels/           Value types shared by the interface and the Hub client
@@ -364,9 +396,9 @@ src/
 │   ├── AmaiMCP/, AmaiMCPServer/   amai-mcp: forwards an external agent's stdio to the Hub's MCP server
 │   └── AmaiBenchmark/, AmaiBenchmarkCLI/   Evaluations (amai-bench, development only)
 ├── hub/                      Amai Hub (Go, amai-hub): ingestion, main database (SQLite), memory generation, privacy
-│                             classification, retrieval, assistant, MCP server, export, backup
+│                             classification, retrieval, MCP server, device control, export, backup
 ├── proto/                    The Hub–Node protocol and conformance vectors shared by both sides
-└── agent/                    Reserved for a future independent agent (README only)
+└── agent/                    README only: the agent is a separate project, Amai Agent
 ```
 
 | Document | Contents |

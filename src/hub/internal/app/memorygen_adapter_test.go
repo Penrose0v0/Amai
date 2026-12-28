@@ -149,10 +149,10 @@ func TestMemoryGenerationAdapter_CloudEngineGrantFollowsTheSettings(t *testing.T
 	}
 }
 
-func TestMemoryGenerationAdapter_RuntimeHintsAndAssistantTurns(t *testing.T) {
+func TestMemoryGenerationAdapter_RuntimeHints(t *testing.T) {
 	g, _, clock := newAdapter(t)
 	ctx := context.Background()
-	gate := memorygen.HeavyWorkGate{Hints: &g.hints, AssistantActive: g.interactive, Now: g.now}
+	gate := memorygen.HeavyWorkGate{Hints: &g.hints, Now: g.now}
 	if !gate.Allowed(ctx) {
 		t.Fatal("no hints must not defer")
 	}
@@ -183,23 +183,6 @@ func TestMemoryGenerationAdapter_RuntimeHintsAndAssistantTurns(t *testing.T) {
 	g.SetRuntimeHints(unknown)
 	if !gate.Allowed(ctx) {
 		t.Fatal("unknown hints must not defer")
-	}
-
-	// Hub 自己的助手：一轮进行中、结束后 30 秒之内推迟；两轮重叠时按轮数计。
-	g.AssistantTurn(true)
-	g.AssistantTurn(true)
-	g.AssistantTurn(false)
-	if gate.Allowed(ctx) {
-		t.Fatal("an assistant turn in progress must defer")
-	}
-	g.AssistantTurn(false)
-	clock.advance(assistantRecentWindow - time.Second)
-	if gate.Allowed(ctx) {
-		t.Fatal("a turn that just ended must defer")
-	}
-	clock.advance(2 * time.Second)
-	if !gate.Allowed(ctx) {
-		t.Fatal("the assistant window has passed")
 	}
 }
 

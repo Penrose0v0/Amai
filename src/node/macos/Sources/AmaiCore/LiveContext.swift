@@ -20,13 +20,18 @@ public struct ScreenImage: Sendable, Equatable {
     public let capturedAt: Date
     /// 是否复用了后台采集刚截到的帧（而不是为这次读取新截的）。
     public let reusedBackgroundFrame: Bool
+    /// 整屏截图（`scope == .desktop`）截的是哪块显示器；单独截窗口时为 nil。
+    public let displayId: UInt32?
 
-    public init(jpeg: Data, perceptualHash: UInt64, scope: ScreenScope, capturedAt: Date, reusedBackgroundFrame: Bool) {
+    public init(
+        jpeg: Data, perceptualHash: UInt64, scope: ScreenScope, capturedAt: Date, reusedBackgroundFrame: Bool, displayId: UInt32? = nil
+    ) {
         self.jpeg = jpeg
         self.perceptualHash = perceptualHash
         self.scope = scope
         self.capturedAt = capturedAt
         self.reusedBackgroundFrame = reusedBackgroundFrame
+        self.displayId = displayId
     }
 }
 

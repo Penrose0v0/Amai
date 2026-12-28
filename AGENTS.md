@@ -42,7 +42,7 @@
 - 未脱敏的数据不离开采集设备。L4 的语义不变：L4 内容可以上传到用户自己控制的可信自托管 Hub，由 Hub 复检、存储并执行访问控制。
 - 离线期间的数据必须能补传；晚到的数据必须参与记忆生成；用户已删除的数据不得因重传或备份恢复而重新出现。
 - 现有的记忆组织、生成、检索与隐私分类机制保持不变，不借架构重构做算法优化。
-- 未来的 **Agent**（调度与执行系统）是独立系统，不属于 Hub 或 Node（`src/agent` 目前只有说明）。
+- **Agent**（对话、执行与调度）是独立的项目 Amai Agent，不属于 Hub 或 Node；App 的助手由它驱动，没有启用时感知与记忆照常（ADR-0030）。
 
 下面 §2.1–§2.4 的职责划分继续有效：感知层在 Node；Bridge 拆成 Node 上的封装（脱敏、L4 判定）与 Hub 上的摄入；主数据库、记忆生成与长期记忆在 Hub。设计与进度见 `docs/architecture.md`、`docs/host-client-architecture.md`（Host–Client 重构的记录）、`docs/project-structure-plan.md`（Hub / Node 命名与目录整理）与 `docs/roadmap.md`。
 

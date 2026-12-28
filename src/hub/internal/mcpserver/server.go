@@ -17,6 +17,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/assistant"
+	"github.com/Penrose0v0/Amai/src/hub/internal/control"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/privacy"
 	"github.com/Penrose0v0/Amai/src/hub/internal/retrieval"
@@ -59,9 +60,11 @@ type Options struct {
 	Settings Settings
 	// Classifier 是按需分类；为 nil 时不分类（未分类的内容照旧不交付）。
 	Classifier Classifier
-	// Recall 给出调用方的检索来源：与助手共用的混合检索（关键词 + 向量），按调用方的访问主体同步与读取
+	// Recall 给出调用方的检索来源：混合检索（关键词 + 向量），按调用方的访问主体同步与读取
 	// （docs/project-structure-plan.md §5）。为 nil、或给不出时 search_memory 退回主数据库上的关键词检索。
 	Recall func(ctx context.Context, principal domain.Principal) (RecallSource, error)
+	// Devices 是设备操控（ADR-0031）。为 nil 时没有设备工具。
+	Devices *control.Controller
 	// Location 是用户的主时区：`today` / `yesterday` 的解析与时间线的 HH:mm 用它。nil 时用 time.Local。
 	Location *time.Location
 	// Now 是当前时间；nil 时用 time.Now。
@@ -85,6 +88,7 @@ type Server struct {
 	settings       Settings
 	classifier     Classifier
 	recall         func(ctx context.Context, principal domain.Principal) (RecallSource, error)
+	devices        *control.Controller
 	location       *time.Location
 	now            func() time.Time
 	allowedHosts   []string
@@ -106,7 +110,7 @@ func New(opts Options) (*Server, error) {
 		return nil, errors.New("mcpserver: a store is required")
 	}
 	s := &Server{
-		store: opts.Store, settings: opts.Settings, classifier: opts.Classifier, recall: opts.Recall, location: opts.Location, now: opts.Now,
+		store: opts.Store, settings: opts.Settings, classifier: opts.Classifier, recall: opts.Recall, devices: opts.Devices, location: opts.Location, now: opts.Now,
 		allowedHosts: slices.Clone(opts.AllowedHosts), allowedOrigins: slices.Clone(opts.AllowedOrigins), logger: opts.Logger,
 	}
 	if s.location == nil {
@@ -134,22 +138,37 @@ func New(opts Options) (*Server, error) {
 // clientKey 是 TokenInfo.Extra 里客户端名的键。
 const clientKey = "amai.mcp.client"
 
+// requestKey 是 HTTP 请求自己的 context 在 context 里的键：SDK 交给处理器的 context 不随请求结束而取消。
+type requestKey struct{}
+
 func (s *Server) newMCPServer(version string) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: serverName, Title: serverTitle, Version: version}, &mcp.ServerOptions{
 		Instructions: serverInstructions,
 		Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{ListChanged: false}},
 	})
-	tools := mcpTools()
+	memoryTools := mcpTools()
+	allTools := append(slices.Clone(memoryTools), deviceTools()...)
 	// tools/list 与 tools/call 都在这里处理：列表保持 Swift 的顺序（SDK 按名称排序）；调用不经 SDK 的参数校验，
 	// 未知的工具名是工具错误（"Unknown tool …"）而不是协议错误——这两点都与 Swift 相同。
 	server.AddReceivingMiddleware(func(next mcp.MethodHandler) mcp.MethodHandler {
 		return func(ctx context.Context, method string, request mcp.Request) (mcp.Result, error) {
 			switch method {
 			case "tools/list":
+				// 得到了设备授权的客户端多出设备工具。读不出授权时只给记忆工具，总开关关闭时照常列出（调用时说明原因）。
+				tools := memoryTools
+				if client := clientFromExtra(request.GetExtra()); client != "" {
+					devices, err := s.grantedDevices(ctx, domain.External("mcp:"+client))
+					if err != nil {
+						s.logger.Error("mcp device grants unreadable", "error", errorTypeName(err))
+					}
+					if len(devices) > 0 {
+						tools = allTools
+					}
+				}
 				// 这里绕过了 SDK 的处理器，也就绕过了它把空的 cacheScope 补成协议缺省值的那一步（Cacheable.normalize）。
 				// 线上格式要求 cacheScope 是 "public" 或 "private"：空字符串会让严格校验的客户端（Claude Code 2.1.35x）
-				// 拒绝整个工具列表。工具目录对所有客户端相同、不含用户数据，用协议的缺省值 "public"；TTL 0 = 每次重新取。
-				return &mcp.ListToolsResult{Tools: tools, Cacheable: mcp.Cacheable{CacheScope: "public"}}, nil
+				// 拒绝整个工具列表。列表因客户端而异，所以是 "private"；TTL 0 = 每次重新取。
+				return &mcp.ListToolsResult{Tools: tools, Cacheable: mcp.Cacheable{CacheScope: "private"}}, nil
 			case "tools/call":
 				call, ok := request.(*mcp.CallToolRequest)
 				if !ok || call.Params == nil {
@@ -159,6 +178,13 @@ func (s *Server) newMCPServer(version string) *mcp.Server {
 				if client == "" {
 					// 只经 Handler 提供服务，鉴权在前；走到这里说明接线错了。fail closed。
 					return failure(messageUnavailable(domain.External("mcp:"))), nil
+				}
+				// 客户端断开（用户中断了 Agent）时调用随之取消：不再等批准，设备上的操作也停下。
+				// 无状态模式下断开后结果已经无处可送。SDK 自己只对最新的协议版本这样做。
+				ctx, cancel := context.WithCancel(ctx)
+				defer cancel()
+				if request, ok := ctx.Value(requestKey{}).(context.Context); ok {
+					defer context.AfterFunc(request, cancel)()
 				}
 				started := time.Now()
 				result := s.call(ctx, domain.External("mcp:"+client), call.Params.Name, call.Params.Arguments)
@@ -226,7 +252,10 @@ func (s *Server) handler(allowedHosts []string) http.Handler {
 		// 请求只有工具参数，1 MiB 足够。
 		MaxRequestBodyBytes: 1 << 20,
 	})
-	authenticated := auth.RequireBearerToken(s.verifyToken, &auth.RequireBearerTokenOptions{AllowMissingExpiration: true})(streamable)
+	authenticated := auth.RequireBearerToken(s.verifyToken, &auth.RequireBearerTokenOptions{AllowMissingExpiration: true})(
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			streamable.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), requestKey{}, r.Context())))
+		}))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if allowedHosts != nil && !slices.Contains(allowedHosts, r.Host) {
 			s.logger.Info("mcp request rejected", "reason", "host")

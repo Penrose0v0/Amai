@@ -458,8 +458,6 @@ func TestHeavyWorkGate_signalsAndTheirAbsence(t *testing.T) {
 		{"assistant in use", HeavyWorkGate{Hints: hint(&yes, &yes, 0), Now: clock}, false},
 		{"stale hint", HeavyWorkGate{Hints: hint(&no, &yes, 3*time.Minute), Now: clock}, true},
 		{"unknown fields", HeavyWorkGate{Hints: hint(nil, nil, 0), Now: clock}, true},
-		{"host assistant answering", HeavyWorkGate{AssistantActive: func(context.Context) bool { return true }}, false},
-		{"host assistant idle", HeavyWorkGate{AssistantActive: func(context.Context) bool { return false }}, true},
 		{"always allow", HeavyWorkGate{AlwaysAllow: true, Hints: hint(&no, &yes, 0), Now: clock}, true},
 		{"cleared", HeavyWorkGate{Hints: func() RuntimeHints { b := hint(&no, nil, 0).(*RuntimeHintBox); b.Clear(); return b }(), Now: clock}, true},
 	}

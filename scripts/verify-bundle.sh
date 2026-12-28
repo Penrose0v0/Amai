@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 #
 # 检查组装好的 Amai.app 是否完整、可分发（由 release.sh 调用，也可单独运行）：
-#   - 可执行文件（Amai、amai-mcp、amai-hub）、界面翻译、SwiftPM 资源 bundle、Swift 运行库都在，没有已移除的 mlx.metallib、
+#   - 可执行文件（Amai、amai-mcp、amai-hub、amai-agent）、界面翻译、SwiftPM 资源 bundle、Swift 运行库都在，没有已移除的 mlx.metallib、
 #     amai-inference 与 amai-agent-relay；
 #   - 架构为 arm64，链接的动态库与 rpath 不指向本机开发路径；
 #   - 代码签名完整有效；
 #   - amai-hub 是正式构建（没有测试控制服务与故障注入）、版本号与 App 一致；在临时数据目录里启动，`Hello` 握手的协议版本
 #     与这个 App 兼容（Hub 与 Node 能握手，docs §7.10）；
-#   - amai-mcp 经这个临时 Hub 完成 MCP 握手并列出只读工具（转发链：amai-mcp → amai-hub mcp → Hub），然后 Hub 正常停止。
+#   - amai-mcp 经这个临时 Hub 完成 MCP 握手并列出只读工具（转发链：amai-mcp → amai-hub mcp → Hub），然后 Hub 正常停止；
+#   - amai-agent 能在临时数据目录里启动、回答它的设置，然后正常停止。
 #
 # 用法：
 #   ./scripts/verify-bundle.sh <Amai.app> [期望的版本号]
@@ -32,7 +33,7 @@ else
     ok "version ${VERSION}"
 fi
 
-for exe in Amai amai-mcp amai-hub; do
+for exe in Amai amai-mcp amai-hub amai-agent; do
     if [ -x "${MACOS}/${exe}" ]; then
         archs="$(lipo -archs "${MACOS}/${exe}")"
         [ "${archs}" = "arm64" ] && ok "${exe} (${archs})" || fail "${exe} architectures: ${archs}"
@@ -69,7 +70,8 @@ done
 ok "${bundles} resource bundle(s)"
 
 # 动态库：只允许系统路径、@rpath（指向 Contents/Frameworks）与可执行文件相对路径。
-for exe in Amai amai-mcp amai-hub; do
+for exe in Amai amai-mcp amai-hub amai-agent; do
+    [ -x "${MACOS}/${exe}" ] || continue
     bad="$(otool -L "${MACOS}/${exe}" | tail -n +2 | awk '{print $1}' \
         | grep -vE '^(/usr/lib/|/System/Library/|@rpath/|@executable_path/)' || true)"
     [ -z "${bad}" ] && ok "${exe} links only system and bundled libraries" || fail "${exe} links outside the bundle: ${bad}"
@@ -95,8 +97,9 @@ if codesign --verify --strict --deep "${APP}" 2>/dev/null; then
 else
     fail "code signature invalid"
 fi
-codesign --verify --strict "${MACOS}/amai-mcp" 2>/dev/null && ok "amai-mcp signed" || fail "amai-mcp signature invalid"
-codesign --verify --strict "${MACOS}/amai-hub" 2>/dev/null && ok "amai-hub signed" || fail "amai-hub signature invalid"
+for helper in amai-mcp amai-hub amai-agent; do
+    codesign --verify --strict "${MACOS}/${helper}" 2>/dev/null && ok "${helper} signed" || fail "${helper} signature invalid"
+done
 
 # amai-hub：正式构建、版本与 App 一致。
 host_version="$("${MACOS}/amai-hub" version 2>/dev/null || true)"
@@ -199,6 +202,32 @@ else
 fi
 [ "${hub_exit}" = 0 ] && ok "amai-hub stopped cleanly on SIGTERM" || fail "amai-hub exit status ${hub_exit} on SIGTERM"
 rm -rf "${HUB_TMP}"
+
+# amai-agent：在临时数据目录里启动，不装执行层、不登记后台服务。
+AGENT_TMP="$(mktemp -d /tmp/amai-vb-XXXXXX)"
+agent_port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
+printf '[server]\nlisten = "127.0.0.1:%s"\n' "${agent_port}" > "${AGENT_TMP}/config.toml"
+"${MACOS}/amai-agent" --home "${AGENT_TMP}" serve >/dev/null 2>"${AGENT_TMP}/agent.log" &
+agent_pid=$!
+agent_version="$("${MACOS}/amai-agent" --version 2>/dev/null | awk '{print $NF}' || true)"
+agent_reply=""
+for _ in $(seq 1 100); do
+    kill -0 "${agent_pid}" 2>/dev/null || break
+    # -f：令牌刚写好之前的 401 不算回答。
+    agent_reply="$(curl -sf --max-time 5 -H "Authorization: Bearer $(cat "${AGENT_TMP}/credentials/api-token" 2>/dev/null)" "http://127.0.0.1:${agent_port}/v1/settings" || true)"
+    [ -n "${agent_reply}" ] && break
+    sleep 0.1
+done
+if echo "${agent_reply}" | python3 -c 'import json, sys; assert json.load(sys.stdin)["version"] == sys.argv[1]' "${agent_version}" 2>/dev/null; then
+    ok "amai-agent ${agent_version} answers"
+else
+    fail "amai-agent ${agent_version:-?} did not answer: $(tail -1 "${AGENT_TMP}/agent.log")"
+fi
+kill -TERM "${agent_pid}" 2>/dev/null || true
+agent_exit=0
+wait "${agent_pid}" || agent_exit=$?
+[ "${agent_exit}" = 0 ] && ok "amai-agent stopped cleanly on SIGTERM" || fail "amai-agent exit status ${agent_exit} on SIGTERM"
+rm -rf "${AGENT_TMP}"
 
 if [ "${failures}" -gt 0 ]; then
     echo "✗ ${failures} check(s) failed"

@@ -154,10 +154,7 @@ public nonisolated struct Amai_V1_AssistantRecentState: Sendable {
   fileprivate var _windowTitle: String? = nil
 }
 
-/// Node 交来的屏幕上下文。与 ContextBuilder.LiveContext 一一对应：
-///   time → capture_time；focus → focus；screenText → screen_text；recent → recent_states；blockedReason → blocked_reason。
-/// screenUnchanged 由 Hub 按会话里上一轮带过的屏幕文字判断（会话状态在 Hub），Node 不填。
-/// 所有文字字段都已在设备上经过外发闸门（ADR-0020）；Hub 组装时幂等地再过一遍。
+/// Node 交来的屏幕上下文。所有文字字段都已在设备上经过外发闸门（ADR-0020）；Hub 交给下游之前幂等地再过一遍。
 public nonisolated struct Amai_V1_ScreenContext: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for

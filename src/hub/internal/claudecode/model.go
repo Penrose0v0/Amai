@@ -46,7 +46,7 @@ func callError(kind llm.ErrorKind, cause error) *llm.CallError {
 // DefaultTimeout 是一次调用的默认时限。对应 ClaudeCodeClient 的 timeout 缺省值。
 const DefaultTimeout = 300 * time.Second
 
-// ClaudeCodeClient 是 `claude -p` 的客户端。它本身实现 llm.Model（流式对话，供助手使用）；
+// ClaudeCodeClient 是 `claude -p` 的客户端。它本身实现 llm.Model（流式对话）；
 // 一次性调用用 Generate，或者包成 OneShotModel。可以并发使用：每次调用启动一个子进程。
 type ClaudeCodeClient struct {
 	Executable string

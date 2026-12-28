@@ -123,7 +123,7 @@ func (s *Server) guard(name, role string, handle func(r *http.Request, caller au
 			responseBytes = int64(n)
 		}
 
-		ctx, id, release, admitErr := s.admit(r.Context(), r.Header, false, false)
+		ctx, id, release, admitErr := s.admit(r.Context(), r.Header, false, false, s.limits)
 		deviceID = id
 		if admitErr != nil {
 			out := failure(httpStatus(admitErr.Code()), admitErr.Code().String())
@@ -393,7 +393,7 @@ func (s *Server) Authenticated(name string, next http.Handler) http.Handler {
 			}
 			s.logRequest(r.Context(), name, deviceID, result, started, body.n, recorder.bytes)
 		}()
-		ctx, id, release, admitErr := s.admit(r.Context(), r.Header, false, false)
+		ctx, id, release, admitErr := s.admit(r.Context(), r.Header, false, false, s.limits)
 		deviceID = id
 		if admitErr != nil {
 			result = admitErr.Code().String()

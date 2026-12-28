@@ -1,3 +1,5 @@
+//go:build amai_testcontrol
+
 package assistant
 
 import (
@@ -61,12 +63,12 @@ func TestEndToEnd(t *testing.T) {
 	d.memory("work", "Lumen", "Lumen 同步服务的合同报价是保密的", nil, migratedPrivacy())
 	d.judge(goalsOnly)
 	// 助手的授权以授权表为准：work、goals 与活动记录开放到 L2，health 与屏幕历史不开放。
-	if err := WriteAccess(bg, d.store, access(map[domain.AccessScope]domain.PrivacyLevel{
+	if err := d.store.SyncAssistantGrants(bg, access(map[domain.AccessScope]domain.PrivacyLevel{
 		domain.ScopeMemory("work"): domain.Sensitive, domain.ScopeActivity: domain.Sensitive, domain.ScopeMemory("goals"): domain.Sensitive,
 	}), now); err != nil {
 		t.Fatal(err)
 	}
-	granted, err := ReadAccess(bg, d.store)
+	granted, err := ReadAccessFor(bg, d.store, domain.Assistant())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,13 +90,10 @@ func TestEndToEnd(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = recallIndex.Close() })
 	index := retrieval.NewIndex(recallIndex, quiet())
-	source, err := NewDatabaseSourceFromGrants(bg, d.store, index, DatabaseSourceOptions{
+	source := NewDatabaseSource(d.store, index, RecallCategories(granted), false, DatabaseSourceOptions{
 		Embedder: conceptEmbedder{}, Location: time.UTC, Logger: quiet(), Now: func() time.Time { return now },
 		Classification: ServiceClassification{Service: classification, Resolve: resolve, Store: d.store},
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
 	chat, err := store.OpenChatSessions(bg, filepath.Join(d.dir, "index", "assistant.sqlite"))
 	if err != nil {
 		t.Fatal(err)

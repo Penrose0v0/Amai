@@ -1,4 +1,4 @@
-// amai-hub 是 Amai 的 Hub 进程：接收各设备上报的已封装感知数据并写入主数据库，提供查询、助手、对外 MCP、
+// amai-hub 是 Amai 的 Hub 进程：接收各设备上报的已封装感知数据并写入主数据库，提供查询、对外 MCP、
 // 定时导出与备份。
 //
 //	amai-hub serve       启动 Hub
@@ -439,11 +439,6 @@ func printStatus(w io.Writer, s *app.Status) {
 		}
 	}
 	fmt.Fprintf(w, "对外 MCP：%s，总开关%s，有效令牌 %d 个\n", orDash(s.MCP.Address), onOff(s.MCP.Enabled), s.MCP.Tokens)
-	if s.AssistantAvailable {
-		fmt.Fprintln(w, "助手：可用")
-	} else {
-		fmt.Fprintf(w, "助手：不可用（%s）\n", s.AssistantReason)
-	}
 	if s.MemoryGenerationInstalled {
 		fmt.Fprintf(w, "记忆生成：已装，%s\n", map[bool]string{true: "正在运行", false: "空闲"}[s.MemoryGenerationRunning])
 	} else {

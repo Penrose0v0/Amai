@@ -160,7 +160,7 @@ public nonisolated enum Amai_V1_EmbeddingReadiness: SwiftProtobuf.Enum, Swift.Ca
 
 }
 
-/// 助手此刻能不能用（只读，由助手设置、凭据与推理服务推出）。界面据此显示与进程内实现相同的说明。
+/// 已停用：0.5.0 及之前的内置助手能不能用。
 public nonisolated enum Amai_V1_AssistantReadiness: SwiftProtobuf.Enum, Swift.CaseIterable {
   public typealias RawValue = Int
 
@@ -503,20 +503,16 @@ public nonisolated struct Amai_V1_BackupSettings: Sendable {
   public init() {}
 }
 
-/// 助手的设置。对应 App 的 AssistantConfiguration 里的 agent、cloudAcknowledged、screenUserInput
-/// （config.json 的 assistant 段；字段含义相同）。访问授权不在这里（PrivacyService.SyncAssistantGrants）；
+/// 助手的设置。助手由 Amai Agent 执行（ADR-0030）：它的执行层、模型与登录是 Agent 自己的设置，不在 Hub 上；
 /// 快捷键是设备本机的设置，也不在这里。
 ///
-/// 修改：update_mask 写 "assistant" 时整段替换（请求里没有这一段等于缺省值）；也可以只写其中一项：
-/// "assistant.model"、"assistant.cloud_acknowledged"、"assistant.screen_user_input"。
+/// 修改：update_mask 写 "assistant"（请求里没有这一段等于缺省值）或 "assistant.screen_user_input"。
 public nonisolated struct Amai_V1_AssistantSettings: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  /// 助手（Agent）模型。不设置表示还没有选：助手不可用，也不会加载任何模型（没有默认值）。
-  /// 结构与记忆模型相同，云端来源与记忆模型共用 API Key 与 ChatGPT 登录。
-  /// 与记忆模型相互独立：改记忆模型不影响助手。
+  /// 已停用：0.5.0 及之前内置助手的模型。Hub 不再给出，写入时忽略。
   public var model: Amai_V1_MemoryModelSettings {
     get {_model ?? Amai_V1_MemoryModelSettings()}
     set {_model = newValue}
@@ -526,11 +522,10 @@ public nonisolated struct Amai_V1_AssistantSettings: Sendable {
   /// Clears the value of `model`. Subsequent reads from it will return its default value.
   public mutating func clearModel() {self._model = nil}
 
-  /// 用户已确认"选用云端模型会把对话内容、屏幕上下文和检索到的记忆发给该服务"。与记忆引擎的确认
-  /// （confirmed_cloud_engine）分开。模型是云端来源而没有确认时，助手不可用。
+  /// 已停用：内置助手的云端确认。Hub 不再给出，写入时忽略。
   public var cloudAcknowledged: Bool = false
 
-  /// 用户亲手输入给助手的内容是否也经过 L4 检测（凭据替换、"绝不发给云端"的行换成说明）。缺省为 true。
+  /// 用户亲手输入给助手的内容是否也经过 L4 检测（凭据替换、"绝不发给云端"的行换成说明）。缺省为 true。检测在设备上进行。
   /// 屏幕上下文与检索到的记忆始终经过检测，不受它影响。
   public var screenUserInput: Bool = false
 
@@ -541,7 +536,7 @@ public nonisolated struct Amai_V1_AssistantSettings: Sendable {
   fileprivate var _model: Amai_V1_MemoryModelSettings? = nil
 }
 
-/// 助手的状态。
+/// 已停用：0.5.0 及之前的内置助手的状态。
 public nonisolated struct Amai_V1_AssistantStatus: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -606,7 +601,7 @@ public nonisolated struct Amai_V1_GetSettingsResponse: Sendable {
   /// Clears the value of `memoryEngine`. Subsequent reads from it will return its default value.
   public mutating func clearMemoryEngine() {self._memoryEngine = nil}
 
-  /// 助手此刻能不能用（2026-12-15 追加）。Hub 没有接入助手时不设置。
+  /// 已停用（内置助手的状态）：Hub 不再设置。
   public var assistantStatus: Amai_V1_AssistantStatus {
     get {_assistantStatus ?? Amai_V1_AssistantStatus()}
     set {_assistantStatus = newValue}
@@ -696,7 +691,7 @@ public nonisolated struct Amai_V1_UpdateSettingsResponse: Sendable {
   /// Clears the value of `memoryEngine`. Subsequent reads from it will return its default value.
   public mutating func clearMemoryEngine() {self._memoryEngine = nil}
 
-  /// 保存之后助手能不能用（2026-12-15 追加）。
+  /// 已停用（内置助手的状态）：Hub 不再设置。
   public var assistantStatus: Amai_V1_AssistantStatus {
     get {_assistantStatus ?? Amai_V1_AssistantStatus()}
     set {_assistantStatus = newValue}

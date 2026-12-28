@@ -73,8 +73,6 @@ type Deps struct {
 	ModelDependencies func() modelconfig.Dependencies
 	// GenerationReport 给出 GetStatus 里记忆生成引擎的可用性与运行计数；为 nil（或 ok 为 false）时这几项不设置。
 	GenerationReport func(ctx context.Context) (GenerationReport, bool)
-	// AssistantStatus 给出按这份设置助手能不能用（GetSettings / UpdateSettings 的 assistant_status）；为 nil 时不设置。
-	AssistantStatus func(ctx context.Context, settings store.HubSettings) *amaiv1.AssistantStatus
 	// Backup 是 Hub 启动配置里的备份目录与定时备份的缺省（设置表里没有设置过的项取它）。GetSettings 给出生效的取值。
 	Backup BackupDefaults
 }
@@ -111,7 +109,6 @@ type server struct {
 	claudeCode func(ctx context.Context, configuredPath string) (claudecode.Status, error)
 	modelDeps  func() modelconfig.Dependencies
 	report     func(ctx context.Context) (GenerationReport, bool)
-	assistant  func(ctx context.Context, settings store.HubSettings) *amaiv1.AssistantStatus
 	backup     BackupDefaults
 }
 
@@ -124,7 +121,7 @@ func newServer(deps Deps) (*server, error) {
 		identify: deps.IdentifyPeople, running: deps.GenerationRunning, changed: deps.SettingsChanged,
 		now: deps.Now, log: deps.Logger, interval: deps.WatchInterval,
 		chatgpt: deps.ChatGPT, claudeCode: deps.DetectClaudeCode, modelDeps: deps.ModelDependencies, report: deps.GenerationReport,
-		assistant: deps.AssistantStatus, backup: deps.Backup,
+		backup: deps.Backup,
 	}
 	if s.now == nil {
 		s.now = time.Now

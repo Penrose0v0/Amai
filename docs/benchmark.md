@@ -7,6 +7,10 @@
 > 改用本机 Claude Code（`ClaudeCodeJudge`）。为了让旧结果与基线可比，结果里的名字**有意保留旧称**：按进程分列的条件 `进程=Client|Host|合计`、
 > 驱动名 `host`（`options.driver`）、`StageResources` 的 JSON 键 `host`——它们指的就是 Node 一侧（评测进程）与 Hub。
 > 下文描述进程内驱动的段落（§5、§7.4–§7.6）是当时的设计与对照记录，现状以各节开头的说明为准。
+>
+> **2026-12-27 补记（助手改由 Amai Agent 驱动，ADR-0030）**：评价项 QA 测的是已经从产品里移除的问答管线，它只留在 Hub 的测试构建里
+>（`src/hub/internal/assistant` 带 `amai_testcontrol` 标签的文件）。与历史结果仍然可比，但不再代表用户用到的助手；产品里的助手与其他外部 Agent 一样经
+> 对外 MCP 读记忆，最接近的是 Agent QA（§7.8，评的是直接接入 MCP 的 Claude Code，不经 Amai Agent）。QA 是否退役由用户决定。
 
 一套统一、可重复运行、可跨版本比较的评测：评价**应用正式运行的**感知层、Bridge、主数据库、记忆生成、助手问答与对外 MCP（外部 Agent 经 MCP 作答）。开发用，不随 App 发布。
 
@@ -660,7 +664,7 @@ Host 驱动下第 2、3 次比第 1 次高 30–38 MB；另外压力实验期间
 
 ### 7.8 外部 Agent 问答（Agent QA，2026-12-22；2026-12-23 扩充）
 
-评价项 `agent_qa`（Effectiveness）回答的问题是：**一个真实的外部 Agent 按正常方式接入 Amai 的对外 MCP 之后，问题答得好不好；比不接入好多少，离"直接拿到正确证据"还差多少；没答对时问题在哪一段。** QA 评的是 Amai 自带的助手（检索由产品代码决定）；这里的检索由外部 Agent 自己决定（调不调用、调哪个工具、用什么参数）。
+评价项 `agent_qa`（Effectiveness）回答的问题是：**一个真实的外部 Agent 按正常方式接入 Amai 的对外 MCP 之后，问题答得好不好；比不接入好多少，离"直接拿到正确证据"还差多少；没答对时问题在哪一段。** QA 评的是 Amai 原来自带的助手（检索由产品代码决定，2026-12-27 已从产品移除，ADR-0030）；这里的检索由外部 Agent 自己决定（调不调用、调哪个工具、用什么参数）。
 
 代码：`Effectiveness/AgentQA.swift`（运行、Claude Code 的调用与输出解析、最小的 stdio MCP 客户端、明细）、`Effectiveness/AgentQAEvaluator.swift`（指标与归因），题型标注 `eval/benchmark/datasets/agent-qa/question-types.json`。
 

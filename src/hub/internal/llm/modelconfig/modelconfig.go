@@ -5,12 +5,11 @@
 //
 // 对应 Sources/AmaiCloud/ConsolidationModelConfiguration.swift（配置结构与它的容错解码、apiKeyClient），
 // 以及 Sources/Amai/MemoryGenerationEngine.swift 里 MemoryGenerationEngineFactory.make 选模型的那一半。
-// 配置的 JSON 与 Swift 的相同（`config.json` 的 `consolidationModel` 字段、`assistant.agent.source`）。
+// 配置的 JSON 与 Swift 的相同（`config.json` 的 `consolidationModel` 字段）。
 // API Key 与 ChatGPT 令牌不在配置里，只在凭据存储里。
 //
 // 这里只负责"选出模型"。下面这些是上层的事，不在这个包里：
-//   - **外发闸门**：返回的是没有包闸门的模型，交给执行器或助手之前必须用 llm.NewGatedModel 包起来
-//     （记忆生成用缺省选项；助手有自己的选项与图像过滤器）；
+//   - **外发闸门**：返回的是没有包闸门的模型，交给执行器之前必须用 llm.NewGatedModel 包起来；
 //   - 云端引擎是否已经由用户确认发送范围、存储层的授权（MemoryGenerationEngineFactory.engine / syncGrant）；
 //   - Claude 订阅的执行器（见 Selection.ClaudeCode）。
 package modelconfig
@@ -35,7 +34,7 @@ import (
 type Mode string
 
 const (
-	// 未配置（缺省）：没有选模型。记忆生成只写无模型的占位时间线，助手不可用。
+	// 未配置（缺省）：没有选模型。记忆生成只写无模型的占位时间线。
 	// 旧配置里的 `local`（已移除的内置本机模型）读作它。
 	ModeUnconfigured Mode = ""
 	// Anthropic / OpenAI 兼容接口（ADR-0004）。OpenAI 兼容接口也用于外部模型服务（Ollama、llama.cpp 等）：
@@ -283,39 +282,4 @@ func Select(config Configuration, deps Dependencies) (Selection, error) {
 	default:
 		return Selection{}, &Unavailable{Reason: ReasonNotConfigured}
 	}
-}
-
-// AssistantChoice 是助手模型的选择。对应 Swift 的 AssistantModelChoice（JSON 相同：`config.json` 的 `assistant.agent`）：
-// 复用记忆模型的配置结构，API Key 与登录状态也与记忆模型共用。旧数据里的 `localModelTag`（已移除的本机模型）读时忽略。
-type AssistantChoice struct {
-	Source Configuration `json:"source"`
-}
-
-// UnmarshalJSON：缺 source 或解不出来时用 Default()（与 Swift 的容错解码相同）。
-func (c *AssistantChoice) UnmarshalJSON(data []byte) error {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
-	}
-	*c = AssistantChoice{Source: Default()}
-	if raw, ok := fields["source"]; ok && string(raw) != "null" {
-		if err := json.Unmarshal(raw, &c.Source); err != nil {
-			c.Source = Default()
-		}
-	}
-	return nil
-}
-
-// ParseAssistantChoice 解析设置里的助手模型选择。为空、`null`、解不出来或来源未配置（包括旧数据里已移除的本机模型）时
-// 返回 false（还没有选）——与 Swift 的 `agent = try? decodeIfPresent(...)` 相同。
-func ParseAssistantChoice(raw json.RawMessage) (AssistantChoice, bool) {
-	trimmed := strings.TrimSpace(string(raw))
-	if trimmed == "" || trimmed == "null" {
-		return AssistantChoice{}, false
-	}
-	var choice AssistantChoice
-	if err := json.Unmarshal(raw, &choice); err != nil || !choice.Source.IsConfigured() {
-		return AssistantChoice{}, false
-	}
-	return choice, true
 }

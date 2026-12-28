@@ -126,6 +126,8 @@ type forwarder struct {
 	stderr io.Writer
 
 	writeMu sync.Mutex
+	// inFlight 是进行中的单条请求：id（JSON 原文）→ 取消它的函数。
+	inFlight sync.Map
 	// negotiated 是旧版握手（initialize）商定的协议版本；之后的请求带上 MCP-Protocol-Version 头。
 	versionMu  sync.Mutex
 	negotiated string
@@ -158,12 +160,16 @@ func Forward(ctx context.Context, in io.Reader, out io.Writer, opts ForwardOptio
 			case <-ctx.Done():
 				return nil
 			}
+			// 登记在读下一条之前完成：紧跟着来的取消要找得到它。
+			info := inspectFrame(frame)
+			call, done := f.track(ctx, info)
 			inFlight.Add(1)
-			go func(frame []byte) {
+			go func() {
 				defer inFlight.Done()
 				defer func() { <-slots }()
-				f.forward(ctx, frame)
-			}(frame)
+				defer done()
+				f.forward(call, frame, info)
+			}()
 		}
 		if errors.Is(err, io.EOF) {
 			return nil
@@ -174,6 +180,20 @@ func Forward(ctx context.Context, in io.Reader, out io.Writer, opts ForwardOptio
 		if ctx.Err() != nil {
 			return nil
 		}
+	}
+}
+
+// track 登记一条进行中的请求，让客户端可以取消它。
+func (f *forwarder) track(ctx context.Context, info frameInfo) (call context.Context, done func()) {
+	call, cancel := context.WithCancel(ctx)
+	if len(info.ids) != 1 {
+		return call, cancel
+	}
+	id := string(info.ids[0])
+	f.inFlight.Store(id, cancel)
+	return call, func() {
+		f.inFlight.Delete(id)
+		cancel()
 	}
 }
 
@@ -267,6 +287,10 @@ type frameInfo struct {
 	version string
 	name    string
 	hasName bool
+	// once：操作设备的工具，重复一次就是再做一次。
+	once bool
+	// cancels 是这条通知要取消的请求的 id。
+	cancels string
 }
 
 func inspectFrame(frame []byte) frameInfo {
@@ -274,9 +298,10 @@ func inspectFrame(frame []byte) frameInfo {
 		ID     json.RawMessage `json:"id"`
 		Method string          `json:"method"`
 		Params struct {
-			Meta map[string]any `json:"_meta"`
-			Name *string        `json:"name"`
-			URI  *string        `json:"uri"`
+			Meta      map[string]any  `json:"_meta"`
+			Name      *string         `json:"name"`
+			URI       *string         `json:"uri"`
+			RequestID json.RawMessage `json:"requestId"`
 		} `json:"params"`
 	}
 	var messages []message
@@ -295,6 +320,9 @@ func inspectFrame(frame []byte) frameInfo {
 			info.ids = append(info.ids, m.ID)
 		}
 		info.methods = append(info.methods, m.Method)
+		if m.Method == "tools/call" && m.Params.Name != nil && changesDevice(*m.Params.Name) {
+			info.once = true
+		}
 		if v, ok := m.Params.Meta[metaProtocolVersion].(string); ok && info.version == "" {
 			info.version = v
 		}
@@ -309,6 +337,8 @@ func inspectFrame(frame []byte) frameInfo {
 			if m.Params.URI != nil {
 				info.name, info.hasName = *m.Params.URI, true
 			}
+		case "notifications/cancelled":
+			info.cancels = string(m.Params.RequestID)
 		}
 	}
 	return info
@@ -348,8 +378,20 @@ func headerSafe(value string) string {
 	return "=?base64?" + base64.StdEncoding.EncodeToString([]byte(value)) + "?="
 }
 
-func (f *forwarder) forward(ctx context.Context, frame []byte) {
-	info := inspectFrame(frame)
+// neverSent：连接都没有建立，请求肯定没有送到。
+func neverSent(err error) bool {
+	var op *net.OpError
+	return errors.As(err, &op) && op.Op == "dial"
+}
+
+func (f *forwarder) forward(ctx context.Context, frame []byte, info frameInfo) {
+	if info.cancels != "" {
+		// Hub 的端点是无状态的：断开那个请求就是取消，通知本身不必送过去。
+		if cancel, ok := f.inFlight.Load(info.cancels); ok {
+			cancel.(context.CancelFunc)()
+		}
+		return
+	}
 	version := info.version
 	initializing := len(info.methods) == 1 && info.methods[0] == "initialize"
 	if version == "" && !initializing {
@@ -372,13 +414,15 @@ func (f *forwarder) forward(ctx context.Context, frame []byte) {
 		setStandardHeaders(request.Header, info, version)
 		return client.Do(request)
 	}
+	// 读取可以重复，操作设备不行：请求可能已经送到，只是没有等到回答。
+	again := func(err error) bool { return err != nil && ctx.Err() == nil && (!info.once || neverSent(err)) }
 	response, err := send()
-	if err != nil && ctx.Err() == nil && f.remote() && !errors.Is(err, errHubIdentity) {
-		// 空闲之后断掉的连接：换一条新的再试一次。对外 MCP 只读，重复一次没有副作用。
+	if again(err) && f.remote() && !errors.Is(err, errHubIdentity) {
+		// 空闲之后断掉的连接：换一条新的再试一次。
 		f.configure(f.opts.URL)
 		response, err = send()
 	}
-	if err != nil && ctx.Err() == nil && f.opts.Reconnect != nil {
+	if again(err) && f.opts.Reconnect != nil {
 		// Hub 不在（App 没有运行、按需启动的 Hub 空闲退出了）：把它起来，再试一次。
 		if url, reconnectErr := f.opts.Reconnect(ctx); reconnectErr == nil {
 			f.configure(url)
@@ -394,6 +438,8 @@ func (f *forwarder) forward(ctx context.Context, frame []byte) {
 			return
 		}
 		switch {
+		case info.once && !neverSent(err) && !errors.Is(err, errHubIdentity):
+			f.fail(info, "interrupted", messageInterrupted)
 		case errors.Is(err, errHubIdentity):
 			f.fail(info, "identity", "The Amai Hub's identity has changed since this Mac was paired. Pair this Mac with the hub again in Amai's settings.")
 		case f.remote():
@@ -417,11 +463,13 @@ func (f *forwarder) forward(ctx context.Context, frame []byte) {
 	mediaType, _, _ := mime.ParseMediaType(response.Header.Get("Content-Type"))
 	switch mediaType {
 	case "text/event-stream":
-		f.relayEvents(response.Body, initializing)
+		if !f.relayEvents(response.Body, initializing) && ctx.Err() == nil {
+			f.fail(info, "interrupted", messageInterrupted)
+		}
 	case "application/json":
 		body, err := io.ReadAll(io.LimitReader(response.Body, 64<<20))
 		if err != nil {
-			f.fail(info, "read", "The connection to Amai was interrupted.")
+			f.fail(info, "interrupted", messageInterrupted)
 			return
 		}
 		f.emit(body, initializing)
@@ -430,15 +478,17 @@ func (f *forwarder) forward(ctx context.Context, frame []byte) {
 	}
 }
 
-// relayEvents 把 SSE 的每个事件的 data 写成一行。
-func (f *forwarder) relayEvents(body io.Reader, initializing bool) {
+const messageInterrupted = "The connection to Amai was interrupted. If this was meant to change something, it is unknown whether it was done; check before trying again."
+
+// relayEvents 把 SSE 的每个事件的 data 写成一行。一条都没有收到时返回 false。
+func (f *forwarder) relayEvents(body io.Reader, initializing bool) (relayed bool) {
 	scanner := bufio.NewScanner(body)
 	scanner.Buffer(make([]byte, 64<<10), 64<<20)
 	var data [][]byte
 	flush := func() {
 		if len(data) > 0 {
 			f.emit(bytes.Join(data, []byte("\n")), initializing)
-			data = nil
+			data, relayed = nil, true
 		}
 	}
 	for scanner.Scan() {
@@ -451,7 +501,10 @@ func (f *forwarder) relayEvents(body io.Reader, initializing bool) {
 			data = append(data, bytes.Clone(bytes.TrimPrefix(value, []byte(" "))))
 		}
 	}
-	flush()
+	if scanner.Err() == nil {
+		flush()
+	}
+	return relayed
 }
 
 // emit 写一条消息（压成一行）。旧版握手的回复里记下商定的协议版本。

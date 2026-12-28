@@ -20,7 +20,7 @@ public enum PrivacyLevel: Int, Codable, Sendable, Comparable, CaseIterable {
 
     public static func < (a: PrivacyLevel, b: PrivacyLevel) -> Bool { a.rawValue < b.rawValue }
 
-    /// 可以授予下游 Agent（MCP 客户端、内置助手）的最高等级：L3 与 L4 不对任何下游 Agent 开放。
+    /// 可以授予下游 Agent（含助手）的最高等级：L3 与 L4 不对任何下游 Agent 开放。
     public static let maxDelegated: PrivacyLevel = .sensitive
     /// 下游 Agent 的默认上限。读取 L2 需要用户的额外授权。
     public static let defaultExternalCeiling: PrivacyLevel = .personal
@@ -64,7 +64,7 @@ public enum PrivacyBasis: Sendable, Equatable {
 /// |---|---|
 /// | `owner` | 全部 |
 /// | `onDevice`、`cloudEngine`（Amai 自己的引擎） | L4 之外的全部，包括尚未分类的内容 |
-/// | `external`（下游 Agent）、`assistant`（内置助手） | 已分类、且等级不超过授权上限的内容（上限最高 L2） |
+/// | `external`（下游 Agent，含助手 Amai Agent）、`assistant`（以前的内置助手） | 已分类、且等级不超过授权上限的内容（上限最高 L2） |
 public enum AccessPrincipal: Sendable, Equatable, Hashable {
     /// 用户本人（应用界面、用户自己运行的命令行）。可读全部数据。
     case owner
@@ -75,8 +75,8 @@ public enum AccessPrincipal: Sendable, Equatable, Hashable {
     case cloudEngine(String)
     /// 下游 Agent：MCP 客户端等不属于 Amai 自身的使用方。必须按范围授权；读不到未分类、L3、L4 的内容。
     case external(String)
-    /// Amai 的内置助手。与下游 Agent 用同一套访问控制（2026-12-07 用户决定）：按范围授权、只读得到已分类且不超过上限的内容，
-    /// 上限最高 L2，L2 需要确认。不论助手用本机还是云端模型，都是这一个主体；它不是记忆生成引擎，不继承引擎的权限。
+    /// 0.5.0 及之前的内置助手，与下游 Agent 用同一套访问控制。助手改由 Amai Agent 执行之后（ADR-0030，主体是
+    /// `external:mcp:amai-agent`）没有产品代码以它读取：授权表里留下的授权只在第一次给 Agent 授权时作为建议；Benchmark 的 QA 仍用它。
     case assistant
 
     /// 授权表里的主键。
@@ -96,7 +96,7 @@ public enum AccessPrincipal: Sendable, Equatable, Hashable {
         return false
     }
 
-    /// 按下游规则访问的主体：外部 Agent 与内置助手。它们必须按范围授权，只读得到已分类、不超过上限（最高 L2）的内容。
+    /// 按下游规则访问的主体：外部 Agent 与以前的内置助手。它们必须按范围授权，只读得到已分类、不超过上限（最高 L2）的内容。
     public var isDownstream: Bool {
         switch self {
         case .external, .assistant: true
@@ -104,7 +104,7 @@ public enum AccessPrincipal: Sendable, Equatable, Hashable {
         }
     }
 
-    /// 内容可能离开本机。助手可能用云端模型，按会离开处理。
+    /// 内容可能离开本机。
     public var sendsDataOffDevice: Bool {
         switch self {
         case .owner, .onDevice: false

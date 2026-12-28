@@ -68,7 +68,7 @@ func NewCategorySet(categories ...Category) CategorySet {
 	return set
 }
 
-// 记录标识的写法：`m:<记忆>`、`a:<活动>`。同步（助手的记忆来源）与删除后的清理（Cleaner）必须用同一种写法。
+// 记录标识的写法：`m:<记忆>`、`a:<活动>`。同步（assistant.DatabaseSource）与删除后的清理（Cleaner）必须用同一种写法。
 
 // MemoryRef 是一条长期记忆在索引里的标识。
 func MemoryRef(id string) string { return "m:" + id }

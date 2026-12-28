@@ -1,0 +1,33 @@
+== 起点：0.5.0
+✓ 0.5.0 接管合成库
+✓ 0.5.0 的 App 启动  {'bundle': 'com.amai.app.verify.e31', 'version': '0.5.0', 'startupError': 'none', 'hub': 'running', 'legacyData': 'false', 'showsOnboarding': 'false', 'mainWindowReady': 'true', 'capture': 'stopped', 'screenRecordingGranted': 'true', 'generation': 'unknown', 'memoryModel': 'none', 'issues': '', 'windows': ''}
+✓ 有一段旧对话，助手选好了模型  ([('Orchard question', ['Where is the orchard?', 'Behind the harbor.'])], {'model': {'source': 'MODEL_SOURCE_CLAUDE_CODE', 'provider': 'MODEL_PROVIDER_ANTHROPIC', 'claudeCodeModel': 'sonnet'}, 'cloudAcknowledged': True, 'screenUserInput': True})
+✓ 迁移到 0008
+== 升级
+✓ upgrade-preflight
+✓ upgrade
+✓ 装上的包与原包相同，签名有效
+✓ 旧包原样留在备份里
+✓ 备份的校验和
+✓ 新的 App 启动并迁移  {'bundle': 'com.amai.app.verify.e31', 'version': '0.5.0', 'startupError': 'none', 'hub': 'running', 'legacyData': 'false', 'showsOnboarding': 'false', 'mainWindowReady': 'true', 'capture': 'stopped', 'screenRecordingGranted': 'true', 'generation': 'unknown', 'memoryModel': 'none', 'issues': '', 'windows': ''}
+✓ 原有的行逐表相同（含记忆、令牌与授权）  []
+✓ 表结构只多了 device_grant  ['device_grant']
+✓ 完整性
+✓ 旧对话读得到
+✓ 没有人自动得到操作设备的权限
+✓ 升级之后用了一段时间：授权、改设置、写记忆、删一段时间  5 → 3
+== 退回 0.5.0
+✓ upgrade-rollback --no-launch
+✓ 只换回旧包：Hub 起不来，不动数据库  restarting
+✓ 撤回迁移：表结构与升级前相同  []
+✓ 0.5.0 的 App 启动  {'bundle': 'com.amai.app.verify.e31', 'version': '0.5.0', 'startupError': 'none', 'hub': 'running', 'legacyData': 'false', 'showsOnboarding': 'false', 'mainWindowReady': 'true', 'capture': 'stopped', 'screenRecordingGranted': 'true', 'generation': 'unknown', 'memoryModel': 'none', 'issues': '', 'windows': ''}
+✓ 升级后写的在，删掉的没有回来  {}
+✓ 旧对话还在
+✓ 内置助手原来选的模型还在，新版改的设置也在  {'model': {'source': 'MODEL_SOURCE_CLAUDE_CODE', 'provider': 'MODEL_PROVIDER_ANTHROPIC', 'claudeCodeModel': 'sonnet'}, 'cloudAcknowledged': True}
+✓ 完整性
+== 再次升级
+✓ upgrade
+✓ 新的 App 启动并迁移  running
+✓ 数据不变；操作设备要重新授权  []
+
+27/27

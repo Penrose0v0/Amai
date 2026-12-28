@@ -11,7 +11,8 @@ import Foundation
 /// `<Hub 数据目录>/mcp-tokens/<名称>.token`（目录 0700，文件 0600）；撤销它的最后一条授权时吊销 Hub 上它的令牌并删掉文件。
 ///
 /// 授权与令牌以 Hub 为准，几台设备上的 App 都能管理（ADR-0026）。Hub 记下每个令牌签发给哪台设备，这里只补签、替换
-/// 这台设备自己的；别的设备上的 Agent 的令牌，这台设备没有文件是正常的，不能因此吊销重签。
+/// 这台设备自己的；别的设备上的 Agent 的令牌，这台设备没有文件是正常的，不能因此吊销重签。用命令行签发、交给没有 App 的
+/// 机器的令牌（docs/mcp.md）记的是 Hub 这台，同样没有文件。
 public struct HubMCPTokens: Sendable {
     public let client: HubClient
     /// `<Hub 数据目录>/mcp-tokens`。
@@ -94,6 +95,14 @@ public struct HubMCPTokens: Sendable {
         guard response.status == 200 || response.status == 404 else { throw Failure(status: response.status) }
     }
 
+    /// 打开对外 MCP 的总开关：关着时没有哪个客户端读得到东西、做得了事。每个客户端能做什么仍由授权决定。
+    public func enableMCP() async throws {
+        let response = try await client.http(
+            method: "PATCH", path: "/v1/admin/host-settings", contentType: "application/json", body: Data(#"{"mcp_enabled": true}"#.utf8)
+        )
+        guard response.status == 200 else { throw Failure(status: response.status) }
+    }
+
     // MARK: 签发与吊销
 
     /// 对一个客户端要做的事（见 `plan`）。
@@ -102,27 +111,37 @@ public struct HubMCPTokens: Sendable {
         case keep
         /// 这个客户端不在这台设备上：不签发，也不动它的令牌。
         case leaveToOtherDevice
-        /// 签发一个新的，再吊销这台设备名下原来的（原文 Hub 不保存，丢了只能重签）。
+        /// 签发一个新的（原文 Hub 不保存，丢了只能重签），再吊销它替换的。
         case issue(replacing: [String])
     }
 
     /// 由 Hub 上的记录与手里的令牌文件决定做什么。`requested`：用户正在这台设备上给它授权（而不是就绪之后的例行补签）。
-    static func plan(for name: String, records: [Record], fileFingerprint: String?, deviceId: String?, requested: Bool) -> Plan {
+    static func plan(
+        for name: String, records: [Record], fileFingerprint: String?, deviceId: String?, requested: Bool, shared: Bool = false
+    ) -> Plan {
         let active = records.filter { $0.client == name && !$0.revoked }
         if let fileFingerprint, active.contains(where: { $0.fingerprint == fileFingerprint }) { return .keep }
         let mine = active.filter { $0.deviceId == deviceId }
-        if !mine.isEmpty { return .issue(replacing: mine.map(\.id)) }
-        if !active.isEmpty { return .leaveToOtherDevice }
+        if !mine.isEmpty {
+            // 有文件、里面的已经失效：这个客户端在这台设备上，换掉。没有文件：令牌可能在别的机器上用着，不能作废它。
+            if fileFingerprint != nil { return .issue(replacing: mine.map(\.id)) }
+            return requested ? .issue(replacing: []) : .leaveToOtherDevice
+        }
+        if !active.isEmpty, !shared { return .leaveToOtherDevice }
         // 哪里都没有令牌：从 v0.3.x 接管过来的授权只可能属于 Hub 所在的机器；别的设备等用户在它上面授权时才签发。
         return requested || deviceId == nil ? .issue(replacing: []) : .leaveToOtherDevice
     }
 
     /// 确保这个客户端在这台设备上有可用的令牌文件（`plan`）。用户在这台设备上给它授权时调用。
-    public func ensureToken(for name: String) async throws { try await ensureToken(for: name, requested: true) }
+    /// - Parameter shared: 几台设备都用它（Amai Agent）：别处已经有令牌时，这里照样签发自己的一个。
+    public func ensureToken(for name: String, shared: Bool = false) async throws {
+        try await ensureToken(for: name, requested: true, shared: shared)
+    }
 
-    private func ensureToken(for name: String, requested: Bool) async throws {
+    private func ensureToken(for name: String, requested: Bool, shared: Bool = false) async throws {
         let plan = Self.plan(
-            for: name, records: try await records(), fileFingerprint: fileFingerprint(for: name), deviceId: deviceId, requested: requested
+            for: name, records: try await records(), fileFingerprint: fileFingerprint(for: name), deviceId: deviceId,
+            requested: requested, shared: shared
         )
         guard case .issue(let replaced) = plan else { return }
         try write(try await issue(name), for: name)

@@ -684,7 +684,7 @@ nonisolated struct Amai_V1_GetOnDemandClassificationResponse: Sendable {
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  /// Hub 启动以来，正式的按需分类（对外 MCP、助手）实际发出的模型调用次数。类别判定每一批是两次调用。
+  /// Hub 启动以来，正式的按需分类（对外 MCP）实际发出的模型调用次数。类别判定每一批是两次调用。
   var modelCalls: Int64 = 0
 
   var events: [Amai_V1_ClassificationEvent] = []
