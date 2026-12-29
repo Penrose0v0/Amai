@@ -33,7 +33,8 @@ use crate::app::{Parts, on_main};
 use crate::bridge::Page;
 use crate::lifecycle;
 
-/// 不指名时做的检查，按这个次序。另有 `memory`（要好几分钟）与 `ime`（会换输入法）；macOS 上还有 `full-screen`（会换到全屏的空间），
+/// 不指名时做的检查，按这个次序。另有 `memory`（要好几分钟）与 `ime`（会换输入法）；macOS 上还有 `full-screen`（会换到全屏的空间）
+/// 与 `tray-action`（`tray` 里不弹窗口、不动鼠标的一小部分，用着电脑时也能跑），
 /// Windows 上还有 `session`（之后假的 Node 就停了）。
 const ALL: &[&str] = &[
     "bridge",
@@ -96,6 +97,8 @@ pub(super) async fn run(app: AppHandle, node: FakeNode, state_directory: PathBuf
             "folders" => app::folders(&mut check).await,
             "hot-key" => panel::hot_key(&mut check).await,
             "panel" => panel::panel(&mut check).await,
+            #[cfg(target_os = "macos")]
+            "tray-action" => app::tray_action(&mut check).await,
             #[cfg(target_os = "macos")]
             "full-screen" => system::full_screen(&mut check).await,
             "approvals" => panel::approvals(&mut check).await,

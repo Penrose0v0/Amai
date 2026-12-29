@@ -103,7 +103,11 @@ impl Tray {
                 }
             });
         }
-        builder.build(app).map(drop)
+        let icon = builder.build(app)?;
+        #[cfg(target_os = "macos")]
+        system::open_menu_on_action(app, &icon)?;
+        drop(icon);
+        Ok(())
     }
 
     /// 按现在的状态应该显示什么；与正显示着的相同时为 `None`。

@@ -21,6 +21,13 @@ use crate::node::Node;
 pub(super) async fn tray(check: &mut Check) {
     let place = check.on_main(|app| app.tray_by_id("amai").and_then(|tray| tray.rect().ok().flatten())).await;
     check.expect("the icon is in the menu bar or the tray", place.is_some(), place);
+    #[cfg(target_os = "macos")]
+    if check.on_main(|_| system::is_desktop_usable()).await {
+        match system::click_icon(check).await {
+            Some(opened) => check.expect("a click of the mouse on the icon opens the menu", opened, ""),
+            None => check.note("skipping the click on the icon: no accessibility permission", ""),
+        }
+    }
 
     // 菜单开着的时候状态变了：开着的菜单不能消失，关掉之后换成新的。
     for (language, state) in [
@@ -42,6 +49,15 @@ pub(super) async fn tray(check: &mut Check) {
     pause(800).await;
     #[cfg(target_os = "macos")]
     menu_bar(check).await;
+}
+
+/// 系统请图标执行它的动作时，菜单要打开。随即关掉。
+#[cfg(target_os = "macos")]
+pub(super) async fn tray_action(check: &mut Check) {
+    let is_drawn = check.within(super::LIMIT, async || check.on_main(system::icon).await.map(drop)).await.is_some();
+    let rows = system::menu_rows(check).await;
+    let opened = rows.as_ref().is_some_and(|rows| !rows.is_empty());
+    check.expect("the action of the icon opens the menu", is_drawn && opened, (is_drawn, rows));
 }
 
 /// 每一种状态的图标与菜单里的每一行；点一项要走到它该做的事。锁着屏也能检查。

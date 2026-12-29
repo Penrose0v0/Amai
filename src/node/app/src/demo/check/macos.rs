@@ -362,6 +362,32 @@ fn with_status_item<T: Send + 'static>(
     tray(app).with_inner_tray_icon(|tray| tray.ns_status_item().map(|item| look(&item))).ok()?
 }
 
+/// 像系统收到点击之后那样，请图标执行它的动作。菜单关掉之后才返回。
+fn press(app: &AppHandle) {
+    // SAFETY: 发送者可以是空。
+    with_status_item(app, |item| item.button(main_thread()).map(|button| unsafe { button.performClick(None) }));
+}
+
+/// 真的用鼠标点一下图标，看菜单有没有打开，再关掉。这个终端没有辅助功能权限时没有。
+///
+/// 系统怎样把点击交给图标随版本而变，只有真的点才看得出来。
+pub(super) async fn click_icon(check: &Check) -> Option<bool> {
+    let place = check.on_main(|app| {
+        let window = with_status_item(app, |item| item.button(main_thread())?.window().map(|window| window.frame()));
+        let (frame, screens) = (window??, NSScreen::screens(main_thread()));
+        // 事件的坐标从主屏幕的左上角往下数，窗口的从左下角往上数。
+        let height = screens.iter().next()?.frame().size.height;
+        let y = height - frame.origin.y - frame.size.height / 2.0;
+        Some(Point::new(frame.origin.x + frame.size.width / 2.0, y))
+    });
+    let place = place.await.filter(|_| may_press_keys())?;
+    SystemInputPoster.click(place, MouseButton::Left, 1).ok()?;
+    let has_menu = |app: &AppHandle| with_status_item(app, |item| item.menu(main_thread()).is_some()) == Some(true);
+    let opened = check.within(Duration::from_secs(3), async || check.on_main(has_menu).await.then_some(())).await;
+    check.on_main(|app| with_status_item(app, |item| item.menu(main_thread()).map(|menu| menu.cancelTracking()))).await;
+    Some(opened.is_some())
+}
+
 /// 图标的颜色是不是由系统按菜单栏的深浅决定，以及读屏软件念的。
 pub(super) fn icon(app: &AppHandle) -> Option<(bool, String)> {
     let read = |item: &NSStatusItem| {
@@ -388,7 +414,7 @@ async fn with_menu<T: Send + 'static>(check: &Check, look: impl FnOnce(&NSMenu) 
             });
         });
         // 菜单关掉之后才返回。
-        let _ = tray(&app).show_menu();
+        press(&app);
     });
     tokio::time::timeout(Duration::from_secs(3), seen).await.ok()?.ok()
 }
@@ -451,10 +477,10 @@ pub(super) async fn menu_while(check: &Check, _: &str, change: impl AsyncFn(&Che
         let look = |item: &NSStatusItem| item.menu(main_thread()).is_some();
         check.on_main(move |app| with_status_item(app, look)).await.unwrap_or_default()
     };
-    // 菜单关掉之后 `show_menu` 才返回：由主线程的事件循环去打开，这里接着往下走。
+    // 菜单关掉之后 `press` 才返回：由主线程的事件循环去打开，这里接着往下走。
     let app = check.app.clone();
     on_main_loop(When::Now, move |_| {
-        let _ = tray(&app).show_menu();
+        press(&app);
     });
     let opened = check.within(Duration::from_secs(3), async || is_open().await.then_some(())).await.is_some();
     change(check).await;
@@ -470,7 +496,7 @@ pub(in crate::demo) fn keep_menu_open(app: &AppHandle) {
     on_main_loop(When::Now, move |_| {
         // 菜单开着的时候转的是它自己的事件循环，由那里来执行这一句。
         on_main_loop(When::Now, |_| eprintln!("menu: open"));
-        let _ = tray(&app).show_menu();
+        press(&app);
     });
 }
 

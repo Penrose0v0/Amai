@@ -2,10 +2,13 @@
 
 use block2::RcBlock;
 use objc2::rc::Retained;
-use objc2::runtime::Bool;
-use objc2::{AnyThread, MainThreadMarker};
-use objc2_app_kit::{NSBitmapImageRep, NSColor, NSCompositingOperation, NSImage, NSRectFillUsingOperation};
+use objc2::runtime::{AnyObject, Bool, NSObject};
+use objc2::{AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
+use objc2_app_kit::{
+    NSBitmapImageRep, NSColor, NSCompositingOperation, NSEventMask, NSImage, NSRectFillUsingOperation,
+};
 use objc2_foundation::{NSData, NSRect, NSSize, NSString, ns_string};
+use tauri::AppHandle;
 use tauri::tray::TrayIcon;
 
 use super::model::Icon;
@@ -21,6 +24,49 @@ impl Look {
     pub fn current() -> Self {
         Self
     }
+}
+
+define_class!(
+    // SAFETY: NSObject 没有子类化的要求；没有实现 Drop。
+    #[unsafe(super(NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "AmaiTrayAction"]
+    #[ivars = AppHandle]
+    struct Action;
+
+    impl Action {
+        #[unsafe(method(openMenu:))]
+        fn open_menu(&self, _: Option<&AnyObject>) {
+            // 没有了就是应用正在退出。
+            let Some(tray) = self.ivars().tray_by_id(super::ID) else { return };
+            if let Err(error) = tray.show_menu() {
+                tracing::error!(%error, "the menu of the menu bar icon could not be opened");
+            }
+        }
+    }
+);
+
+/// 系统请图标执行它的动作时，打开菜单。
+///
+/// `tray-icon` 只在收到鼠标按下时才挂上菜单，但在 macOS 27.2 上见到过，点菜单栏上的图标不经过鼠标按下，系统直接请按钮执行动作：
+/// 那时没有菜单，点了什么也不出现。经鼠标按下打开时菜单已经挂着，按钮不再执行动作，两条路不会重复。
+pub(super) fn open_menu_on_action(app: &AppHandle, tray: &TrayIcon) -> tauri::Result<()> {
+    let app = app.clone();
+    tray.with_inner_tray_icon(move |tray| {
+        let main = MainThreadMarker::new().expect("the tray icon lives on the main thread");
+        let Some(button) = tray.ns_status_item().and_then(|item| item.button(main)) else { return };
+        let action = Action::alloc(main).set_ivars(app);
+        // SAFETY: NSObject 的 `init` 没有参数。
+        let action: Retained<Action> = unsafe { msg_send![super(action), init] };
+        // SAFETY: `openMenu:` 就在上面，参数是发送者。
+        unsafe {
+            button.setTarget(Some(&action));
+            button.setAction(Some(sel!(openMenu:)));
+        }
+        button.sendActionOn(NSEventMask::LeftMouseUp | NSEventMask::RightMouseUp);
+        // 按钮不持有它的目标。图标只建一次，与应用同寿。
+        std::mem::forget(action);
+    })
 }
 
 /// 菜单开着的时候图标是选中的样子。此时换掉菜单，旧的一份释放时会把它关掉。
