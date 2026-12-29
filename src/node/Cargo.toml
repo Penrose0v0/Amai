@@ -7,7 +7,7 @@ members = ["contract", "core", "platform", "mcp", "probe", "app"]
 default-members = ["contract", "core", "platform", "mcp", "probe"]
 
 [workspace.package]
-version = "0.6.0"
+version = "0.7.0-dev"
 edition = "2024"
 rust-version = "1.90"
 publish = false

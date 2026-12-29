@@ -50,7 +50,7 @@ dependencies = [
 
 [[package]]
 name = "amai-contract"
-version = "0.6.0"
+version = "0.7.0-dev"
 dependencies = [
  "buffa",
  "buffa-types",
@@ -63,7 +63,7 @@ dependencies = [
 
 [[package]]
 name = "amai-mcp"
-version = "0.6.0"
+version = "0.7.0-dev"
 dependencies = [
  "amai-node-core",
  "amai-node-platform",
@@ -75,7 +75,7 @@ dependencies = [
 
 [[package]]
 name = "amai-node-app"
-version = "0.6.0"
+version = "0.7.0-dev"
 dependencies = [
  "amai-contract",
  "amai-node-core",
@@ -120,7 +120,7 @@ dependencies = [
 
 [[package]]
 name = "amai-node-core"
-version = "0.6.0"
+version = "0.7.0-dev"
 dependencies = [
  "amai-contract",
  "amai-node-core",
@@ -174,7 +174,7 @@ dependencies = [
 
 [[package]]
 name = "amai-node-platform"
-version = "0.6.0"
+version = "0.7.0-dev"
 dependencies = [
  "amai-node-core",
  "base64 0.22.1",
@@ -217,7 +217,7 @@ dependencies = [
 
 [[package]]
 name = "amai-node-probe"
-version = "0.6.0"
+version = "0.7.0-dev"
 dependencies = [
  "ab_glyph",
  "amai-contract",

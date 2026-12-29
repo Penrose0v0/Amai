@@ -65,6 +65,8 @@ git -C "${REPO}" worktree add --detach "${WT}" "${COMMIT}" >/dev/null
 PLIST="${WT}/src/node/macos/Resources/Info.plist"
 [ -f "${PLIST}" ] || PLIST="${WT}/Resources/Info.plist"
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "${PLIST}")"
+# 新版的版本号在它自己的工作区里，与仓库里的 Swift 版（退路）可以不同。
+[ "${CROSS_PLATFORM}" = 0 ] || VERSION="$(sed -nE 's/^version = "([^"]+)"$/\1/p' "${WT}/src/node/Cargo.toml" | head -1)"
 APP_REL=".build/official/Amai.app"
 (
     cd "${WT}"
