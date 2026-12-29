@@ -630,4 +630,4 @@ git log --oneline --no-merges d3e99af..main -- src/node/macos src/proto src/hub 
 | 2026-12-28 | 同步 `main` 到 0.6.0 正式版（`f7ca6b5`，§5），助手的界面测试与 Vitest 全过。从 `6406f2d` 重打两个正式包：附带的 Amai Agent 换成 v0.2.0，与正式版相同（之前的包带的是 v0.2.0-rc.1，代码相同、版本号较旧）；升级预检现在并列两边的版本。正在用的已是 0.6.0 正式版，预检通过。同一份代码的测试身份包：0.6.0 正式版 → 新版 → 带新 Hub 的 Swift 版 → 新版 57 项、`verify-instance.mjs` 46 项、`verify-legacy-data.mjs` 8 项、`verify-pairing.mjs` 24 项，全过 |
 | 2026-12-28 | 合成桌面 24 小时长跑结束，没有缺口，资源不增长（§3.1）。途中电量降到 40% 以下，省电档按设计生效 |
 | 2026-12-29 | 日常实例换成 0.7.0-dev（`0275efe`），开始一周的试用，经过见 [node-migration.md](node-migration.md) §2。Rust 全量 1,105 项全过 |
-| 2026-12-30 | 试用中发现点菜单栏图标没有反应（macOS 27.2.1），修好后日常实例换成 `3c3a097`，经过见 [node-migration.md](node-migration.md) §2。外壳 67 项单元测试与 `tray-action` 通过；真的用鼠标点由用户在日常实例上确认，还没有结果 |
+| 2026-12-30 | 试用中发现点菜单栏图标没有反应（macOS 27.2.1），修好后日常实例换成 `3c3a097`，经过见 [node-migration.md](node-migration.md) §2。外壳 67 项单元测试与 `tray-action` 通过；真的用鼠标点由用户在日常实例上确认过 |
