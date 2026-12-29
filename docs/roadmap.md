@@ -4,7 +4,7 @@
 
 ## 当前阶段
 
-**跨平台 Node**（2026-12-26 起，分支 `research/cross-platform-node`）：[ADR-0029](decisions/0029-cross-platform-node.md) 于 2026-12-27 确认，开始完整开发。后端统一用 Rust，macOS 与 Windows 同步，两个平台共用一套网页界面；目标是完整替代现有的 Swift 版，在那之前不合并 `main`，Swift 版照常在 `main` 上开发与发布。架构见 [node-architecture.md](node-architecture.md)，验收依据与进度见[功能对齐清单](node-parity.md)，选型的依据见 Phase 0 的[报告](cross-platform-node-plan.md)。替换的条件、次序与退路见 [node-migration.md](node-migration.md)，还没有执行。
+**跨平台 Node**（2026-12-26 起，分支 `research/cross-platform-node`）：[ADR-0029](decisions/0029-cross-platform-node.md) 于 2026-12-27 确认，开始完整开发。后端统一用 Rust，macOS 与 Windows 同步，两个平台共用一套网页界面；目标是完整替代现有的 Swift 版，在那之前不合并 `main`，Swift 版照常在 `main` 上开发与发布。架构见 [node-architecture.md](node-architecture.md)，验收依据与进度见[功能对齐清单](node-parity.md)，选型的依据见 Phase 0 的[报告](cross-platform-node-plan.md)。替换的条件、次序与退路见 [node-migration.md](node-migration.md)；2026-12-29 起日常实例试用新版，未合并、未发布。
 **助手由 Amai Agent 驱动**（分支 `feat/agent-assistant`，2026-12-28 合并 `main` 并随 [v0.6.0](releases/v0.6.0.md) 发布，与 Amai Agent v0.2.0 一起，ADR-0030 / 0031）：快捷键与面板不变，对话与执行换成独立项目 [Amai Agent](https://github.com/Penrose0v0/amai-agent)（装在本机，或者连接另一台机器上的）；Hub 与 Node 提供实时上下文与设备操控；App 里原来的助手后端移除。见下面的「助手由 Amai Agent 驱动」。
 
 **收尾**（2026-12-24 – 12-25，已完成，分支 `refactor/project-structure`）：权限的类别授权、已知缺陷与统一验收，见下面的「收尾计划」。2026-12-25 v0.4.0 候选版本部署到日常实例，冒烟测试发现的 `get_evidence` 回归已修复并复验，**v0.4.0 已合并 `main` 并发布**（[验收记录 §8.4](audits/2026-12-24-closeout-acceptance.md)）。收尾结束，下一步见「v0.4.0 之后的优先事项」。
@@ -714,5 +714,6 @@ HEVC 分段实测（2026-10-20 中午，同参数，质量 0.55，1662×1080）�
 | 2026-12-27 | 跨平台 Node 开始完整开发（分支 `research/cross-platform-node`，未合并）：[ADR-0029](decisions/0029-cross-platform-node.md) 由 Proposed 改为 Accepted，并建立[功能对齐清单](node-parity.md)（对照 `main` 的 `acf83a1`），作为替代 Swift 版的验收依据 |
 | 2026-12-27 | 跨平台 Node 的功能全部实现（分支 `research/cross-platform-node`，未合并、未发布）：离线评测与 Swift 版一致，CPU 与能耗约为一半（Swift 去掉评测装置的空转之后），内存相当。还差有人在场的检查、Windows 的补测与 24 小时、7 天的长时间运行。条件与次序见 [node-migration.md](node-migration.md)，逐项状态见[功能对齐清单](node-parity.md)。同日同步 0.6.0：助手经 Amai Agent、设备操控在两个平台上写完，macOS 上用打包的应用走通 |
 | 2026-12-28 | 跨平台 Node 的 macOS 版做完解锁桌面上的检查，并用日常数据库的副本换上再换回（[E32](../eval/experiments/E32-node-switch-daily-copy/README.md)，27 项全过）。替换日常实例等用户决定；Windows 搁置，macOS 之后再继续（分支 `research/cross-platform-node`，未合并、未发布） |
+| 2026-12-29 | 经用户同意，日常实例换成跨平台 Node 的 0.7.0-dev 试用一周（分支 `research/cross-platform-node`，未合并、未发布） |
 | 2026-12-27 | 助手由 Amai Agent 驱动（分支 `feat/agent-assistant`，未合并）：App 直接连接本机或远程的 Amai Agent，面板与快捷键不变；实时上下文、经 Hub–Node 的设备操控与逐次批准（数据库迁移 `0009`，0.5.0 打不开升级后的数据库）；原来的助手后端移除，旧对话只读保留（[ADR-0030](decisions/0030-assistant-runs-on-amai-agent.md)、[ADR-0031](decisions/0031-device-control.md)、[E30](../eval/experiments/E30-agent-assistant/README.md)） |
 | 2026-12-28 | v0.6.0 发布（tag 在 `ccd986fb`，由它构建）：真实界面的验收通过后合并、推送；Homebrew 的 cask 与 GitHub 上的包与日常实例安装的逐字节一致（[E30](../eval/experiments/E30-agent-assistant/README.md)） |

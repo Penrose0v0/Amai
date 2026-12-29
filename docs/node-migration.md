@@ -1,6 +1,6 @@
 # 替换 Swift 版：条件、次序与退路
 
-跨平台 Node（[ADR-0029](decisions/0029-cross-platform-node.md)）替换 `src/node/macos` 的步骤。**还没有执行**：替换、发布与换掉日常实例都由用户决定何时开始。
+跨平台 Node（[ADR-0029](decisions/0029-cross-platform-node.md)）替换 `src/node/macos` 的步骤。2026-12-29 起日常实例换成新版试用一周（0.7.0-dev，§2 第 4 条）；**没有合并 `main`，没有发布**，这两步由用户决定。
 逐项的状态见[对齐清单](node-parity.md)，与 Swift 版不同的地方见它的 §4。
 
 ## 1. 替换之前
@@ -21,6 +21,10 @@ macOS 先替换；Windows 上还没有做完的检查（§5）不挡 macOS。
 3. 用日常数据库的副本换一次再换回。2026-12-28 经用户同意做过，27 项全过（[E32](../eval/experiments/E32-node-switch-daily-copy/README.md)）：新的 Hub 没有新增迁移，
    与 0.6.0 都是第 9 版，两边都能直接打开同一个库，删掉的没有回来。
 4. 换掉日常实例：命令见 [switch-to-host.md §3「升级」](switch-to-host.md)。脚本**先让 Swift 版退出**再换包：它不认识新版的 `app.lock`，两个同时开着会同时采集。
+   两个应用同时开着时，未送出的记录共用一个发件箱（序号不冲突），但会各采一份，正在写的原始缓冲分段会被当成中断的。**不要直接运行包里的 `Contents/MacOS/Amai`**：它没有命令行参数，带什么都会启动（2026-12-29 查版本号时误启动过一次，五分钟，没有丢记录）。
+
+   2026-12-29 经用户同意执行：0.6.0 正式版 → `0275efe` 的 0.7.0-dev。备份与换包 2 分 36 秒，启动后约 1 秒 Hub 就绪；`verify` 全过，记忆、活动、授权、人物、笔记的条数与备份相同，屏幕录制与辅助功能仍是已授权，
+   与 Amai Agent、设备操控、另一台机器用的网络端口都连上。版本号带 `-dev` 时更新检查按 0.7.0 比较，所以正式的 0.7.0 发布之后不会提示更新，要手动换。
 5. 用一段时间没有问题之后，合并 `main`、发布（步骤见 [release.md](release.md)「跨平台 Node 的发布」），最后移除 `src/node/macos`。移除之前先搬走 `src/node/core` 的测试用到的
    `src/node/macos/Tests/AmaiBenchmarkTests/Fixtures/frozen-v0.3-store`，以及由 `src/node/macos/Resources/Localizable.xcstrings` 导出的译文的来源。
 
