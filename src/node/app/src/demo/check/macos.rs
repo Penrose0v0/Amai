@@ -146,6 +146,25 @@ pub(super) fn problems_of_panel(app: &AppHandle) -> Vec<String> {
     problems
 }
 
+/// 收起时淡出；淡出到一半又打开，就照常显示着。
+pub(super) async fn fade_panel(check: &mut Check) {
+    let alpha = async || {
+        let look = |app: &AppHandle| window(app, Page::Assistant).map(|panel| (panel.isVisible(), panel.alphaValue()));
+        check.on_main(look).await
+    };
+    super::panel::toggle(check).await;
+    let faint = async || alpha().await.filter(|&(is_visible, alpha)| is_visible && alpha > 0.0 && alpha < 1.0);
+    let halfway = check.within(Duration::from_secs(1), faint).await;
+    super::panel::toggle(check).await;
+    pause(1000).await;
+    let after = alpha().await;
+    check.expect(
+        "it fades out, and comes back when opened meanwhile",
+        halfway.is_some() && after == Some((true, 1.0)),
+        (halfway, after),
+    );
+}
+
 pub(super) fn move_panel(app: &AppHandle) {
     if let Some(panel) = window(app, Page::Assistant) {
         panel.setContentSize(NSSize::new(500.0, 600.0));

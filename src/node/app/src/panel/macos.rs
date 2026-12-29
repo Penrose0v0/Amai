@@ -1,6 +1,6 @@
 //! macOS 的助手面板：浮在别的窗口之上，得到键盘而不切换应用；玻璃材质，始终是深色。位置记在应用的偏好里。
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::ptr::NonNull;
 
 use amai_node_core::preferences::keys::CHAT_FRAME;
@@ -21,8 +21,9 @@ use objc2_foundation::{
     NSUserDefaults, NSValue, ns_string,
 };
 use objc2_quartz_core::{
-    CAKeyframeAnimation, CALayer, CAMediaTiming, CAMediaTimingFunction, CATransform3D, NSValueCATransform3DAdditions,
-    kCACornerCurveContinuous, kCAMediaTimingFunctionEaseInEaseOut, kCAMediaTimingFunctionEaseOut,
+    CABasicAnimation, CAKeyframeAnimation, CALayer, CAMediaTiming, CAMediaTimingFunction, CAMediaTimingFunctionName,
+    CATransform3D, NSValueCATransform3DAdditions, kCACornerCurveContinuous, kCAFillModeForwards,
+    kCAMediaTimingFunctionEaseIn, kCAMediaTimingFunctionEaseInEaseOut, kCAMediaTimingFunctionEaseOut,
 };
 use objc2_web_kit::WKWebView;
 use tauri::utils::config::BackgroundThrottlingPolicy;
@@ -41,6 +42,9 @@ const CORNER_RADIUS: CGFloat = 25.0;
 const APPEAR_SECONDS: f64 = 0.30;
 const APPEAR_SCALES: [CGFloat; 3] = [1.03, 0.99, 1.0];
 const APPEAR_TIMES: [f64; 3] = [0.0, 0.55, 1.0];
+/// 收起的动画：略微放大，同时淡出。
+const LEAVE_SECONDS: f64 = 0.12;
+const LEAVE_SCALE: CGFloat = 1.02;
 
 // MARK: 准备
 
@@ -154,11 +158,49 @@ pub(super) fn show(takes_keyboard: bool) -> bool {
     true
 }
 
-/// 键盘自己回到之前的窗口：那个应用一直在前面。
+thread_local! {
+    /// 每次出现与收起加一：收起的动画做完时，靠它知道这期间有没有又打开。
+    static TURN: Cell<u64> = const { Cell::new(0) };
+}
+
+fn next_turn() -> u64 {
+    TURN.set(TURN.get() + 1);
+    TURN.get()
+}
+
+/// 键盘马上回到之前的窗口（那个应用一直在前面），面板随后淡出。
 pub(super) fn hide(_: bool) {
-    if let Some(panel) = floating::get(Page::Assistant) {
+    let Some(panel) = floating::get(Page::Assistant) else { return };
+    let turn = next_turn();
+    // 在别的空间里没有人看着；再放到前面还会把它带到这个空间来。
+    if !panel.isOnActiveSpace() {
         panel.orderOut(None);
+        return;
     }
+    if panel.isKeyWindow() {
+        yield_key(&panel);
+    }
+    panel.setIgnoresMouseEvents(true);
+    if let Some(layer) = panel.contentView().and_then(|content| content.layer()) {
+        layer.addAnimation_forKey(&swell(&layer), Some(ns_string!("leave")));
+    }
+    let fading = panel.clone();
+    // SAFETY: 系统给出的常量。
+    let easing = unsafe { kCAMediaTimingFunctionEaseIn };
+    fade(&panel, 0.0, LEAVE_SECONDS, easing, move || {
+        if TURN.get() == turn {
+            fading.orderOut(None);
+            rest(&fading);
+        }
+    });
+}
+
+/// 收起的动画留下的都去掉。
+fn rest(panel: &FloatingPanel) {
+    if let Some(layer) = panel.contentView().and_then(|content| content.layer()) {
+        layer.removeAnimationForKey(ns_string!("leave"));
+    }
+    panel.setIgnoresMouseEvents(false);
 }
 
 /// 显示着的面板在别的空间，或者鼠标在另一块屏幕上：搬过来。
@@ -216,9 +258,13 @@ pub(super) fn give_keyboard_back() -> bool {
     else {
         return true;
     };
+    yield_key(&window);
+    true
+}
+
+fn yield_key(window: &NSWindow) {
     window.orderOut(None);
     window.orderFrontRegardless();
-    true
 }
 
 thread_local! {
@@ -244,6 +290,8 @@ pub(crate) fn set_mouse_transparent(transparent: bool) -> bool {
 }
 
 fn present(panel: &FloatingPanel, takes_keyboard: bool) {
+    next_turn();
+    rest(panel);
     panel.setAlphaValue(0.0);
     if takes_keyboard {
         panel.makeKeyAndOrderFront(None);
@@ -255,17 +303,42 @@ fn present(panel: &FloatingPanel, takes_keyboard: bool) {
     if let Some(layer) = panel.contentView().and_then(|content| content.layer()) {
         layer.addAnimation_forKey(&pop(&layer), Some(ns_string!("appear")));
     }
+    // SAFETY: 系统给出的常量。
+    fade(panel, 1.0, APPEAR_SECONDS, unsafe { kCAMediaTimingFunctionEaseOut }, || {});
+}
+
+fn fade(
+    panel: &FloatingPanel,
+    alpha: CGFloat,
+    seconds: f64,
+    easing: &'static CAMediaTimingFunctionName,
+    done: impl Fn() + 'static,
+) {
     let panel = panel.retain();
-    let fade = RcBlock::new(move |context: NonNull<NSAnimationContext>| {
+    let changes = RcBlock::new(move |context: NonNull<NSAnimationContext>| {
         // SAFETY: 由 AppKit 给出，在这个闭包期间有效。
         let context = unsafe { context.as_ref() };
-        context.setDuration(APPEAR_SECONDS);
-        // SAFETY: 系统给出的常量。
-        context.setTimingFunction(Some(&timing(unsafe { kCAMediaTimingFunctionEaseOut })));
+        context.setDuration(seconds);
+        context.setTimingFunction(Some(&timing(easing)));
         context.setAllowsImplicitAnimation(true);
-        panel.animator().setAlphaValue(1.0);
+        panel.animator().setAlphaValue(alpha);
     });
-    NSAnimationContext::runAnimationGroup(&fade);
+    NSAnimationContext::runAnimationGroup_completionHandler(&changes, Some(&RcBlock::new(done)));
+}
+
+/// 做完之后停在最后的样子，直到窗口移出屏幕。
+fn swell(layer: &CALayer) -> Retained<CABasicAnimation> {
+    let animation = CABasicAnimation::animationWithKeyPath(Some(ns_string!("transform")));
+    // SAFETY: `transform` 的值是 `CATransform3D`；系统给出的常量。
+    unsafe {
+        animation.setToValue(Some(&NSValue::valueWithCATransform3D(centered_scale(layer, LEAVE_SCALE))));
+        animation.setFillMode(kCAFillModeForwards);
+    }
+    animation.setRemovedOnCompletion(false);
+    animation.setDuration(LEAVE_SECONDS);
+    // SAFETY: 系统给出的常量。
+    animation.setTimingFunction(Some(&timing(unsafe { kCAMediaTimingFunctionEaseIn })));
+    animation
 }
 
 fn pop(layer: &CALayer) -> Retained<CAKeyframeAnimation> {
@@ -289,7 +362,7 @@ fn pop(layer: &CALayer) -> Retained<CAKeyframeAnimation> {
     animation
 }
 
-fn timing(name: &'static objc2_quartz_core::CAMediaTimingFunctionName) -> Retained<CAMediaTimingFunction> {
+fn timing(name: &'static CAMediaTimingFunctionName) -> Retained<CAMediaTimingFunction> {
     CAMediaTimingFunction::functionWithName(name)
 }
 

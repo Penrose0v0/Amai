@@ -143,6 +143,8 @@ pub(super) async fn panel(check: &mut Check) {
     let is_kept = answering && is_answering && finished && answer == Ok(json!([true, 40]));
     check.expect("an answer goes on while the panel is hidden", is_kept, answer);
 
+    #[cfg(target_os = "macos")]
+    system::fade_panel(check).await;
     check.on_main(system::move_panel).await;
     pause(200).await;
     let moved = check.seen(Page::Assistant).await;
