@@ -8,6 +8,7 @@ import { LoadingState } from '@/components/states'
 import { AgentStatus } from '@/gen/amai/node/v1/agent_pb'
 import { useAgentState } from '@/lib/agent'
 import { useCommandKey } from '@/lib/list-navigation'
+import { Answering } from './answering'
 import { ActiveLeases, ApprovalCards, useApprovals } from './approvals'
 import { ArchiveFooter, Composer } from './composer'
 import { useActions, useConversation } from './conversation'
@@ -25,7 +26,7 @@ export function AssistantWindow() {
   const conversation = useConversation()
   const { approvals, leases } = useApprovals()
   const [draft, setDraft] = useState('')
-  const { isBusy, notice, setNotice, ask, regenerate, stop, startNew, open } = useActions(conversation, setDraft)
+  const { isBusy, notice, setNotice, ask, regenerate, stop, choose, startNew, open } = useActions(conversation, setDraft)
   const [isHistoryOpen, setHistoryOpen] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
   const focusInput = () => input.current?.focus()
@@ -35,7 +36,7 @@ export function AssistantWindow() {
     focusInput()
   })
 
-  const setup = setupOf(agent)
+  const setup = setupOf(agent, conversation)
   const isArchived = conversation?.archived ?? false
   const canAsk = conversation !== undefined && !isBusy && !conversation.loading && !isArchived && setup === undefined
   const attachScreen = panel?.attachScreen ?? false
@@ -111,6 +112,9 @@ export function AssistantWindow() {
           onAttachScreenChange={(attach) => setOptions({ attachScreen: attach })}
         />
       )}
+      {conversation && !isArchived && agent?.settings?.selectable ? (
+        <Answering settings={agent.settings} conversation={conversation} onChoose={choose} onClosed={focusInput} />
+      ) : null}
     </div>
   )
 }

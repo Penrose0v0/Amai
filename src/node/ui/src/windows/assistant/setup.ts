@@ -12,7 +12,7 @@ export type Setup =
   | { kind: 'backend'; backend: string }
 
 /** 没有结果表示可以提问，或者还不知道（没有收到状态）。 */
-export function setupOf(agent: AgentState | undefined): Setup | undefined {
+export function setupOf(agent: AgentState | undefined, conversation?: Conversation): Setup | undefined {
   switch (agent?.status) {
     case AgentStatus.NOT_SET_UP:
       return { kind: 'not set up' }
@@ -20,7 +20,8 @@ export function setupOf(agent: AgentState | undefined): Setup | undefined {
       return { kind: 'disabled' }
   }
   const settings = agent?.settings
-  if (settings && !isUsable(settings, settings.defaultBackend)) return { kind: 'backend', backend: settings.defaultBackend }
+  const backend = conversation?.backend || settings?.defaultBackend
+  if (settings && backend && !isUsable(settings, backend)) return { kind: 'backend', backend }
   return undefined
 }
 

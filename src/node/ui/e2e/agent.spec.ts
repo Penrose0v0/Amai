@@ -78,7 +78,7 @@ for (const parameters of LOOKS) {
 
     // 做事之前：全部直接允许
     await section(page, SECTIONS.backend).getByRole('combobox').nth(1).click()
-    await page.getByRole('option').nth(2).click()
+    await page.getByRole('option').nth(3).click()
     await expect(alert(page)).toBeInViewport({ ratio: 1 })
     await shoot('allow-all')
     await page.keyboard.press('Escape')

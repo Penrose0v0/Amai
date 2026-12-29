@@ -14,7 +14,8 @@ use std::time::Duration;
 use agent_support::{quick, serve_tls, until};
 use amai_contract::node as pb;
 use amai_node_core::agent::testing::{FakeAgent, PAIRING_CODE};
-use amai_node_core::agent::{Agent, LocalAgent};
+use amai_node_core::agent::types::Choice;
+use amai_node_core::agent::{Agent, Answering, Attachment, LocalAgent};
 use amai_node_core::hub::auth::PairingCode;
 use amai_node_core::hub::testing::MemorySecrets;
 use amai_node_core::node::agent::{ChosenAgent, ChosenAgentOptions};
@@ -295,6 +296,80 @@ async fn settings_change_one_at_a_time_and_take_effect() {
     assert_eq!(chosen.state().problem.as_option(), Some(&problem));
     let expected = json!([{ "models": { "one": "large" } }, { "remote": "0.0.0.0:7718" }, { "remote": "" }]);
     assert_eq!(json!(agent.changes()), expected);
+}
+
+/// 在面板里选的：从这段对话的下一个问题起，以后新的对话沿用，应用重新打开也是。
+#[tokio::test]
+async fn what_answers_is_chosen_in_a_conversation_and_kept_for_the_next() {
+    let agent = FakeAgent::start().await;
+    let device = Device::new(Some(agent.local()));
+    let chosen = device.open();
+    let answering = |chosen: &ChosenAgent| {
+        let Answering { backend, model, permissions } = chosen.agent().chat().answering;
+        [backend, model, permissions]
+    };
+    let permissions = |value: &str| Choice { permissions: Some(value.into()), ..Choice::default() };
+    let model = |backend: &str, model: &str| Choice {
+        backend: Some(backend.into()),
+        model: Some(model.into()),
+        ..Choice::default()
+    };
+    assert_eq!(answering(&chosen), ["", "", ""], "nothing is known yet");
+    chosen.install().await;
+    until_status(&chosen, pb::AgentStatus::Connected).await;
+    assert_eq!(answering(&chosen), ["one", "", "approve-reads"]);
+
+    // 还没有问过。
+    chosen.choose(permissions("auto")).await.unwrap();
+    chosen.choose(model("two", "tiny")).await.unwrap();
+    assert_eq!(answering(&chosen), ["two", "tiny", "auto"]);
+    chosen.agent().send("hello".into(), false, async { Attachment::default() }).await.unwrap();
+    until("the answer", || !chosen.agent().is_busy()).await;
+    let session = chosen.agent().chat().session.unwrap();
+    assert_eq!([session.backend, session.model, session.permissions], ["two", "tiny", "auto"]);
+
+    // 问过之后换：Agent 上的这个会话跟着换。都不问的只有这一段。
+    chosen.choose(model("one", "small")).await.unwrap();
+    chosen.choose(permissions("approve-all")).await.unwrap();
+    assert_eq!(answering(&chosen), ["one", "small", "approve-all"]);
+    let saved = chosen.agent().client().unwrap().sessions(1).await.unwrap().remove(0);
+    assert_eq!([saved.backend, saved.model, saved.permissions], ["one", "small", "approve-all"]);
+    chosen.start_new();
+    assert_eq!(answering(&chosen), ["one", "small", "auto"]);
+    let reopened = device.open();
+    until_status(&reopened, pb::AgentStatus::Connected).await;
+    assert_eq!(answering(&reopened), ["one", "small", "auto"]);
+
+    // 选过的用不了时用缺省的；刚在设置里改过的照设置。
+    chosen.choose(model("two", "")).await.unwrap();
+    agent.configure(|settings| settings["backends"][1]["login"] = "none".into());
+    chosen.agent().refresh_settings().await.unwrap();
+    assert_eq!(answering(&chosen), ["one", "", "auto"]);
+    assert_eq!(chosen.cannot_ask(), None);
+    agent.configure(|settings| settings["backends"][1]["login"] = "own".into());
+    chosen.agent().refresh_settings().await.unwrap();
+    assert_eq!(answering(&chosen), ["two", "", "auto"]);
+    let change = pb::AgentSettingsChange { permissions: Some("deny-all".into()), ..Default::default() };
+    chosen.change_settings(change).await.unwrap();
+    assert_eq!(answering(&chosen), ["two", "", "deny-all"]);
+    let change = pb::AgentSettingsChange { default_backend: Some("one".into()), ..Default::default() };
+    chosen.change_settings(change).await.unwrap();
+    assert_eq!(answering(&chosen), ["one", "", "deny-all"]);
+
+    let models = chosen.models("one").await.unwrap();
+    assert_eq!((models.default.as_str(), models.models[1].name.as_str()), ("large", "Small"));
+    assert_eq!(chosen.models("two").await.unwrap_err().code, "login_required");
+
+    // 旧的 Agent 不认识这些：选过的不发给它。
+    chosen.choose(permissions("auto")).await.unwrap();
+    agent.configure(|settings| {
+        for backend in settings["backends"].as_array_mut().unwrap() {
+            backend.as_object_mut().unwrap().remove("auto");
+        }
+    });
+    chosen.agent().refresh_settings().await.unwrap();
+    assert!(!chosen.state().settings.as_option().unwrap().selectable);
+    assert_eq!(answering(&chosen), ["one", "", "deny-all"]);
 }
 
 #[tokio::test]

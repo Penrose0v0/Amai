@@ -14,7 +14,7 @@ use tokio::sync::watch;
 
 use super::Assistant;
 use crate::agent::types::{MemorySource, Problem, Session, Tool, ToolStatus};
-use crate::agent::{AgentError, Attachment, Exchange, ExchangeStatus, Image, SendError};
+use crate::agent::{AgentError, Answering, Attachment, Exchange, ExchangeStatus, Image, SendError};
 use crate::hub::errors::HubError;
 use crate::node::agent::problem::{Failure, agent_error, refused};
 use crate::node::screen_context::prompt_text;
@@ -150,10 +150,20 @@ impl Assistant {
             return Shown { head, exchanges: archived.exchanges.clone() };
         }
         let chat = self.chosen.agent().chat();
-        let (id, backend) = chat.session.map(|session| (session.id, session.backend)).unwrap_or_default();
+        let id = chat.session.map(|session| session.id).unwrap_or_default();
         let (loading, busy) = (chat.is_loading, chat.is_busy);
+        let Answering { backend, model, permissions } = chat.answering;
         Shown {
-            head: pb::Conversation { id, loading, backend, busy, withheld_line, ..Default::default() },
+            head: pb::Conversation {
+                id,
+                loading,
+                backend,
+                model,
+                permissions,
+                busy,
+                withheld_line,
+                ..Default::default()
+            },
             exchanges: chat.exchanges,
         }
     }
@@ -278,7 +288,7 @@ impl Assistant {
     /// 换成新的对话。正在执行的一轮不受影响：它属于 Agent，之后在历史里能看到结果。
     pub fn start_new(&self) {
         self.show(None);
-        self.chosen.agent().start_new();
+        self.chosen.start_new();
         // 顺便重新准备屏幕上的文字。
         *self.seen.lock().unwrap() = None;
         self.focus_changed.notify_one();

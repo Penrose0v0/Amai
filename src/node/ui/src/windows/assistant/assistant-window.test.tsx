@@ -107,6 +107,76 @@ describe('writing a question', () => {
   })
 })
 
+describe('who answers, and how much is asked first', () => {
+  const mode = (name: string) => findButton(`做事之前：${name}`)
+  const model = (name: string) => findButton(`模型：${name}`)
+  const choice = (name: string | RegExp) => screen.findByRole('menuitemradio', { name })
+
+  test('the mode is chosen next to the input, for this and later conversations', async () => {
+    const panel = await openPanel()
+    const { user, assistant } = panel
+    await user.click(await mode('手动'))
+    expect(await choice(/^手动/)).toBeChecked()
+    await user.click(await choice(/^自动/))
+    await mode('自动')
+    await waitFor(() => expect(input()).toHaveFocus())
+    await askOnce(panel, '问题', '好的')
+    await user.click(button('新建对话 (⌘N)'))
+    await mode('自动')
+    expect(assistant.current.exchanges).toHaveLength(0)
+  })
+
+  test('allowing everything is confirmed and ends with the conversation', async () => {
+    const { user } = await openPanel()
+    await user.click(await mode('手动'))
+    await user.click(await choice(/^都不问/))
+    await user.click(within(await screen.findByRole('alertdialog', { name: '这段对话里全部直接允许？' })).getByRole('button', { name: '取消' }))
+    await user.click(await mode('手动'))
+    await user.click(await choice(/^都不问/))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: '全部直接允许' }))
+    await mode('都不问')
+    await user.click(button('新建对话 (⌘N)'))
+    await mode('手动')
+  })
+
+  test('the models of every backend that works are offered; the one in use is marked', async () => {
+    const { user, agent } = await openPanel()
+    await user.click(await model('默认模型'))
+    expect(await choice(/^Default/)).toBeChecked()
+    expect(screen.queryByText('Codex')).not.toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    const settings = agent.state.value.settings!
+    act(() => agent.set({ settings: { ...settings, backends: settings.backends.map((one) => ({ ...one, login: BackendLogin.OWN })) } }))
+    await user.click(await model('默认模型'))
+    await user.click(await choice('codex-small'))
+    await model('codex-small')
+    expect(await screen.findByText('Codex · Demo Studio')).toBeInTheDocument()
+    await waitFor(() => expect(input()).toHaveFocus())
+  })
+
+  test('a refused choice says why and leaves everything as it was', async () => {
+    const { user, agent } = await openPanel()
+    await user.click(await mode('手动'))
+    agent.refuse({ kind: AgentProblemKind.UNREACHABLE })
+    await user.click(await choice(/^自动/))
+    expect(await screen.findByRole('alert')).toHaveTextContent('连不上 Amai Agent。')
+    await mode('手动')
+  })
+
+  test('nothing is offered by an agent that is too old, and no auto by a backend that cannot judge', async () => {
+    const { user, agent } = await openPanel()
+    const settings = agent.state.value.settings!
+    act(() => agent.set({ settings: { ...settings, permissions: 'auto', backends: settings.backends.map((one) => ({ ...one, judges: false })) } }))
+    await user.click(await mode('手动'))
+    await choice(/^手动/)
+    expect(screen.queryByRole('menuitemradio', { name: /^自动/ })).not.toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    act(() => agent.set({ settings: { ...settings, selectable: false } }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^做事之前/ })).not.toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: /^模型/ })).not.toBeInTheDocument()
+  })
+})
+
 describe('a question that was not asked comes back', () => {
   test.each([
     ['withheld', '这句话含有密码、验证码一类的字样，没有发出。请换个说法，或在设置里关闭「检查我输入的内容」。'],

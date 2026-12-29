@@ -11,9 +11,9 @@ use uuid::Uuid;
 
 use super::client::AgentClient;
 use super::endpoint::AgentError;
-use super::state::{Agent, State};
+use super::state::{Agent, Answering, State};
 use super::turn::Turn;
-use super::types::{Attachment, MemorySource, Message, Problem, Request, Session, Tool};
+use super::types::{Attachment, Choice, MemorySource, Message, Problem, Request, Session, Tool};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ExchangeStatus {
@@ -158,6 +158,7 @@ pub struct Chat {
     pub exchanges: Vec<Arc<Exchange>>,
     /// 正在发送或执行。
     pub is_busy: bool,
+    pub answering: Answering,
 }
 
 impl Agent {
@@ -174,6 +175,7 @@ impl Agent {
                 is_loading: conversation.is_loading,
                 exchanges,
                 is_busy: conversation.current.is_some(),
+                answering: state.answering(conversation.session.as_ref()),
             }
         })
     }
@@ -203,6 +205,32 @@ impl Agent {
             }
         });
         loaded
+    }
+
+    // MARK: 由谁回答
+
+    /// 之后新的对话用什么。
+    pub fn prepare(&self, choice: Choice) {
+        self.update(|state| state.choice = choice);
+    }
+
+    /// 换由谁回答、问到什么程度，从这段对话的下一个问题起。
+    pub async fn choose(&self, choice: Choice) -> Result<(), AgentError> {
+        let shown = self.update(|state| {
+            let Some(session) = &state.conversation.session else {
+                state.choice.merge(choice.clone());
+                return None;
+            };
+            Some((session.id.clone(), state.client.clone(), state.generation))
+        });
+        let Some((id, client, generation)) = shown else { return Ok(()) };
+        let changed = client.ok_or(AgentError::NotConnected)?.change_session(&id, &choice).await?;
+        self.update(|state| {
+            if state.generation == generation && state.is_showing(&id) {
+                state.conversation.session = Some(changed);
+            }
+        });
+        Ok(())
     }
 
     // MARK: 发送与中断
@@ -263,7 +291,7 @@ impl Agent {
         let target = match target {
             Some(target) => target,
             None => {
-                let created = client.create_session().await?;
+                let created = client.create_session(&self.read(State::usable_choice)).await?;
                 let target = created.id.clone();
                 self.update(|state| {
                     if state.conversation.sending.as_ref().is_some_and(|sending| sending.is(mine)) {

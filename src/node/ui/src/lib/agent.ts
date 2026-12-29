@@ -54,6 +54,24 @@ export function backendName(backend: string): string {
   }
 }
 
+export const AUTO = 'auto'
+export const ALLOW_ALL = 'approve-all'
+
+/** 做事之前问到什么程度。用户在 Agent 自己的配置里可以写成别的，照原样显示。 */
+export const PERMISSIONS: readonly { value: string; name: () => string; detail: () => string }[] = [
+  { value: AUTO, name: () => t('自动'), detail: () => t('由模型判断，它拿不准时问我') },
+  { value: 'approve-reads', name: () => t('手动'), detail: () => t('读取直接允许，其余先问我') },
+  { value: 'approve-reads+edit', name: () => t('改文件不问'), detail: () => t('在工作目录里修改文件也直接允许') },
+  { value: ALLOW_ALL, name: () => t('都不问'), detail: () => t('全部直接允许') },
+  { value: 'deny-all', name: () => t('只对话'), detail: () => t('只对话，不做事') },
+]
+
+/** 这个执行层可以选的。不能自己判断的，`auto` 与逐次询问相同，不列出来。 */
+export function permissionsFor(settings: AgentSettings, backend: string) {
+  const judges = settings.backends.some((one) => one.name === backend && one.judges)
+  return PERMISSIONS.filter(({ value }) => value !== AUTO || judges)
+}
+
 /** 装好了，而且没有发现缺少登录。 */
 export function isUsable(settings: AgentSettings, backend: string): boolean {
   return settings.backends.some(({ name, installed, login }) => name === backend && installed && login !== BackendLogin.NONE)

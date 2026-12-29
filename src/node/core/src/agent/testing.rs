@@ -108,9 +108,9 @@ impl FakeAgent {
                 "version": "v0.2.0", "machine": "Studio", "platform": "darwin/arm64", "default_backend": "one",
                 "permissions": "approve-reads", "remote": "", "fingerprint": "", "amai": { "enabled": false },
                 "backends": [
-                    { "name": "one", "installed": true, "login": "own" },
-                    { "name": "two", "installed": true, "login": "shared", "model": "small" },
-                    { "name": "three", "installed": false, "login": "none" },
+                    { "name": "one", "installed": true, "login": "own", "auto": true },
+                    { "name": "two", "installed": true, "login": "shared", "model": "small", "auto": false },
+                    { "name": "three", "installed": false, "login": "none", "auto": false },
                 ],
             }),
             amai: json!({ "enabled": false, "tools": [] }),
@@ -300,15 +300,36 @@ impl FakeAgent {
                 sessions.sort_by_key(|session| std::cmp::Reverse(session["updated_at"].as_str().unwrap().to_owned()));
                 reply(&json!(sessions))
             }
+            ("GET", ["backends", name, "models"]) => match *name {
+                "one" => reply(&json!({ "default": "large", "models": [
+                    { "id": "large", "name": "Large", "description": "thinks longer" },
+                    { "id": "small", "name": "Small" },
+                ] })),
+                "two" => refuse(StatusCode::CONFLICT, "login_required", "not signed in"),
+                _ => not_found(),
+            },
             ("POST", ["sessions"]) => self.state(|state| {
                 state.count += 1;
-                let session = json!({
+                let mut session = json!({
                     "id": format!("20261227-{:08x}", state.count), "backend": state.settings["default_backend"],
+                    "model": "", "permissions": state.settings["permissions"],
                     "title": "", "origin": "api", "updated_at": jiff::Timestamp::now().to_string(), "unknown": [1],
                 });
+                session.as_object_mut().unwrap().extend(body.as_object().cloned().unwrap_or_default());
                 state.messages.insert(session["id"].as_str().unwrap().into(), Vec::new());
                 state.sessions.push(session.clone());
                 reply(&session)
+            }),
+            ("PATCH", ["sessions", id]) => self.state(|state| {
+                let names = state.settings["backends"].as_array().unwrap().iter().map(|backend| &backend["name"]);
+                if body.get("backend").is_some_and(|name| !names.into_iter().any(|known| known == name)) {
+                    return refuse(StatusCode::BAD_REQUEST, "invalid", "no such backend");
+                }
+                let session = state.sessions.iter_mut().find(|session| session["id"] == *id);
+                session.map_or_else(not_found, |session| {
+                    session.as_object_mut().unwrap().extend(body.as_object().cloned().unwrap_or_default());
+                    reply(session)
+                })
             }),
             ("GET", ["sessions", id, "messages"]) => self
                 .state(|state| state.messages.get(*id).map(|messages| json!(messages)))

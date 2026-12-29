@@ -29,6 +29,10 @@ service AssistantService {
   // 换成新的对话。正在执行的一轮属于 Agent，照常执行。
   rpc StartConversation(StartConversationRequest) returns (StartConversationResponse);
   rpc OpenConversation(OpenConversationRequest) returns (OpenConversationResponse);
+  // 换由谁回答、做事之前问到什么程度，从下一个问题起生效。以后新的对话也用它，但 approve-all 只用于这一段。
+  rpc ChooseAnswering(ChooseAnsweringRequest) returns (ChooseAnsweringResponse);
+  // 一个执行层可以选的模型。第一次要一两秒：Agent 得启动它才知道。
+  rpc ListModels(ListModelsRequest) returns (ListModelsResponse);
   // Agent 的对话与以前的内置助手留下的，最近的在前。连不上的一边只是缺这一边。
   rpc ListConversations(ListConversationsRequest) returns (ListConversationsResponse);
   rpc DeleteConversation(DeleteConversationRequest) returns (DeleteConversationResponse);
@@ -137,13 +141,17 @@ message Conversation {
   // 以前的内置助手留下的：只能查看。
   bool archived = 2;
   bool loading = 3;
-  // 执行这段对话的执行层；还没有问过时为空。
+  // 回答下一个问题的执行层；还没有连上过 Agent 时为空。
   string backend = 4;
   repeated Exchange exchanges = 5;
   // 正在发送或执行。
   bool busy = 6;
   // 发出之前被拦下的行在问题里写成的那一句（给模型看的英文），界面换成自己的说法。
   string withheld_line = 7;
+  // 空：执行层自己的默认模型。
+  string model = 8;
+  // 与 AgentSettings.permissions 的写法相同。
+  string permissions = 9;
 }
 
 message WatchConversationRequest {}
@@ -190,6 +198,34 @@ message OpenConversationRequest {
 }
 message OpenConversationResponse {
   AgentProblem problem = 1;
+}
+
+message AnsweringModel {
+  string backend = 1;
+  // 空：它自己的默认模型。
+  string model = 2;
+}
+// 没有给出的不动。
+message ChooseAnsweringRequest {
+  AnsweringModel model = 1;
+  optional string permissions = 2;
+}
+message ChooseAnsweringResponse {
+  AgentProblem problem = 1;
+}
+message ListModelsRequest {
+  string backend = 1;
+}
+message Model {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+}
+message ListModelsResponse {
+  repeated Model models = 1;
+  // 没有指定时用的那一个。
+  string default_model = 2;
+  AgentProblem problem = 3;
 }
 
 message ConversationSummary {

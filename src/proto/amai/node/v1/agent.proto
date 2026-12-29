@@ -117,6 +117,8 @@ message AgentBackend {
   BackendLogin login = 3;
   // 空：它自己的默认模型。
   string model = 4;
+  // 能自己判断哪些操作安全（权限 auto）；不能时 auto 与逐次询问相同。
+  bool judges = 5;
 }
 
 // Agent 那台机器上的设置。
@@ -124,11 +126,13 @@ message AgentSettings {
   string version = 1;
   string machine = 2;
   string default_backend = 3;
-  // approve-reads、approve-reads+edit、approve-all、deny-all，或用户自己写的。
+  // approve-reads、approve-reads+edit、auto、approve-all、deny-all，或用户自己写的。
   string permissions = 4;
   repeated AgentBackend backends = 5;
   // 允许其他设备连接。
   bool open_to_network = 6;
+  // 可以在对话里换模型与权限（Amai Agent v0.3.0 起）。
+  bool selectable = 7;
 }
 
 // 要改的设置；没有给出的不动。

@@ -47,6 +47,8 @@ export interface Reply {
   fails?: Problem
 }
 
+type Answering = Partial<Pick<Conversation, 'backend' | 'model' | 'permissions'>>
+
 /** 一段对话。标识在第一次交给 Agent 之后才有。 */
 export interface MockConversation {
   id: string
@@ -55,6 +57,8 @@ export interface MockConversation {
   updatedAt: number
   loading: boolean
   exchanges: readonly Exchange[]
+  /** 选过的；没有选过的用 Agent 的设置。 */
+  answering?: Answering
   /** 正在发送或执行的一轮。 */
   running?: AbortController | undefined
 }
@@ -82,6 +86,8 @@ export class MockAssistant {
   readonly decisions: { id: string; choice: ApprovalChoice }[] = []
   readonly stoppedLeases: StopLeaseRequest[] = []
 
+  /** 新的对话沿用的。 */
+  #chosen: Answering = {}
   #current: MockConversation = newConversation()
   readonly #replies: Reply[] = []
   readonly #waiting = new Set<() => void>()
@@ -141,9 +147,16 @@ export class MockAssistant {
   }
 
   /** 面板换成另一段；没有给出时是新的一段。原来的那段照常执行。 */
-  show(conversation: MockConversation = newConversation()): void {
+  show(conversation: MockConversation = { ...newConversation(), answering: this.#chosen }): void {
     this.#current = conversation
     this.shown.set(asShown(conversation))
+  }
+
+  /** 换由谁回答、问到什么程度。「全部直接允许」只用于这一段。 */
+  choose(choice: Answering): void {
+    this.update(this.#current, { answering: { ...this.#current.answering, ...choice } })
+    const { permissions = this.#chosen.permissions, ...model } = choice
+    this.#chosen = { ...this.#chosen, ...model, ...(permissions && permissions !== 'approve-all' ? { permissions } : {}) }
   }
 
   update(conversation: MockConversation, change: Partial<MockConversation>): void {
@@ -210,12 +223,13 @@ function newConversation(): MockConversation {
   return { id: '', archived: false, title: '', updatedAt: 0, loading: false, exchanges: [] }
 }
 
-function asShown({ id, archived, loading, exchanges, running }: MockConversation): Conversation {
+function asShown({ id, archived, loading, exchanges, running, answering }: MockConversation): Conversation {
   return create(ConversationSchema, {
     id,
     archived,
     loading,
     backend: id && !archived ? 'claude' : '',
+    ...answering,
     exchanges: [...exchanges],
     busy: running !== undefined,
     withheldLine: WITHHELD_LINE,

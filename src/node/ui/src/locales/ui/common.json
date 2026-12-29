@@ -1,4 +1,10 @@
 {
+  "自动": { "en": "Auto", "ja": "自動" },
+  "手动": { "en": "Manual", "ja": "手動" },
+  "改文件不问": { "en": "Edit freely", "ja": "編集は確認なし" },
+  "都不问": { "en": "Never ask", "ja": "確認なし" },
+  "只对话": { "en": "Chat only", "ja": "会話のみ" },
+  "由模型判断，它拿不准时问我": { "en": "The model decides, and asks me when unsure", "ja": "モデルが判断し、迷ったときだけ確認" },
   "字节": { "en": "bytes", "ja": "バイト" },
   "设置": { "en": "Settings", "ja": "設定" },
   "暂时连不上 Amai Hub，连上之后会自动恢复。": {

@@ -8,13 +8,13 @@ use std::sync::{Arc, Mutex};
 use amai_contract::node as pb;
 use tokio::sync::watch;
 
-use crate::agent::types::{Settings, SettingsChange};
+use crate::agent::types::{Choice, Models, Settings, SettingsChange};
 use crate::agent::{Agent, AgentClient, AgentEndpoint, AgentError, AgentStatus, DEFAULT_PORT, LocalAgent, Token};
 use crate::hub::endpoint::HostPort;
 use crate::hub::ready_sync::network_access::LocalAddresses;
 use crate::node::shell::Shell;
 use crate::platform::SecretStore;
-use crate::preferences::PreferenceStore;
+use crate::preferences::{Preference, PreferenceStore, keys};
 use backend::BackendSetup;
 use connection::Connection;
 use pairing::Pairing;
@@ -56,6 +56,8 @@ struct State {
     changing: Option<pb::AgentSettingsChange>,
     pairing: Option<Pairing>,
     backend_setup: Option<BackendSetup>,
+    /// 在面板里选过的，新的对话沿用。
+    choice: Choice,
     /// 应用正在退出：迟到的令牌不再用来连接。
     is_stopped: bool,
 }
@@ -63,7 +65,10 @@ struct State {
 impl ChosenAgent {
     /// 读出上次用的是哪一个，还不连接。
     pub fn new(agent: Agent, options: ChosenAgentOptions) -> Arc<Self> {
-        let state = State { connection: Connection::load(&*options.preferences), ..State::default() };
+        let choice = options.preferences.data(keys::AGENT_CHOICE);
+        let choice: Choice = choice.and_then(|data| serde_json::from_slice(&data).ok()).unwrap_or_default();
+        agent.prepare(choice.clone());
+        let state = State { connection: Connection::load(&*options.preferences), choice, ..State::default() };
         Arc::new(Self { agent, options, state: Mutex::new(state), version: watch::Sender::new(0) })
     }
 
@@ -282,10 +287,56 @@ impl ChosenAgent {
         let this = self.clone();
         let changing = tokio::spawn(async move {
             let result = this.agent.change(&request).await.map_err(|error| agent_error(&error));
+            if result.is_ok() {
+                this.follow_settings(&request);
+            }
             this.update(|state| (state.changing, state.problem) = (None, result.clone().err()));
             result
         });
         changing.await.unwrap_or_else(|_| Err(pb::AgentProblem::default()))
+    }
+
+    // MARK: 由谁回答
+
+    /// 换成新的对话，由上次选的回答。
+    pub fn start_new(&self) {
+        self.agent.start_new();
+        self.agent.prepare(self.state.lock().unwrap().choice.clone());
+    }
+
+    /// 换由谁回答、问到什么程度，从下一个问题起；以后新的对话也用它。「全部直接允许」只用于这一段。
+    pub async fn choose(&self, choice: Choice) -> Result<(), pb::AgentProblem> {
+        self.agent.choose(choice.clone()).await.map_err(|error| agent_error(&error))?;
+        let permissions = choice.permissions.filter(|permissions| permissions != ALLOW_ALL);
+        self.remember(|remembered| remembered.merge(Choice { permissions, ..choice }));
+        Ok(())
+    }
+
+    /// 刚在设置里改过的，新的对话照设置来。
+    fn follow_settings(&self, change: &SettingsChange) {
+        self.remember(|choice| {
+            if change.default_backend.is_some() || change.models.is_some() {
+                (choice.backend, choice.model) = (None, None);
+            }
+            if change.permissions.is_some() {
+                choice.permissions = None;
+            }
+        });
+        self.agent.prepare(self.state.lock().unwrap().choice.clone());
+    }
+
+    fn remember(&self, change: impl FnOnce(&mut Choice)) {
+        let mut state = self.state.lock().unwrap();
+        change(&mut state.choice);
+        let data = serde_json::to_vec(&state.choice).expect("a choice as JSON");
+        if let Err(error) = self.options.preferences.set(keys::AGENT_CHOICE, Preference::Data(data)) {
+            tracing::warn!(target: "agent", %error, "the choice of model and permissions was not saved");
+        }
+    }
+
+    pub async fn models(&self, backend: &str) -> Result<Models, pb::AgentProblem> {
+        let client = self.agent.client().ok_or_else(|| agent_error(&AgentError::NotConnected))?;
+        client.models(backend).await.map_err(|error| agent_error(&error))
     }
 
     // MARK: 给界面的
@@ -342,7 +393,8 @@ impl ChosenAgent {
             return Some(agent_error(&AgentError::NotConnected));
         }
         let settings = self.agent.settings()?;
-        let backend = settings.backends.iter().find(|backend| backend.name == settings.default_backend);
+        let answering = self.agent.chat().answering.backend;
+        let backend = settings.backends.iter().find(|backend| backend.name == answering);
         let code = match backend {
             Some(backend) if backend.installed && backend.login != NO_LOGIN => return None,
             Some(backend) if backend.installed => "login_required",
@@ -358,6 +410,8 @@ impl ChosenAgent {
     }
 }
 
+/// 做任何事之前都不问。
+const ALLOW_ALL: &str = "approve-all";
 /// 没有发现可以用的登录。
 const NO_LOGIN: &str = "none";
 
@@ -403,6 +457,7 @@ fn settings_message(settings: &Settings) -> pb::AgentSettings {
         }
         .into(),
         model: backend.model.clone().unwrap_or_default(),
+        judges: backend.auto.unwrap_or_default(),
         ..Default::default()
     });
     pb::AgentSettings {
@@ -412,6 +467,7 @@ fn settings_message(settings: &Settings) -> pb::AgentSettings {
         permissions: settings.permissions.clone(),
         backends: backends.collect(),
         open_to_network: !settings.remote.is_empty(),
+        selectable: settings.is_selectable(),
         ..Default::default()
     }
 }

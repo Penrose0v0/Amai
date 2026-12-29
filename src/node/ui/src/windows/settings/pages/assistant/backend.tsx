@@ -14,18 +14,10 @@ import {
   AgentStatus,
   BackendLogin,
   type AgentBackend, type AgentProblem, type AgentSettings, type AgentState, type BackendSetup } from '@/gen/amai/node/v1/agent_pb'
-import { agentProblemText, backendName } from '@/lib/agent'
+import { agentProblemText, ALLOW_ALL, backendName, PERMISSIONS, permissionsFor } from '@/lib/agent'
 import { t } from '@/lib/i18n'
 import { useDraft } from '../model/draft'
 import { useAgentAction, type AgentAction } from './agent-action'
-
-/** Agent 做事之前问到什么程度。用户在 Agent 自己的配置里可以写成别的，照原样显示。 */
-const PERMISSIONS: readonly { value: string; name: () => string }[] = [
-  { value: 'approve-reads', name: () => t('读取直接允许，其余先问我') },
-  { value: 'approve-reads+edit', name: () => t('在工作目录里修改文件也直接允许') },
-  { value: 'approve-all', name: () => t('全部直接允许') },
-  { value: 'deny-all', name: () => t('只对话，不做事') },
-]
 
 interface AgentBackendSectionProps {
   agent: AgentState
@@ -44,6 +36,7 @@ export function AgentBackendSection({ agent, settings, problem, onAct }: AgentBa
   const name = changing?.defaultBackend ?? settings.defaultBackend
   const backend = settings.backends.find((one) => one.name === name)
   const permissions = changing?.permissions ?? settings.permissions
+  const offered = PERMISSIONS.filter((one) => one.value === permissions || permissionsFor(settings, name).includes(one))
   const change = (next: MessageInitShape<typeof AgentSettingsChangeSchema>, onDone?: () => void) =>
     action.run(AgentService.method.changeAgentSettings, { change: next }, ({ problem }) => {
       if (!problem) onDone?.()
@@ -89,10 +82,10 @@ export function AgentBackendSection({ agent, settings, problem, onAct }: AgentBa
             {...control}
             value={permissions}
             disabled={disabled}
-            onValueChange={(next) => (next === 'approve-all' ? setAllowingAll(true) : change({ permissions: next }))}
+            onValueChange={(next) => (next === ALLOW_ALL ? setAllowingAll(true) : change({ permissions: next }))}
             options={[
-              ...PERMISSIONS.map((one) => ({ value: one.value, label: one.name() })),
-              ...(permissions === '' || PERMISSIONS.some(({ value }) => value === permissions) ? [] : [{ value: permissions, label: permissions }]),
+              ...offered.map((one) => ({ value: one.value, label: one.detail() })),
+              ...(permissions === '' || offered.some(({ value }) => value === permissions) ? [] : [{ value: permissions, label: permissions }]),
             ]}
           />
         )}
@@ -111,7 +104,7 @@ export function AgentBackendSection({ agent, settings, problem, onAct }: AgentBa
         destructive
         onConfirm={() => {
           setAllowingAll(false)
-          change({ permissions: 'approve-all' })
+          change({ permissions: ALLOW_ALL })
         }}
       />
     </FormSection>

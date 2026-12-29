@@ -46,6 +46,8 @@ pub mod keys {
     pub const DEVICE_CONTROL: &str = "amai.deviceControl";
     /// 助手用哪一个 Amai Agent（[`crate::node::agent`]），JSON 编码的一段数据。
     pub const AGENT: &str = "amai.agent";
+    /// 在面板里选过的模型与权限，新的对话沿用，JSON 编码的一段数据。
+    pub const AGENT_CHOICE: &str = "amai.agentChoice";
 
     pub const CHAT_ATTACH_SCREEN: &str = "Amai.ChatWindow.AttachScreen";
     pub const CHAT_PINNED: &str = "Amai.ChatWindow.Pinned";

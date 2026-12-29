@@ -2,7 +2,7 @@
  * 助手的两个服务：面板里的对话由 Node 进行（回答来自 Amai Agent），以前的内置助手留下的对话在 Hub 上。
  * 行为以契约的注释（src/proto/amai/node/v1/assistant.proto）为准。
  */
-import { create } from '@bufbuild/protobuf'
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import type { ServiceImpl } from '@connectrpc/connect'
 import { AgentProblemKind } from '@/gen/amai/node/v1/agent_pb'
 import {
@@ -13,6 +13,7 @@ import {
   type Exchange,
   ExchangeSchema,
   ExchangeStatus,
+  type ListModelsResponseSchema,
   type ToolCall,
   ToolCallSchema,
   ToolStatus,
@@ -25,6 +26,24 @@ import type { MockWorld } from '../world'
 import { pause } from './hub'
 
 const BUSY: Problem = { kind: AgentProblemKind.REFUSED, code: 'busy', message: 'a turn is running' }
+
+const MODELS: Record<string, MessageInitShape<typeof ListModelsResponseSchema>> = {
+  claude: {
+    defaultModel: 'default',
+    models: [
+      { id: 'default', name: 'Default (recommended)', description: 'Large · Best for everyday, complex tasks' },
+      { id: 'large', name: 'Large', description: 'Most capable for ambitious work, at a much higher cost' },
+      { id: 'small', name: 'Small', description: 'Fastest for quick answers' },
+    ],
+  },
+  codex: {
+    defaultModel: 'codex-large',
+    models: [
+      { id: 'codex-large', name: 'codex-large', description: 'Latest frontier agentic coding model.' },
+      { id: 'codex-small', name: 'codex-small', description: '' },
+    ],
+  },
+}
 
 interface Outcome {
   outcome: AskOutcome
@@ -155,6 +174,17 @@ export function assistantServices(world: MockWorld) {
       assistant.current.running?.abort()
       return {}
     },
+    chooseAnswering({ model, permissions }) {
+      const problem = world.agent.takeRefusal()
+      if (problem) return { problem }
+      assistant.choose({ ...(model ? { backend: model.backend, model: model.model } : {}), ...(permissions === undefined ? {} : { permissions }) })
+      return {}
+    },
+    async listModels({ backend }, { signal }) {
+      await pause(world.options.delay, signal)
+      const problem = world.agent.takeRefusal()
+      return problem ? { problem } : (MODELS[backend] ?? {})
+    },
     startConversation() {
       assistant.show()
       return {}
@@ -225,6 +255,7 @@ export function assistantServices(world: MockWorld) {
 
 /** 只有一问一答变了时给出它，与 Node 一样只发这一个。 */
 function onlyChange(before: Conversation, after: Conversation): Exchange | undefined {
+  if (before.backend !== after.backend || before.model !== after.model || before.permissions !== after.permissions) return undefined
   if (before.id !== after.id || before.archived !== after.archived || before.loading !== after.loading || before.busy !== after.busy) return undefined
   if (before.exchanges.length !== after.exchanges.length) return undefined
   const changed = after.exchanges.filter((exchange, index) => exchange !== before.exchanges[index])

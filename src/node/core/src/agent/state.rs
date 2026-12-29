@@ -12,7 +12,7 @@ use super::conversation::Conversation;
 use super::endpoint::{AgentEndpoint, AgentError};
 use super::link::{Link, LinkEvent, Timing};
 use super::turn::Turn;
-use super::types::{Answer, Approval, EventKind, Request, Settings, SettingsChange};
+use super::types::{Answer, Approval, Choice, EventKind, Request, Session, Settings, SettingsChange};
 
 /// 改过设置之后，等它重新开始、重新连上的上限。
 const RESTART_LIMIT: Duration = Duration::from_secs(20);
@@ -35,6 +35,15 @@ pub struct Question {
     /// 那一轮的问题。
     pub prompt: String,
     pub approval: Approval,
+}
+
+/// 由谁回答、做事之前问到什么程度。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Answering {
+    pub backend: String,
+    /// 空：执行层自己的缺省。
+    pub model: String,
+    pub permissions: String,
 }
 
 /// 可以随意复制，指的是同一个。
@@ -63,6 +72,8 @@ pub(super) struct State {
     pub(super) connections: u64,
     pub(super) changes: u64,
     pub(super) conversation: Conversation,
+    /// 新的对话用什么。
+    pub(super) choice: Choice,
 }
 
 impl Agent {
@@ -77,6 +88,7 @@ impl Agent {
             connections: 0,
             changes: 0,
             conversation: Conversation::default(),
+            choice: Choice::default(),
         };
         Self(Arc::new(Shared { timing, patience, state: Mutex::new(state), version: watch::Sender::new(0) }))
     }
@@ -292,6 +304,29 @@ impl Agent {
 }
 
 impl State {
+    /// 选过的里面现在用得了的。
+    pub(super) fn usable_choice(&self) -> Choice {
+        self.settings.as_ref().map(|settings| settings.usable(&self.choice)).unwrap_or_default()
+    }
+
+    /// 回答下一个问题的。没有连上过时是空的。
+    pub(super) fn answering(&self, session: Option<&Session>) -> Answering {
+        if let Some(Session { backend, model, permissions, .. }) = session.cloned() {
+            return Answering { backend, model, permissions };
+        }
+        let Some(settings) = &self.settings else { return Answering::default() };
+        let choice = self.usable_choice();
+        let model = || {
+            let default = settings.backends.iter().find(|backend| backend.name == settings.default_backend)?;
+            default.model.clone()
+        };
+        Answering {
+            model: if choice.backend.is_some() { choice.model } else { model() }.unwrap_or_default(),
+            backend: choice.backend.unwrap_or_else(|| settings.default_backend.clone()),
+            permissions: choice.permissions.unwrap_or_else(|| settings.permissions.clone()),
+        }
+    }
+
     pub(super) fn is_connected(&self) -> bool {
         self.status == AgentStatus::Connected
     }

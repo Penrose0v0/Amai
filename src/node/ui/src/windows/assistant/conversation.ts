@@ -3,9 +3,10 @@
  *
  * 对话怎样进行（发送、执行、断线之后接上）都在 Node 里，回答从 WatchConversation 来：这里只留着最近一次给出的样子，不另存一份。
  */
+import type { MessageInitShape } from '@bufbuild/protobuf'
 import { type Dispatch, type SetStateAction, useState } from 'react'
 import type { AgentProblem } from '@/gen/amai/node/v1/agent_pb'
-import { AskOutcome, AssistantService, type Conversation, type Exchange, ExchangeStatus } from '@/gen/amai/node/v1/assistant_pb'
+import { AskOutcome, AssistantService, type ChooseAnsweringRequestSchema, type Conversation, type Exchange, ExchangeStatus } from '@/gen/amai/node/v1/assistant_pb'
 import { agentProblemText } from '@/lib/agent'
 import { t } from '@/lib/i18n'
 import { call } from '@/lib/rpc'
@@ -74,6 +75,10 @@ export function useActions(conversation: Conversation | undefined, setDraft: Dis
       ),
     regenerate: () => void send(() => call(AssistantService.method.regenerate, {})),
     stop: () => void attempt(() => call(AssistantService.method.stop, {})),
+    choose: (choice: MessageInitShape<typeof ChooseAnsweringRequestSchema>) => {
+      setNotice(undefined)
+      void attempt(() => call(AssistantService.method.chooseAnswering, choice))
+    },
     startNew: () => {
       setNotice(undefined)
       setAsked(undefined)

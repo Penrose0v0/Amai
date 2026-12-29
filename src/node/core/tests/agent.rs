@@ -6,7 +6,7 @@ mod hub_support;
 use std::time::Duration;
 
 use agent_support::{Panel, Server, pairs, until};
-use amai_node_core::agent::types::{Answer, SettingsChange, ToolStatus};
+use amai_node_core::agent::types::{Answer, Choice, SettingsChange, ToolStatus};
 use amai_node_core::agent::{
     AgentClient, AgentEndpoint, AgentError, AgentStatus, Attachment, ExchangeStatus, Image, Pairing, SendError, Token,
 };
@@ -289,6 +289,32 @@ async fn changed_settings_are_in_effect_when_the_change_returns() {
     let change = SettingsChange { permissions: Some("approve-reads".into()), ..Default::default() };
     assert_eq!(agent.change(&change).await.unwrap_err().code(), Some("busy"));
     assert_eq!(agent.refresh_settings().await.unwrap().permissions, "deny-all");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_conversation_goes_on_with_another_model_and_other_permissions() {
+    let server = Server::start().await;
+    let panel = Panel::new(&server);
+    let agent = &panel.0;
+    panel.connected().await;
+    assert!(agent.settings().unwrap().is_selectable());
+    let models = agent.client().unwrap().models("one").await.unwrap();
+    assert!(models.models.iter().any(|model| model.id == "small"), "{models:?}");
+
+    let permissions = |value: &str| Choice { permissions: Some(value.into()), ..Choice::default() };
+    agent.choose(permissions("deny-all")).await.unwrap();
+    panel.ask("first").await;
+    let id = agent.chat().session.unwrap().id;
+    let model = Choice { backend: Some("one".into()), model: Some("small".into()), ..Choice::default() };
+    agent.choose(model).await.unwrap();
+    panel.ask("second").await;
+    let saved = agent.client().unwrap().sessions(1).await.unwrap().remove(0);
+    assert_eq!((saved.id, saved.model.as_str(), saved.permissions.as_str()), (id, "small", "deny-all"));
+    assert_eq!(panel.texts(), pairs(&[("first", "echo: first"), ("second", "echo: second")]));
+
+    let unknown = Choice { backend: Some("nonsense".into()), model: Some(String::new()), ..Choice::default() };
+    assert!(matches!(agent.choose(unknown).await, Err(AgentError::Refused(_))));
+    assert_eq!(agent.chat().answering.backend, "one");
 }
 
 #[tokio::test(flavor = "multi_thread")]

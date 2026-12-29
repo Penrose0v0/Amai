@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use tokio_util::task::AbortOnDropHandle;
 
 use super::endpoint::{AgentEndpoint, AgentError};
-use super::types::{AmaiStatus, Message, Problem, Session, Settings, SettingsChange, decode};
+use super::types::{AmaiStatus, Choice, Message, Models, Problem, Session, Settings, SettingsChange, decode};
 
 const TIMEOUT: Duration = Duration::from_secs(20);
 
@@ -40,9 +40,21 @@ impl AgentClient {
         decode("sessions", &reply)
     }
 
-    /// 用 Agent 的缺省设置（执行层、工作目录、权限）开始一个会话。
-    pub async fn create_session(&self) -> Result<Session, AgentError> {
-        decode("session", &self.call(Method::POST, "/v1/sessions", Some(&json!({}))).await?)
+    /// 开始一个会话，没有选过的用 Agent 的缺省设置。
+    pub async fn create_session(&self, choice: &Choice) -> Result<Session, AgentError> {
+        decode("session", &self.call(Method::POST, "/v1/sessions", Some(&json!(choice))).await?)
+    }
+
+    /// 从下一轮起生效。
+    pub async fn change_session(&self, id: &str, choice: &Choice) -> Result<Session, AgentError> {
+        let path = format!("/v1/sessions/{}", segment(id)?);
+        decode("session", &self.call(Method::PATCH, &path, Some(&json!(choice))).await?)
+    }
+
+    /// 一个执行层可以选的模型。第一次要启动它，一两秒。
+    pub async fn models(&self, backend: &str) -> Result<Models, AgentError> {
+        let path = format!("/v1/backends/{}/models", segment(backend)?);
+        decode("models", &self.call(Method::GET, &path, None).await?)
     }
 
     pub async fn delete_session(&self, id: &str) -> Result<(), AgentError> {

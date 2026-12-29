@@ -17,5 +17,7 @@
   "有一项这个版本的 Amai 不认识的操作在等待批准": { "en": "An action that this version of Amai doesn't recognize is waiting for approval", "ja": "このバージョンの Amai では認識できない操作が承認を待っています" },
   "连续点击 {0} 次": { "en": "Click {0} times", "ja": "{0} 回続けてクリック" },
   "向左 {0} 行": { "en": "Left {0} {0:line|lines}", "ja": "左へ {0} 行" },
-  "向右 {0} 行": { "en": "Right {0} {0:line|lines}", "ja": "右へ {0} 行" }
+  "向右 {0} 行": { "en": "Right {0} {0:line|lines}", "ja": "右へ {0} 行" },
+  "默认模型": { "en": "Default model", "ja": "デフォルトのモデル" },
+  "这段对话里全部直接允许？": { "en": "Allow everything in this conversation?", "ja": "この会話ではすべて許可しますか？" }
 }

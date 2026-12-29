@@ -11,6 +11,7 @@ use connectrpc::{ConnectError, RequestContext, Response, ServiceRequest, Service
 use futures::StreamExt;
 use tokio_stream::wrappers::WatchStream;
 
+use crate::agent::types::{Choice, Model, Models};
 use crate::node::agent::ChosenAgent;
 use crate::node::approvals::Approvals;
 use crate::node::assistant::{Asked, Assistant, PanelOptions};
@@ -94,6 +95,40 @@ impl AssistantService for AssistantApi {
     ) -> ServiceResult<pb::OpenConversationResponse> {
         let problem = self.assistant.open(request.id, request.archived).await.err().into();
         Response::ok(pb::OpenConversationResponse { problem, ..Default::default() })
+    }
+
+    async fn choose_answering(
+        &self,
+        _: RequestContext,
+        request: ServiceRequest<'_, pb::ChooseAnsweringRequest>,
+    ) -> ServiceResult<pb::ChooseAnsweringResponse> {
+        let mut choice = Choice { permissions: request.permissions.map(str::to_owned), ..Choice::default() };
+        if let Some(model) = request.model.as_option() {
+            if model.backend.is_empty() {
+                return Err(ConnectError::invalid_argument("a backend is required"));
+            }
+            (choice.backend, choice.model) = (Some(model.backend.to_owned()), Some(model.model.to_owned()));
+        }
+        let problem = self.chosen.choose(choice).await.err().into();
+        Response::ok(pb::ChooseAnsweringResponse { problem, ..Default::default() })
+    }
+
+    async fn list_models(
+        &self,
+        _: RequestContext,
+        request: ServiceRequest<'_, pb::ListModelsRequest>,
+    ) -> ServiceResult<pb::ListModelsResponse> {
+        Response::ok(match self.chosen.models(request.backend).await {
+            Ok(Models { default, models }) => pb::ListModelsResponse {
+                models: models
+                    .into_iter()
+                    .map(|Model { id, name, description }| pb::Model { id, name, description, ..Default::default() })
+                    .collect(),
+                default_model: default,
+                ..Default::default()
+            },
+            Err(problem) => pb::ListModelsResponse { problem: Some(problem).into(), ..Default::default() },
+        })
     }
 
     async fn list_conversations(

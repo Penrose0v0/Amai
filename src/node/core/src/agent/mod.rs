@@ -28,6 +28,6 @@ pub use link::Timing;
 pub use local::{LocalAgent, LocalAgentError};
 pub use pairing::{Paired, Pairing};
 pub use setup::{BackendSetup, LoginPage, SetupStep};
-pub use state::{Agent, AgentStatus, Question};
+pub use state::{Agent, AgentStatus, Answering, Question};
 pub use turn::Turn;
 pub use types::{Attachment, Image};

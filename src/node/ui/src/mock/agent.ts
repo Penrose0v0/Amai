@@ -87,11 +87,12 @@ export class MockAgent {
         defaultBackend: 'claude',
         permissions: 'approve-reads',
         backends: [
-          { name: 'claude', installed: true, login: BackendLogin.OWN },
-          { name: 'codex', installed: true, login: BackendLogin.NONE },
+          { name: 'claude', installed: true, login: BackendLogin.OWN, judges: true },
+          { name: 'codex', installed: true, login: BackendLogin.NONE, judges: true },
           { name: 'pi', installed: false, login: BackendLogin.UNSPECIFIED },
         ],
         openToNetwork: machine !== undefined,
+        selectable: true,
       },
     })
   }

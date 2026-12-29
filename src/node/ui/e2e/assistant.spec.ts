@@ -388,6 +388,14 @@ for (const { name, viewport, parameters } of LOOKS) {
       await look('3-long-draft')
       await input(page).fill('')
 
+      for (const [step, side] of [['mode', 'first'], ['model', 'last']] as const) {
+        await page.locator('[aria-haspopup="menu"]')[side]().click()
+        await expect(page.getByRole('menuitemradio').first()).toBeInViewport({ ratio: 1 })
+        await look(`3-${step}`)
+        await page.keyboard.press('Escape')
+        await expect(input(page)).toBeFocused()
+      }
+
       await page.getByRole('banner').getByRole('button').first().click()
       const history = page.getByRole('dialog')
       await expect(history.getByRole('listitem').first()).toBeVisible()

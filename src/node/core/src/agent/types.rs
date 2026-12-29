@@ -36,6 +36,11 @@ pub struct Session {
     #[serde(default)]
     pub title: String,
     pub backend: String,
+    /// 空：执行层自己的缺省。
+    #[serde(default)]
+    pub model: String,
+    #[serde(default)]
+    pub permissions: String,
     /// 从哪里开始的：`api`（这样的客户端）、`chat`（终端）、`job:…`（定时任务）等。
     pub origin: String,
     pub updated_at: Timestamp,
@@ -355,6 +360,55 @@ pub struct Backend {
     pub login: String,
     #[serde(default)]
     pub model: Option<String>,
+    /// 能自己判断哪些操作安全。没有这一项的是 v0.2.0 及更早的 Agent：不能在对话里换模型和权限。
+    #[serde(default)]
+    pub auto: Option<bool>,
+}
+
+impl Backend {
+    /// 装好了，而且没有发现缺少登录。
+    fn is_usable(&self) -> bool {
+        self.installed && self.login != "none"
+    }
+}
+
+/// 由谁回答、做事之前问到什么程度。没有给出的用 Agent 的缺省，或照旧。
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Choice {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backend: Option<String>,
+    /// 只与 `backend` 一起给出；空：它自己的缺省。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permissions: Option<String>,
+}
+
+impl Choice {
+    pub fn merge(&mut self, newer: Self) {
+        if newer.backend.is_some() {
+            (self.backend, self.model) = (newer.backend, newer.model);
+        }
+        self.permissions = newer.permissions.or(self.permissions.take());
+    }
+}
+
+/// 一个执行层可以选的模型。
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+pub struct Models {
+    /// 没有指定时用的那一个。
+    #[serde(default)]
+    pub default: String,
+    #[serde(deserialize_with = "null_as_empty")]
+    pub models: Vec<Model>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct Model {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
 }
 
 /// Agent 怎样连着 Amai。
@@ -380,6 +434,25 @@ pub struct Settings {
     pub fingerprint: String,
     #[serde(default)]
     pub amai: AmaiSettings,
+}
+
+impl Settings {
+    /// 可以在对话里换模型和权限。
+    pub fn is_selectable(&self) -> bool {
+        self.backends.iter().any(|backend| backend.auto.is_some())
+    }
+
+    /// 新的对话由谁回答：选过的用不了时（换了 Agent、退出了登录）用缺省的。
+    pub(super) fn usable(&self, choice: &Choice) -> Choice {
+        if !self.is_selectable() {
+            return Choice::default();
+        }
+        let is_usable = |name: &String| self.backends.iter().any(|one| one.name == *name && one.is_usable());
+        match &choice.backend {
+            Some(name) if !is_usable(name) => Choice { backend: None, model: None, ..choice.clone() },
+            _ => choice.clone(),
+        }
+    }
 }
 
 /// 要改的设置；`None` 的不动。改完 Agent 以新设置重新开始，连接断开片刻。

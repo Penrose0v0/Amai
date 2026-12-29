@@ -240,8 +240,8 @@ describe('what the agent runs on', () => {
     await press(user, '全部直接允许', await confirmation('全部直接允许？'))
     await waitFor(() => expect(settings(world).permissions).toBe('approve-all'))
     await waitFor(() => expect(screen.getByRole('combobox', { name: '做事之前' })).toBeEnabled())
-    await choose(user, '做事之前', '只对话，不做事')
-    await waitFor(() => expect(settings(world).permissions).toBe('deny-all'))
+    await choose(user, '做事之前', '由模型判断，它拿不准时问我')
+    await waitFor(() => expect(settings(world).permissions).toBe('auto'))
   })
 
   test('a rule the user wrote in the agent is shown as it is', async () => {
