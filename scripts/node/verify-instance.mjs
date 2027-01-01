@@ -220,8 +220,10 @@ async function verify() {
   // 暂停时每隔一会儿留下一条"用户暂停"的占位，里面没有屏幕上的内容。
   const recorded = ({ captures, skippedCaptures, observations }) => captures - skippedCaptures + observations
   check(recorded(after) <= recorded(before), 'nothing on the screen was recorded', `${recorded(after) - recorded(before)} captures and windows`)
-  // 注销、关机与 scripts/switch/switch-daily.sh 都这样让它退出，不经过它自己的菜单。
-  await quit(() => execFileSync('osascript', ['-e', `tell application "${installed.path}" to quit`], { stdio: 'ignore', timeout: 40_000 }))
+  // 不经过它自己的菜单：macOS 上注销、关机与 scripts/switch/switch-daily.sh 都这样让它退出，Windows 上是安装与卸载程序。
+  await quit(() => process.platform === 'win32'
+    ? installed.launch('--quit')
+    : execFileSync('osascript', ['-e', `tell application "${installed.path}" to quit`], { stdio: 'ignore', timeout: 40_000 }))
 
   step('the logs')
   const logs = join(installed.data, 'logs')
