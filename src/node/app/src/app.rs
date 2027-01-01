@@ -86,6 +86,7 @@ pub(crate) fn run_with(
         RunError::DataDirectory { directory, error }
     });
     let Claim::First(_lock) = claim? else {
+        tracing::info!("another copy is running");
         if !arguments.in_background {
             single_instance::wake_running(&options.state_directory);
         }

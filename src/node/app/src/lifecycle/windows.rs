@@ -65,14 +65,15 @@ pub(crate) fn wait_for_exit(process: u32) {
         let access = PROCESS_SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION;
         let Ok(process) = OpenProcess(access, false, process) else { return };
         // 升级之后，安装程序照原来的参数重新打开应用：里面的编号早就过去了，可能已经给了别的程序。
-        if is_this_program(process) {
+        if !is_another_program(process) {
             WaitForSingleObject(process, limit.as_millis() as u32);
         }
         let _ = CloseHandle(process);
     }
 }
 
-fn is_this_program(process: HANDLE) -> bool {
+/// 读不出名字的不算：正在结束的进程在最后一小段时间里就读不出来（拒绝访问），它却还占着数据目录的锁，正是要等的那一个。
+fn is_another_program(process: HANDLE) -> bool {
     /// 路径最长这么多个字符。
     const LONGEST: usize = 32_768;
     let mut path = vec![0; LONGEST];
@@ -80,12 +81,15 @@ fn is_this_program(process: HANDLE) -> bool {
     // SAFETY: 句柄有效，缓冲区与给出的长度一致。
     let read =
         unsafe { QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, PWSTR(path.as_mut_ptr()), &mut length) };
+    if read.is_err() {
+        return false;
+    }
     let path = PathBuf::from(OsString::from_wide(&path[..length as usize]));
     // 安装程序换掉了文件，所以只看名字，不看是不是同一个文件。
     let is_same_name = |program: PathBuf| {
         program.file_name().zip(path.file_name()).is_some_and(|(own, other)| own.eq_ignore_ascii_case(other))
     };
-    read.is_ok() && std::env::current_exe().is_ok_and(is_same_name)
+    !std::env::current_exe().is_ok_and(is_same_name)
 }
 
 /// 用户注销或关机：在主线程上等收尾做完，已经收尾的立即返回。返回之后，系统随时会结束这个进程。
@@ -100,5 +104,40 @@ pub(crate) fn session_is_ending(app: &AppHandle, window: Option<HWND>) {
     if let Some(window) = explained {
         // SAFETY: 同上。
         let _ = unsafe { ShutdownBlockReasonDestroy(window) };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::os::windows::io::AsRawHandle as _;
+    use std::process::Stdio;
+
+    use windows::Win32::Foundation::WAIT_OBJECT_0;
+
+    use super::*;
+
+    /// 一个进程从启动到系统报告它已经结束，一直认得出来：中间漏掉一刻，重新打开的应用就会以为前一个还在运行而退出。
+    #[test]
+    fn a_process_is_waited_for_until_its_very_end() {
+        for _ in 0..50 {
+            let mut same = Command::new(std::env::current_exe().unwrap());
+            let mut same = same.arg("--list").stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap();
+            let handle = HANDLE(same.as_raw_handle());
+            // SAFETY: 句柄属于 `same`，在它被丢掉之前一直有效。
+            while unsafe { WaitForSingleObject(handle, 0) } != WAIT_OBJECT_0 {
+                assert!(!is_another_program(handle));
+            }
+            same.wait().unwrap();
+        }
+    }
+
+    #[test]
+    fn another_program_with_an_old_number_is_not_waited_for() {
+        let mut other = Command::new("ping.exe").args(["-n", "30", "127.0.0.1"]).stdout(Stdio::null()).spawn().unwrap();
+        let started = std::time::Instant::now();
+        wait_for_exit(other.id());
+        assert!(started.elapsed() < Duration::from_secs(5));
+        other.kill().unwrap();
+        other.wait().unwrap();
     }
 }

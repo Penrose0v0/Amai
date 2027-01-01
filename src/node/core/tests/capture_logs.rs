@@ -392,7 +392,14 @@ async fn nothing_from_the_screen_reaches_the_log() {
     std::fs::remove_dir_all(&root).unwrap();
     std::fs::write(&root, "").unwrap();
     coordinator.start().await;
-    tokio::time::sleep(Duration::from_secs(5)).await;
+    // 失败只在第 1、2、4、8……次写进日志，前面已经有几次要看时机，所以等到写出来为止。
+    let is_logged = || String::from_utf8_lossy(&log.0.lock().unwrap()).contains("os error");
+    for _ in 0..3600 {
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        if is_logged() {
+            break;
+        }
+    }
     assert!(coordinator.erase(Timestamp::MIN, Timestamp::MAX).await.is_err());
     coordinator.stop().await;
 
