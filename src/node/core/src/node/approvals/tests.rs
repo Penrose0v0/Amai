@@ -147,12 +147,17 @@ fn a_question_names_the_device_it_is_about() {
     let machine = |approval: serde_json::Value| {
         let approval = serde_json::from_value(approval).unwrap();
         let question = Question { session: "s".into(), prompt: String::new(), approval };
-        let Some(pb::pending_approval::Source::Agent(source)) = agent_approval(question, "Air", None).source else { panic!("from the agent") };
+        let Some(pb::pending_approval::Source::Agent(source)) = agent_approval(question, "Air", None).source else {
+            panic!("from the agent")
+        };
         source.machine
     };
     let expires = "2027-01-01T10:00:00Z";
     assert_eq!(machine(serde_json::json!({ "id": "1", "title": "ls", "expires": expires })), "Air");
-    assert_eq!(machine(serde_json::json!({ "id": "1", "title": "ls", "machine": "Studio", "expires": expires })), "Studio");
+    assert_eq!(
+        machine(serde_json::json!({ "id": "1", "title": "ls", "machine": "Studio", "expires": expires })),
+        "Studio"
+    );
 }
 
 #[tokio::test]
