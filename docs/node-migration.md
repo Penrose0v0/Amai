@@ -102,8 +102,8 @@ scripts/node/check-desktop-macos.sh --wait
 
 ### Windows
 
-台式机从 2026-12-27 08:17 起离线，那之后的改动（屏幕截取的超时与换设备、半透明窗口、剪贴板、退出与注销时的收尾、托盘图标、按行增量识别之后的 CPU，以及助手经 Amai Agent 与设备操控的全部代码）只在 Mac 上编译与静态检查过。
-**恢复之后先补跑自动的检查**，在解锁的桌面会话里运行；那台机器满载时会死机，构建限制在几个并行、低优先级：
+**自动的一组**在 2027-01-01 跑过（台式机 i9-14900KF，Windows 11，已登录、没有锁屏），除了应用内升级全部通过；找到并修正的问题见 [node-parity.md](node-parity.md) §6。
+要重跑时照下面的次序，在解锁的桌面会话里；那台机器满载时会死机，构建只用能效核、几个并行、低优先级，几个检查不要与构建同时进行：
 
 1. `cargo clippy` 与 `cargo test`：`core`、`platform`、`probe`、`mcp`、`app`。
 2. `cargo test -p amai-node-platform --test win_screen_desktop --test win_system_desktop --test win_private_browsing -- --ignored --test-threads=1`；`cargo test -p amai-node-probe --test win_secure_input -- --ignored`。
@@ -111,14 +111,15 @@ scripts/node/check-desktop-macos.sh --wait
 4. `examples/win_screen_soak --minutes 3.3`（release），看句柄与内存；`amai-node-probe serve --record`（release）记录合成桌面 15 分钟，看 CPU 有没有低于单核 5%。
 5. 界面接真 Node：`npm run e2e:node`（助手的几项要一个别的机器上的 `amai-agent`，经 `AMAI_AGENT_AT` 给出）；外壳：`amai-shell-demo --check`。
 6. 打 release 安装包，依次 `verify-bundle-windows.mjs`、`measure-instance.mjs`、`verify-instance.mjs --beside`、`verify-pairing.mjs`、`tour-instance.mjs`、`verify-update-windows.mjs`（最后一个要人按两次"更新"）。
-   §3 里标"没有量"的数字在这时填上。
+   `verify-update-windows.mjs` 在 12-27 用 0.5.0 → 0.5.1 走过一次，之后没有重跑。
 
-然后是要人在场的：
+`amai-agent` 不能在 Windows 上运行：第 5 步让它在 Mac 上只听回环地址，用 `ssh -R` 把它的两个端口转到台式机的回环，Hub 的端口再用 `ssh -L` 转回来，不向网络开放任何东西。
+
+还剩要人在场的：
 
 | 检查 | 怎样做 | 清单 |
 |---|---|---|
 | 锁屏、睡眠、换网络 | 记录进行中锁屏几分钟、合盖或睡眠、断开再连上网络，回来后看有没有空白、有没有自动补传 | B9、O5 |
-| 截图与窗口 | 登录的桌面上：`cargo test -p amai-node-platform --test win_screen_desktop -- --ignored --test-threads 1`，其中半透明窗口下面被排除的窗口那一项还没有在真机上跑过 | X3 |
 | 第二块屏幕与不同的缩放 | 接上后各开几个窗口，拔掉再接回 | S1、S3、S7、A13 |
 | 管理员窗口与 UAC、远程桌面 | 打开一次用户账户控制的提示、连一次远程桌面，看不采集也不报错 | V8、R7 |
 | 全屏应用上打开助手 | 全屏的视频与演示 | A11 |
