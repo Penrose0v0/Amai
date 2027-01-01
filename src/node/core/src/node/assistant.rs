@@ -10,11 +10,11 @@ use tokio_util::sync::CancellationToken;
 use super::agent::ChosenAgent;
 use super::screen_context::{SCREEN_MAX_AGE, ScreenReader, egress_context, has_selection};
 use crate::perception::live::{FocusSnapshot, LiveContextError, ScreenScope};
-use conversation::Talk;
+use conversation::{Prepared, Talk};
 
 pub mod conversation;
 
-pub use conversation::{Asked, AssistantHub};
+pub use conversation::{Asked, AssistantHub, Question};
 
 /// 面板开着时看一次焦点的间隔。换了应用另有通知；同一个应用里换窗口、换标签页、换选区只能这样发现。
 const FOCUS_INTERVAL: Duration = Duration::from_millis(1500);
@@ -42,6 +42,7 @@ pub struct Assistant {
     hub: Arc<dyn AssistantHub>,
     screens_input: Box<dyn Fn() -> bool + Send + Sync>,
     talk: Mutex<Talk>,
+    prepared: Mutex<Prepared>,
     talk_version: watch::Sender<u64>,
     panel: watch::Sender<pb::PanelState>,
     /// 打开面板时读到的、只能经复制得到的选区：下一条消息用它，不重新读取（控件树看不到它）。
@@ -69,6 +70,7 @@ impl Assistant {
             hub,
             screens_input,
             talk: Mutex::default(),
+            prepared: Mutex::default(),
             talk_version: watch::Sender::new(0),
             panel: watch::Sender::new(panel),
             handed_over: Mutex::default(),

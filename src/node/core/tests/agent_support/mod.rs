@@ -15,7 +15,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use amai_node_core::agent::testing::{FakeAgent, PAIRING_CODE};
-use amai_node_core::agent::{Agent, AgentEndpoint, Attachment, ExchangeStatus, SendError, Timing};
+use amai_node_core::agent::{Agent, AgentEndpoint, Attachment, ExchangeStatus, Outgoing, SendError, Timing};
 use tokio::time::{Instant, sleep};
 
 use crate::hub_support::tls::{Identity, TlsListener};
@@ -236,12 +236,16 @@ impl Panel {
         until("connected", || self.0.is_connected()).await;
     }
 
+    pub async fn say(&self, said: Outgoing) -> Result<(), SendError> {
+        self.0.send(said, async { Attachment::default() }).await
+    }
+
     pub async fn send(&self, text: &str) -> Result<(), SendError> {
-        self.0.send(text.into(), false, async { Attachment::default() }).await
+        self.say(Outgoing::new(text)).await
     }
 
     pub async fn retry(&self, text: &str) -> Result<(), SendError> {
-        self.0.send(text.into(), true, async { Attachment::default() }).await
+        self.say(Outgoing { retry: true, ..Outgoing::new(text) }).await
     }
 
     pub async fn idle(&self) {

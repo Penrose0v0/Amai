@@ -146,7 +146,7 @@ async fn questions_of_the_agent_are_answered_with_their_own_choices() {
     let agent = FakeAgent::start().await;
     let fixture = Fixture::new(Some(&agent));
     let approvals = approvals(&fixture);
-    fixture.assistant.ask("RUN make").await;
+    fixture.assistant.ask("RUN make".into()).await;
     until("a question", || !approvals.current().approvals.is_empty()).await;
     let asked = || {
         let approval = approvals.current().approvals.remove(0);
@@ -165,12 +165,12 @@ async fn questions_of_the_agent_are_answered_with_their_own_choices() {
     until("the answer", || approvals.current().approvals.is_empty()).await;
 
     // 这一会话里不再问；另一条命令还问。
-    let session = fixture.assistant.conversations().await.remove(0).id;
+    let session = fixture.assistant.conversations("").await.remove(0).id;
     until("the end", || !fixture.chosen.agent().is_running(&session)).await;
     fixture.assistant.open(&session, false).await.unwrap();
-    fixture.assistant.ask("RUN make").await;
+    fixture.assistant.ask("RUN make".into()).await;
     fixture.idle().await;
-    fixture.assistant.ask("RUN rm").await;
+    fixture.assistant.ask("RUN rm".into()).await;
     until("a question", || !approvals.current().approvals.is_empty()).await;
     approvals.decide(&asked().0, pb::ApprovalChoice::Deny).await.unwrap();
     fixture.idle().await;

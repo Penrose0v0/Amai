@@ -4,18 +4,23 @@
 use std::time::Duration;
 
 use bytes::Bytes;
-use http::{Method, Request, StatusCode, header};
+use http::{Method, Request, Response, StatusCode, header};
 use http_body_util::{BodyExt, Full, Limited};
 use hyper::client::conn::http1;
 use hyper_util::rt::TokioIo;
+use percent_encoding::{NON_ALPHANUMERIC, PercentEncode, utf8_percent_encode};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio_util::task::AbortOnDropHandle;
 
 use super::endpoint::{AgentEndpoint, AgentError};
-use super::types::{AmaiStatus, Choice, Message, Models, Problem, Session, Settings, SettingsChange, decode};
+use super::types::{
+    AmaiStatus, Choice, Found, Message, Models, Problem, SentFile, Session, Settings, SettingsChange, decode,
+};
 
 const TIMEOUT: Duration = Duration::from_secs(20);
+/// 上传一个文件、取一张图片：大的经慢的网络要很久，用户随时可以停止。
+const FILE_TIMEOUT: Duration = Duration::from_secs(600);
 
 /// 回答的大小上限。会话的全部消息在一个回答里。
 pub(super) const MAX_REPLY: usize = 64 << 20;
@@ -40,6 +45,12 @@ impl AgentClient {
         decode("sessions", &reply)
     }
 
+    /// 标题或消息里同时有这些词的会话，最近用过的在前。
+    pub async fn search(&self, query: &str, limit: u32) -> Result<Vec<Found>, AgentError> {
+        let path = format!("/v1/sessions?limit={limit}&q={}", escaped(query));
+        decode("sessions", &self.call(Method::GET, &path, None).await?)
+    }
+
     /// 开始一个会话，没有选过的用 Agent 的缺省设置。
     pub async fn create_session(&self, choice: &Choice) -> Result<Session, AgentError> {
         decode("session", &self.call(Method::POST, "/v1/sessions", Some(&json!(choice))).await?)
@@ -49,6 +60,31 @@ impl AgentClient {
     pub async fn change_session(&self, id: &str, choice: &Choice) -> Result<Session, AgentError> {
         let path = format!("/v1/sessions/{}", segment(id)?);
         decode("session", &self.call(Method::PATCH, &path, Some(&json!(choice))).await?)
+    }
+
+    pub async fn rename_session(&self, id: &str, title: &str) -> Result<Session, AgentError> {
+        let path = format!("/v1/sessions/{}", segment(id)?);
+        decode("session", &self.call(Method::PATCH, &path, Some(&json!({ "title": title }))).await?)
+    }
+
+    /// 把一个文件交给会话，之后的问题可以带上它。
+    pub async fn add_file(&self, session: &str, name: &str, data: Bytes) -> Result<SentFile, AgentError> {
+        let path = format!("/v1/sessions/{}/files?name={}", segment(session)?, escaped(name));
+        let body = Body { kind: "application/octet-stream", data };
+        let reply = self.call_within(FILE_TIMEOUT, Method::POST, &path, body).await?;
+        decode("file", reply.body())
+    }
+
+    /// 用户在会话里发送过的一个文件。
+    pub async fn file(&self, session: &str, id: &str) -> Result<Response<Bytes>, AgentError> {
+        let path = format!("/v1/sessions/{}/files/{}", segment(session)?, segment(id)?);
+        self.call_within(FILE_TIMEOUT, Method::GET, &path, Body::default()).await
+    }
+
+    /// 回答里用路径写的一张图片。能取哪些由 Agent 决定。
+    pub async fn picture(&self, session: &str, path: &str) -> Result<Response<Bytes>, AgentError> {
+        let path = format!("/v1/sessions/{}/picture?path={}", segment(session)?, escaped(path));
+        self.call_within(FILE_TIMEOUT, Method::GET, &path, Body::default()).await
     }
 
     /// 一个执行层可以选的模型。第一次要启动它，一两秒。
@@ -88,30 +124,36 @@ impl AgentClient {
 
     /// 一次请求与响应；不是 2xx 时是 Agent 给出的错误。
     pub(super) async fn call(&self, method: Method, path: &str, body: Option<&Value>) -> Result<Bytes, AgentError> {
-        let exchange = tokio::time::timeout(TIMEOUT, self.exchange(method, path, body)).await;
-        let (status, reply) = exchange.map_err(|_| AgentError::Unreachable("timed out"))??;
-        if status.is_success() { Ok(reply) } else { Err(refusal(status, &reply)) }
+        let body = body.map(|value| Body { kind: "application/json", data: value.to_string().into() });
+        let reply = self.call_within(TIMEOUT, method, path, body.unwrap_or_default()).await?;
+        Ok(reply.into_body())
     }
 
-    async fn exchange(
+    async fn call_within(
         &self,
+        limit: Duration,
         method: Method,
         path: &str,
-        body: Option<&Value>,
-    ) -> Result<(StatusCode, Bytes), AgentError> {
+        body: Body,
+    ) -> Result<Response<Bytes>, AgentError> {
+        let exchange = tokio::time::timeout(limit, self.exchange(method, path, body)).await;
+        let reply = exchange.map_err(|_| AgentError::Unreachable("timed out"))??;
+        if reply.status().is_success() { Ok(reply) } else { Err(refusal(reply.status(), reply.body())) }
+    }
+
+    async fn exchange(&self, method: Method, path: &str, body: Body) -> Result<Response<Bytes>, AgentError> {
         let token = self.endpoint.token().await?;
         let mut request = Request::builder()
             .method(method)
             .uri(path)
             .header(header::HOST, self.endpoint.authority())
-            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::CONTENT_TYPE, body.kind)
             .header(header::CONNECTION, "close");
         // 配对之前还没有令牌。
         if !token.as_str().is_empty() {
             request = request.header(header::AUTHORIZATION, format!("Bearer {}", token.as_str()));
         }
-        let body = body.map(|value| Bytes::from(value.to_string())).unwrap_or_default();
-        let request = request.body(Full::new(body)).map_err(|_| AgentError::Malformed("token"))?;
+        let request = request.body(Full::new(body.data)).map_err(|_| AgentError::Malformed("token"))?;
 
         let stream = TokioIo::new(self.endpoint.dial().await?);
         let (mut sender, driver) = http1::handshake(stream).await.map_err(|_| CLOSED)?;
@@ -121,9 +163,21 @@ impl AgentClient {
             .send_request(request)
             .await
             .map_err(|error| if error.is_parse() { AgentError::Malformed("HTTP response") } else { CLOSED })?;
-        let status = response.status();
-        let body = Limited::new(response.into_body(), MAX_REPLY).collect().await.map_err(|_| CLOSED)?;
-        Ok((status, body.to_bytes()))
+        let (head, body) = response.into_parts();
+        let body = Limited::new(body, MAX_REPLY).collect().await.map_err(|_| CLOSED)?;
+        Ok(Response::from_parts(head, body.to_bytes()))
+    }
+}
+
+/// 请求体。
+struct Body {
+    kind: &'static str,
+    data: Bytes,
+}
+
+impl Default for Body {
+    fn default() -> Self {
+        Self { kind: "application/json", data: Bytes::new() }
     }
 }
 
@@ -143,7 +197,11 @@ pub(super) fn refusal(status: StatusCode, body: &[u8]) -> AgentError {
     match serde_json::from_slice::<Failure>(body) {
         Ok(Failure { attempts_left: Some(attempts_left), .. }) => AgentError::WrongCode { attempts_left },
         Ok(failure) => AgentError::Refused(failure.error),
-        Err(_) => AgentError::Refused(Problem::new("failed", format!("HTTP {}", status.as_u16()))),
+        Err(_) => {
+            // 它自己的 404 都有说明：没有说明的是还没有这个接口。
+            let code = if status == StatusCode::NOT_FOUND { "outdated" } else { "failed" };
+            AgentError::Refused(Problem::new(code, format!("HTTP {}", status.as_u16())))
+        }
     }
 }
 
@@ -151,4 +209,9 @@ pub(super) fn refusal(status: StatusCode, body: &[u8]) -> AgentError {
 pub(super) fn segment(id: &str) -> Result<&str, AgentError> {
     let plain = !id.is_empty() && id.bytes().all(|c| c.is_ascii_alphanumeric() || b"-_".contains(&c));
     if plain { Ok(id) } else { Err(AgentError::Refused(Problem::new("not_found", "not an identifier"))) }
+}
+
+/// 查询里的一个值。
+fn escaped(text: &str) -> PercentEncode<'_> {
+    utf8_percent_encode(text, NON_ALPHANUMERIC)
 }

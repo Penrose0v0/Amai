@@ -3,18 +3,20 @@
 //! 随问题交给 Agent 的屏幕上下文与截图都先在这台设备上检查过（[`ScreenReader`](crate::node::screen_context::ScreenReader)），
 //! 只用于那一轮，Agent 不保存。
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use amai_contract::hub;
 use amai_contract::node as pb;
+use bytes::BytesMut;
 use futures::future::BoxFuture;
 use jiff::{SignedDuration, Timestamp};
 use tokio::sync::watch;
 
 use super::Assistant;
-use crate::agent::types::{MemorySource, Problem, Session, Tool, ToolStatus};
-use crate::agent::{AgentError, Answering, Attachment, Exchange, ExchangeStatus, Image, SendError};
+use crate::agent::types::{Found, MemorySource, Problem, SentFile, Session, Tool, ToolStatus};
+use crate::agent::{AgentError, Answering, Attachment, Exchange, ExchangeStatus, Image, NewFile, Outgoing, SendError};
 use crate::hub::errors::HubError;
 use crate::node::agent::problem::{Failure, agent_error, refused};
 use crate::node::screen_context::prompt_text;
@@ -32,6 +34,9 @@ const FETCHED: u32 = 100;
 const ALL_SESSIONS: u32 = 1000;
 /// 等 Hub 说出这台设备的名称的上限。读屏幕本来就要更久。
 const NAME_LIMIT: Duration = Duration::from_secs(1);
+/// 一个文件的上限（Agent 的也是它），与一个问题里全部文件的上限：发出之前都在内存里。
+const MAX_FILE: usize = 100 << 20;
+const MAX_FILES: usize = 200 << 20;
 
 /// 助手用到的 Hub：以前的内置助手留下的对话（只有这台设备自己的），与这台设备在 Amai 里的名称。
 pub trait AssistantHub: Send + Sync + 'static {
@@ -68,10 +73,30 @@ struct Archived {
     exchanges: Vec<Arc<Exchange>>,
 }
 
+/// 用户的一个问题。
+#[derive(Clone, Debug, Default)]
+pub struct Question {
+    pub text: String,
+    /// 交出过的文件（[`Assistant::prepare_file`]）；替换最后一问时，还可以是那一问里的。
+    pub files: Vec<String>,
+    /// 替换最后一问一答。
+    pub replaces_last: bool,
+}
+
+impl From<&str> for Question {
+    fn from(text: &str) -> Self {
+        Self { text: text.into(), ..Self::default() }
+    }
+}
+
+/// 界面交出的、随下一个问题发送的文件。
+#[derive(Default)]
+pub(super) struct Prepared(HashMap<String, (String, BytesMut)>);
+
 /// 问了一句的结果。
 #[derive(Clone, Debug, PartialEq)]
 pub enum Asked {
-    /// Agent 开始执行了。
+    /// Agent 收下了。
     Started,
     /// 一句都不剩：全是密码、验证码一类的字样，没有发出。
     Withheld,
@@ -152,7 +177,7 @@ impl Assistant {
         let chat = self.chosen.agent().chat();
         let id = chat.session.map(|session| session.id).unwrap_or_default();
         let (loading, busy) = (chat.is_loading, chat.is_busy);
-        let Answering { backend, model, permissions } = chat.answering;
+        let Answering { backend, model, permissions, effort } = chat.answering;
         Shown {
             head: pb::Conversation {
                 id,
@@ -160,6 +185,7 @@ impl Assistant {
                 backend,
                 model,
                 permissions,
+                effort,
                 busy,
                 withheld_line,
                 ..Default::default()
@@ -170,12 +196,49 @@ impl Assistant {
 
     // MARK: 提问
 
-    /// 问一个问题，等到 Agent 开始执行。没有执行时文字还给用户，经复制读到的选区留给下一次。
-    pub async fn ask(self: &Arc<Self>, typed: &str) -> Asked {
-        if let Some(problem) = self.cannot_ask() {
+    /// 收下界面交出的一段文件。`is_first` 是一个问题的第一段。太大时不再保留它，返回原因。
+    pub fn prepare_file(&self, id: &str, name: &str, data: &[u8], is_first: bool) -> Result<(), pb::AgentProblem> {
+        let Prepared(files) = &mut *self.prepared.lock().unwrap();
+        if is_first {
+            files.clear();
+        }
+        let total: usize = files.values().map(|(_, data)| data.len()).sum();
+        let (_, kept) = files.entry(id.to_owned()).or_insert_with(|| (name.to_owned(), BytesMut::new()));
+        if kept.len() + data.len() > MAX_FILE || total + data.len() > MAX_FILES {
+            files.remove(id);
+            return Err(refused(&Problem::new("too_large", "the files are too large")));
+        }
+        kept.extend_from_slice(data);
+        Ok(())
+    }
+
+    /// 问题里的文件：刚交出的，或者 `known` 里的。之后不再保留交出的。
+    fn take_files(&self, ids: &[String], known: &[SentFile]) -> Result<Vec<NewFile>, pb::AgentProblem> {
+        let Prepared(mut prepared) = std::mem::take(&mut *self.prepared.lock().unwrap());
+        let files = ids.iter().map(|id| {
+            if let Some((name, data)) = prepared.remove(id) {
+                return Some(NewFile::Here { name, data: data.freeze() });
+            }
+            known.iter().find(|file| file.id == *id).cloned().map(NewFile::Kept)
+        });
+        let files: Option<Vec<_>> = files.collect();
+        files.ok_or_else(|| refused(&Problem::new("no_file", "a file is no longer here")))
+    }
+
+    /// 问一个问题，等到 Agent 收下。没有收下时文字还给用户，经复制读到的选区留给下一次。
+    ///
+    /// 正在回答时加进那一轮，来不及的成为下一轮。
+    pub async fn ask(self: &Arc<Self>, Question { text, files, replaces_last }: Question) -> Asked {
+        let replaced = self.chosen.agent().chat().exchanges.pop().filter(|_| replaces_last);
+        let files = self.take_files(&files, replaced.as_ref().map_or(&[], |last| &last.files));
+        if let Some(problem) = self.cannot_ask(replaces_last) {
             return Asked::Failed(problem);
         }
-        let typed = typed.trim();
+        let files = match files {
+            Ok(files) => files,
+            Err(problem) => return Asked::Failed(problem),
+        };
+        let typed = text.trim();
         let question = if (self.screens_input)() {
             self.reader.gate.screened(typed, &EgressContext::default())
         } else {
@@ -184,39 +247,46 @@ impl Assistant {
         if question == WITHHELD_LINE {
             return Asked::Withheld;
         }
-        self.send(question, false).await
+        self.send(Outgoing { text: question, files, retry: replaces_last }).await
     }
 
     /// 换掉最后一问的回答。
     pub async fn regenerate(self: &Arc<Self>) -> Asked {
-        if let Some(problem) = self.cannot_ask() {
+        if let Some(problem) = self.cannot_ask(true) {
             return Asked::Failed(problem);
         }
         match self.chosen.agent().chat().exchanges.last() {
-            Some(last) => self.send(last.question.clone(), true).await,
+            Some(last) => {
+                let files = last.files.iter().cloned().map(NewFile::Kept).collect();
+                self.send(Outgoing { text: last.question.clone(), files, retry: true }).await
+            }
             None => Asked::Failed(refused(&Problem::new("not_found", "there is nothing to answer again"))),
         }
     }
 
-    fn cannot_ask(&self) -> Option<pb::AgentProblem> {
+    fn cannot_ask(&self, replaces_last: bool) -> Option<pb::AgentProblem> {
         if self.is_showing_archive() {
             return Some(refused(&Problem::new("read_only", "this conversation can only be read")));
         }
-        if self.is_answering() {
+        if replaces_last && self.is_answering() {
             return Some(refused(&Problem::new("busy", "the previous question is still being answered")));
         }
         self.chosen.cannot_ask()
     }
 
-    async fn send(self: &Arc<Self>, question: String, retry: bool) -> Asked {
+    async fn send(self: &Arc<Self>, said: Outgoing) -> Asked {
         let this = self.clone();
-        detached(async move { this.deliver(question, retry).await }).await.unwrap_or(Asked::Canceled)
+        detached(async move { this.deliver(said).await }).await.unwrap_or(Asked::Canceled)
     }
 
-    async fn deliver(&self, question: String, retry: bool) -> Asked {
+    async fn deliver(&self, said: Outgoing) -> Asked {
+        let question = said.text.clone();
         let given = self.handed_over.lock().unwrap().take();
-        let earlier = self.talk.lock().unwrap().last_turn.clone();
-        let earlier = earlier.filter(|(asked, _)| retry && *asked == question).map(|(_, attachment)| attachment);
+        let earlier = self.talk.lock().unwrap().last_turn.clone().filter(|_| said.retry);
+        // 换掉的就是上次问的那一句：改过几个字，用户当时看着的还是那些。
+        let replaced = self.chosen.agent().chat().exchanges.pop();
+        let earlier = earlier.filter(|(asked, _)| replaced.is_some_and(|replaced| replaced.question == *asked));
+        let earlier = earlier.map(|(_, attachment)| attachment);
         let attached = Mutex::new(None);
         let attach = async {
             let attachment = match earlier {
@@ -226,7 +296,7 @@ impl Assistant {
             *attached.lock().unwrap() = Some(attachment.clone());
             attachment
         };
-        let error = match self.chosen.agent().send(question.clone(), retry, attach).await {
+        let error = match self.chosen.agent().send(said, attach).await {
             Ok(()) => {
                 let attachment = attached.into_inner().unwrap().unwrap_or_default();
                 self.talk.lock().unwrap().last_turn = Some((question, attachment));
@@ -350,30 +420,44 @@ impl Assistant {
     // MARK: 历史
 
     /// 两边的合在一起，最近的在前。连不上的一边只是缺这一边。
-    pub async fn conversations(&self) -> Vec<pb::ConversationSummary> {
+    ///
+    /// `query` 不是空的时，只要标题或内容里同时有这些词的；以前的内置助手留下的只看标题。
+    pub async fn conversations(&self, query: &str) -> Vec<pb::ConversationSummary> {
         let agent = self.chosen.agent();
         let client = agent.client();
+        let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
+        let is_titled = |title: &str| {
+            let title = title.to_lowercase();
+            words.iter().all(|word| title.contains(word))
+        };
         let own = async {
-            match &client {
-                Some(client) => client.sessions(FETCHED).await.unwrap_or_default(),
-                None => Vec::new(),
+            let Some(client) = &client else { return Vec::new() };
+            if !words.is_empty() {
+                let mut found = client.search(query, FETCHED).await.unwrap_or_default();
+                // 较早的 Agent 不会搜索，给出的是全部。
+                found.retain(|found| !found.excerpt.is_empty() || is_titled(&found.session.title));
+                return found;
             }
+            let sessions = client.sessions(FETCHED).await.unwrap_or_default();
+            sessions.into_iter().map(|session| Found { session, excerpt: String::new() }).collect()
         };
         let (own, old) = tokio::join!(own, self.hub.sessions(LISTED));
         // 定时任务的不是对话；没有标题的还没有问过。
-        let own = own.into_iter().filter(|session| session.origin.split(':').next() != Some("job"));
-        let own: Vec<Session> = own.filter(|session| !session.title.is_empty()).take(LISTED).collect();
-        let summaries = own.iter().map(|session| {
+        let own = own.into_iter().filter(|found| found.session.origin.split(':').next() != Some("job"));
+        let own: Vec<Found> = own.filter(|found| !found.session.title.is_empty()).take(LISTED).collect();
+        let summaries = own.iter().map(|Found { session, excerpt }| {
             let summary = pb::ConversationSummary {
                 id: session.id.clone(),
                 title: session.title.clone(),
                 update_time: Some(timestamp(session.updated_at)).into(),
                 running: agent.is_running(&session.id),
+                r#match: excerpt.clone(),
                 ..Default::default()
             };
             (session.updated_at, summary)
         });
-        let archived = old.unwrap_or_default().into_iter().map(|session| {
+        let old = old.unwrap_or_default().into_iter().filter(|session| is_titled(&session.title));
+        let archived = old.map(|session| {
             let updated_at = session.update_time.as_option().and_then(from_timestamp).unwrap_or(Timestamp::UNIX_EPOCH);
             let summary = pb::ConversationSummary {
                 id: session.id,
@@ -386,8 +470,13 @@ impl Assistant {
         });
         let mut all: Vec<_> = summaries.chain(archived).collect();
         all.sort_by_key(|(updated_at, _)| std::cmp::Reverse(*updated_at));
-        self.talk.lock().unwrap().listed = own;
+        self.talk.lock().unwrap().listed = own.into_iter().map(|found| found.session).collect();
         all.into_iter().map(|(_, summary)| summary).collect()
+    }
+
+    pub async fn rename(&self, id: &str, title: &str) -> Result<(), pb::AgentProblem> {
+        let client = self.chosen.agent().client().ok_or_else(not_connected)?;
+        client.rename_session(id, title).await.map(drop).map_err(|error| agent_error(&error))
     }
 
     /// 删除一段。正在显示它时换成新的对话。`id` 不能是空的：在 Hub 上那表示全部。
@@ -482,12 +571,24 @@ fn exchange_message(exchange: &Exchange) -> pb::Exchange {
             ExchangeStatus::Complete => pb::ExchangeStatus::Complete,
             ExchangeStatus::Interrupted => pb::ExchangeStatus::Interrupted,
             ExchangeStatus::Failed => pb::ExchangeStatus::Failed,
+            ExchangeStatus::Waiting => pb::ExchangeStatus::Waiting,
         }
         .into(),
+        files: exchange.files.iter().map(file_message).collect(),
         sources: exchange.sources.iter().filter_map(source_message).collect(),
         tools: exchange.tools.iter().map(tool_message).collect(),
         denied: exchange.denied.clone(),
         problem: exchange.problem.as_ref().map(refused).into(),
+        ..Default::default()
+    }
+}
+
+fn file_message(file: &SentFile) -> pb::SentFile {
+    pb::SentFile {
+        id: file.id.clone(),
+        name: file.name.clone(),
+        r#type: file.kind.clone(),
+        size: i64::try_from(file.size).unwrap_or(i64::MAX),
         ..Default::default()
     }
 }
@@ -505,6 +606,8 @@ fn tool_message(tool: &Tool) -> pb::ToolCall {
         }
         .into(),
         input: tool.input.clone().into_iter().collect(),
+        detail: tool.detail.clone(),
+        result: tool.result.clone(),
         ..Default::default()
     }
 }

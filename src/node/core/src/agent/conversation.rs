@@ -5,6 +5,7 @@
 use std::future::Future;
 use std::sync::Arc;
 
+use bytes::Bytes;
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
@@ -12,8 +13,8 @@ use uuid::Uuid;
 use super::client::AgentClient;
 use super::endpoint::AgentError;
 use super::state::{Agent, Answering, State};
-use super::turn::Turn;
-use super::types::{Attachment, Choice, MemorySource, Message, Problem, Request, Session, Tool};
+use super::turn::{Part, Turn};
+use super::types::{Attachment, Choice, MemorySource, Message, Problem, Request, Said, SentFile, Session, Tool};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ExchangeStatus {
@@ -25,6 +26,8 @@ pub enum ExchangeStatus {
     Interrupted,
     /// 没有得到回答。
     Failed,
+    /// 正在回答时发来的，Agent 收下了，执行层还没有看到。
+    Waiting,
 }
 
 /// 一问一答。
@@ -33,6 +36,7 @@ pub struct Exchange {
     /// 在这个进程里不变。
     pub id: Uuid,
     pub question: String,
+    pub files: Vec<SentFile>,
     pub answer: String,
     pub status: ExchangeStatus,
     pub sources: Vec<MemorySource>,
@@ -47,6 +51,7 @@ impl Exchange {
         Self {
             id: Uuid::new_v4(),
             question: question.into(),
+            files: Vec::new(),
             answer: String::new(),
             status,
             sources: Vec::new(),
@@ -56,10 +61,18 @@ impl Exchange {
         }
     }
 
-    fn take_turn(&mut self, turn: &Turn) {
-        self.answer.clone_from(&turn.text);
-        self.tools.clone_from(&turn.tools);
-        self.denied.clone_from(&turn.denied);
+    fn of(said: &Said, status: ExchangeStatus) -> Self {
+        Self { files: said.files.clone(), ..Self::new(&said.text, status) }
+    }
+
+    fn take_part(&mut self, part: &Part) {
+        self.answer.clone_from(&part.text);
+        self.tools.clone_from(&part.tools);
+        self.denied.clone_from(&part.denied);
+    }
+
+    /// 一轮里的最后一段：怎样结束的由这一轮说明。
+    fn take_end(&mut self, turn: &Turn) {
         self.problem.clone_from(&turn.problem);
         if turn.is_running {
             self.status = ExchangeStatus::Running;
@@ -74,6 +87,8 @@ impl Exchange {
     fn take_message(&mut self, message: &Message) {
         if message.role == "assistant" {
             self.answer.clone_from(&message.text);
+        } else {
+            self.files.clone_from(&message.files);
         }
         self.sources.clone_from(&message.sources);
         self.status = match message.status.as_str() {
@@ -94,8 +109,42 @@ pub enum SendError {
     Agent(#[from] AgentError),
 }
 
+/// 要发送的一句。
+#[derive(Clone, Debug, Default)]
+pub struct Outgoing {
+    pub text: String,
+    pub files: Vec<NewFile>,
+    /// 替换最后一问一答。
+    pub retry: bool,
+}
+
+impl Outgoing {
+    pub fn new(text: impl Into<String>) -> Self {
+        Self { text: text.into(), ..Self::default() }
+    }
+}
+
+/// 随问题发送的文件。
+#[derive(Clone)]
+pub enum NewFile {
+    /// 还在这台设备上：先上传。
+    Here { name: String, data: Bytes },
+    /// 替换最后一问时，原来就有的。
+    Kept(SentFile),
+}
+
+impl std::fmt::Debug for NewFile {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Here { data, .. } => write!(f, "Here({} bytes)", data.len()),
+            Self::Kept(_) => f.write_str("Kept"),
+        }
+    }
+}
+
 /// 正在发送的一条。
 struct Sending {
+    exchange: Arc<Exchange>,
     is_retry: bool,
     is_canceled: Arc<CancellationToken>,
     /// 已经发出，等 Agent 确认；从第几次连接发出的。
@@ -121,10 +170,9 @@ pub(super) struct Conversation {
     session: Option<Session>,
     is_loading: bool,
     history: Vec<Arc<Exchange>>,
-    /// 正在发送或执行的一问一答，在 `history` 之后。
-    current: Option<Arc<Exchange>>,
-    /// 正在重新生成：`history` 的最后一问一答将被替换。
-    replaces_last: bool,
+    /// 正在执行的一轮，在 `history` 之后：与它的 `parts`、`waiting` 依次对应。
+    running: Vec<Arc<Exchange>>,
+    /// 正在发送的一条，排在最后。重新生成时代替 `history` 的最后一问一答。
     sending: Option<Sending>,
 }
 
@@ -137,16 +185,57 @@ impl Conversation {
         *self = Self { session, ..Self::default() };
     }
 
+    fn is_busy(&self) -> bool {
+        self.sending.is_some() || !self.running.is_empty()
+    }
+
     /// 从已经断开的连接发出、还没有得到确认的一条。
     fn has_unconfirmed(&self, connections: u64) -> bool {
         let sent = self.sending.as_ref().and_then(|sending| sending.sent.as_ref());
         sent.is_some_and(|(connection, _)| *connection < connections)
     }
 
-    /// 没有执行的问题从对话里拿掉。
-    fn remove_current(&mut self) {
-        self.current = None;
-        self.replaces_last = false;
+    /// 与正在执行的这一轮对齐。位置与问题相同的沿用原来的，标识不变。
+    fn show_running(&mut self, turn: &Turn) {
+        let mut known = std::mem::take(&mut self.running).into_iter();
+        let mut take = |said: &Said, status| {
+            let known = known.next().filter(|known| known.question == said.text);
+            known.unwrap_or_else(|| Arc::new(Exchange::of(said, status)))
+        };
+        let last = turn.parts.len() - 1;
+        for (index, part) in turn.parts.iter().enumerate() {
+            let mut exchange = take(&part.said, ExchangeStatus::Running);
+            // 说完了的一段只在它的调用有了结果时才再变。
+            let is_settled = index < last
+                && exchange.status == ExchangeStatus::Complete
+                && exchange.answer == part.text
+                && exchange.tools == part.tools;
+            if !is_settled {
+                let exchange = Arc::make_mut(&mut exchange);
+                exchange.files.clone_from(&part.said.files);
+                exchange.take_part(part);
+                if index == last {
+                    exchange.take_end(turn);
+                } else {
+                    exchange.status = ExchangeStatus::Complete;
+                }
+            }
+            self.running.push(exchange);
+        }
+        for said in &turn.waiting {
+            let mut exchange = take(said, ExchangeStatus::Waiting);
+            if exchange.status != ExchangeStatus::Waiting {
+                let exchange = Arc::make_mut(&mut exchange);
+                exchange.files.clone_from(&said.files);
+                exchange.status = ExchangeStatus::Waiting;
+            }
+            self.running.push(exchange);
+        }
+        if !turn.is_running {
+            // 没有来得及加进去的接着成为下一轮。
+            let finished = std::mem::replace(&mut self.running, known.collect());
+            self.history.extend(finished);
+        }
     }
 }
 
@@ -166,15 +255,16 @@ impl Agent {
         self.read(|state| {
             let conversation = &state.conversation;
             let mut exchanges = conversation.history.clone();
-            if conversation.replaces_last {
+            if conversation.sending.as_ref().is_some_and(|sending| sending.is_retry) {
                 exchanges.pop();
             }
-            exchanges.extend(conversation.current.clone());
+            exchanges.extend(conversation.running.iter().cloned());
+            exchanges.extend(conversation.sending.as_ref().map(|sending| sending.exchange.clone()));
             Chat {
                 session: conversation.session.clone(),
                 is_loading: conversation.is_loading,
                 exchanges,
-                is_busy: conversation.current.is_some(),
+                is_busy: conversation.is_busy(),
                 answering: state.answering(conversation.session.as_ref()),
             }
         })
@@ -182,7 +272,7 @@ impl Agent {
 
     /// 正在发送或执行。
     pub fn is_busy(&self) -> bool {
-        self.read(|state| state.conversation.current.is_some())
+        self.read(|state| state.conversation.is_busy())
     }
 
     // MARK: 切换对话
@@ -235,39 +325,39 @@ impl Agent {
 
     // MARK: 发送与中断
 
-    /// 问一个问题，等到 Agent 开始执行。失败时它没有被执行，界面把文字还给用户。
+    /// 问一个问题，等到 Agent 收下。失败时它没有收下，界面把文字还给用户。
     ///
-    /// `retry` 替换最后一问一答。`attach` 读取用户正在看的内容；这时问题已经显示出来。
+    /// 正在执行时加进那一轮，来不及的成为下一轮。`attach` 读取用户正在看的内容；这时问题已经显示出来。
     /// 不能中途丢弃这个 future：对话会停在"正在发送"。
-    pub async fn send(
-        &self,
-        text: String,
-        retry: bool,
-        attach: impl Future<Output = Attachment>,
-    ) -> Result<(), SendError> {
+    pub async fn send(&self, said: Outgoing, attach: impl Future<Output = Attachment>) -> Result<(), SendError> {
         let is_canceled = Arc::new(CancellationToken::new());
         let begun = self.update(|state| {
-            let client = state.client.clone()?;
+            let client = state.client.clone().ok_or(AgentError::NotConnected)?;
             let conversation = &mut state.conversation;
-            if conversation.current.is_some() {
-                return None;
+            if conversation.sending.is_some() || (said.retry && conversation.is_busy()) {
+                let problem = Problem::new("busy", "the previous question is still being answered");
+                return Err(AgentError::Refused(problem));
             }
-            let is_retry = retry && !conversation.history.is_empty();
-            conversation.sending = Some(Sending { is_retry, is_canceled: is_canceled.clone(), sent: None });
-            conversation.current = Some(Arc::new(Exchange::new(&text, ExchangeStatus::Sending)));
-            conversation.replaces_last = is_retry;
+            let is_retry = said.retry && !conversation.history.is_empty();
+            let files = said.files.iter().map(|file| match file {
+                NewFile::Here { name, data } => {
+                    SentFile { name: name.clone(), size: data.len() as u64, ..SentFile::default() }
+                }
+                NewFile::Kept(file) => file.clone(),
+            });
+            let exchange =
+                Exchange::of(&Said { text: said.text.clone(), files: files.collect() }, ExchangeStatus::Sending);
+            conversation.sending =
+                Some(Sending { exchange: Arc::new(exchange), is_retry, is_canceled: is_canceled.clone(), sent: None });
             let target = conversation.session.as_ref().map(|session| session.id.clone());
-            Some((client, state.generation, is_retry, target))
+            Ok((client, state.generation, is_retry, target))
         });
-        let (client, generation, retry, target) = begun.ok_or(AgentError::NotConnected)?;
-        let request = |session, attachment| Request::Prompt { session, text, retry, attachment };
-        let result = self.deliver(&client, generation, &is_canceled, target, request, attach).await;
+        let (client, generation, retry, target) = begun?;
+        let result = self.deliver(&client, generation, &is_canceled, target, Outgoing { retry, ..said }, attach).await;
         if result.is_err() {
             self.update(|state| {
-                if state.conversation.sending.as_ref().is_some_and(|sending| sending.is(&is_canceled)) {
-                    state.conversation.sending = None;
-                    self.withdraw(state);
-                }
+                // 没有收下的问题从对话里拿掉。
+                state.conversation.sending.take_if(|sending| sending.is(&is_canceled));
             });
         }
         result
@@ -279,7 +369,7 @@ impl Agent {
         generation: u64,
         mine: &Arc<CancellationToken>,
         target: Option<String>,
-        request: impl FnOnce(String, Attachment) -> Request,
+        said: Outgoing,
         attach: impl Future<Output = Attachment>,
     ) -> Result<(), SendError> {
         let check = || if mine.is_cancelled() { Err(SendError::Canceled) } else { Ok(()) };
@@ -301,8 +391,10 @@ impl Agent {
                 target
             }
         };
+        let files = mine.run_until_cancelled(upload(client, &target, said.files));
+        let files = files.await.ok_or(SendError::Canceled)??;
         check()?;
-        let request = request(target, attachment);
+        let request = Request::Prompt { session: target, text: said.text, files, retry: said.retry, attachment };
         let (confirm, confirmed) = oneshot::channel();
         let is_shown = self.update(|state| {
             let connections = state.connections;
@@ -321,36 +413,24 @@ impl Agent {
         confirmed.await.unwrap_or(Ok(()))
     }
 
-    /// 中断正在执行的一轮。还没有交给 Agent 的问题直接撤回：`send` 得到 [`SendError::Canceled`]。
+    /// 中断正在执行的一轮。还没有交给 Agent 的问题一并撤回：`send` 得到 [`SendError::Canceled`]。
     pub async fn cancel(&self) -> Result<(), AgentError> {
         let running = self.update(|state| {
-            state.conversation.current.as_ref()?;
             let is_connected = state.is_connected();
-            let Some(sending) = &mut state.conversation.sending else {
-                let session = state.conversation.session.as_ref()?;
-                return Some((state.generation, session.id.clone()));
-            };
-            sending.is_canceled.cancel();
+            if let Some(sending) = &state.conversation.sending {
+                sending.is_canceled.cancel();
+            }
             // 已经发出的，等它开始再中断。连接断了就不等：它要是到了，重新连上时会显示出来。
-            if sending.sent.is_none() || !is_connected {
-                let sending = state.conversation.sending.take().expect("just found");
-                self.withdraw(state);
+            let withdrawn = state.conversation.sending.take_if(|sending| sending.sent.is_none() || !is_connected);
+            if let Some(sending) = withdrawn {
                 sending.settle(Err(SendError::Canceled));
             }
-            None
+            let session = state.conversation.session.as_ref().filter(|_| !state.conversation.running.is_empty())?;
+            Some((state.generation, session.id.clone()))
         });
         match running {
             Some((generation, session)) => self.send_request(generation, &Request::Cancel { session }).await,
             None => Ok(()),
-        }
-    }
-
-    /// 没有执行的问题从对话里拿掉。别的客户端正在这段对话里执行时，显示那一轮。
-    fn withdraw(&self, state: &mut State) {
-        state.conversation.remove_current();
-        let Some(id) = state.conversation.session.as_ref().map(|session| session.id.clone()) else { return };
-        if let Some(turn) = state.turns.get(&id).cloned() {
-            self.show_turn(state, &id, &turn);
         }
     }
 
@@ -361,30 +441,29 @@ impl Agent {
         if !state.is_showing(id) {
             return;
         }
-        if let Some(sending) = &state.conversation.sending {
-            let is_mine = state.conversation.current.as_ref().is_some_and(|current| current.question == turn.prompt);
-            // 不是这一条：别的客户端抢先了，这一条会被拒绝。
-            if sending.sent.is_none() || !is_mine {
-                return;
-            }
-            self.begin(state);
-        }
         state.conversation.show_running(turn);
         if !turn.is_running {
-            let finished = state.conversation.current.take();
-            state.conversation.history.extend(finished);
             // 以保存下来的为准：别的客户端可能重新生成了最后一轮，断开期间也可能漏了什么。
             self.refresh_conversation(state);
         }
     }
 
-    /// Agent 开始执行正在发送的这一条。
+    /// Agent 收下了会话 `id` 里的一句：可能是正在发送的这一条，也可能是别的客户端的。
+    pub(super) fn accepted(&self, state: &mut State, id: &str, said: &Said) {
+        let sending = state.conversation.sending.as_ref().filter(|sending| sending.sent.is_some());
+        if state.is_showing(id) && sending.is_some_and(|sending| sending.exchange.question == said.text) {
+            self.begin(state);
+        }
+    }
+
+    /// 正在发送的这一条归 Agent 了。
     fn begin(&self, state: &mut State) {
         let Some(sending) = state.conversation.sending.take() else { return };
         if sending.is_retry {
             state.conversation.history.pop();
         }
-        state.conversation.replaces_last = false;
+        // 是哪一种状态由接下来的 `show_running` 决定。
+        state.conversation.running.push(sending.exchange.clone());
         if sending.is_canceled.is_cancelled()
             && let Some(session) = state.conversation.session.as_ref().map(|session| session.id.clone())
         {
@@ -411,7 +490,6 @@ impl Agent {
 
     fn fail_sending(&self, state: &mut State, error: AgentError) {
         if let Some(sending) = state.conversation.sending.take() {
-            self.withdraw(state);
             sending.settle(Err(error.into()));
         }
     }
@@ -444,47 +522,54 @@ impl Agent {
         let conversation = &mut state.conversation;
         let has_unconfirmed = conversation.has_unconfirmed(state.connections);
         let mut saved = exchanges(messages);
-        // 正在执行的一问由事件给出。
-        let is_pending = messages.last().is_some_and(|message| message.status == "pending");
-        if is_pending && (turn.is_some() || (conversation.sending.is_some() && !has_unconfirmed)) {
-            saved.pop();
+        // 正在执行的一轮由事件给出。
+        if messages.last().is_some_and(|message| message.status == "pending") {
+            let running = match &turn {
+                Some(turn) => turn.parts.len(),
+                None => usize::from(conversation.sending.is_some() && !has_unconfirmed),
+            };
+            saved.truncate(saved.len().saturating_sub(running));
         }
         // 没有变的沿用原来的：标识不变，工具调用的记录也还在。
         for (saved, known) in saved.iter_mut().zip(&conversation.history) {
             if known.question == saved.question && known.answer == saved.answer {
-                *saved = known.clone();
+                let mut kept = known.clone();
+                if kept.sources != saved.sources || kept.files != saved.files {
+                    let kept = Arc::make_mut(&mut kept);
+                    kept.sources.clone_from(&saved.sources);
+                    kept.files.clone_from(&saved.files);
+                }
+                *saved = kept;
             }
         }
-        if has_unconfirmed && let Some(question) = conversation.current.as_ref().map(|current| &current.question) {
+        let unconfirmed = conversation.sending.as_ref().filter(|_| has_unconfirmed);
+        if let Some(question) = unconfirmed.map(|sending| &sending.exchange.question) {
             let is_new = !saved.iter().map(|saved| saved.id).eq(conversation.history.iter().map(|known| known.id));
             let is_saved = is_new && saved.last().is_some_and(|last| last.question == *question);
-            if !is_saved && turn.as_ref().is_none_or(|turn| turn.prompt != *question) {
+            if !is_saved && !turn.iter().flat_map(Turn::said).any(|said| said.text == *question) {
                 return self.fail_sending(state, AgentError::Unreachable("closed before it arrived"));
             }
             self.begin(state);
         }
         let conversation = &mut state.conversation;
         conversation.history = saved;
-        if conversation.sending.is_some() {
-            return;
-        }
         match turn {
             Some(turn) => conversation.show_running(&turn),
-            None => conversation.current = None,
+            None => conversation.running.clear(),
         }
     }
 }
 
-impl Conversation {
-    /// 当前的一问一答就是正在执行的这一轮。
-    fn show_running(&mut self, turn: &Turn) {
-        if self.current.as_ref().is_none_or(|current| current.question != turn.prompt) {
-            self.current = Some(Arc::new(Exchange::new(&turn.prompt, ExchangeStatus::Running)));
-        }
-        if let Some(current) = &mut self.current {
-            Arc::make_mut(current).take_turn(turn);
-        }
+/// 把还在这台设备上的文件交给会话 `session`，返回全部文件的标识。
+async fn upload(client: &AgentClient, session: &str, files: Vec<NewFile>) -> Result<Vec<String>, AgentError> {
+    let mut ids = Vec::with_capacity(files.len());
+    for file in files {
+        ids.push(match file {
+            NewFile::Here { name, data } => client.add_file(session, &name, data).await?.id,
+            NewFile::Kept(file) => file.id,
+        });
     }
+    Ok(ids)
 }
 
 impl State {

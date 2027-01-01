@@ -31,6 +31,7 @@ jiff.workspace = true
 jpeg-encoder.workspace = true
 p256.workspace = true
 pbkdf2.workspace = true
+percent-encoding.workspace = true
 rand.workspace = true
 regex.workspace = true
 ring.workspace = true

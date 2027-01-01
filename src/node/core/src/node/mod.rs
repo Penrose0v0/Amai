@@ -431,7 +431,7 @@ impl Node {
             export: ExportApi::new(admin.clone(), shell, clock.clone(), memory),
             intercepted: Intercepted { hub: hub.clone(), ingest: ingest.clone(), tokens, changes: changes.clone() },
         };
-        let api = Api::new(services.router(), admin);
+        let api = Api::new(services.router(), admin).with_agent(chosen.agent().clone());
 
         let parts = Parts {
             platform,

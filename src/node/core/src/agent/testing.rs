@@ -5,6 +5,7 @@
 //! RUN <命令>   先请求批准，再报告决定
 //! LOOK         收到的图像
 //! SLEEP        一直等到中断
+//! TAKE         等到用户再说一句，重复它
 //! 其他         echo: <原文>
 //! ```
 
@@ -23,11 +24,12 @@ use http_body_util::{BodyExt, Full};
 use hyper::body::Incoming;
 use hyper::service::service_fn;
 use hyper_util::rt::TokioIo;
+use percent_encoding::percent_decode_str;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::TcpListener;
-use tokio::sync::{broadcast, oneshot, watch};
+use tokio::sync::{Notify, broadcast, oneshot, watch};
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::handshake::derive_accept_key;
@@ -63,6 +65,8 @@ struct State {
     amai: Value,
     sessions: Vec<Value>,
     messages: HashMap<String, Vec<Value>>,
+    /// 各会话里发送过的文件：给出的说明与内容。
+    files: HashMap<String, Vec<(Value, Bytes)>>,
     /// 每个会话交给过模型的全部文字。
     received: HashMap<String, String>,
     allowed: HashSet<String>,
@@ -82,6 +86,49 @@ struct Turn {
     events: Vec<Value>,
     cancel: CancellationToken,
     approval: Option<(String, oneshot::Sender<String>)>,
+    /// 用户中途说的，还没有看。
+    waiting: Vec<Prompt>,
+    said_more: Arc<Notify>,
+}
+
+/// 用户说的一句，与随它来的。
+struct Prompt {
+    text: String,
+    files: Vec<Value>,
+    context: String,
+    images: Vec<Value>,
+}
+
+impl Prompt {
+    /// `known` 是这个会话的文件；用了别的文件时没有。
+    fn read(request: &Value, known: &[(Value, Bytes)]) -> Option<Self> {
+        let text = |name: &str| request[name].as_str().unwrap_or_default().to_owned();
+        let ids = request["files"].as_array().cloned().unwrap_or_default();
+        let files = ids.iter().map(|id| known.iter().find(|(file, _)| file["id"] == *id));
+        let files = files.collect::<Option<Vec<_>>>()?;
+        let pictures = files.iter().filter(|(file, _)| file["type"].as_str().unwrap().starts_with("image/"));
+        let mut images: Vec<_> =
+            pictures.map(|(file, data)| json!({ "mime": file["type"], "data": BASE64.encode(data) })).collect();
+        images.extend(request["images"].as_array().cloned().unwrap_or_default());
+        let files = files.into_iter().map(|(file, _)| file.clone()).collect();
+        Some(Self { text: text("prompt"), files, context: text("context"), images })
+    }
+
+    fn event(&self, kind: &str, session: &str) -> Value {
+        json!({ "type": kind, "session": session, "text": self.text, "files": self.files })
+    }
+
+    fn message(&self) -> Value {
+        let mut message = message("user", &self.text, "pending");
+        message["files"] = json!(self.files);
+        message
+    }
+
+    /// 交给模型的上下文。
+    fn sent(&self) -> String {
+        let names: Vec<_> = self.files.iter().map(|file| file["name"].as_str().unwrap()).collect();
+        format!("{}\n{}\n", self.context, names.join("\n"))
+    }
 }
 
 struct PairingRequest {
@@ -116,6 +163,7 @@ impl FakeAgent {
             amai: json!({ "enabled": false, "tools": [] }),
             sessions: Vec::new(),
             messages: HashMap::new(),
+            files: HashMap::new(),
             received: HashMap::new(),
             allowed: HashSet::new(),
             turns: BTreeMap::new(),
@@ -277,8 +325,11 @@ impl FakeAgent {
             }
             (method, segments) => {
                 let body = request.into_body().collect().await.map(|body| body.to_bytes()).unwrap_or_default();
+                if let Some(answer) = self.answer_files(&method, segments, &query, &body) {
+                    return answer;
+                }
                 let body: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
-                self.call(&method, segments, &body, remote)
+                self.call(&method, segments, &query, &body, remote)
             }
         }
     }
@@ -287,6 +338,7 @@ impl FakeAgent {
         &self,
         method: &Method,
         segments: &[&str],
+        query: &str,
         body: &Value,
         remote: Option<Fingerprint>,
     ) -> Response<Full<Bytes>> {
@@ -296,13 +348,17 @@ impl FakeAgent {
             ("PATCH", ["settings"]) => self.change_settings(body),
             ("GET", ["amai"]) => reply(&self.state(|state| state.amai.clone())),
             ("GET", ["sessions"]) => {
-                let mut sessions = self.state(|state| state.sessions.clone());
+                let mut sessions = self.state(|state| state.found(&parameter(query, "q")));
                 sessions.sort_by_key(|session| std::cmp::Reverse(session["updated_at"].as_str().unwrap().to_owned()));
                 reply(&json!(sessions))
             }
             ("GET", ["backends", name, "models"]) => match *name {
                 "one" => reply(&json!({ "default": "large", "models": [
-                    { "id": "large", "name": "Large", "description": "thinks longer" },
+                    { "id": "large", "name": "Large", "description": "thinks longer", "default_effort": "medium", "efforts": [
+                        { "id": "low", "name": "Low" },
+                        { "id": "medium", "name": "Medium" },
+                        { "id": "high", "name": "High", "description": "slower" },
+                    ] },
                     { "id": "small", "name": "Small" },
                 ] })),
                 "two" => refuse(StatusCode::CONFLICT, "login_required", "not signed in"),
@@ -327,6 +383,9 @@ impl FakeAgent {
                 }
                 let session = state.sessions.iter_mut().find(|session| session["id"] == *id);
                 session.map_or_else(not_found, |session| {
+                    if body.get("backend").is_some_and(|name| *name != session["backend"]) {
+                        session["effort"] = json!("");
+                    }
                     session.as_object_mut().unwrap().extend(body.as_object().cloned().unwrap_or_default());
                     reply(session)
                 })
@@ -354,6 +413,43 @@ impl FakeAgent {
             ("POST", ["pair", id]) => self.finish_pairing(id, body, remote),
             _ => not_found(),
         }
+    }
+
+    /// 会话里的文件与图片；不是问它们的时没有。
+    fn answer_files(
+        &self,
+        method: &Method,
+        segments: &[&str],
+        query: &str,
+        body: &Bytes,
+    ) -> Option<Response<Full<Bytes>>> {
+        let given = |kind: &str, data: Bytes| {
+            Response::builder().header(header::CONTENT_TYPE, kind).body(Full::new(data)).unwrap()
+        };
+        let kind = |name: &str| if name.ends_with(".png") { "image/png" } else { "text/plain" };
+        let none = || refuse(StatusCode::NOT_FOUND, "no_file", "no such file");
+        Some(match (method.as_str(), segments) {
+            ("POST", ["sessions", id, "files"]) => self.state(|state| {
+                state.count += 1;
+                let name = parameter(query, "name");
+                let id = (*id).to_owned();
+                let file = json!({
+                    "id": format!("FILE{}", state.count), "name": name, "type": kind(&name), "size": body.len(),
+                });
+                state.files.entry(id).or_default().push((file.clone(), body.clone()));
+                respond(StatusCode::CREATED, &file)
+            }),
+            ("GET", ["sessions", id, "files", file]) => self.state(|state| {
+                let files = state.files.get(*id).into_iter().flatten();
+                let found = files.into_iter().find(|(known, _)| known["id"] == *file);
+                found.map_or_else(none, |(file, data)| given(file["type"].as_str().unwrap(), data.clone()))
+            }),
+            ("GET", ["sessions", _, "picture"]) => {
+                let path = parameter(query, "path");
+                std::fs::read(&path).map_or_else(|_| none(), |data| given(kind(&path), data.into()))
+            }
+            _ => return None,
+        })
     }
 
     /// 以新的设置重新开始：全部连接断开，马上又能连上。
@@ -539,40 +635,63 @@ impl FakeAgent {
             self.state(|state| state.turns.get(&session).inspect(|turn| turn.cancel.cancel()).is_some());
             return None;
         }
-        let (prompt, cancel) = (text("prompt"), CancellationToken::new());
-        let started = json!({ "type": "started", "session": session, "text": prompt });
-        let refused = self.state(|state| {
-            let refuse = |code: &str, message: &str| {
-                json!({ "type": "rejected", "session": session, "error": { "code": code, "message": message } })
-            };
-            let Some(messages) = state.messages.get_mut(&session) else { return Some(refuse("not_found", "not found")) };
-            if state.turns.contains_key(&session) {
-                return Some(refuse("busy", "the session is busy"));
+        let refuse = |code: &str, message: &str| {
+            Some(json!({ "type": "rejected", "session": session, "error": { "code": code, "message": message } }))
+        };
+        let prompt = self.state(|state| {
+            let known = state.messages.contains_key(&session);
+            known.then(|| Prompt::read(request, state.files.get(&session).map_or(&[], Vec::as_slice)))
+        });
+        let prompt = match prompt {
+            None => return refuse("not_found", "not found"),
+            Some(None) => return refuse("no_file", "no such file"),
+            Some(Some(prompt)) => prompt,
+        };
+        if self.state(|state| state.turns.contains_key(&session)) {
+            if request["add"] != true || request["retry"] == true {
+                return refuse("busy", "the session is busy");
             }
-            if request["retry"] == true {
+            self.add(&session, prompt);
+            return None;
+        }
+        if request["retry"] == true {
+            self.state(|state| {
+                let messages = state.messages.get_mut(&session).unwrap();
                 let keep = messages.iter().rposition(|message| message["role"] == "user").unwrap_or_default();
                 messages.truncate(keep);
-            }
-            messages.push(message("user", &prompt, "pending"));
-            let found = state.sessions.iter_mut().find(|known| known["id"] == session.as_str()).unwrap();
+            });
+        }
+        self.begin(&session, prompt);
+        None
+    }
+
+    /// 执行到一半时又说的。
+    fn add(&self, session: &str, prompt: Prompt) {
+        let waiting = prompt.event("waiting", session);
+        self.state(|state| state.turns.get_mut(session).unwrap().waiting.push(prompt));
+        self.emit(session, waiting);
+        self.state(|state| state.turns[session].said_more.notify_one());
+    }
+
+    fn begin(&self, session: &str, prompt: Prompt) {
+        let cancel = CancellationToken::new();
+        self.state(|state| {
+            state.messages.get_mut(session).unwrap().push(prompt.message());
+            let found = state.sessions.iter_mut().find(|known| known["id"] == session).unwrap();
             if found["title"] == "" {
-                found["title"] = json!(prompt);
+                let name = prompt.files.first().map(|file| file["name"].clone());
+                found["title"] = name.filter(|_| prompt.text.is_empty()).unwrap_or_else(|| json!(prompt.text));
             }
             found["updated_at"] = json!(jiff::Timestamp::now().to_string());
-            let received = state.received.entry(session.clone()).or_default();
-            *received += &format!("{}\n", text("context"));
-            let turn = Turn { events: Vec::new(), cancel: cancel.clone(), approval: None };
-            state.turns.insert(session.clone(), turn);
-            None
+            *state.received.entry(session.into()).or_default() += &prompt.sent();
+            let (waiting, said_more) = (Vec::new(), Arc::default());
+            let turn = Turn { events: Vec::new(), cancel: cancel.clone(), approval: None, waiting, said_more };
+            state.turns.insert(session.into(), turn);
         });
-        if refused.is_some() {
-            return refused;
-        }
-        self.emit(&session, started);
-        let images = request["images"].as_array().cloned().unwrap_or_default();
-        let (agent, running) = (self.clone(), self.state(|state| state.running.clone()));
-        tokio::spawn(async move { running.run_until_cancelled(agent.run(&session, &prompt, &images, cancel)).await });
-        None
+        self.emit(session, prompt.event("started", session));
+        let (agent, session) = (self.clone(), session.to_owned());
+        let running = self.state(|state| state.running.clone());
+        tokio::spawn(async move { running.run_until_cancelled(agent.run(&session, &prompt, cancel)).await });
     }
 
     fn emit(&self, session: &str, event: Value) {
@@ -585,8 +704,8 @@ impl FakeAgent {
         });
     }
 
-    async fn run(&self, session: &str, prompt: &str, images: &[Value], cancel: CancellationToken) {
-        let answer = cancel.run_until_cancelled(self.think(session, prompt, images)).await;
+    async fn run(&self, session: &str, prompt: &Prompt, cancel: CancellationToken) {
+        let answer = cancel.run_until_cancelled(self.think(session, &prompt.text, &prompt.images)).await;
         let status = if answer.is_some() { "complete" } else { "interrupted" };
         let mut done = json!({ "type": "done", "session": session });
         if let Some(answer) = &answer {
@@ -598,19 +717,46 @@ impl FakeAgent {
         } else {
             done["error"] = json!({ "code": "canceled", "message": "canceled" });
         }
-        self.state(|state| {
+        let waiting = self.state(|state| {
             let messages = state.messages.get_mut(session).unwrap();
             messages.last_mut().unwrap()["status"] = json!(status);
             messages.extend(done.get("message").cloned());
-            *state.received.entry(session.into()).or_default() += &format!("{prompt}\n");
-            state.turns.remove(session);
+            *state.received.entry(session.into()).or_default() += &format!("{}\n", prompt.text);
+            let turn = state.turns.remove(session).unwrap();
             let _ = self.0.events.send(done.to_string());
+            turn.waiting
         });
+        // 没有来得及看的成为下一轮。
+        let mut waiting = waiting.into_iter();
+        if let Some(next) = waiting.next() {
+            self.begin(session, next);
+            waiting.for_each(|prompt| self.add(session, prompt));
+        }
+    }
+
+    /// 等用户再说一句，从那里分成两段。
+    async fn take(&self, session: &str, said: &str) -> Prompt {
+        self.emit(session, json!({ "type": "text", "session": session, "text": said }));
+        let said_more = self.state(|state| state.turns[session].said_more.clone());
+        said_more.notified().await;
+        let prompt = self.state(|state| {
+            let prompt = state.turns.get_mut(session).unwrap().waiting.remove(0);
+            let messages = state.messages.get_mut(session).unwrap();
+            messages.last_mut().unwrap()["status"] = json!("complete");
+            messages.extend([message("assistant", said, "complete"), prompt.message()]);
+            *state.received.entry(session.into()).or_default() += &format!("{}{}\n", prompt.sent(), prompt.text);
+            prompt
+        });
+        self.emit(session, prompt.event("added", session));
+        prompt
     }
 
     async fn think(&self, session: &str, prompt: &str, images: &[Value]) -> String {
         if prompt == "SLEEP" {
             return std::future::pending().await;
+        }
+        if prompt == "TAKE" {
+            return format!("took: {}", self.take(session, "waiting").await.text);
         }
         if prompt == "LOOK" {
             let one = |image: &Value| {
@@ -628,7 +774,10 @@ impl FakeAgent {
             tool.as_object_mut().unwrap().extend(fields.as_object().unwrap().clone());
             json!({ "type": kind, "session": session, "tool": tool })
         };
-        self.emit(session, tool("tool", json!({ "name": "Bash", "title": command, "status": "pending" })));
+        self.emit(
+            session,
+            tool("tool", json!({ "name": "Bash", "title": command, "detail": command, "status": "pending" })),
+        );
         let key = format!("{session}\n{command}");
         let answer = if self.state(|state| state.allowed.contains(&key)) {
             "session".into()
@@ -640,7 +789,7 @@ impl FakeAgent {
         }
         let is_allowed = answer != "deny";
         let status = if is_allowed { "completed" } else { "failed" };
-        self.emit(session, tool("tool_update", json!({ "status": status })));
+        self.emit(session, tool("tool_update", json!({ "status": status, "result": format!("ran: {is_allowed}") })));
         if is_allowed { "run allowed" } else { "run refused" }.into()
     }
 
@@ -664,6 +813,32 @@ impl FakeAgent {
         self.emit(session, json!({ "type": "approval", "session": session, "approval": approval }));
         answer
     }
+}
+
+impl State {
+    /// 标题或消息里有 `query` 的每个词的会话，带上符合的那条消息。
+    fn found(&self, query: &str) -> Vec<Value> {
+        let words: Vec<_> = query.split_whitespace().collect();
+        let has = |text: &Value| words.iter().all(|word| text.as_str().unwrap_or_default().contains(word));
+        let found = self.sessions.iter().filter_map(|session| {
+            let messages = self.messages.get(session["id"].as_str().unwrap()).into_iter().flatten();
+            let mut texts = messages.map(|message| &message["text"]);
+            let matching = texts.find(|text| !words.is_empty() && has(text));
+            let mut session = session.clone();
+            if let Some(text) = matching {
+                session["match"] = text.clone();
+            }
+            (matching.is_some() || has(&session["title"])).then_some(session)
+        });
+        found.collect()
+    }
+}
+
+/// 查询里的一个参数；没有时为空。
+fn parameter(query: &str, name: &str) -> String {
+    let mut pairs = query.split('&').filter_map(|pair| pair.split_once('='));
+    let value = pairs.find(|(known, _)| *known == name).map(|(_, value)| value).unwrap_or_default();
+    percent_decode_str(value).decode_utf8().unwrap().into_owned()
 }
 
 fn message(role: &str, text: &str, status: &str) -> Value {

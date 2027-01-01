@@ -29,6 +29,7 @@ pub mod routes;
 
 use routes::Route;
 
+use crate::agent::Agent;
 use crate::hub::{HubError, Priority};
 
 pub type BoxError = Box<dyn std::error::Error + Send + Sync>;
@@ -73,6 +74,8 @@ impl Services {
 pub struct Api {
     local: ConnectRpcService<Router>,
     hub: Arc<dyn HubForward>,
+    /// 给出助手的图片；没有时取不到。
+    agent: Option<Agent>,
 }
 
 /// 交还给界面的响应头。`trailer-` 开头的是单次调用的尾部元数据。
@@ -84,7 +87,12 @@ fn is_forwarded_response_header(name: &HeaderName) -> bool {
 impl Api {
     /// `router` 里登记本机实现的服务，以及归类为 [`Route::Intercept`] 的方法（[`Services::router`]）。
     pub fn new(router: Router, hub: Arc<dyn HubForward>) -> Self {
-        Self { local: ConnectRpcService::new(router), hub }
+        Self { local: ConnectRpcService::new(router), hub, agent: None }
+    }
+
+    /// 助手的图片从 `agent` 取。
+    pub fn with_agent(self, agent: Agent) -> Self {
+        Self { agent: Some(agent), ..self }
     }
 
     /// 处理界面的一次调用。总能给出响应：失败写成 Connect 的错误。

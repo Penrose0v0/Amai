@@ -144,6 +144,7 @@ dependencies = [
  "jpeg-encoder",
  "p256",
  "pbkdf2",
+ "percent-encoding",
  "rand",
  "rcgen",
  "regex",
