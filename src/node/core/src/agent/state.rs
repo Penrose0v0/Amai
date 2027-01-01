@@ -44,6 +44,8 @@ pub struct Answering {
     /// 空：执行层自己的缺省。
     pub model: String,
     pub permissions: String,
+    /// 思考强度；空：模型的缺省。
+    pub effort: String,
 }
 
 /// 可以随意复制，指的是同一个。
@@ -142,7 +144,7 @@ impl Agent {
             let each = state.turns.iter().flat_map(|(session, turn)| {
                 turn.approvals.iter().map(move |approval| Question {
                     session: session.clone(),
-                    prompt: turn.prompt.clone(),
+                    prompt: turn.last().said.text.clone(),
                     approval: approval.clone(),
                 })
             });
@@ -296,11 +298,13 @@ impl Agent {
     fn handle_event(&self, state: &mut State, session: &str, event: EventKind) {
         match &event {
             EventKind::Rejected(problem) => return state.rejected(session, problem.clone()),
-            EventKind::Started { .. } => {
+            EventKind::Started(said) => {
                 state.changes += 1;
                 state.turns.insert(session.to_owned(), Turn::default());
+                self.accepted(state, session, said);
             }
-            EventKind::Done(..) => state.changes += 1,
+            EventKind::Waiting(said) => self.accepted(state, session, said),
+            EventKind::Added(_) | EventKind::Done(..) => state.changes += 1,
             _ => {}
         }
         // 连上之后开始的一轮都有 `started`；没有的说的是已经结束的。
@@ -319,8 +323,8 @@ impl State {
 
     /// 回答下一个问题的。没有连上过时是空的。
     pub(super) fn answering(&self, session: Option<&Session>) -> Answering {
-        if let Some(Session { backend, model, permissions, .. }) = session.cloned() {
-            return Answering { backend, model, permissions };
+        if let Some(Session { backend, model, permissions, effort, .. }) = session.cloned() {
+            return Answering { backend, model, permissions, effort };
         }
         let Some(settings) = &self.settings else { return Answering::default() };
         let choice = self.usable_choice();
@@ -332,6 +336,7 @@ impl State {
             model: if choice.backend.is_some() { choice.model } else { model() }.unwrap_or_default(),
             backend: choice.backend.unwrap_or_else(|| settings.default_backend.clone()),
             permissions: choice.permissions.unwrap_or_else(|| settings.permissions.clone()),
+            effort: choice.effort.unwrap_or_default(),
         }
     }
 

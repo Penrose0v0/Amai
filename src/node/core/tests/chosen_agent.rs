@@ -15,7 +15,7 @@ use agent_support::{quick, serve_tls, until};
 use amai_contract::node as pb;
 use amai_node_core::agent::testing::{FakeAgent, PAIRING_CODE};
 use amai_node_core::agent::types::Choice;
-use amai_node_core::agent::{Agent, Answering, Attachment, LocalAgent};
+use amai_node_core::agent::{Agent, Answering, Attachment, LocalAgent, Outgoing};
 use amai_node_core::hub::auth::PairingCode;
 use amai_node_core::hub::testing::MemorySecrets;
 use amai_node_core::node::agent::{ChosenAgent, ChosenAgentOptions};
@@ -305,7 +305,7 @@ async fn what_answers_is_chosen_in_a_conversation_and_kept_for_the_next() {
     let device = Device::new(Some(agent.local()));
     let chosen = device.open();
     let answering = |chosen: &ChosenAgent| {
-        let Answering { backend, model, permissions } = chosen.agent().chat().answering;
+        let Answering { backend, model, permissions, .. } = chosen.agent().chat().answering;
         [backend, model, permissions]
     };
     let permissions = |value: &str| Choice { permissions: Some(value.into()), ..Choice::default() };
@@ -323,7 +323,7 @@ async fn what_answers_is_chosen_in_a_conversation_and_kept_for_the_next() {
     chosen.choose(permissions("auto")).await.unwrap();
     chosen.choose(model("two", "tiny")).await.unwrap();
     assert_eq!(answering(&chosen), ["two", "tiny", "auto"]);
-    chosen.agent().send("hello".into(), false, async { Attachment::default() }).await.unwrap();
+    chosen.agent().send(Outgoing::new("hello"), async { Attachment::default() }).await.unwrap();
     until("the answer", || !chosen.agent().is_busy()).await;
     let session = chosen.agent().chat().session.unwrap();
     assert_eq!([session.backend, session.model, session.permissions], ["two", "tiny", "auto"]);
@@ -370,6 +370,44 @@ async fn what_answers_is_chosen_in_a_conversation_and_kept_for_the_next() {
     chosen.agent().refresh_settings().await.unwrap();
     assert!(!chosen.state().settings.as_option().unwrap().selectable);
     assert_eq!(answering(&chosen), ["one", "", "deny-all"]);
+}
+
+/// 思考强度跟着执行层：换模型时还在，换执行层就用那边的缺省。
+#[tokio::test]
+async fn effort_is_chosen_with_the_model() {
+    let agent = FakeAgent::start().await;
+    let device = Device::new(Some(agent.local()));
+    let chosen = device.open();
+    chosen.install().await;
+    until_status(&chosen, pb::AgentStatus::Connected).await;
+    let effort = |chosen: &ChosenAgent| chosen.agent().chat().answering.effort;
+    let choose = |backend: Option<&str>, effort: Option<&str>| Choice {
+        backend: backend.map(str::to_owned),
+        model: backend.map(|_| String::new()),
+        effort: effort.map(str::to_owned),
+        ..Choice::default()
+    };
+    let models = chosen.models("one").await.unwrap();
+    let levels =
+        |model: usize| models.models[model].efforts.iter().map(|effort| effort.id.as_str()).collect::<Vec<_>>();
+    assert_eq!((levels(0), levels(1).len()), (vec!["low", "medium", "high"], 0));
+    assert_eq!(models.models[0].default_effort, "medium");
+
+    chosen.choose(choose(None, Some("high"))).await.unwrap();
+    chosen.agent().send(Outgoing::new("hello"), async { Attachment::default() }).await.unwrap();
+    until("the answer", || !chosen.agent().is_busy()).await;
+    assert_eq!(chosen.agent().chat().session.unwrap().effort, "high");
+    chosen.choose(choose(Some("one"), None)).await.unwrap();
+    assert_eq!(effort(&chosen), "high");
+    let reopened = device.open();
+    until_status(&reopened, pb::AgentStatus::Connected).await;
+    assert_eq!(effort(&reopened), "high");
+    chosen.choose(choose(Some("two"), None)).await.unwrap();
+    assert_eq!(effort(&chosen), "");
+    chosen.start_new();
+    assert_eq!(effort(&chosen), "");
+    chosen.choose(choose(Some("one"), Some("low"))).await.unwrap();
+    assert_eq!(effort(&chosen), "low");
 }
 
 #[tokio::test]

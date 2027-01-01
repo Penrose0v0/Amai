@@ -155,7 +155,8 @@ test.describe('controls have names, roles and states', () => {
     })
     await input.fill('Lumen')
     await input.press('Enter')
-    await page.getByRole('log').getByRole('button', { expanded: false }).click()
+    // 每一步在执行时就能点开：等这一轮结束、收成一行。
+    await page.getByRole('log').getByRole('button', { name: '用了 2 次工具' }).click()
     await input.fill('password')
     await input.press('Enter')
     await expect(page.getByRole('alert')).toBeVisible()

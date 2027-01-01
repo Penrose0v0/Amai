@@ -1,6 +1,6 @@
 # 0031 · 外部 Agent 经 Hub 操控设备
 
-- 状态：Accepted（2026-12-27；范围、通信架构与安全要求由用户给出，其余是实现时的选择）
+- 状态：Accepted（2026-12-27；范围、通信架构与安全要求由用户给出，其余是实现时的选择）。[ADR-0033](0033-device-permission-level.md) 修订了决策 3、4：多一种授权方式，由 Agent 按自己的权限决定，命令也可以用
 - 日期：2026-12-27
 - 关联：ADR-0026（Hub 是授权中心）、ADR-0027（配对；远程 Agent 经 TLS 访问 MCP）、ADR-0015（外发边界）、ADR-0008（对外 MCP）；契约 `src/proto/amai/v1/device_control.proto`。
 

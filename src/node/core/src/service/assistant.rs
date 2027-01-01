@@ -11,10 +11,10 @@ use connectrpc::{ConnectError, RequestContext, Response, ServiceRequest, Service
 use futures::StreamExt;
 use tokio_stream::wrappers::WatchStream;
 
-use crate::agent::types::{Choice, Model, Models};
+use crate::agent::types::{Choice, Effort, Model, Models};
 use crate::node::agent::ChosenAgent;
 use crate::node::approvals::Approvals;
-use crate::node::assistant::{Asked, Assistant, PanelOptions};
+use crate::node::assistant::{Asked, Assistant, PanelOptions, Question};
 use crate::node::shell::{Navigator, Shell};
 use crate::node::updates::{distinct, updates};
 
@@ -28,6 +28,12 @@ fn outcome(asked: Asked) -> (pb::AskOutcome, Option<pb::AgentProblem>) {
         Asked::Canceled => (pb::AskOutcome::Canceled, None),
         Asked::Failed(problem) => (pb::AskOutcome::Failed, Some(problem)),
     }
+}
+
+fn model_message(Model { id, name, description, efforts, default_effort }: Model) -> pb::Model {
+    let effort = |Effort { id, name, description }| pb::Effort { id, name, description, ..Default::default() };
+    let efforts = efforts.into_iter().map(effort).collect();
+    pb::Model { id, name, description, efforts, default_effort, ..Default::default() }
 }
 
 pub struct AssistantApi {
@@ -58,11 +64,28 @@ impl AssistantService for AssistantApi {
         _: RequestContext,
         request: ServiceRequest<'_, pb::AskRequest>,
     ) -> ServiceResult<pb::AskResponse> {
-        if request.question.trim().is_empty() {
+        if request.question.trim().is_empty() && request.files.is_empty() {
             return Err(ConnectError::invalid_argument("a question is required"));
         }
-        let (outcome, problem) = outcome(self.assistant.ask(request.question).await);
+        let question = Question {
+            text: request.question.to_owned(),
+            files: request.files.iter().map(|id| (*id).to_owned()).collect(),
+            replaces_last: request.replace_last,
+        };
+        let (outcome, problem) = outcome(self.assistant.ask(question).await);
         Response::ok(pb::AskResponse { outcome: outcome.into(), problem: problem.into(), ..Default::default() })
+    }
+
+    async fn prepare_file(
+        &self,
+        _: RequestContext,
+        request: ServiceRequest<'_, pb::PrepareFileRequest>,
+    ) -> ServiceResult<pb::PrepareFileResponse> {
+        if request.id.is_empty() {
+            return Err(ConnectError::invalid_argument("an identifier is required"));
+        }
+        let problem = self.assistant.prepare_file(request.id, request.name, request.data, request.first).err().into();
+        Response::ok(pb::PrepareFileResponse { problem, ..Default::default() })
     }
 
     async fn regenerate(
@@ -102,7 +125,11 @@ impl AssistantService for AssistantApi {
         _: RequestContext,
         request: ServiceRequest<'_, pb::ChooseAnsweringRequest>,
     ) -> ServiceResult<pb::ChooseAnsweringResponse> {
-        let mut choice = Choice { permissions: request.permissions.map(str::to_owned), ..Choice::default() };
+        let mut choice = Choice {
+            permissions: request.permissions.map(str::to_owned),
+            effort: request.effort.map(str::to_owned),
+            ..Choice::default()
+        };
         if let Some(model) = request.model.as_option() {
             if model.backend.is_empty() {
                 return Err(ConnectError::invalid_argument("a backend is required"));
@@ -120,10 +147,7 @@ impl AssistantService for AssistantApi {
     ) -> ServiceResult<pb::ListModelsResponse> {
         Response::ok(match self.chosen.models(request.backend).await {
             Ok(Models { default, models }) => pb::ListModelsResponse {
-                models: models
-                    .into_iter()
-                    .map(|Model { id, name, description }| pb::Model { id, name, description, ..Default::default() })
-                    .collect(),
+                models: models.into_iter().map(model_message).collect(),
                 default_model: default,
                 ..Default::default()
             },
@@ -134,10 +158,22 @@ impl AssistantService for AssistantApi {
     async fn list_conversations(
         &self,
         _: RequestContext,
-        _: ServiceRequest<'_, pb::ListConversationsRequest>,
+        request: ServiceRequest<'_, pb::ListConversationsRequest>,
     ) -> ServiceResult<pb::ListConversationsResponse> {
-        let conversations = self.assistant.conversations().await;
+        let conversations = self.assistant.conversations(request.query).await;
         Response::ok(pb::ListConversationsResponse { conversations, ..Default::default() })
+    }
+
+    async fn rename_conversation(
+        &self,
+        _: RequestContext,
+        request: ServiceRequest<'_, pb::RenameConversationRequest>,
+    ) -> ServiceResult<pb::RenameConversationResponse> {
+        if request.title.trim().is_empty() {
+            return Err(ConnectError::invalid_argument("a title is required"));
+        }
+        let problem = self.assistant.rename(request.id, request.title).await.err().into();
+        Response::ok(pb::RenameConversationResponse { problem, ..Default::default() })
     }
 
     async fn delete_conversation(

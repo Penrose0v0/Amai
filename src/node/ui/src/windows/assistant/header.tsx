@@ -46,7 +46,14 @@ export function Header({ panel, answeredBy, isConnecting, history, onNew, onPinn
       <div className={cn('flex min-h-4 items-center gap-x-3 gap-y-1 text-sub', isBlocked && 'flex-wrap justify-between')}>
         {isBlocked ? <NotRead /> : focus?.appName ? <Watching focus={focus} /> : null}
         {answeredBy ? (
-          <Tooltip content={t('由 Amai Agent 回答。问题、屏幕上下文和它读到的记忆会发送给它使用的模型服务。')}>
+          <Tooltip
+            content={
+              <>
+                <span className="block font-medium wrap-anywhere">{answeredBy}</span>
+                {t('由 Amai Agent 回答。问题、屏幕上下文和它读到的记忆会发送给它使用的模型服务。')}
+              </>
+            }
+          >
             <button
               type="button"
               className={cn(

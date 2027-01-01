@@ -119,6 +119,12 @@ function refusalText({ code, message }: AgentProblem): string {
       return t('用的时间太长，没有完成。')
     case 'canceled':
       return t('已停止。')
+    case 'too_large':
+      return t('文件太大了，没有发出。')
+    case 'no_file':
+      return t('有的文件已经不在了，请重新选择。')
+    case 'outdated':
+      return t('这个版本的 Amai Agent 还不支持，请先更新它。')
     default:
       return message || t('操作没有完成，请重试。')
   }

@@ -227,6 +227,16 @@ pub(super) fn user_has_left() -> bool {
     MainThreadMarker::new().is_none_or(|main| NSApplication::sharedApplication(main).keyWindow().is_none())
 }
 
+/// 鼠标的哪个键正按着，不管在哪个应用里。
+pub(super) fn is_mouse_down() -> bool {
+    NSEvent::pressedMouseButtons() != 0
+}
+
+pub(super) fn is_under_mouse() -> bool {
+    floating::get(Page::Assistant)
+        .is_some_and(|panel| panel.isOnActiveSpace() && NSPointInRect(NSEvent::mouseLocation(), panel.frame()))
+}
+
 pub(super) fn focus_page() {
     floating::focus_page(Page::Assistant);
 }

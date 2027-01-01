@@ -77,7 +77,8 @@ function describeGrant(grant: string): string {
   const after = (prefix: string) => (grant.startsWith(prefix) ? grant.slice(prefix.length) : undefined)
   const folder = after('editing files in ')
   if (folder !== undefined) return t('本次对话里不再询问：修改 {0} 中的文件', folder)
-  if (after('running exactly: ') !== undefined) return t('本次对话里不再询问：运行一模一样的命令')
+  // 在别的设备上的：`running exactly on "<设备>"…`。
+  if (after('running exactly: ') !== undefined || after('running exactly on ') !== undefined) return t('本次对话里不再询问：运行一模一样的命令')
   const host = after('fetching from ')
   if (host !== undefined) return t('本次对话里不再询问：访问 {0}', host)
   const tool = after('using ')

@@ -1,6 +1,7 @@
-/** 设备操控（ADR-0031）：这台设备允不允许被操作，以及 Agent 在每台设备上能做什么。与个人记忆的授权互不影响。 */
+/** 设备操控（ADR-0031、ADR-0033）：这台设备允不允许被操作，以及 Agent 在每台设备上能做什么。与个人记忆的授权互不影响。 */
 import { Code, ConnectError } from '@connectrpc/connect'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import { FormContent, FormRow, FormSection } from '@/components/form'
 import { InlineError } from '@/components/states'
 import { Switch } from '@/components/ui/choice'
@@ -46,7 +47,7 @@ function ThisDeviceSection() {
     <FormSection
       title={t('设备操控')}
       footer={t(
-        'Agent 经 Amai 操作你的设备：查看屏幕、打开应用和文件、运行命令、点击与输入。每台设备要在它自己的设置里允许，再在下面选择能做什么。「先问我」的操作会显示在助手面板上，没有人回答就不执行。',
+        'Agent 经 Amai 操作你的设备：查看屏幕、打开应用和文件、运行命令、点击与输入。每台设备要在它自己的设置里允许，再在下面选择权限等级。「先问我」的操作会显示在助手面板上，没有人回答就不执行。',
       )}
     >
       <FormRow label={t('允许操作这台 Mac')} description={allowed ? stateText(control) : t('关着时，下面的授权对这台 Mac 都不起作用。')}>
@@ -72,38 +73,67 @@ function stateText(control: DeviceControl | undefined): string {
   }
 }
 
+/** 权限等级：四项能力用同一种授权方式。不是这样的就是"自定义"，逐项选择。 */
+const LEVELS = [DeviceGrantMode.UNSPECIFIED, DeviceGrantMode.ASK, DeviceGrantMode.AGENT] as const
+const CUSTOM = 'custom'
+
 function DeviceSection({ device, control }: { device: Device; control: GetDeviceControlResponse }) {
   const client = useQueryClient()
   const set = useMutation({
-    mutationFn: async ({ capability, mode }: { capability: DeviceCapability; mode: DeviceGrantMode }) => {
-      await call(DeviceControlService.method.setDeviceGrant, { grant: { principal: AGENT_PRINCIPAL, deviceId: device.id, capability, mode } })
-      await invalidate(client, DeviceControlService.method.getDeviceControl)
+    mutationFn: async (wanted: { capabilities: readonly DeviceCapability[]; mode: DeviceGrantMode }) => {
+      try {
+        // 依次来：点击与输入以查看为前提。
+        for (const capability of wanted.capabilities)
+          await call(DeviceControlService.method.setDeviceGrant, { grant: { principal: AGENT_PRINCIPAL, deviceId: device.id, capability, mode: wanted.mode } })
+      } finally {
+        await invalidate(client, DeviceControlService.method.getDeviceControl)
+      }
     },
   })
+  const [isCustom, setCustom] = useState(false)
   const grants = grantsOn(control, device)
   const modeOf = (capability: DeviceCapability) =>
-    set.isPending && set.variables.capability === capability ? set.variables.mode : (grants.find((grant) => grant.capability === capability)?.mode ?? DeviceGrantMode.UNSPECIFIED)
+    set.isPending && set.variables.capabilities.includes(capability)
+      ? set.variables.mode
+      : (grants.find((grant) => grant.capability === capability)?.mode ?? DeviceGrantMode.UNSPECIFIED)
+  const level = isCustom ? undefined : LEVELS.find((mode) => CAPABILITIES.every((capability) => modeOf(capability) === mode))
   return (
     <FormSection title={device.name} footer={limitation(attachment(control, device)?.capabilities)}>
-      {CAPABILITIES.map((capability) => (
-        <FormRow key={capability} label={capabilityName(capability)}>
-          {(props) => (
-            <Select
-              {...props}
-              value={String(modeOf(capability))}
-              // 点击与输入要先看得到屏幕。
-              disabled={capability === DeviceCapability.INPUT && modeOf(DeviceCapability.VIEW) === DeviceGrantMode.UNSPECIFIED}
-              onValueChange={(mode) => set.mutate({ capability, mode: Number(mode) })}
-              options={[
-                { value: String(DeviceGrantMode.UNSPECIFIED), label: t('禁止') },
-                { value: String(DeviceGrantMode.ASK), label: t('先问我') },
-                // 任意命令不能设成直接执行。
-                ...(capability === DeviceCapability.COMMAND ? [] : [{ value: String(DeviceGrantMode.ALLOW), label: t('直接允许') }]),
-              ]}
-            />
-          )}
-        </FormRow>
-      ))}
+      <FormRow label={t('权限等级')} description={meaning(level)}>
+        {(props) => (
+          <Select
+            {...props}
+            value={level === undefined ? CUSTOM : String(level)}
+            onValueChange={(chosen) => {
+              setCustom(chosen === CUSTOM)
+              if (chosen !== CUSTOM) set.mutate({ capabilities: CAPABILITIES, mode: Number(chosen) })
+            }}
+            options={[...LEVELS.map((mode) => ({ value: String(mode), label: modeName(mode) })), { value: CUSTOM, label: t('自定义') }]}
+          />
+        )}
+      </FormRow>
+      {level === undefined
+        ? CAPABILITIES.map((capability) => (
+            <FormRow key={capability} label={capabilityName(capability)}>
+              {(props) => (
+                <Select
+                  {...props}
+                  value={String(modeOf(capability))}
+                  // 点击与输入要先看得到屏幕。
+                  disabled={capability === DeviceCapability.INPUT && modeOf(DeviceCapability.VIEW) === DeviceGrantMode.UNSPECIFIED}
+                  onValueChange={(mode) => {
+                    setCustom(true)
+                    set.mutate({ capabilities: [capability], mode: Number(mode) })
+                  }}
+                  options={[DeviceGrantMode.UNSPECIFIED, DeviceGrantMode.ASK, DeviceGrantMode.ALLOW, DeviceGrantMode.AGENT]
+                    // 任意命令不能不经任何人判断就执行。
+                    .filter((mode) => capability !== DeviceCapability.COMMAND || mode !== DeviceGrantMode.ALLOW)
+                    .map((mode) => ({ value: String(mode), label: modeName(mode) }))}
+                />
+              )}
+            </FormRow>
+          ))
+        : null}
       {set.isError ? (
         <FormContent>
           <InlineError error={t('操作没有完成，请重试。')} />
@@ -111,6 +141,30 @@ function DeviceSection({ device, control }: { device: Device; control: GetDevice
       ) : null}
     </FormSection>
   )
+}
+
+function modeName(mode: DeviceGrantMode): string {
+  switch (mode) {
+    case DeviceGrantMode.UNSPECIFIED:
+      return t('禁止')
+    case DeviceGrantMode.ASK:
+      return t('先问我')
+    case DeviceGrantMode.ALLOW:
+      return t('直接允许')
+    case DeviceGrantMode.AGENT:
+      return t('与 Agent 所在电脑相同')
+  }
+}
+
+function meaning(level: DeviceGrantMode | undefined): string | undefined {
+  switch (level) {
+    case DeviceGrantMode.ASK:
+      return t('每个操作都先问你。')
+    case DeviceGrantMode.AGENT:
+      return t('Agent 在这里和在它自己的电脑上一样：在那边直接做的，这里也直接做；在那边会问你的，这里也问你。')
+    default:
+      return undefined
+  }
 }
 
 /** 授权之外，这台设备现在还缺什么。`undefined` 是没有连着。 */

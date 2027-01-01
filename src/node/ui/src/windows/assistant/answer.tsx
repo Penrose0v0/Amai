@@ -4,32 +4,49 @@
  * 文字一段一段到来时整篇重新解析会越来越慢，也会让已经写好的部分跟着重画：切成块之后，只有还在变的那一块重新渲染。
  */
 import { Check, Copy } from 'lucide-react'
-import { lazy, memo, Suspense, useMemo, type ComponentProps } from 'react'
+import { createContext, lazy, memo, Suspense, use, useMemo, type ComponentProps } from 'react'
+import { defaultUrlTransform } from 'react-markdown'
+import { ExternalLink } from '@/components/external-link'
 import { MarkdownContent, markdownComponents } from '@/components/markdown'
 import { Button } from '@/components/ui/button'
 import { t, useLocale } from '@/lib/i18n'
+import { shownImageUrl } from '@/lib/images'
 import { scrollableByKeyboard } from '@/lib/keyboard-scrolling'
 import { MATH, MATH_MARK, markMath, OPEN_MATH, splitBlocks } from './blocks'
+import { Picture } from './files'
 import type { FormulaProps } from './formula'
 import { useCopy } from './use-copy'
 
-export function AnswerText({ children }: { children: string }) {
+/** 回答在哪段对话里：它写出的图片从那里取。没有时只写出图片的说明。 */
+const Session = createContext<string | undefined>(undefined)
+
+export function AnswerText({ session, children }: { session: string | undefined; children: string }) {
   const blocks = useMemo(() => splitBlocks(markMath(children)), [children])
   return (
-    <div className="text-body leading-[1.55] wrap-anywhere select-text">
-      {blocks.map((block, index) => (
-        <Block key={index}>{block}</Block>
-      ))}
-    </div>
+    <Session value={session}>
+      <div className="text-body leading-[1.55] wrap-anywhere select-text">
+        {blocks.map((block, index) => (
+          <Block key={index}>{block}</Block>
+        ))}
+      </div>
+    </Session>
   )
 }
 
 const Block = memo(function Block({ children }: { children: string }) {
-  return <MarkdownContent components={components}>{children}</MarkdownContent>
+  return (
+    <MarkdownContent components={components} urlTransform={keepImages}>
+      {children}
+    </MarkdownContent>
+  )
 })
+
+/** 图片的地址原样交给 `AnswerPicture`：`file:` 也要认得。其余的照常去掉不安全的。 */
+const keepImages = (url: string, attribute: string) => (attribute === 'src' ? url : defaultUrlTransform(url))
 
 const components: ComponentProps<typeof MarkdownContent>['components'] = {
   ...markdownComponents,
+  img: ({ src, alt = '' }) => <AnswerPicture src={typeof src === 'string' ? src : ''} alt={alt} />,
   // 行内的公式也写成代码（见 blocks.ts），由最前面的记号认出来。
   code: (props) =>
     typeof props.children === 'string' && props.children.startsWith(MATH_MARK) ? (
@@ -48,6 +65,30 @@ const components: ComponentProps<typeof MarkdownContent>['components'] = {
     if (language === OPEN_MATH) return <p className="my-2 font-mono text-callout whitespace-pre-wrap text-muted-foreground">{text.trimEnd()}</p>
     return <CodeBlock language={language}>{text.trimEnd()}</CodeBlock>
   },
+}
+
+/**
+ * 回答里的图片：Agent 所在机器上的文件，经 Node 取来。网址不加载：地址是模型写的，去取它就把里面的内容发了出去；给出链接，由用户决定。
+ */
+function AnswerPicture({ src, alt }: { src: string; alt: string }) {
+  const session = use(Session)
+  if (/^https?:/i.test(src)) return <ExternalLink href={src}>{alt || src}</ExternalLink>
+  const isPath = src !== '' && (/^file:/i.test(src) || !/^[a-z][a-z\d+.-]*:/i.test(src))
+  if (!session || !isPath) return <>{alt}</>
+  const path = decoded(src)
+  const name = alt || (path.split('/').at(-1) ?? path)
+  return (
+    <Picture url={shownImageUrl(session, path)} name={name} className="max-h-[320px] min-h-8 min-w-8" fallback={<span className="text-muted-foreground">{t('图片显示不了：{0}', path)}</span>} />
+  )
+}
+
+/** 解析时路径里的空格、中文写成了 `%20` 这样的编码。 */
+function decoded(path: string): string {
+  try {
+    return decodeURIComponent(path)
+  } catch {
+    return path
+  }
 }
 
 const LazyFormula = lazy(() => import('./formula'))

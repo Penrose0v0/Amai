@@ -305,7 +305,12 @@ impl ChosenAgent {
     }
 
     /// 换由谁回答、问到什么程度，从下一个问题起；以后新的对话也用它。「全部直接允许」只用于这一段。
-    pub async fn choose(&self, choice: Choice) -> Result<(), pb::AgentProblem> {
+    pub async fn choose(&self, mut choice: Choice) -> Result<(), pb::AgentProblem> {
+        if choice.effort.is_some() && choice.backend.is_none() {
+            // 强度是对着现在的模型选的：一起记下。
+            let answering = self.agent.chat().answering;
+            (choice.backend, choice.model) = (Some(answering.backend), Some(answering.model));
+        }
         self.agent.choose(choice.clone()).await.map_err(|error| agent_error(&error))?;
         let permissions = choice.permissions.filter(|permissions| permissions != ALLOW_ALL);
         self.remember(|remembered| remembered.merge(Choice { permissions, ..choice }));
@@ -316,7 +321,7 @@ impl ChosenAgent {
     fn follow_settings(&self, change: &SettingsChange) {
         self.remember(|choice| {
             if change.default_backend.is_some() || change.models.is_some() {
-                (choice.backend, choice.model) = (None, None);
+                (choice.backend, choice.model, choice.effort) = (None, None, None);
             }
             if change.permissions.is_some() {
                 choice.permissions = None;

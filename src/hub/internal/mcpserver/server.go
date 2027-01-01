@@ -188,7 +188,7 @@ func (s *Server) newMCPServer(version string) *mcp.Server {
 					defer context.AfterFunc(request, cancel)()
 				}
 				started := time.Now()
-				result := s.call(ctx, domain.External("mcp:"+client), call.Params.Name, call.Params.Arguments)
+				result := s.call(ctx, domain.External("mcp:"+client), call.Params.Name, call.Params.Arguments, decisionOf(call.Params.Meta))
 				s.logger.Debug("mcp tool call", "tool", toolLogName(call.Params.Name), "error", result.IsError,
 					"ms", time.Since(started).Milliseconds())
 				return result, nil

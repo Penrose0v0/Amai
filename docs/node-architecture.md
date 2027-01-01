@@ -119,13 +119,13 @@ macOS 的系统通知要由主线程的 run loop 送达：应用里就是 Tauri 
 助手由 Amai Agent 执行（[ADR-0030](decisions/0030-assistant-runs-on-amai-agent.md)），它是另一个程序：装在这台设备上时由系统的后台服务运行，不是应用的子进程；在另一台机器上时经 TLS 与配对连接。Node 直接连它，不经过 Hub。对话、正在执行的一轮都属于 Agent，断线、收起面板、退出应用都不影响它们。
 
 - **随问题带上什么在 Node 里决定**：实时上下文与截图经过与封装同样的规则（凭据、L4、排除名单），界面只说要不要带上屏幕，拿不到内容，也跳不过检查。
-- **两种批准在同一处合并**：Agent 要在它那台机器上做的事，与经 Hub 对某台设备的操作（ADR-0031）。没有答复、没有送到、显示不了全部内容时都按拒绝处理。
+- **两种批准在同一处合并**：Agent 要在它那台机器上做的事，与经 Hub 对某台设备的操作（ADR-0031）。前者也可能发生在另一台设备上（ADR-0033），所以它自己带着设备的名字。没有答复、没有送到、显示不了全部内容时都按拒绝处理。
 - **Agent 读取记忆走 Hub**，与别的外部 Agent 一样按授权（`external:mcp:amai-agent`）；Node 只告诉它怎样连过去。
 - Amai Agent 目前不能在 Windows 上运行：Windows 的 Node 只能连接别的机器上的，`AgentState.platform_supported` 为假时界面不提供安装。
 
 ### 3.9 设备操控的设备一侧
 
-授权与批准都在 Hub（[ADR-0031](decisions/0031-device-control.md)）。用户在这台设备上打开开关（偏好 `amai.deviceControl`，缺省关）之后，`control::link` 才连接 Hub，
+授权在 Hub，批准在 Hub 或 Agent（[ADR-0031](decisions/0031-device-control.md)、[ADR-0033](decisions/0033-device-permission-level.md)）。用户在这台设备上打开开关（偏好 `amai.deviceControl`，缺省关）之后，`control::link` 才连接 Hub，
 收到操作就执行并交回结果；连接断开时中止还在执行的，不重做，也不重交。`probe` 与应用的自检用 `control::inert()`：画面是合成的，不能引来真的点击。
 
 规则都在 `core::control`，适配层（`platform::ControlSources` 的四个接口）只负责做。点击、滚动与输入之前依次核对，任何一条不满足或判断不了都拒绝：
@@ -177,6 +177,8 @@ macOS 的系统通知要由主线程的 run loop 送达：应用里就是 Tauri 
 Hub 对每台设备限制同时进行的请求数，转发在 Node 里排队：流式调用与界面的读写优先，图像靠后。
 
 图像走单独的通路：地址是 `/<感知数据标识>?max_height=<像素>`，应用内挂在自定义协议 `amai-image` 上，开发时挂在回环服务的 `/images` 下。WebView2 不能显示 HEIC，在 Windows 上由 Hub 转成 JPEG 返回。
+
+助手对话里的图片走同一条路，由 Node 向 Amai Agent 要：`agent/<对话>?file=<文件>` 是用户发送的，`agent/<对话>?path=<路径>` 是回答里写出的。反方向，用户要发送的文件由页面按 1 MiB 一段经 `PrepareFile` 交给 Node，留在内存里，随接着的一个问题上传给 Agent。
 
 ### 4.3 不进入页面的内容
 

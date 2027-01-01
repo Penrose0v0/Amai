@@ -3,7 +3,7 @@
  * 只写出它的说明，链接交给系统浏览器。
  */
 import type { ComponentProps } from 'react'
-import ReactMarkdown, { type Components } from 'react-markdown'
+import ReactMarkdown, { type Components, type Options } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { scrollableByKeyboard } from '@/lib/keyboard-scrolling'
 import { cn } from '@/lib/utils'
@@ -88,9 +88,9 @@ export function Markdown({ children, className, interactive = true }: MarkdownPr
 }
 
 /** 没有容器的内容：一篇切成几块各自渲染时，放在同一个容器里，块与块的间距才和一整篇一样。 */
-export function MarkdownContent({ children, components }: { children: string; components: Components }) {
+export function MarkdownContent({ children, components, urlTransform }: { children: string; components: Components } & Pick<Options, 'urlTransform'>) {
   return (
-    <ReactMarkdown remarkPlugins={plugins} components={components} skipHtml>
+    <ReactMarkdown remarkPlugins={plugins} components={components} urlTransform={urlTransform} skipHtml>
       {children}
     </ReactMarkdown>
   )

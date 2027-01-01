@@ -8,14 +8,18 @@ use std::time::Duration;
 use agent_support::{Panel, Server, pairs, until};
 use amai_node_core::agent::types::{Answer, Choice, SettingsChange, ToolStatus};
 use amai_node_core::agent::{
-    AgentClient, AgentEndpoint, AgentError, AgentStatus, Attachment, ExchangeStatus, Image, Pairing, SendError, Token,
+    AgentClient, AgentEndpoint, AgentError, AgentStatus, Attachment, ExchangeStatus, Image, NewFile, Outgoing, Pairing,
+    SendError, Token,
 };
 use amai_node_core::hub::auth::PairingCode;
 use amai_node_core::hub::endpoint::RemoteHubAddress;
 use bytes::Bytes;
 use tokio::time::sleep;
 
-use ExchangeStatus::{Complete, Interrupted, Running, Sending};
+use ExchangeStatus::{Complete, Interrupted, Running, Sending, Waiting};
+
+/// 一个像素的 PNG。
+const PIXEL: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x06\0\0\0\x1f\x15\xc4\x89";
 
 const MOMENT: Duration = Duration::from_millis(200);
 
@@ -29,7 +33,7 @@ async fn asking_again_regenerating_and_coming_back() {
         assert_eq!(panel.statuses(), [Sending]);
         Attachment { context: "Active app: Preview".into(), images: Vec::new() }
     };
-    agent.send("SEEN Active app: Preview".into(), false, attach).await.unwrap();
+    agent.send(Outgoing::new("SEEN Active app: Preview"), attach).await.unwrap();
     panel.idle().await;
     assert_eq!(panel.texts(), pairs(&[("SEEN Active app: Preview", "yes")]));
     panel.ask("第二个").await;
@@ -48,7 +52,7 @@ async fn asking_again_regenerating_and_coming_back() {
     assert!(agent.chat().exchanges.is_empty() && agent.chat().session.is_none());
     let image = Image { mime: "image/jpeg", data: Bytes::from_static(&[1, 2, 3]) };
     let attach = async { Attachment { context: String::new(), images: vec![image] } };
-    agent.send("LOOK".into(), false, attach).await.unwrap();
+    agent.send(Outgoing::new("LOOK"), attach).await.unwrap();
     panel.idle().await;
     assert_eq!(panel.texts(), pairs(&[("LOOK", "sees image/jpeg of 3 bytes")]));
     assert_ne!(agent.chat().session.unwrap().id, before.session.as_ref().unwrap().id);
@@ -129,7 +133,7 @@ async fn questions_are_withdrawn_before_they_leave_and_turns_stopped_after() {
             agent.cancel().await.unwrap();
             Attachment::default()
         };
-        assert_eq!(agent.send("second".into(), retry, attach).await, Err(SendError::Canceled));
+        assert_eq!(agent.send(Outgoing { retry, ..Outgoing::new("second") }, attach).await, Err(SendError::Canceled));
         assert_eq!(panel.texts(), pairs(&[("first", "echo: first")]));
         assert!(!agent.is_busy());
     }
@@ -209,7 +213,7 @@ async fn another_client_takes_over_a_turn_and_the_first_one_sees_its_end() {
     other.idle().await;
     assert_eq!(other.statuses().last(), Some(&Interrupted));
 
-    // 正忙时又来一条：被拒绝，还给用户，那一轮照样显示。
+    // 两边同时问：先到的执行，后到的等它，两边看到的一样。
     mine.idle().await;
     server.freeze();
     let sending = |panel: &Panel| {
@@ -219,15 +223,113 @@ async fn another_client_takes_over_a_turn_and_the_first_one_sees_its_end() {
     let (one, two) = (sending(&mine), sending(&other));
     sleep(MOMENT).await;
     server.unfreeze();
-    let results = [one.await.unwrap(), two.await.unwrap()];
-    // 两个客户端问的是同一句：先到的执行，后到的要么认作自己的，要么被拒绝，都不会停在"正在发送"。
-    assert!(results.iter().any(Result::is_ok), "{results:?}");
-    for panel in [&mine, &other] {
-        until("the running turn", || panel.statuses().last() == Some(&Running)).await;
+    one.await.unwrap().unwrap();
+    two.await.unwrap().unwrap();
+    for running in [[Running, Waiting].as_slice(), &[Interrupted, Running]] {
+        for panel in [&mine, &other] {
+            until("both questions", || panel.statuses().ends_with(running)).await;
+        }
+        mine.0.cancel().await.unwrap();
     }
+    for panel in [&mine, &other] {
+        panel.idle().await;
+        until("the end", || panel.statuses().ends_with(&[Interrupted, Interrupted])).await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_is_said_during_a_turn_goes_into_it_or_follows_it() {
+    let server = Server::start().await;
+    let (mine, other) = (Panel::new(&server), Panel::new(&server));
+    mine.ask("first").await;
+    other.connected().await;
+    other.0.open(mine.0.chat().session.unwrap()).await.unwrap();
+
+    mine.send("TAKE").await.unwrap();
+    until("the first words", || mine.texts().last().unwrap().1 == "waiting").await;
+    let ids = || mine.0.chat().exchanges.iter().map(|exchange| exchange.id).collect::<Vec<_>>();
+    let before = ids();
+    mine.send("and this").await.unwrap();
+    assert!(mine.statuses().len() == 3);
+    for panel in [&mine, &other] {
+        panel.idle().await;
+        let expected = pairs(&[("first", "echo: first"), ("TAKE", "waiting"), ("and this", "took: and this")]);
+        until("the whole", || panel.texts() == expected).await;
+        assert_eq!(panel.statuses(), [Complete, Complete, Complete]);
+    }
+    assert_eq!(ids()[..2], before);
+
+    // 执行层没有理会：结束之后成为下一轮。
+    mine.send("SLEEP").await.unwrap();
+    mine.send("one").await.unwrap();
+    mine.send("two").await.unwrap();
+    for panel in [&mine, &other] {
+        until("the questions", || panel.statuses().ends_with(&[Running, Waiting, Waiting])).await;
+    }
+    // 正在执行时不能替换。
+    let refused = mine.retry("three").await;
+    assert!(matches!(&refused, Err(SendError::Agent(error)) if error.code() == Some("busy")), "{refused:?}");
     mine.0.cancel().await.unwrap();
-    mine.idle().await;
-    other.idle().await;
+    for panel in [&mine, &other] {
+        let expected = pairs(&[("SLEEP", ""), ("one", "echo: one"), ("two", "echo: two")]);
+        until("the answers", || panel.texts().ends_with(&expected) && !panel.0.is_busy()).await;
+        assert!(panel.statuses().ends_with(&[Interrupted, Complete, Complete]));
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn files_go_along_and_stay_with_the_question() {
+    let server = Server::start().await;
+    let panel = Panel::new(&server);
+    let agent = &panel.0;
+    panel.connected().await;
+    let here = |name: &str, data: &[u8]| NewFile::Here { name: name.into(), data: Bytes::copy_from_slice(data) };
+    let files = vec![here("a b.png", PIXEL), here("notes.txt", b"synthetic")];
+    panel.say(Outgoing { files, ..Outgoing::new("LOOK") }).await.unwrap();
+    panel.idle().await;
+    let answer = format!("sees image/png of {} bytes", PIXEL.len());
+    assert_eq!(panel.texts(), pairs(&[("LOOK", &answer)]));
+    let session = agent.chat().session.unwrap();
+    let kept = agent.chat().exchanges[0].files.clone();
+    let names: Vec<_> = kept.iter().map(|file| (file.name.as_str(), file.size)).collect();
+    assert_eq!(names, [("a b.png", PIXEL.len() as u64), ("notes.txt", 9)]);
+    let client = agent.client().unwrap();
+    assert_eq!(client.file(&session.id, &kept[0].id).await.unwrap().body(), PIXEL);
+
+    // 改了问题，留下其中一个；重新打开之后也在。
+    let only = vec![NewFile::Kept(kept[0].clone())];
+    panel.say(Outgoing { text: "LOOK".into(), files: only.clone(), retry: true }).await.unwrap();
+    panel.idle().await;
+    agent.start_new();
+    agent.open(session.clone()).await.unwrap();
+    let reopened = agent.chat().exchanges;
+    assert_eq!((reopened.len(), &reopened[0].files), (1, &kept[..1].to_vec()));
+
+    // 只有文件也可以。别的会话里的用不了，没有收下就不留在对话里。
+    agent.start_new();
+    let refused = panel.say(Outgoing { files: only, ..Outgoing::default() }).await;
+    assert!(matches!(&refused, Err(SendError::Agent(error)) if error.code() == Some("no_file")), "{refused:?}");
+    assert!(agent.chat().exchanges.is_empty());
+    panel.say(Outgoing { files: vec![here("only.txt", b"x")], ..Outgoing::default() }).await.unwrap();
+    panel.idle().await;
+    assert_eq!(client.sessions(1).await.unwrap()[0].title, "only.txt");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn conversations_are_found_by_what_was_said_and_renamed() {
+    let server = Server::start().await;
+    let panel = Panel::new(&server);
+    panel.ask("about zebras & lions").await;
+    let id = panel.0.chat().session.unwrap().id;
+    panel.0.start_new();
+    panel.ask("something else").await;
+    let client = panel.0.client().unwrap();
+    let found = client.search("lions zebras", 10).await.unwrap();
+    assert_eq!(found.iter().map(|found| found.session.id.as_str()).collect::<Vec<_>>(), [id.as_str()]);
+    assert!(found[0].excerpt.contains("zebras"), "{found:?}");
+    assert_eq!(client.rename_session(&id, "动物 50%").await.unwrap().title, "动物 50%");
+    let found = client.search("50%", 10).await.unwrap();
+    assert_eq!((found.len(), found[0].excerpt.as_str()), (1, ""));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -357,11 +459,18 @@ async fn a_new_conversation_uses_the_session_that_was_prepared() {
     agent.prepare(Choice::default());
     assert_eq!(asked("fourth").await.permissions, "approve-reads");
 
-    assert_eq!(listed().await.len(), 4);
+    // 思考强度也一样。
+    agent.start_new();
+    agent.prepare(Choice { effort: Some("high".into()), ..Choice::default() });
+    agent.get_ready().await.unwrap();
+    agent.prepare(Choice::default());
+    assert_eq!(asked("fifth").await.effort, "");
+
+    assert_eq!(listed().await.len(), 5);
     if let Server::Fake(fake) = &server {
         let warmed = fake.warmed();
         assert_eq!(warmed[..3], [first.id.clone(), first.id.clone(), first.id]);
-        assert_eq!(warmed.len(), 5);
+        assert_eq!(warmed.len(), 6);
     }
 }
 

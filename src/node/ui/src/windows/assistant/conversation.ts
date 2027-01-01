@@ -4,13 +4,14 @@
  * 对话怎样进行（发送、执行、断线之后接上）都在 Node 里，回答从 WatchConversation 来：这里只留着最近一次给出的样子，不另存一份。
  */
 import type { MessageInitShape } from '@bufbuild/protobuf'
-import { type Dispatch, type SetStateAction, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { AgentProblem } from '@/gen/amai/node/v1/agent_pb'
 import { AskOutcome, AssistantService, type ChooseAnsweringRequestSchema, type Conversation, type Exchange, ExchangeStatus } from '@/gen/amai/node/v1/assistant_pb'
 import { agentProblemText } from '@/lib/agent'
 import { t } from '@/lib/i18n'
 import { call } from '@/lib/rpc'
 import { useWatch } from '@/lib/streams'
+import { type Draft, handOver } from './attachments'
 
 /** 还没有收到第一条时为 undefined。 */
 export function useConversation(): Conversation | undefined {
@@ -27,14 +28,16 @@ function replaceExchange(conversation: Conversation, changed: Exchange): Convers
   return { ...conversation, exchanges: conversation.exchanges.map((exchange) => (exchange.id === changed.id ? changed : exchange)) }
 }
 
-export const isRunning = ({ status }: Exchange) => status === ExchangeStatus.SENDING || status === ExchangeStatus.RUNNING
+export const isRunning = ({ status }: Exchange) => status === ExchangeStatus.SENDING || status === ExchangeStatus.RUNNING || status === ExchangeStatus.WAITING
 
 /** 能对这段对话做的事。没有做成的原因在 `notice`，由面板顶上的一条显示。 */
-export function useActions(conversation: Conversation | undefined, setDraft: Dispatch<SetStateAction<string>>) {
+export function useActions(conversation: Conversation | undefined) {
   const [notice, setNotice] = useState<string>()
-  // 刚发出、Node 还没有给出新的样子：这一小会儿里也算正在发送，不会发两遍。
-  const [asked, setAsked] = useState<{ on: Conversation | undefined }>()
-  const isBusy = (conversation?.busy ?? false) || (asked !== undefined && asked.on === conversation)
+  // 刚发出、Agent 还没有收下：这期间不会再发一遍。
+  const [asked, setAsked] = useState<object>()
+  // 还在把文件交给 Node，没有开始问：这时的停止由这里做到。
+  const handingOver = useRef<AbortController>(undefined)
+  const isSending = asked !== undefined || (conversation?.exchanges.some(({ status }) => status === ExchangeStatus.SENDING) ?? false)
 
   /** 没有得到 Node 的答复与没有做成一样说。 */
   const attempt = async (action: () => Promise<{ problem?: AgentProblem | undefined }>) => {
@@ -46,35 +49,47 @@ export function useActions(conversation: Conversation | undefined, setDraft: Dis
     }
   }
 
-  const send = async (request: () => Promise<{ outcome: AskOutcome; problem?: AgentProblem | undefined }>, giveBack?: () => void) => {
+  /** 返回 Agent 收下了没有。 */
+  const send = async (request: () => Promise<{ outcome: AskOutcome; problem?: AgentProblem | undefined }>): Promise<boolean> => {
+    const mine = {}
     setNotice(undefined)
-    setAsked({ on: conversation })
+    setAsked(mine)
     let reason: string | undefined
     try {
       const { outcome, problem } = await request()
-      if (outcome === AskOutcome.STARTED) return
+      if (outcome === AskOutcome.STARTED) return true
       reason = whyNotSent(outcome, problem)
     } catch {
       reason = failed()
     } finally {
-      setAsked(undefined)
+      // 这期间可能已经换了一段对话，又问了别的。
+      setAsked((asked) => (asked === mine ? undefined : asked))
     }
-    giveBack?.()
     setNotice(reason)
+    return false
   }
 
   return {
-    isBusy,
+    /** 有回答正在生成，或者正在发送。 */
+    isBusy: isSending || (conversation?.busy ?? false),
+    isSending,
     notice,
     setNotice,
-    /** 没有执行时把文字还给输入框：这期间写下的留在它后面。 */
-    ask: (question: string) =>
-      void send(
-        () => call(AssistantService.method.ask, { question }),
-        () => setDraft((written) => (written === '' ? question : `${question}\n${written}`)),
-      ),
+    /** 正在回答时加进那一轮。`replaceLast`：换掉最后一问。 */
+    ask: ({ text, files }: Draft, replaceLast = false) =>
+      send(async () => {
+        handingOver.current = new AbortController()
+        const { signal } = handingOver.current
+        const { ids, problem } = await handOver(files, signal)
+        if (signal.aborted) return { outcome: AskOutcome.CANCELED }
+        if (problem) return { outcome: AskOutcome.FAILED, problem }
+        return call(AssistantService.method.ask, { question: text.trim(), files: ids, replaceLast })
+      }),
     regenerate: () => void send(() => call(AssistantService.method.regenerate, {})),
-    stop: () => void attempt(() => call(AssistantService.method.stop, {})),
+    stop: () => {
+      handingOver.current?.abort()
+      void attempt(() => call(AssistantService.method.stop, {}))
+    },
     choose: (choice: MessageInitShape<typeof ChooseAnsweringRequestSchema>) => {
       setNotice(undefined)
       void attempt(() => call(AssistantService.method.chooseAnswering, choice))

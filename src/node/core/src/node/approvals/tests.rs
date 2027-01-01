@@ -141,12 +141,26 @@ async fn the_panel_is_shown_once_for_each_new_question() {
     assert_eq!(fixture.shell.take_calls(), ["approvals settled"]);
 }
 
+/// 由 Agent 决定的设备（ADR-0033）：说的是要在哪台设备上做，不是 Agent 所在的机器。
+#[test]
+fn a_question_names_the_device_it_is_about() {
+    let machine = |approval: serde_json::Value| {
+        let approval = serde_json::from_value(approval).unwrap();
+        let question = Question { session: "s".into(), prompt: String::new(), approval };
+        let Some(pb::pending_approval::Source::Agent(source)) = agent_approval(question, "Air", None).source else { panic!("from the agent") };
+        source.machine
+    };
+    let expires = "2027-01-01T10:00:00Z";
+    assert_eq!(machine(serde_json::json!({ "id": "1", "title": "ls", "expires": expires })), "Air");
+    assert_eq!(machine(serde_json::json!({ "id": "1", "title": "ls", "machine": "Studio", "expires": expires })), "Studio");
+}
+
 #[tokio::test]
 async fn questions_of_the_agent_are_answered_with_their_own_choices() {
     let agent = FakeAgent::start().await;
     let fixture = Fixture::new(Some(&agent));
     let approvals = approvals(&fixture);
-    fixture.assistant.ask("RUN make").await;
+    fixture.assistant.ask("RUN make".into()).await;
     until("a question", || !approvals.current().approvals.is_empty()).await;
     let asked = || {
         let approval = approvals.current().approvals.remove(0);
@@ -165,12 +179,12 @@ async fn questions_of_the_agent_are_answered_with_their_own_choices() {
     until("the answer", || approvals.current().approvals.is_empty()).await;
 
     // 这一会话里不再问；另一条命令还问。
-    let session = fixture.assistant.conversations().await.remove(0).id;
+    let session = fixture.assistant.conversations("").await.remove(0).id;
     until("the end", || !fixture.chosen.agent().is_running(&session)).await;
     fixture.assistant.open(&session, false).await.unwrap();
-    fixture.assistant.ask("RUN make").await;
+    fixture.assistant.ask("RUN make".into()).await;
     fixture.idle().await;
-    fixture.assistant.ask("RUN rm").await;
+    fixture.assistant.ask("RUN rm".into()).await;
     until("a question", || !approvals.current().approvals.is_empty()).await;
     approvals.decide(&asked().0, pb::ApprovalChoice::Deny).await.unwrap();
     fixture.idle().await;

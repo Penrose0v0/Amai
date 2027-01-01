@@ -68,3 +68,20 @@ test('how each step went can be heard as well as seen', () => {
   )
   expect(screen.getAllByRole('listitem').map((step) => step.querySelector('svg')?.getAttribute('aria-label'))).toEqual(['已完成', '没有完成', '正在执行'])
 })
+
+test('a step opens to its whole command and what came out', async () => {
+  const user = userEvent.setup()
+  const command = `cd project && ${'npm test -- --run '.repeat(20)}`
+  render(<ToolSteps tools={[tool({ id: '1', title: command.slice(0, 80), detail: command, result: '3 failed', status: ToolStatus.COMPLETED })]} denied={[`rm -rf ${'很长的路径/'.repeat(30)}`]} isRunning />)
+  const [step, denied] = screen.getAllByRole('button', { expanded: false })
+  expect(screen.queryByText('3 failed')).not.toBeInTheDocument()
+  await user.click(step!)
+  expect(screen.getByText(command.trim())).toBeInTheDocument()
+  expect(screen.getByText('3 failed')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: '复制「输出」' }))
+  expect(await screen.findByRole('button', { name: '已复制' })).toBeInTheDocument()
+  await user.click(step!)
+  expect(screen.queryByText('3 failed')).not.toBeInTheDocument()
+  await user.click(denied!)
+  expect(denied).toHaveAttribute('aria-expanded', 'true')
+})

@@ -30,7 +30,9 @@ macOS 先替换；Windows 上还没有做完的检查（§5）不挡 macOS。
    之前的检查用程序打开菜单，没有走这条路；现在按执行动作的方式检查（`--check tray-action`，不弹窗口、不动鼠标，旧代码不过、新代码过），`tray` 里另有一项真的用鼠标点。
    2026-12-30 01:10 换成 `21ea93c`（仍是 0.7.0-dev，Hub 没有变）：面板里可以选权限与模型，收起时淡出。备份与换包 2 分 44 秒，`verify` 全过，自己重新连上 Air 上的 Amai Agent（同时换成 v0.3.0-rc.2）。用户当天看过后回复可以。
    2027-01-01 23:56 换成 `fb45ab5`（`feat/prewarm`，次日合进开发分支；仍是 0.7.0-dev，Hub 没有变）：唤起面板时让 Agent 先启动执行层（A14）。备份与换包 3 分钟，`verify` 全过，自己重新连上 Air 上的 Amai Agent（先换成了带 `POST /v1/warm` 的未发布版本）。
-   **`upgrade-rollback` 缺省用最新的备份，现在退回的是 `21ea93c`**；要退回 `3c3a097`，加 `--backup <Amai-backups>/pre-upgrade-20261230-010737`；要退回正式的 0.6.0，加 `--backup <Amai-backups>/pre-upgrade-20261229-143407`。
+   2027-01-02 00:47 换成 `15bd907` 加 `feat/device-level` 的改动（仍是 0.7.0-dev；Hub 有变，数据库没有新的迁移）：设备的权限等级（[ADR-0033](decisions/0033-device-permission-level.md)）。备份与换包约 4 分半，期间不记录；`verify` 全过，自己重新连上 Air 上的 Amai Agent（先换成了认得这一级的未发布版本）。
+   2027-01-02 01:45 换成 `1b99e3a0`（`feat/chat-interactions`，已含 `main`；仍是 0.7.0-dev，Hub 与它的数据库没有变）：面板里平常的 AI 都有的交互（A17、A21、A27、A31 至 A34）。备份与换包约 4 分半，期间不记录；`verify` 全过，自己重新连上 Air；Air 上的 Amai Agent 先换成了认得这些请求的未发布版本 `26d8ff3`。
+   **`upgrade-rollback` 缺省用最新的备份，现在退回的是 `15bd907` 加设备权限等级**；要退回 `fb45ab5`，加 `--backup <Amai-backups>/pre-upgrade-20270102-004312`；要退回 `21ea93c`，加 `--backup <Amai-backups>/pre-upgrade-20270101-235339`；要退回 `3c3a097`，加 `--backup <Amai-backups>/pre-upgrade-20261230-010737`；要退回正式的 0.6.0，加 `--backup <Amai-backups>/pre-upgrade-20261229-143407`。
 5. 用一段时间没有问题之后，合并 `main`（2027-01-02，本地）、发布（还没有做，步骤见 [release.md](release.md)「跨平台 Node 的发布」），最后移除 `src/node/macos`。移除之前先搬走 `src/node/core` 的测试用到的
    `src/node/macos/Tests/AmaiBenchmarkTests/Fixtures/frozen-v0.3-store`，以及由 `src/node/macos/Resources/Localizable.xcstrings` 导出的译文的来源。
 

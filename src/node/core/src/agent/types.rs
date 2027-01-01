@@ -41,9 +41,35 @@ pub struct Session {
     pub model: String,
     #[serde(default)]
     pub permissions: String,
+    /// 思考强度；空：模型的缺省。
+    #[serde(default)]
+    pub effort: String,
     /// 从哪里开始的：`api`（这样的客户端）、`chat`（终端）、`job:…`（定时任务）等。
     pub origin: String,
     pub updated_at: Timestamp,
+}
+
+/// 搜索到的会话。
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct Found {
+    #[serde(flatten)]
+    pub session: Session,
+    /// 符合的那条消息里的一小段；只有标题符合时为空。
+    #[serde(default, rename = "match")]
+    pub excerpt: String,
+}
+
+/// 用户随问题发送的文件，由 Agent 保存，随会话删除。
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+pub struct SentFile {
+    /// 还在发送时为空。
+    pub id: String,
+    pub name: String,
+    /// MIME 类型。
+    #[serde(default, rename = "type")]
+    pub kind: String,
+    #[serde(default)]
+    pub size: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -56,6 +82,8 @@ pub struct Message {
     /// 这个回答查过的个人记忆的位置。
     #[serde(default, deserialize_with = "null_as_empty")]
     pub sources: Vec<MemorySource>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub files: Vec<SentFile>,
 }
 
 /// 个人记忆里的一处：分类（活动是 `daily`）、小节、日期（YYYY-MM-DD）。
@@ -125,6 +153,9 @@ pub struct Tool {
     pub status: ToolStatus,
     /// MCP 工具的参数（它们的标题里没有）。值写成文字。
     pub input: BTreeMap<String, String>,
+    /// 完整的命令或参数，以及输出；很长时 Agent 省去了中间。
+    pub detail: String,
+    pub result: String,
 }
 
 /// 工具调用里给出了的字段；`None` 表示没有变化。
@@ -140,6 +171,10 @@ pub struct ToolChange {
     pub status: Option<ToolStatus>,
     #[serde(default, deserialize_with = "tool_input")]
     pub input: Option<BTreeMap<String, String>>,
+    #[serde(default)]
+    pub detail: Option<String>,
+    #[serde(default)]
+    pub result: Option<String>,
 }
 
 fn tool_status<'de, D: Deserializer<'de>>(input: D) -> Result<Option<ToolStatus>, D::Error> {
@@ -182,6 +217,9 @@ pub struct Approval {
     /// "本会话都允许"会包括什么；空：只能逐次批准。
     #[serde(default)]
     pub grant: String,
+    /// 在哪台设备上做；空：Agent 所在的机器（ADR-0033）。
+    #[serde(default)]
+    pub machine: String,
     pub expires: Timestamp,
     /// 决定之后：`once`、`session`、`deny`、`expired`。
     #[serde(default)]
@@ -196,12 +234,21 @@ pub enum Answer {
     Deny,
 }
 
+/// 用户说的一句，与随它发送的文件。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Said {
+    pub text: String,
+    pub files: Vec<SentFile>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EventKind {
     /// 一轮开始。别的客户端发起的也会收到。
-    Started {
-        prompt: String,
-    },
+    Started(Said),
+    /// 中途发来的一句收下了，执行层还没有看到。
+    Waiting(Said),
+    /// 等得最久的那一句交给了执行层：之后的内容回答的是它。
+    Added(Said),
     Text(String),
     /// 工具调用开始，或有了变化。
     Tool(ToolChange),
@@ -241,14 +288,19 @@ impl<'de> Deserialize<'de> for Event {
             message: Value,
             #[serde(default)]
             error: Value,
+            #[serde(default)]
+            files: Value,
         }
         fn read<T: DeserializeOwned, E: serde::de::Error>(value: Value) -> Result<T, E> {
             serde_json::from_value(value).map_err(|_| E::custom("an unexpected field"))
         }
         let fields = Fields::deserialize(input)?;
         let text = || read::<Option<String>, D::Error>(fields.text).map(Option::unwrap_or_default);
+        let files = || read::<Option<Vec<SentFile>>, D::Error>(fields.files).map(Option::unwrap_or_default);
         let kind = match fields.r#type.as_str() {
-            "started" => EventKind::Started { prompt: text()? },
+            "started" => EventKind::Started(Said { text: text()?, files: files()? }),
+            "waiting" => EventKind::Waiting(Said { text: text()?, files: files()? }),
+            "added" => EventKind::Added(Said { text: text()?, files: files()? }),
             "text" => EventKind::Text(text()?),
             "tool" | "tool_update" => EventKind::Tool(read(fields.tool)?),
             "approval" => EventKind::Approval(read(fields.approval)?),
@@ -291,10 +343,13 @@ impl<'de> Deserialize<'de> for StreamMessage {
 /// 客户端经常驻连接发出的请求。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Request {
-    /// 开始一轮。`retry` 替换最后一问一答；`context` 是用户正在看什么，只用于这一轮。
+    /// 开始一轮；正在执行时加进那一轮。`retry` 替换最后一问一答，这时不能正在执行。
+    /// `context` 是用户正在看什么，只用于这一轮。
     Prompt {
         session: String,
         text: String,
+        /// 先上传好的文件。
+        files: Vec<String>,
         retry: bool,
         attachment: Attachment,
     },
@@ -324,11 +379,12 @@ impl Serialize for Request {
     fn serialize<S: Serializer>(&self, output: S) -> Result<S::Ok, S::Error> {
         let mut map = output.serialize_map(None)?;
         match self {
-            Self::Prompt { session, text, retry, attachment } => {
+            Self::Prompt { session, text, files, retry, attachment } => {
                 map.serialize_entry("session", session)?;
                 map.serialize_entry("prompt", text)?;
-                if *retry {
-                    map.serialize_entry("retry", &true)?;
+                map.serialize_entry(if *retry { "retry" } else { "add" }, &true)?;
+                if !files.is_empty() {
+                    map.serialize_entry("files", files)?;
                 }
                 if !attachment.context.is_empty() {
                     map.serialize_entry("context", &attachment.context)?;
@@ -382,13 +438,20 @@ pub struct Choice {
     pub model: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub permissions: Option<String>,
+    /// 思考强度；空：模型的缺省。各执行层的级别不同，换了执行层就不再算数。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<String>,
 }
 
 impl Choice {
     pub fn merge(&mut self, newer: Self) {
         if newer.backend.is_some() {
+            if newer.backend != self.backend {
+                self.effort = None;
+            }
             (self.backend, self.model) = (newer.backend, newer.model);
         }
+        self.effort = newer.effort.or(self.effort.take());
         self.permissions = newer.permissions.or(self.permissions.take());
     }
 
@@ -396,6 +459,7 @@ impl Choice {
     pub(super) fn replaces(&self, older: &Self) -> bool {
         (self.backend.is_some() || older.backend.is_none())
             && (self.permissions.is_some() || older.permissions.is_none())
+            && (self.effort.is_some() || older.effort.is_none())
     }
 }
 
@@ -411,6 +475,20 @@ pub struct Models {
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct Model {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+    /// 可以选的思考强度；空：不能选。
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub efforts: Vec<Effort>,
+    #[serde(default)]
+    pub default_effort: String,
+}
+
+/// 思考强度的一级。
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct Effort {
     pub id: String,
     pub name: String,
     #[serde(default)]
@@ -455,7 +533,7 @@ impl Settings {
         }
         let is_usable = |name: &String| self.backends.iter().any(|one| one.name == *name && one.is_usable());
         match &choice.backend {
-            Some(name) if !is_usable(name) => Choice { backend: None, model: None, ..choice.clone() },
+            Some(name) if !is_usable(name) => Choice { permissions: choice.permissions.clone(), ..Choice::default() },
             _ => choice.clone(),
         }
     }
@@ -534,14 +612,12 @@ mod tests {
             ]}}"#.as_bytes());
         let Ok(StreamMessage::Hello(mut hello)) = hello else { panic!("not a greeting: {hello:?}") };
         let turn = Turn::from_events(hello.running.remove("s1").unwrap().into_iter().map(|event| event.kind));
-        assert_eq!((turn.prompt.as_str(), turn.text.as_str(), turn.is_running), ("找一下", "好的", true));
+        let part = turn.last();
+        assert_eq!((part.said.text.as_str(), part.text.as_str(), turn.is_running), ("找一下", "好的", true));
         let input = [("query", "猫"), ("limit", "5"), ("deep", "true"), ("tags", "[x, {y: 1.5}]"), ("none", "null")];
         let input = input.map(|(name, value)| (name.to_owned(), value.to_owned())).into();
         let name = "mcp__amai__search_memory".into();
-        assert_eq!(
-            turn.tools,
-            [Tool { id: "a".into(), name, title: String::new(), status: ToolStatus::Running, input }]
-        );
+        assert_eq!(part.tools, [Tool { id: "a".into(), name, status: ToolStatus::Running, input, ..Tool::default() }]);
         assert_eq!(turn.approvals[0].grant, "running exactly: rm x");
         assert_eq!(turn.approvals[0].expires, "2026-12-27T01:00:00.123456789Z".parse().unwrap());
     }
@@ -556,7 +632,7 @@ mod tests {
             {"type":"tool","session":"s","tool":{"id":"t","title":"ls","kind":"execute","status":"in_progress"}},
         ])));
         assert_eq!(turn.approvals.iter().map(|approval| approval.id.as_str()).collect::<Vec<_>>(), ["2"]);
-        assert_eq!(turn.denied, ["a"]);
+        assert_eq!(turn.last().denied, ["a"]);
         for event in events(json!([{
             "type":"done","session":"s","error":{"code":"canceled","message":"stopped"},
             "message":{"seq":2,"role":"assistant","backend":"claude","text":"部分","status":"interrupted",
@@ -565,23 +641,57 @@ mod tests {
             turn.apply(event);
         }
         assert!(!turn.is_running && turn.approvals.is_empty());
+        assert_eq!(turn.last().tools[0].status, ToolStatus::Failed);
         assert_eq!(turn.problem.unwrap().code, "canceled");
         let message = turn.message.unwrap();
         assert_eq!((message.text.as_str(), message.status.as_str()), ("部分", "interrupted"));
         let source = MemorySource { category: "daily".into(), section: None, date: Some("2026-12-20".into()) };
         assert_eq!(message.sources, [source]);
-        assert_eq!(turn.tools[0].status, ToolStatus::Failed);
+    }
+
+    #[test]
+    fn what_is_added_ends_one_answer_and_begins_another() {
+        let mut turn = Turn::from_events(events(json!([
+            {"type":"started","session":"s","text":"画一个","files":[{"id":"f","name":"a.png","type":"image/png","size":3}]},
+            {"type":"text","session":"s","text":"好的。\n\n"},
+            {"type":"tool","session":"s","tool":{"id":"t","title":"draw","status":"in_progress","detail":"draw --all"}},
+            {"type":"waiting","session":"s","text":"蓝色的"},
+            {"type":"waiting","session":"s","text":"圆的"},
+            {"type":"added","session":"s","text":"蓝色的"},
+            {"type":"tool_update","session":"s","tool":{"id":"t","status":"completed","result":"done"}},
+            {"type":"text","session":"s","text":"蓝色"},
+        ])));
+        let file = SentFile { id: "f".into(), name: "a.png".into(), kind: "image/png".into(), size: 3 };
+        assert_eq!(turn.parts[0].said, Said { text: "画一个".into(), files: vec![file] });
+        let texts: Vec<_> = turn.parts.iter().map(|part| (part.said.text.as_str(), part.text.as_str())).collect();
+        assert_eq!(texts, [("画一个", "好的。"), ("蓝色的", "蓝色")]);
+        assert_eq!(turn.waiting, [Said { text: "圆的".into(), files: vec![] }]);
+        // 之前就开始的调用仍算在之前的回答里。
+        let tool = &turn.parts[0].tools[0];
+        assert_eq!(
+            (tool.status, tool.detail.as_str(), tool.result.as_str()),
+            (ToolStatus::Completed, "draw --all", "done")
+        );
+        assert!(turn.parts[1].tools.is_empty());
+        events(json!([{ "type": "done", "session": "s" }])).into_iter().for_each(|event| turn.apply(event));
+        assert!(turn.waiting.is_empty());
     }
 
     #[test]
     fn requests_carry_only_what_they_use() {
         let sent = |request: Request| serde_json::to_value(request).unwrap();
-        let prompt = |retry, attachment| Request::Prompt { session: "s".into(), text: "hi".into(), retry, attachment };
-        assert_eq!(sent(prompt(false, Attachment::default())), json!({ "session": "s", "prompt": "hi" }));
+        let prompt = |retry, attachment| Request::Prompt {
+            session: "s".into(),
+            text: "hi".into(),
+            files: if retry { vec!["f".into()] } else { Vec::new() },
+            retry,
+            attachment,
+        };
+        assert_eq!(sent(prompt(false, Attachment::default())), json!({ "session": "s", "prompt": "hi", "add": true }));
         let image = Image { mime: "image/jpeg", data: Bytes::from_static(&[1, 2, 3]) };
         assert_eq!(
             sent(prompt(true, Attachment { context: "c".into(), images: vec![image] })),
-            json!({ "session": "s", "prompt": "hi", "retry": true, "context": "c",
+            json!({ "session": "s", "prompt": "hi", "retry": true, "files": ["f"], "context": "c",
                     "images": [{ "mime": "image/jpeg", "data": "AQID" }] })
         );
         assert_eq!(sent(Request::Cancel { session: "s".into() }), json!({ "session": "s", "cancel": true }));

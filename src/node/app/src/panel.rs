@@ -29,6 +29,8 @@ pub(crate) use system::{decorate, prepare, set_mouse_transparent};
 const FOCUS_LIMIT: Duration = Duration::from_secs(2);
 /// 失去焦点多久之后收起：切换空间一类会让焦点离开一下又回来。
 const LEAVE_DELAY: Duration = Duration::from_millis(300);
+/// 在别的应用里按下了鼠标，可能是拖文件过来：隔多久看一次松开了没有。
+const DRAG_PAUSE: Duration = Duration::from_millis(50);
 /// 收起多久之后销毁网页视图。
 const KEEP: Duration = Duration::from_secs(3 * 60);
 
@@ -140,6 +142,8 @@ impl Panel {
     }
 
     /// 焦点离开了面板，或者离开了应用的另一个窗口。过一会儿还没有回来就收起。
+    ///
+    /// 从别的应用拖文件过来时，一按下鼠标焦点就去了那边：等到松开，松在面板上就留下。
     pub fn lost_focus(&self, app: &AppHandle) {
         let turn = {
             let state = self.state();
@@ -151,11 +155,26 @@ impl Panel {
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
             tokio::time::sleep(LEAVE_DELAY).await;
+            let mut may_be_dragging = false;
+            while on_main(&app, move |app| {
+                app.state::<Parts>().panel.state().may_leave(turn) && system::is_mouse_down()
+            })
+            .await
+                == Some(true)
+            {
+                may_be_dragging = true;
+                tokio::time::sleep(DRAG_PAUSE).await;
+            }
             on_main(&app, move |app| {
                 let parts = app.state::<Parts>();
                 let is_open = parts.panel.state().may_leave(turn);
                 // 焦点到了应用的另一个窗口（设置、来源）时，用户还在用它。
-                if is_open && !parts.node.panel_pinned() && system::user_has_left() {
+                if !is_open || parts.node.panel_pinned() || !system::user_has_left() {
+                    return;
+                }
+                if may_be_dragging && system::is_under_mouse() {
+                    system::take_keyboard();
+                } else {
                     parts.panel.hide(app, Focus::Leave);
                 }
             })

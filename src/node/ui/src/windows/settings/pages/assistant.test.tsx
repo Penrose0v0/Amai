@@ -407,15 +407,37 @@ describe('operating devices', () => {
   test('is granted for each device and each kind of action', async () => {
     const { user, world } = await renderWithMock(<AssistantSettings />)
     await screen.findByRole('region', { name: 'Demo Laptop' })
+    expect(picker('Demo Mac', '权限等级')).toHaveTextContent('自定义')
     expect(picker('Demo Mac', '打开应用、文件与网址')).toHaveTextContent('直接允许')
     await user.click(picker('Demo Mac', '运行命令'))
-    expect((await screen.findAllByRole('option')).map(({ textContent }) => textContent)).toEqual(['禁止', '先问我'])
+    expect((await screen.findAllByRole('option')).map(({ textContent }) => textContent)).toEqual(['禁止', '先问我', '与 Agent 所在电脑相同'])
     await user.keyboard('{Escape}')
     await pick(user, 'Demo Laptop', '点击、滚动与键盘输入', '先问我')
     await waitFor(() => expect(world.agent.grants).toContainEqual({ principal: AGENT_PRINCIPAL, deviceId: 'mock-laptop', capability: DeviceCapability.INPUT, mode: DeviceGrantMode.ASK }))
     await pick(user, 'Demo Mac', '查看窗口与屏幕', '禁止')
     await waitFor(() => expect(picker('Demo Mac', '点击、滚动与键盘输入')).toBeDisabled())
     expect(picker('Demo Mac', '点击、滚动与键盘输入')).toHaveTextContent('禁止')
+  })
+
+  test('has one level for a device, up to what the agent may do on its own computer', async () => {
+    const { user, world } = await renderWithMock(<AssistantSettings />)
+    await screen.findByRole('region', { name: 'Demo Laptop' })
+    const modes = () => world.agent.grants.filter(({ deviceId }) => deviceId === 'mock-laptop').map(({ mode }) => mode)
+    await pick(user, 'Demo Laptop', '权限等级', '与 Agent 所在电脑相同')
+    await waitFor(() => expect(modes()).toEqual(Array(4).fill(DeviceGrantMode.AGENT)))
+    expect(picker('Demo Laptop', '权限等级')).toHaveAccessibleDescription(/在那边会问你的，这里也问你/)
+    expect(within(section('Demo Laptop')).queryByRole('combobox', { name: '运行命令' })).toBeNull()
+    await pick(user, 'Demo Laptop', '权限等级', '先问我')
+    await waitFor(() => expect(modes()).toEqual(Array(4).fill(DeviceGrantMode.ASK)))
+    // 逐项选择时不因为四项碰巧相同就收起来。
+    await pick(user, 'Demo Laptop', '权限等级', '自定义')
+    expect(picker('Demo Laptop', '运行命令')).toHaveTextContent('先问我')
+    expect(modes()).toEqual(Array(4).fill(DeviceGrantMode.ASK))
+    // 没有存好的不显示成已经改了。
+    world.fail(DeviceControlService.method.setDeviceGrant, new ConnectError('', Code.Internal))
+    await pick(user, 'Demo Laptop', '权限等级', '与 Agent 所在电脑相同')
+    expect(await within(section('Demo Laptop')).findByRole('alert')).toHaveTextContent('操作没有完成，请重试。')
+    await waitFor(() => expect(picker('Demo Laptop', '权限等级')).toHaveTextContent('先问我'))
   })
 
   test('says what a device cannot do yet, and when a grant was not saved', async () => {

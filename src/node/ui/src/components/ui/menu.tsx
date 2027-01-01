@@ -135,6 +135,7 @@ interface SelectProps<Value extends string> extends Omit<ComponentProps<typeof S
   /** 没有可见的标签时必须给。 */
   'aria-label'?: string
   'aria-labelledby'?: string
+  'aria-describedby'?: string
   id?: string
   placeholder?: string
   className?: string
@@ -142,13 +143,14 @@ interface SelectProps<Value extends string> extends Omit<ComponentProps<typeof S
 
 /** 系统弹出按钮的样子：当前的取值加一对上下箭头。选项很少变化时用它，操作用 Menu。 */
 export function Select<Value extends string>({ value, onValueChange, options, className, placeholder, id, ...props }: SelectProps<Value>) {
-  const { 'aria-label': label, 'aria-labelledby': labelledBy, ...root } = props
+  const { 'aria-label': label, 'aria-labelledby': labelledBy, 'aria-describedby': describedBy, ...root } = props
   return (
     <SelectPrimitive.Root value={value} onValueChange={(next) => onValueChange(next as Value)} {...root}>
       <SelectPrimitive.Trigger
         id={id}
         aria-label={label}
         aria-labelledby={labelledBy}
+        aria-describedby={describedBy}
         className={cn(
           'inline-flex h-6 max-w-full min-w-0 items-center justify-between gap-1.5 rounded-control bg-secondary pr-1.5 pl-2.5 text-body hover:bg-secondary-hover disabled:opacity-45',
           className,

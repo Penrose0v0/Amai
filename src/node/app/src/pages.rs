@@ -206,6 +206,10 @@ impl Pages {
         if let Some((width, height)) = look.minimum {
             builder = builder.min_inner_size(width, height);
         }
+        // 拖文件进面板由页面自己处理。别的页面不收文件，留着 Tauri 的处理：它不会让网页视图去打开拖进来的文件。
+        if page == Page::Assistant {
+            builder = builder.disable_drag_drop_handler();
+        }
         // 面板什么时候显示由面板决定。
         let unseen = (page != Page::Assistant).then(|| self.unseen.lock().unwrap().add(page));
         let window = system::decorate(builder, app, page).build()?;

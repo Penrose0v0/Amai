@@ -14,6 +14,7 @@ import {
   ExchangeSchema,
   ExchangeStatus,
   type ListModelsResponseSchema,
+  type SentFile,
   type ToolCall,
   ToolCallSchema,
   ToolStatus,
@@ -25,14 +26,17 @@ import { answerTo } from '../seed/assistant'
 import type { MockWorld } from '../world'
 import { pause } from './hub'
 
+const NOT_FOUND: Problem = { kind: AgentProblemKind.REFUSED, code: 'not_found', message: 'session not found' }
 const BUSY: Problem = { kind: AgentProblemKind.REFUSED, code: 'busy', message: 'a turn is running' }
+
+const EFFORTS = ['low', 'medium', 'high', 'max'].map((id) => ({ id, name: id, description: id === 'max' ? 'Slowest, thinks the longest' : '' }))
 
 const MODELS: Record<string, MessageInitShape<typeof ListModelsResponseSchema>> = {
   claude: {
     defaultModel: 'default',
     models: [
-      { id: 'default', name: 'Default (recommended)', description: 'Large · Best for everyday, complex tasks' },
-      { id: 'large', name: 'Large', description: 'Most capable for ambitious work, at a much higher cost' },
+      { id: 'default', name: 'Default (recommended)', description: 'Large · Best for everyday, complex tasks', efforts: EFFORTS, defaultEffort: 'high' },
+      { id: 'large', name: 'Large', description: 'Most capable for ambitious work, at a much higher cost', efforts: EFFORTS.slice(1), defaultEffort: 'high' },
       { id: 'small', name: 'Small', description: 'Fastest for quick answers' },
     ],
   },
@@ -54,16 +58,15 @@ export function assistantServices(world: MockWorld) {
   const { assistant, store } = world
   const { conversations } = assistant
 
-  /** 问一个问题，等到开始执行；没有执行时对话回到原来的样子。`kept` 是保留在前面的问答。 */
-  const begin = async (question: string, kept: readonly Exchange[]): Promise<Outcome> => {
+  /** 问一个问题，等到收下；没有收下时对话回到原来的样子。`kept` 是保留在前面的问答。 */
+  const begin = async (question: string, files: readonly SentFile[], kept: readonly Exchange[]): Promise<Outcome> => {
     const conversation = assistant.current
-    if (conversation.running) return { outcome: AskOutcome.FAILED, problem: BUSY }
+    const running = new AbortController()
     const reply = assistant.takeReply()
     if (reply.refused === 'withheld') return { outcome: AskOutcome.WITHHELD }
 
     const before = conversation.exchanges
-    const running = new AbortController()
-    let exchange = create(ExchangeSchema, { id: store.nextId('exchange'), question, status: ExchangeStatus.SENDING })
+    const exchange = create(ExchangeSchema, { id: store.nextId('exchange'), question, files: [...files], status: ExchangeStatus.SENDING })
     assistant.update(conversation, { running, exchanges: [...kept, exchange] })
     const withdraw = (outcome: Outcome) => {
       assistant.update(conversation, { running: undefined, exchanges: before })
@@ -78,26 +81,33 @@ export function assistantServices(world: MockWorld) {
     }
     if (reply.refused) return withdraw({ outcome: AskOutcome.FAILED, problem: reply.refused })
 
-    exchange = { ...exchange, status: ExchangeStatus.RUNNING }
     conversations.add(conversation)
-    assistant.update(conversation, {
-      id: conversation.id || store.nextId('session'),
-      title: conversation.title || titleOf(question),
-      updatedAt: Date.now(),
-      exchanges: [...kept, exchange],
-    })
-    void execute(conversation, exchange, reply, running.signal)
+    assistant.update(conversation, { id: conversation.id || store.nextId('session'), title: conversation.title || titleOf(question) || (files[0]?.name ?? '') })
+    void execute(conversation, exchange, reply, running)
     return { outcome: AskOutcome.STARTED }
   }
 
-  const execute = async (conversation: MockConversation, started: Exchange, reply: Reply, signal: AbortSignal) => {
+  /** 正在回答时又说的一句：排着，这一轮结束之后接着回答。真的 Agent 多半能在这一轮里就看到它。 */
+  const add = (conversation: MockConversation, question: string, files: readonly SentFile[]): Outcome => {
+    const exchange = create(ExchangeSchema, { id: store.nextId('exchange'), question, files: [...files], status: ExchangeStatus.WAITING })
+    assistant.update(conversation, { exchanges: [...conversation.exchanges, exchange] })
+    return { outcome: AskOutcome.STARTED }
+  }
+
+  const execute = async (conversation: MockConversation, started: Exchange, reply: Reply, running: AbortController) => {
     const { pace } = assistant
+    const { signal } = running
     let exchange = started
     const show = (change: Partial<Exchange>, rest: Partial<MockConversation> = {}) => {
       exchange = { ...exchange, ...change }
-      assistant.update(conversation, { ...rest, exchanges: [...conversation.exchanges.slice(0, -1), exchange] })
+      assistant.update(conversation, { ...rest, exchanges: conversation.exchanges.map((one) => (one.id === exchange.id ? exchange : one)) })
     }
-    const finish = (change: Partial<Exchange>) => show(change, { running: undefined, updatedAt: Date.now() })
+    show({ status: ExchangeStatus.RUNNING }, { running, updatedAt: Date.now() })
+    const finish = (change: Partial<Exchange>) => {
+      const next = conversation.exchanges.find(({ status }) => status === ExchangeStatus.WAITING)
+      show(change, { running: next && running, updatedAt: Date.now() })
+      if (next) void execute(conversation, next, assistant.takeReply(), new AbortController())
+    }
     const typical = answerTo(exchange.question, world.options)
     const { text = typical.text, sources = reply.text === undefined ? typical.sources : [], tools = [], denied = [] } = reply
     try {
@@ -160,24 +170,40 @@ export function assistantServices(world: MockWorld) {
         yield { update: changed ? { case: 'exchange', value: changed } : { case: 'conversation', value: conversation } }
       }
     },
-    ask({ question }) {
+    prepareFile({ id, name, data, first }) {
+      if (first) assistant.prepared.clear()
+      const { pieces } = assistant.prepared.get(id) ?? { pieces: [] }
+      assistant.prepared.set(id, { name, pieces: [...pieces, new Uint8Array(data)] })
+      return {}
+    },
+    async ask({ question, files: ids, replaceLast }): Promise<Outcome> {
       assistant.asked.push(question)
-      return begin(question.trim(), assistant.current.exchanges)
+      const { current } = assistant
+      if (current.running && (replaceLast || current.exchanges.at(-1)?.status === ExchangeStatus.SENDING)) return { outcome: AskOutcome.FAILED, problem: BUSY }
+      const files = assistant.takeFiles(ids)
+      if (!files) return { outcome: AskOutcome.FAILED, problem: { kind: AgentProblemKind.REFUSED, code: 'no_file' } }
+      if (current.running) return add(current, question.trim(), files)
+      return begin(question.trim(), files, replaceLast ? current.exchanges.slice(0, -1) : current.exchanges)
     },
     async regenerate(): Promise<Outcome> {
-      const { exchanges } = assistant.current
+      const { exchanges, running } = assistant.current
+      if (running) return { outcome: AskOutcome.FAILED, problem: BUSY }
       const last = exchanges.at(-1)
       if (!last) return { outcome: AskOutcome.FAILED, problem: { kind: AgentProblemKind.FAILED } }
-      return begin(last.question, exchanges.slice(0, -1))
+      return begin(last.question, last.files, exchanges.slice(0, -1))
     },
     stop() {
       assistant.current.running?.abort()
       return {}
     },
-    chooseAnswering({ model, permissions }) {
+    chooseAnswering({ model, permissions, effort }) {
       const problem = world.agent.takeRefusal()
       if (problem) return { problem }
-      assistant.choose({ ...(model ? { backend: model.backend, model: model.model } : {}), ...(permissions === undefined ? {} : { permissions }) })
+      assistant.choose({
+        ...(model ? { backend: model.backend, model: model.model } : {}),
+        ...(permissions === undefined ? {} : { permissions }),
+        ...(effort === undefined ? {} : { effort }),
+      })
       return {}
     },
     async listModels({ backend }, { signal }) {
@@ -191,19 +217,38 @@ export function assistantServices(world: MockWorld) {
     },
     async openConversation({ id, archived }, { signal }) {
       const conversation = find(id, archived)
-      if (!conversation) return { problem: { kind: AgentProblemKind.REFUSED, code: 'not_found', message: 'session not found' } }
+      if (!conversation) return { problem: NOT_FOUND }
       assistant.show({ id, archived, title: conversation.title, updatedAt: conversation.updatedAt, loading: true, exchanges: [] })
       await pause(world.options.delay, signal)
       if (assistant.current.id === id) assistant.show(conversation)
       return {}
     },
     // 连不上的一边只是缺这一边。
-    listConversations: () => ({
-      conversations: [...conversations]
-        .filter(({ archived }) => !archived || world.reachable)
-        .sort((a, b) => b.updatedAt - a.updatedAt)
-        .map(({ id, archived, title, updatedAt, running }) => ({ id, archived, title, updateTime: stamp(updatedAt), running: running !== undefined })),
-    }),
+    listConversations({ query }) {
+      const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+      const has = (text: string) => words.every((word) => text.toLowerCase().includes(word))
+      const matching = ({ archived, exchanges }: MockConversation) =>
+        words.length === 0 || archived ? undefined : exchanges.flatMap(({ question, answer }) => [question, answer]).find(has)
+      return {
+        conversations: [...conversations]
+          .filter((one) => (!one.archived || world.reachable) && (has(one.title) || matching(one) !== undefined))
+          .sort((a, b) => b.updatedAt - a.updatedAt)
+          .map((one) => ({
+            id: one.id,
+            archived: one.archived,
+            title: one.title,
+            updateTime: stamp(one.updatedAt),
+            running: one.running !== undefined,
+            match: excerpt(matching(one) ?? '', words[0] ?? ''),
+          })),
+      }
+    },
+    renameConversation({ id, title }) {
+      const conversation = find(id, false)
+      if (!conversation) return { problem: NOT_FOUND }
+      conversation.title = title
+      return {}
+    },
     deleteConversation({ id, archived }) {
       const conversation = find(id, archived)
       if (conversation?.running) return { problem: BUSY }
@@ -253,9 +298,16 @@ export function assistantServices(world: MockWorld) {
   return { nodeAssistantService, assistantService }
 }
 
+/** 找到的词附近的一小段。 */
+function excerpt(text: string, word: string): string {
+  const at = text.toLowerCase().indexOf(word)
+  const start = Math.max(0, at - 20)
+  return (start > 0 ? '…' : '') + text.slice(start, start + 80).replace(/\s+/g, ' ')
+}
+
 /** 只有一问一答变了时给出它，与 Node 一样只发这一个。 */
 function onlyChange(before: Conversation, after: Conversation): Exchange | undefined {
-  if (before.backend !== after.backend || before.model !== after.model || before.permissions !== after.permissions) return undefined
+  if (before.backend !== after.backend || before.model !== after.model || before.permissions !== after.permissions || before.effort !== after.effort) return undefined
   if (before.id !== after.id || before.archived !== after.archived || before.loading !== after.loading || before.busy !== after.busy) return undefined
   if (before.exchanges.length !== after.exchanges.length) return undefined
   const changed = after.exchanges.filter((exchange, index) => exchange !== before.exchanges[index])

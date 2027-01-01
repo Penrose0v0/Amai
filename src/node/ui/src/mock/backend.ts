@@ -34,6 +34,7 @@ import { matchLocale } from '@/lib/i18n'
 import { setPlatform } from '@/lib/platform'
 import { renderScreen } from './screen'
 import type { Scale } from './seed'
+import { SEED_APPS } from './seed/apps'
 import { agentServices } from './services/agent'
 import { assistantServices } from './services/assistant'
 import { activityService, evidenceService, memoryService, noteService, observationService } from './services/content'
@@ -109,11 +110,28 @@ function network(world: MockWorld): Interceptor {
 /** 同时留着的示意图不超过这么多：几千条记录滚一遍也不会越积越多。 */
 const IMAGE_CACHE = 200
 
-function images({ store }: MockWorld): Pick<Backend, 'imageUrl' | 'imageFailure'> {
+const urls = new WeakMap<Blob, string>()
+
+/** 发送过的图片，或回答里写出的：路径以图片的后缀结尾的都有。 */
+function assistantImage({ files }: MockWorld['assistant'], query: URLSearchParams): string {
+  const data = files.get(query.get('file') ?? '')?.data
+  if (data) {
+    const url = urls.get(data) ?? URL.createObjectURL(data)
+    urls.set(data, url)
+    return url
+  }
+  const path = query.get('path') ?? ''
+  if (!/\.(png|jpe?g|gif|webp)$/i.test(path)) return 'data:,'
+  const svg = renderScreen(SEED_APPS.xcode, path, [path])
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+}
+
+function images({ store, assistant }: MockWorld): Pick<Backend, 'imageUrl' | 'imageFailure'> {
   const cache = new Map<string, string>()
   const observation = (target: string) => store.observations.get(target.split('?')[0] ?? '')
   return {
     imageUrl(target) {
+      if (target.startsWith('agent/')) return assistantImage(assistant, new URLSearchParams(target.split('?')[1]))
       const row = observation(target)
       // 打不开的地址：与真的 404 一样触发 `<img>` 的 error。
       if (row?.image !== 'stored') return 'data:,'

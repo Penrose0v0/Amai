@@ -91,6 +91,9 @@ const (
 	DeviceGrantMode_DEVICE_GRANT_MODE_ASK DeviceGrantMode = 1
 	// 直接执行，不再询问。不能用于 COMMAND：命令总要逐次批准。
 	DeviceGrantMode_DEVICE_GRANT_MODE_ALLOW DeviceGrantMode = 2
+	// 由 Agent 按它在自己那台机器上的权限决定（ADR-0033）：它直接做的这里也直接做，它要问用户的由它来问。
+	// 不会自己决定的 Agent（例如旧版本）按 ASK 处理。
+	DeviceGrantMode_DEVICE_GRANT_MODE_AGENT DeviceGrantMode = 3
 )
 
 // Enum value maps for DeviceGrantMode.
@@ -99,11 +102,13 @@ var (
 		0: "DEVICE_GRANT_MODE_UNSPECIFIED",
 		1: "DEVICE_GRANT_MODE_ASK",
 		2: "DEVICE_GRANT_MODE_ALLOW",
+		3: "DEVICE_GRANT_MODE_AGENT",
 	}
 	DeviceGrantMode_value = map[string]int32{
 		"DEVICE_GRANT_MODE_UNSPECIFIED": 0,
 		"DEVICE_GRANT_MODE_ASK":         1,
 		"DEVICE_GRANT_MODE_ALLOW":       2,
+		"DEVICE_GRANT_MODE_AGENT":       3,
 	}
 )
 
@@ -2464,11 +2469,12 @@ const file_amai_v1_device_control_proto_rawDesc = "" +
 	"\x16DEVICE_CAPABILITY_VIEW\x10\x01\x12\x1a\n" +
 	"\x16DEVICE_CAPABILITY_OPEN\x10\x02\x12\x1d\n" +
 	"\x19DEVICE_CAPABILITY_COMMAND\x10\x03\x12\x1b\n" +
-	"\x17DEVICE_CAPABILITY_INPUT\x10\x04*l\n" +
+	"\x17DEVICE_CAPABILITY_INPUT\x10\x04*\x89\x01\n" +
 	"\x0fDeviceGrantMode\x12!\n" +
 	"\x1dDEVICE_GRANT_MODE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15DEVICE_GRANT_MODE_ASK\x10\x01\x12\x1b\n" +
-	"\x17DEVICE_GRANT_MODE_ALLOW\x10\x02*b\n" +
+	"\x17DEVICE_GRANT_MODE_ALLOW\x10\x02\x12\x1b\n" +
+	"\x17DEVICE_GRANT_MODE_AGENT\x10\x03*b\n" +
 	"\rPointerButton\x12\x1e\n" +
 	"\x1aPOINTER_BUTTON_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13POINTER_BUTTON_LEFT\x10\x01\x12\x18\n" +

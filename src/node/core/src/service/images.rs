@@ -2,12 +2,18 @@
 //!
 //! 地址是 `/<感知数据标识>?max_height=<像素>`：应用内挂在自定义协议上，开发时挂在回环服务的 `/images` 下。
 //! 图像在 Hub 里已经永久脱敏；这里只核对参数，再以较低的优先级转发，不挤占界面的读写。
+//!
+//! 助手的图片走同一条路，由 Agent 给出：`/agent/<会话>?file=<标识>` 是用户发送的，`/agent/<会话>?path=<路径>`
+//! 是回答里写着的（能取哪些由 Agent 决定）。
 
 use bytes::Bytes;
 use connectrpc::ConnectError;
 use http::{HeaderName, HeaderValue, Method, Request, Response, StatusCode, header};
 
+use percent_encoding::percent_decode_str;
+
 use super::{Api, Body, full_body};
+use crate::agent::AgentError;
 use crate::hub::Priority;
 
 /// 界面用到的最大高度（检查器里看原图）之上留了余量。
@@ -42,6 +48,29 @@ impl ImageRequest {
     }
 }
 
+/// 助手的一张图片。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AgentPicture {
+    Sent { session: String, file: String },
+    Shown { session: String, path: String },
+}
+
+impl AgentPicture {
+    /// `target` 是 `/agent/` 之后的部分。标识是否合规由 Agent 的客户端检查。
+    fn parse(target: &str) -> Option<Self> {
+        let (session, query) = target.split_once('?')?;
+        let session = session.to_owned();
+        query.split('&').filter_map(|pair| pair.split_once('=')).find_map(|(name, value)| match name {
+            "file" => Some(Self::Sent { session: session.clone(), file: value.to_owned() }),
+            "path" => Some(Self::Shown {
+                session: session.clone(),
+                path: percent_decode_str(value).decode_utf8().ok()?.into(),
+            }),
+            _ => None,
+        })
+    }
+}
+
 /// 网页视图能直接显示的图像格式。WebView2 不认 HEIC：那里要 Hub 转成 JPEG。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ImageFormats {
@@ -52,6 +81,9 @@ pub enum ImageFormats {
 impl Api {
     /// 取一张画面。没有画面、标识不对时是 404，不区分原因。
     pub async fn image(&self, target: &str, formats: ImageFormats) -> Response<Body> {
+        if let Some(target) = target.strip_prefix("/agent/") {
+            return self.agent_picture(target).await;
+        }
         let Some(image) = ImageRequest::parse(target) else {
             return empty(StatusCode::NOT_FOUND);
         };
@@ -66,6 +98,22 @@ impl Api {
         match self.hub.forward(request, Priority::Image).await {
             Ok(response) => image_response(response),
             Err(error) => empty(status_for(&error)),
+        }
+    }
+
+    async fn agent_picture(&self, target: &str) -> Response<Body> {
+        let client = self.agent.as_ref().and_then(|agent| agent.client());
+        let (Some(client), Some(picture)) = (client, AgentPicture::parse(target)) else {
+            return empty(StatusCode::NOT_FOUND);
+        };
+        let fetched = match &picture {
+            AgentPicture::Sent { session, file } => client.file(session, file).await,
+            AgentPicture::Shown { session, path } => client.picture(session, path).await,
+        };
+        match fetched {
+            Ok(response) => image_response(response.map(full_body)),
+            Err(AgentError::Refused(_)) => empty(StatusCode::NOT_FOUND),
+            Err(_) => empty(StatusCode::BAD_GATEWAY),
         }
     }
 }
@@ -119,6 +167,17 @@ mod tests {
         assert_eq!(reply.headers()[UNAVAILABLE], "expired");
         assert!(!reply.headers().contains_key("x-amai-internal"));
         assert!(!reply.headers().contains_key(header::CONTENT_TYPE));
+    }
+
+    #[test]
+    fn pictures_of_the_assistant_are_sent_files_or_paths() {
+        let sent = AgentPicture::Sent { session: "s-1".into(), file: "f".into() };
+        assert_eq!(AgentPicture::parse("s-1?file=f&token=t"), Some(sent));
+        let shown = AgentPicture::Shown { session: "s-1".into(), path: "/tmp/图 1+2.png".into() };
+        assert_eq!(AgentPicture::parse("s-1?path=%2Ftmp%2F%E5%9B%BE%201%2B2.png"), Some(shown));
+        for target in ["s-1", "s-1?", "s-1?other=1", "s-1?path=%ff"] {
+            assert_eq!(AgentPicture::parse(target), None, "{target}");
+        }
     }
 
     #[test]

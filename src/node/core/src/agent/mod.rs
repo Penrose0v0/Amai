@@ -22,12 +22,12 @@ mod turn;
 pub mod types;
 
 pub use client::AgentClient;
-pub use conversation::{Chat, Exchange, ExchangeStatus, SendError};
+pub use conversation::{Chat, Exchange, ExchangeStatus, NewFile, Outgoing, SendError};
 pub use endpoint::{AgentEndpoint, AgentError, DEFAULT_PORT, Token};
 pub use link::Timing;
 pub use local::{LocalAgent, LocalAgentError};
 pub use pairing::{Paired, Pairing};
 pub use setup::{BackendSetup, LoginPage, SetupStep};
 pub use state::{Agent, AgentStatus, Answering, Question};
-pub use turn::Turn;
+pub use turn::{Part, Turn};
 pub use types::{Attachment, Image};

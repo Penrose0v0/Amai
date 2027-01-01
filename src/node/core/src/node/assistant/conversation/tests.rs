@@ -2,15 +2,15 @@ use std::sync::atomic::Ordering;
 
 use super::*;
 use crate::agent::testing::FakeAgent;
-use crate::node::assistant::PanelOptions;
 use crate::node::assistant::testing::{Fixture, until};
+use crate::node::assistant::{PanelOptions, Question};
 use crate::node::screen_context::testing::copied;
 use crate::perception::live::LiveContextError;
 use pb::watch_conversation_response::Update;
 
 impl Fixture {
     async fn ask(&self, question: &str) {
-        assert_eq!(self.assistant.ask(question).await, Asked::Started, "{question}");
+        assert_eq!(self.assistant.ask(question.into()).await, Asked::Started, "{question}");
         self.idle().await;
     }
 
@@ -79,7 +79,7 @@ async fn a_question_takes_along_what_is_on_the_screen() {
 async fn secrets_are_taken_out_of_a_question_unless_the_user_says_otherwise() {
     let agent = FakeAgent::start().await;
     let fixture = Fixture::new(Some(&agent));
-    assert_eq!(fixture.assistant.ask("password: hunter2").await, Asked::Withheld);
+    assert_eq!(fixture.assistant.ask("password: hunter2".into()).await, Asked::Withheld);
     assert!(fixture.texts().is_empty());
     fixture.ask("why does this fail?\npassword: hunter2").await;
     let question = fixture.texts()[0].0.clone();
@@ -89,6 +89,48 @@ async fn secrets_are_taken_out_of_a_question_unless_the_user_says_otherwise() {
     fixture.screens_input.store(false, Ordering::SeqCst);
     fixture.ask("  password: hunter2 ").await;
     assert_eq!(fixture.texts()[1].0, "password: hunter2");
+}
+
+#[tokio::test]
+async fn files_are_handed_over_in_pieces_and_kept_when_the_question_changes() {
+    let agent = FakeAgent::start().await;
+    let fixture = Fixture::new(Some(&agent));
+    let prepare = |id: &str, data: &[u8]| fixture.assistant.prepare_file(id, "notes.txt", data, false);
+    let files = || fixture.assistant.shown().exchanges.last().unwrap().files.clone();
+    prepare("a", b"one ").unwrap();
+    prepare("a", b"two").unwrap();
+    prepare("left out", b"x").unwrap();
+    let question = |text: &str, files: &[&str], replaces_last| Question {
+        text: text.into(),
+        files: files.iter().map(|id| (*id).to_owned()).collect(),
+        replaces_last,
+    };
+    assert_eq!(fixture.assistant.ask(question("read it", &["a"], false)).await, Asked::Started);
+    fixture.idle().await;
+    let sent = files();
+    assert_eq!((sent.len(), sent[0].name.as_str(), sent[0].size), (1, "notes.txt", 7));
+    // 没有用上的不留到下一次。
+    let Asked::Failed(problem) = fixture.assistant.ask(question("again", &["left out"], false)).await else {
+        panic!("it is gone")
+    };
+    assert_eq!(problem.code, "no_file");
+
+    assert_eq!(fixture.assistant.regenerate().await, Asked::Started);
+    fixture.idle().await;
+    assert_eq!(files(), sent);
+    prepare("b", b"more").unwrap();
+    assert_eq!(fixture.assistant.ask(question("read both", &[&sent[0].id, "b"], true)).await, Asked::Started);
+    fixture.idle().await;
+    assert_eq!((fixture.texts().len(), files().len(), files()[0].id.clone()), (1, 2, sent[0].id.clone()));
+
+    let large = vec![0; MAX_FILE];
+    prepare("large", &large).unwrap();
+    assert_eq!(code(prepare("large", b"x")), "too_large");
+    prepare("one", &large).unwrap();
+    prepare("two", &large).unwrap();
+    assert_eq!(code(prepare("three", b"x")), "too_large");
+    fixture.assistant.prepare_file("three", "notes.txt", b"x", true).unwrap();
+    prepare("one", &large).unwrap();
 }
 
 /// 经复制读到的选区只用一次；重新生成时沿用上次带上的全部；没有送到时留给下一次。
@@ -102,7 +144,9 @@ async fn a_copied_selection_is_used_once() {
 
     agent.configure(|settings| settings["backends"][0]["login"] = "none".into());
     fixture.chosen.agent().refresh_settings().await.unwrap();
-    let Asked::Failed(problem) = fixture.assistant.ask("SEEN the copied words").await else { panic!("no login") };
+    let Asked::Failed(problem) = fixture.assistant.ask("SEEN the copied words".into()).await else {
+        panic!("no login")
+    };
     assert_eq!(problem.code, "login_required");
     agent.configure(|settings| settings["backends"][0]["login"] = "own".into());
     fixture.chosen.agent().refresh_settings().await.unwrap();
@@ -112,7 +156,7 @@ async fn a_copied_selection_is_used_once() {
     until("disconnected", || !fixture.chosen.agent().is_connected()).await;
     let asking = tokio::spawn({
         let assistant = fixture.assistant.clone();
-        async move { assistant.ask("SEEN the copied words").await }
+        async move { assistant.ask("SEEN the copied words".into()).await }
     });
     until("the question", || fixture.assistant.is_answering()).await;
     fixture.assistant.stop_answering().await.unwrap();
@@ -138,15 +182,18 @@ async fn a_copied_selection_is_used_once() {
 #[tokio::test]
 async fn questions_that_cannot_be_asked_say_why() {
     let none = Fixture::new(None);
-    let Asked::Failed(problem) = none.assistant.ask("hello").await else { panic!("there is no agent") };
+    let Asked::Failed(problem) = none.assistant.ask("hello".into()).await else { panic!("there is no agent") };
     assert_eq!(problem.kind.as_known(), Some(pb::AgentProblemKind::Unreachable));
 
     let agent = FakeAgent::start().await;
     let fixture = Fixture::new(Some(&agent));
     let Asked::Failed(problem) = fixture.assistant.regenerate().await else { panic!("nothing was asked") };
     assert_eq!(problem.code, "not_found");
-    assert_eq!(fixture.assistant.ask("SLEEP").await, Asked::Started);
-    let Asked::Failed(problem) = fixture.assistant.ask("another").await else { panic!("it is busy") };
+    assert_eq!(fixture.assistant.ask("SLEEP".into()).await, Asked::Started);
+    // 正在回答时可以接着说，不能换掉问题。
+    assert_eq!(fixture.assistant.ask("another".into()).await, Asked::Started);
+    let replacing = Question { replaces_last: true, ..Question::from("another") };
+    let Asked::Failed(problem) = fixture.assistant.ask(replacing).await else { panic!("it is busy") };
     assert_eq!(problem.code, "busy");
     fixture.assistant.stop_answering().await.unwrap();
     fixture.idle().await;
@@ -169,7 +216,7 @@ async fn a_new_conversation_starts_after_the_panel_was_closed_for_a_while() {
     assert_eq!(reopen(SignedDuration::from_secs(180)).await, 0);
 
     // 关上时还在执行：用户是回来看结果的。
-    assert_eq!(fixture.assistant.ask("SLEEP").await, Asked::Started);
+    assert_eq!(fixture.assistant.ask("SLEEP".into()).await, Asked::Started);
     assert_eq!(reopen(SignedDuration::from_hours(1)).await, 1);
     fixture.assistant.did_close();
     fixture.assistant.stop_answering().await.unwrap();
@@ -187,7 +234,7 @@ async fn the_agent_starts_as_the_panel_opens() {
     fixture.assistant.will_open().await;
     until("the first time", || agent.warmed().len() == 1).await;
     fixture.assistant.did_open();
-    assert!(fixture.assistant.conversations().await.is_empty());
+    assert!(fixture.assistant.conversations("").await.is_empty());
     // 看了一眼就关上，又打开。
     fixture.assistant.did_close();
     fixture.assistant.will_open().await;
@@ -196,7 +243,7 @@ async fn the_agent_starts_as_the_panel_opens() {
     assert_eq!(agent.warmed(), [fixture.session(), fixture.session()]);
 
     // 正在回答时它已经在运行；不能提问时也不启动。
-    assert_eq!(fixture.assistant.ask("SLEEP").await, Asked::Started);
+    assert_eq!(fixture.assistant.ask("SLEEP".into()).await, Asked::Started);
     fixture.assistant.will_open().await;
     fixture.assistant.stop_answering().await.unwrap();
     fixture.idle().await;
@@ -217,18 +264,27 @@ async fn both_histories_are_listed_together_and_can_be_opened_and_deleted() {
     let fixture = Fixture::new(Some(&agent));
     fixture.archives("h-1", "an old question", "2026-12-25T10:00:00Z");
     let list = async || {
-        let conversations = fixture.assistant.conversations().await;
+        let conversations = fixture.assistant.conversations("").await;
         conversations.into_iter().map(|one| (one.id, one.archived, one.running)).collect::<Vec<_>>()
     };
     let row = |id: &str, archived| (id.to_owned(), archived, false);
     until("connected", || fixture.chosen.agent().is_connected()).await;
     assert_eq!(list().await, [row("s-old", false), row("h-1", true), row("s-terminal", false)]);
 
+    let found = async |query: &str| {
+        let found = fixture.assistant.conversations(query).await;
+        found.into_iter().map(|one| (one.id, one.title)).collect::<Vec<_>>()
+    };
+    assert_eq!(found("AN Question").await, [("h-1".into(), "an old question".into())]);
+    fixture.assistant.rename("s-old", "renamed").await.unwrap();
+    assert_eq!(found("renamed").await, [("s-old".into(), "renamed".into())]);
+    assert_eq!(code(fixture.assistant.rename("s-gone", "x").await), "not_found");
+
     fixture.assistant.open("h-1", true).await.unwrap();
     assert_eq!(fixture.texts(), [("an old question".into(), "an old answer".into())]);
     let shown = fixture.assistant.shown().head;
     assert!(shown.archived && !shown.loading && shown.id == "h-1");
-    let Asked::Failed(problem) = fixture.assistant.ask("more").await else { panic!("it is read only") };
+    let Asked::Failed(problem) = fixture.assistant.ask("more".into()).await else { panic!("it is read only") };
     assert_eq!((problem.code.as_str(), fixture.assistant.shown_session()), ("read_only", None));
     fixture.assistant.stop_answering().await.unwrap();
 
@@ -238,7 +294,7 @@ async fn both_histories_are_listed_together_and_can_be_opened_and_deleted() {
     assert_eq!(code(fixture.assistant.open("s-gone", false).await), "not_found");
     assert_eq!(fixture.session(), "s-old");
 
-    assert_eq!(fixture.assistant.ask("SLEEP").await, Asked::Started);
+    assert_eq!(fixture.assistant.ask("SLEEP".into()).await, Asked::Started);
     assert_eq!(code(fixture.assistant.delete("s-old", false).await), "busy");
     assert!(list().await.contains(&("s-old".into(), false, true)));
     // 正在执行的留下；在终端里开始的不动。
@@ -274,7 +330,7 @@ async fn only_what_changed_is_sent_again() {
     assert_eq!((whole.exchanges.len(), whole.busy), (1, false));
     assert_eq!(whole.exchanges[0].answer, "echo: one");
 
-    assert_eq!(fixture.assistant.ask("RUN make").await, Asked::Started);
+    assert_eq!(fixture.assistant.ask("RUN make".into()).await, Asked::Started);
     until("a question", || !fixture.chosen.agent().questions().is_empty()).await;
     let Some(Update::Conversation(whole)) = next() else { panic!("a new exchange") };
     let running = &whole.exchanges[1];
