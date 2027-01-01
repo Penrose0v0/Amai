@@ -5,6 +5,7 @@
  *
  * 需要 `AMAI_AGENT_BIN`、`AMAI_AGENT_MOCK`（mock-acp）与 `AMAI_AGENT_RUNTIME`（装好的 ACPX）。它不能在 Windows 上运行：在那里检查时
  * 让它运行在别的机器上，把两个端口转过来，用 `AMAI_AGENT_AT` 给出它的配对地址、自己的接口与令牌，以逗号分开。
+ * 那时各个测试用的是同一份，里面会留着前一个测试的对话：每次换一份新的，一次只跑一个测试（`-g`）。
  */
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'

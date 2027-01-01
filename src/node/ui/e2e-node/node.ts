@@ -110,7 +110,13 @@ export class RunningNode {
   /** 调用 Hub 的一个方法（JSON 编码），用来写好只有模型才会写的内容。 */
   async call(method: string, request: object): Promise<unknown> {
     const headers = { authorization: `Bearer ${this.token}`, 'content-type': 'application/json' }
-    const response = await fetch(`${this.address}/${method}`, { method: 'POST', headers, body: JSON.stringify(request) })
+    const ask = () => fetch(`${this.address}/${method}`, { method: 'POST', headers, body: JSON.stringify(request) })
+    let response = await ask()
+    // 刚打开时 Node 先起来，过一会儿才连上 Hub。
+    for (let waited = 0; response.status === 503 && waited < 100; waited += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      response = await ask()
+    }
     const answer = await response.text()
     expect(response.status, answer).toBe(200)
     return JSON.parse(answer)
