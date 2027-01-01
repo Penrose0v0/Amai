@@ -391,6 +391,12 @@ impl Choice {
         }
         self.permissions = newer.permissions.or(self.permissions.take());
     }
+
+    /// 照 `older` 建的会话改成这个之后，没有留下只属于 `older` 的：没有给出的一项改不回缺省。
+    pub(super) fn replaces(&self, older: &Self) -> bool {
+        (self.backend.is_some() || older.backend.is_none())
+            && (self.permissions.is_some() || older.permissions.is_none())
+    }
 }
 
 /// 一个执行层可以选的模型。

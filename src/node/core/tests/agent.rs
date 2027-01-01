@@ -318,6 +318,54 @@ async fn a_conversation_goes_on_with_another_model_and_other_permissions() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_new_conversation_uses_the_session_that_was_prepared() {
+    let server = Server::start().await;
+    let panel = Panel::new(&server);
+    let agent = &panel.0;
+    let permissions = |value: &str| Choice { permissions: Some(value.into()), ..Choice::default() };
+    let listed = async || agent.client().unwrap().sessions(10).await.unwrap();
+    let asked = async |text: &str| {
+        panel.ask(text).await;
+        assert_eq!(panel.statuses().last(), Some(&Complete), "{text}");
+        agent.chat().session.unwrap()
+    };
+    // 准备两次还是同一个；问之前哪里都看不到它。真的 Agent 还在启动：等它。
+    agent.get_ready().await.unwrap();
+    agent.get_ready().await.unwrap();
+    assert!(agent.chat().session.is_none() && listed().await.is_empty());
+    let first = asked("first").await;
+    agent.get_ready().await.unwrap();
+    assert_eq!(asked("SEEN first").await.id, first.id);
+    assert_eq!(panel.texts().last().unwrap().1, "yes");
+
+    // 一个只用一次。
+    agent.start_new();
+    let second = asked("SEEN first").await;
+    assert_eq!(panel.texts(), pairs(&[("SEEN first", "no")]));
+    assert_ne!(second.id, first.id);
+
+    // 准备好之后又选了别的，照新选的来。
+    agent.start_new();
+    agent.get_ready().await.unwrap();
+    agent.choose(permissions("approve-all")).await.unwrap();
+    assert_eq!(asked("third").await.permissions, "approve-all");
+
+    // 「全部直接允许」只用于选它的那一段：为它准备的，换回缺省之后不能用。
+    agent.start_new();
+    agent.get_ready().await.unwrap();
+    agent.start_new();
+    agent.prepare(Choice::default());
+    assert_eq!(asked("fourth").await.permissions, "approve-reads");
+
+    assert_eq!(listed().await.len(), 4);
+    if let Server::Fake(fake) = &server {
+        let warmed = fake.warmed();
+        assert_eq!(warmed[..3], [first.id.clone(), first.id.clone(), first.id]);
+        assert_eq!(warmed.len(), 5);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn pairs_over_tls_and_trusts_only_the_certificate_seen_then() {
     let server = Server::start().await;
     Panel::new(&server).connected().await;

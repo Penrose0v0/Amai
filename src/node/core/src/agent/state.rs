@@ -74,6 +74,8 @@ pub(super) struct State {
     pub(super) conversation: Conversation,
     /// 新的对话用什么。
     pub(super) choice: Choice,
+    /// 提前建好、还没有问过的会话，与建它时的选择。下一段新的对话用它。
+    pub(super) prepared: Option<(Choice, Session)>,
 }
 
 impl Agent {
@@ -89,6 +91,7 @@ impl Agent {
             changes: 0,
             conversation: Conversation::default(),
             choice: Choice::default(),
+            prepared: None,
         };
         Self(Arc::new(Shared { timing, patience, state: Mutex::new(state), version: watch::Sender::new(0) }))
     }
@@ -163,6 +166,7 @@ impl Agent {
             state.client = endpoint.map(AgentClient::new);
             state.settings = None;
             state.turns.clear();
+            state.prepared = None;
             state.conversation.show(None);
             let link = state.client.clone().map(|client| self.link(client, state.generation));
             state.status =
@@ -270,6 +274,10 @@ impl Agent {
                 }
                 LinkEvent::Connected(settings, hello) => {
                     state.status = AgentStatus::Connected;
+                    if state.settings.as_ref() != Some(&settings) {
+                        // 它是照以前的缺省建的。
+                        state.prepared = None;
+                    }
                     state.settings = Some(settings);
                     state.connections += 1;
                     state.changes += 1;
