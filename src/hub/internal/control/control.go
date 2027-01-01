@@ -180,6 +180,22 @@ var (
 	errClosing = errors.New("control: the hub is closing")
 )
 
+// Decision 是 Agent 自己对一个操作的决定，只在授权方式是 domain.DeviceAgent 时有用（ADR-0033）。
+// 它由 Agent 的程序给出，不在模型写的参数里。
+type Decision string
+
+const (
+	// Undecided：这个 Agent 不会自己决定。按每次询问处理。
+	Undecided Decision = ""
+	// CanDecide：它会，但还没有决定。轮到它决定时返回 ErrAgentDecides，什么都不做。
+	CanDecide Decision = "offered"
+	// Decided：它按自己的权限决定了要做，需要问用户的已经问过。
+	Decided Decision = "given"
+)
+
+// ErrAgentDecides：这个操作由 Agent 决定，决定之后再来一次。
+var ErrAgentDecides = errors.New("control: the agent decides on this")
+
 // Device 是一个 Agent 得到授权的一台设备。
 type Device struct {
 	ID, Name, Platform string
@@ -234,13 +250,15 @@ func (c *Controller) Devices(ctx context.Context, principal domain.Principal) ([
 // Do 在一台设备上执行一个操作：核对授权，需要时等用户批准，交给设备，等回结果。operation 的标识与主体由这里填。
 //
 // 没有执行或不确定有没有完成时返回 *Refused。设备自己报告的失败不是错误，在返回值的 failure 里。
-func (c *Controller) Do(ctx context.Context, principal domain.Principal, device Device, operation *amaiv1.DeviceOperation) (*amaiv1.CompleteRequest, error) {
+func (c *Controller) Do(ctx context.Context, principal domain.Principal, device Device, operation *amaiv1.DeviceOperation, decision Decision) (*amaiv1.CompleteRequest, error) {
 	started := time.Now()
 	capability, kind := capabilityOf(operation)
-	result, err := c.do(ctx, permission{principal.Identifier(), device.ID, capability}, device, operation)
+	result, err := c.do(ctx, permission{principal.Identifier(), device.ID, capability}, device, operation, decision)
 	outcome := "ok"
 	var refused *Refused
 	switch {
+	case errors.Is(err, ErrAgentDecides):
+		outcome = "agent_decides"
 	case errors.As(err, &refused):
 		outcome = refused.outcome
 	case err != nil:
@@ -253,7 +271,7 @@ func (c *Controller) Do(ctx context.Context, principal domain.Principal, device 
 	return result, err
 }
 
-func (c *Controller) do(ctx context.Context, p permission, device Device, operation *amaiv1.DeviceOperation) (*amaiv1.CompleteRequest, error) {
+func (c *Controller) do(ctx context.Context, p permission, device Device, operation *amaiv1.DeviceOperation, decision Decision) (*amaiv1.CompleteRequest, error) {
 	notGranted := refuse("not_granted", "The user has not allowed %q on %s. They can change this in Amai's settings.", string(p.capability), device.Name)
 	if device.Granted[p.capability] == "" {
 		return nil, notGranted
@@ -277,7 +295,11 @@ func (c *Controller) do(ctx context.Context, p permission, device Device, operat
 	if mode == "" {
 		return nil, notGranted
 	}
-	if mode != domain.DeviceAllow {
+	switch {
+	case mode == domain.DeviceAllow, mode == domain.DeviceAgent && decision == Decided:
+	case mode == domain.DeviceAgent && decision == CanDecide:
+		return nil, ErrAgentDecides
+	default:
 		if err := c.approve(ctx, p, n, device, operation); err != nil {
 			return nil, err
 		}

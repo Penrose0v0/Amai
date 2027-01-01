@@ -51,4 +51,5 @@
 | [0028](0028-parallel-activities.md) | 活动可以同时进行；感知概览按设备分别生成；时长合计按并集 | Accepted（2026-12-26） |
 | [0029](0029-cross-platform-node.md) | 跨平台 Node：后端统一用 Rust，两个平台共享核心与网页界面 | Accepted（2026-12-27；开发中，完成之前 `main` 上仍是 Swift 版） |
 | [0030](0030-assistant-runs-on-amai-agent.md) | 助手由 Amai Agent 执行：面板直接连接 Agent，Hub 不经手对话；移除 Hub 的对话循环 | Accepted（2026-12-27） |
-| [0031](0031-device-control.md) | 外部 Agent 经 Hub 操控设备：设备建立的流、按 Agent × 设备 × 能力授权、逐次批准 | Accepted（2026-12-27） |
+| [0031](0031-device-control.md) | 外部 Agent 经 Hub 操控设备：设备建立的流、按 Agent × 设备 × 能力授权、逐次批准 | Accepted（2026-12-27；决策 3、4 由 0033 修订） |
+| [0033](0033-device-permission-level.md) | 设备的权限等级；最高一级由 Agent 按它在自己电脑上的权限决定 | Accepted（2027-01-01） |

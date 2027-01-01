@@ -173,6 +173,7 @@
  "不要把验证码告诉别人。{0} 之前有效。": "Don't share this code with anyone. Valid until {0}.",
  "不记录": "Not recorded",
  "不记录的内容": "What isn't recorded",
+ "与 Agent 所在电脑相同": "Same as the agent's computer",
  "与你的关系": "Relationship with you",
  "与另一件事同时进行": "Alongside another activity",
  "与另外 {0} 件事同时进行": "Alongside {0} other activities",

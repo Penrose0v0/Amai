@@ -91,6 +91,10 @@ public nonisolated enum Amai_V1_DeviceGrantMode: SwiftProtobuf.Enum, Swift.CaseI
 
   /// 直接执行，不再询问。不能用于 COMMAND：命令总要逐次批准。
   case allow // = 2
+
+  /// 由 Agent 按它在自己那台机器上的权限决定（ADR-0033）：它直接做的这里也直接做，它要问用户的由它来问。
+  /// 不会自己决定的 Agent（例如旧版本）按 ASK 处理。
+  case agent // = 3
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -102,6 +106,7 @@ public nonisolated enum Amai_V1_DeviceGrantMode: SwiftProtobuf.Enum, Swift.CaseI
     case 0: self = .unspecified
     case 1: self = .ask
     case 2: self = .allow
+    case 3: self = .agent
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -111,6 +116,7 @@ public nonisolated enum Amai_V1_DeviceGrantMode: SwiftProtobuf.Enum, Swift.CaseI
     case .unspecified: return 0
     case .ask: return 1
     case .allow: return 2
+    case .agent: return 3
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -120,6 +126,7 @@ public nonisolated enum Amai_V1_DeviceGrantMode: SwiftProtobuf.Enum, Swift.CaseI
     .unspecified,
     .ask,
     .allow,
+    .agent,
   ]
 
 }
@@ -1012,7 +1019,7 @@ nonisolated extension Amai_V1_DeviceCapability: SwiftProtobuf._ProtoNameProvidin
 }
 
 nonisolated extension Amai_V1_DeviceGrantMode: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0DEVICE_GRANT_MODE_UNSPECIFIED\0\u{1}DEVICE_GRANT_MODE_ASK\0\u{1}DEVICE_GRANT_MODE_ALLOW\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0DEVICE_GRANT_MODE_UNSPECIFIED\0\u{1}DEVICE_GRANT_MODE_ASK\0\u{1}DEVICE_GRANT_MODE_ALLOW\0\u{1}DEVICE_GRANT_MODE_AGENT\0")
 }
 
 nonisolated extension Amai_V1_PointerButton: SwiftProtobuf._ProtoNameProviding {

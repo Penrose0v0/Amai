@@ -182,6 +182,9 @@ pub struct Approval {
     /// "本会话都允许"会包括什么；空：只能逐次批准。
     #[serde(default)]
     pub grant: String,
+    /// 在哪台设备上做；空：Agent 所在的机器（ADR-0033）。
+    #[serde(default)]
+    pub machine: String,
     pub expires: Timestamp,
     /// 决定之后：`once`、`session`、`deny`、`expired`。
     #[serde(default)]

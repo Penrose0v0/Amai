@@ -99,7 +99,7 @@ export function AgentBackendSection({ agent, settings, problem, onAct }: AgentBa
         open={allowingAll}
         onOpenChange={setAllowingAll}
         title={t('全部直接允许？')}
-        description={t('Agent 在「{0}」上运行任何命令、修改或删除任何文件之前都不再问你。操作其他设备仍然按「设备操控」里的授权。', settings.machine)}
+        description={t('Agent 在「{0}」上运行任何命令、修改或删除任何文件之前都不再问你。权限等级是「与 Agent 所在电脑相同」的设备也一样；其他设备仍然按「设备操控」里的授权。', settings.machine)}
         confirmLabel={t('全部直接允许')}
         destructive
         onConfirm={() => {

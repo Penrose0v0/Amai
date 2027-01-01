@@ -21,6 +21,8 @@ public enum HubDeviceGrantMode: String, Sendable, Codable {
     case ask
     /// 直接执行。
     case allow
+    /// 由 Agent 按它在自己那台机器上的权限决定（ADR-0033）。
+    case agent
 }
 
 public struct HubDeviceGrant: Sendable, Equatable {
@@ -174,6 +176,7 @@ extension HubClient {
         request.grant.mode = switch mode {
         case .ask: .ask
         case .allow: .allow
+        case .agent: .agent
         case nil: .unspecified
         }
         let _: Amai_V1_SetDeviceGrantResponse = try await unary(Self.deviceControl + "SetDeviceGrant", request)
@@ -252,6 +255,7 @@ extension HubDeviceGrantMode {
         switch message {
         case .ask: self = .ask
         case .allow: self = .allow
+        case .agent: self = .agent
         case .unspecified, .UNRECOGNIZED: return nil
         }
     }
