@@ -62,6 +62,12 @@ fn press(fixture: &Fixture, stroke: &str) -> Result<(), InputError> {
     SystemInputPoster.press(fixture.pid(), &KeyStroke::parse(stroke).unwrap())
 }
 
+/// 合成应用用的是老式的编辑框，不认 Ctrl+A。
+fn select_all(fixture: &Fixture) {
+    press(fixture, "ctrl+home").unwrap();
+    press(fixture, "ctrl+shift+end").unwrap();
+}
+
 #[test]
 #[ignore = "needs a signed-in desktop"]
 fn clicks_land_where_they_were_meant_on_every_display() {
@@ -79,7 +85,7 @@ fn clicks_land_where_they_were_meant_on_every_display() {
         SystemInputPoster.click(at, MouseButton::Left, 1).unwrap();
         assert_eq!(pointer(), (at.x as i32, at.y as i32), "display {index}");
         pump(SETTLE);
-        press(&fixture, "ctrl+a").unwrap();
+        select_all(&fixture);
         type_into(&fixture, "word").unwrap();
         let start = Point::new(at.x - 140.0, at.y);
         // 离开上一次点击的位置与时间，不会连成三击。
@@ -97,7 +103,7 @@ fn text_and_keys_go_to_the_window_in_front() {
     let mut fixture = Fixture::open("Amai Control Keys");
     assert!(bring_to_front(fixture.window()));
     fixture.command("focus area");
-    press(&fixture, "ctrl+a").unwrap();
+    select_all(&fixture);
     let typed =
         [TypingStep::Text("你好 👋 a\"b".into()), TypingStep::Key(NamedKey::Return), TypingStep::Text("end".into())];
     SystemInputPoster.type_text(fixture.pid(), &typed, &|| true).unwrap();
@@ -201,7 +207,7 @@ fn our_own_window_is_never_clicked() {
     // 让鼠标穿过之后，点到的是下面的窗口。
     cover.let_the_mouse_through();
     SystemInputPoster.click(at, MouseButton::Left, 1).unwrap();
-    press(&fixture, "ctrl+a").unwrap();
+    select_all(&fixture);
     type_into(&fixture, "through").unwrap();
     assert_eq!(text(&mut fixture, "name"), "through");
 }
