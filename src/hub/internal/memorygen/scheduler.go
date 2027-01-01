@@ -78,7 +78,7 @@ type SchedulerDependencies struct {
 }
 
 // SchedulerOptions 对应 MemoryGenerationScheduler.Options（MemoryGenerationScheduler.swift:64-77），
-// 加上 Hub–Node 架构下新增的两项。**用 DefaultSchedulerOptions 取默认值，再按需改字段**（零值不是默认值）。
+// 加上 Go 侧新增的几项（一批的大小、等待上限、晚到数据的补做）。**用 DefaultSchedulerOptions 取默认值，再按需改字段**（零值不是默认值）。
 type SchedulerOptions struct {
 	// Interval：没有要跑的时多久再看一次。
 	Interval time.Duration
@@ -90,8 +90,13 @@ type SchedulerOptions struct {
 	SleepTolerance time.Duration
 	// InitialBackfill：第一次运行（没有游标）时往回处理多久，不回头处理全部历史。
 	InitialBackfill time.Duration
-	Planner         PlannerConfig
-	Task            TaskConfig
+	// MaxIncrementalContents：一次增量运行最多覆盖多少份不同的内容（识别出的文字与辅助功能读到的各算一份），
+	// 到了就在那一刻切断，剩下的留给下一次；不为正时不限。见 scheduler_batch.go。
+	MaxIncrementalContents int
+	// MinIncrementalSpan：按内容多少切、或者超限之后减半时，一次至少覆盖多长时间。
+	MinIncrementalSpan time.Duration
+	Planner            PlannerConfig
+	Task               TaskConfig
 
 	// OfflineDeviceWait：入库水位最多为一台设备等多久（见 scheduler_watermark.go）。不为正时用 DefaultOfflineDeviceWait。
 	OfflineDeviceWait time.Duration
@@ -107,7 +112,7 @@ type SchedulerOptions struct {
 }
 
 // DefaultSchedulerOptions 给出默认值：与 Swift 逐值相同（间隔 120 秒、刚跑完 1 秒、失败退避 30 分钟、
-// 睡眠容差 1 秒、初次回填 24 小时），等待上限 10 分钟，晚到数据的临时补做开启。
+// 睡眠容差 1 秒、初次回填 24 小时）；一批最多 200 份内容、切小时至少 2 分钟，等待上限 10 分钟，晚到数据的临时补做开启。
 func DefaultSchedulerOptions() SchedulerOptions {
 	return SchedulerOptions{
 		Interval:                        120 * time.Second,
@@ -115,6 +120,8 @@ func DefaultSchedulerOptions() SchedulerOptions {
 		FailureBackoff:                  30 * time.Minute,
 		SleepTolerance:                  time.Second,
 		InitialBackfill:                 24 * time.Hour,
+		MaxIncrementalContents:          200,
+		MinIncrementalSpan:              2 * time.Minute,
 		Planner:                         DefaultPlannerConfig(),
 		Task:                            DefaultTaskConfig(),
 		OfflineDeviceWait:               DefaultOfflineDeviceWait,
@@ -219,7 +226,7 @@ type PeopleIdentification struct {
 // 判断顺序与 Swift 的 plan() 逐步一致（审计 A.2 的 1–11 步），只有下面几处按 Hub–Node 架构重新设计，
 // 各自的说明在对应的文件里：入库水位（scheduler_watermark.go）、晚到的数据（scheduler_regen.go）、
 // 能否做重活（scheduler_gate.go）、系统睡眠的检测（scheduler_sleep.go）、"一天"的时区（SchedulerDependencies.Location）、
-// 失败退避的持久化（scheduler_backoff.go）、运行的互斥（下面的 busy）。
+// 失败退避的持久化（scheduler_backoff.go）、一批的大小（scheduler_batch.go）、运行的互斥（下面的 busy）。
 //
 // # 互斥
 //
@@ -650,6 +657,12 @@ func (s *Scheduler) plan(ctx context.Context) (Tick, error) {
 	}
 	if run == nil {
 		return Tick{Kind: TickIdle}, nil
+	}
+	// 7b. 内容多的时候分小批（重新设计，见 scheduler_batch.go）。run 指向 regeneration.run 时，补做的范围随之改小。
+	if !fallback {
+		if err := s.limitBatch(ctx, run); err != nil {
+			return Tick{}, err
+		}
 	}
 	cursor := incrementalName
 	if run.Mode != ModeIncremental {

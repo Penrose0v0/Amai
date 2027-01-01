@@ -716,5 +716,6 @@ HEVC 分段实测（2026-10-20 中午，同参数，质量 0.55，1662×1080）�
 | 2026-12-28 | 跨平台 Node 的 macOS 版做完解锁桌面上的检查，并用日常数据库的副本换上再换回（[E32](../eval/experiments/E32-node-switch-daily-copy/README.md)，27 项全过）。替换日常实例等用户决定；Windows 搁置，macOS 之后再继续（分支 `research/cross-platform-node`，未合并、未发布） |
 | 2026-12-29 | 经用户同意，日常实例换成跨平台 Node 的 0.7.0-dev 试用一周（分支 `research/cross-platform-node`，未合并、未发布） |
 | 2027-01-02 | 跨平台 Node 合并到本地 `main`（没有推送、没有发布）：macOS 的日常使用满 3 天半，检查通过，用户决定不再等满一周。Swift 版的源码还在 `src/node/macos`，新版发布之后再移除 |
+| 2027-01-02 | 记忆生成在内容密集的时段连续超出预算（01-01 晚上连续五次，12-20 至 12-30 也有过）：改为按内容多少分批，超限之后减半（[memory.md](memory.md)，分支 `fix/generation-batches`）。还没有用真实模型测过，没有部署 |
 | 2026-12-27 | 助手由 Amai Agent 驱动（分支 `feat/agent-assistant`，未合并）：App 直接连接本机或远程的 Amai Agent，面板与快捷键不变；实时上下文、经 Hub–Node 的设备操控与逐次批准（数据库迁移 `0009`，0.5.0 打不开升级后的数据库）；原来的助手后端移除，旧对话只读保留（[ADR-0030](decisions/0030-assistant-runs-on-amai-agent.md)、[ADR-0031](decisions/0031-device-control.md)、[E30](../eval/experiments/E30-agent-assistant/README.md)） |
 | 2026-12-28 | v0.6.0 发布（tag 在 `ccd986fb`，由它构建）：真实界面的验收通过后合并、推送；Homebrew 的 cask 与 GitHub 上的包与日常实例安装的逐字节一致（[E30](../eval/experiments/E30-agent-assistant/README.md)） |

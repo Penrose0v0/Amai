@@ -203,6 +203,22 @@ func (s *Store) HasRecordedContent(ctx context.Context, from, to time.Time) (boo
 	return ok, err
 }
 
+// ContentLimitTime 返回 [from, to) 里第 limit+1 份不同的内容第一次出现的时刻；不超过 limit 份时为 nil。
+// 一条感知数据识别出的文字与辅助功能读到的各算一份。记忆生成用它决定一批到哪里为止。
+func (s *Store) ContentLimitTime(ctx context.Context, from, to time.Time, limit int) (*time.Time, error) {
+	return s.readTime(ctx,
+		`WITH seen AS (
+		     SELECT wall_time, text_content_id, ax_content_id FROM observation WHERE wall_time >= ? AND wall_time < ?
+		 )
+		 SELECT MIN(first) FROM (
+		     SELECT MIN(wall_time) AS first FROM (
+		         SELECT text_content_id AS content, wall_time FROM seen WHERE text_content_id IS NOT NULL
+		         UNION ALL
+		         SELECT ax_content_id, wall_time FROM seen WHERE ax_content_id IS NOT NULL
+		     ) GROUP BY content ORDER BY first LIMIT 1 OFFSET ?
+		 )`, toUnix(from), toUnix(to), limit)
+}
+
 // EarliestPendingDeferredRecognition 返回最早一条还在等事后识别的感知数据的时间；没有为 nil。
 // 那之后的感知数据还缺文字：记忆生成不应越过它，否则补上的文字永远不会被处理。
 func (s *Store) EarliestPendingDeferredRecognition(ctx context.Context) (*time.Time, error) {

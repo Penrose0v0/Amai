@@ -27,7 +27,8 @@ import (
 //
 // # 差别
 //
-// 只有持久化。退避的条件、时长与种类与 Swift 相同。
+// 持久化；以及超出步数、预算或时间、下一次会缩小范围的运行只等一个查看间隔（scheduler_batch.go），不等满 30 分钟：
+// 那是这一批太大，不是引擎出了问题。其余的条件、时长与种类与 Swift 相同。
 
 // FailureKind 是一次计入失败（进入退避）的运行是怎么失败的。只用于日志与诊断：三种情况的退避完全相同。
 // 对应 MemoryGenerationScheduler.FailureKind（MemoryGenerationScheduler.swift:98-105）。
@@ -95,10 +96,14 @@ func (s *Scheduler) backingOffUntil(backoff *store.GenerationBackoff, now time.T
 	return until
 }
 
-// recordFailure 记下一次计入失败的运行：退避 FailureBackoff。对应 MemoryGenerationScheduler.swift:357-369。
+// recordFailure 记下一次计入失败的运行：退避 FailureBackoff；下一次会缩小范围时只退避一个查看间隔。对应 MemoryGenerationScheduler.swift:357-369。
 func (s *Scheduler) recordFailure(ctx context.Context, run Run, outcome Outcome) {
 	now := s.now()
-	until := now.Add(s.options.FailureBackoff)
+	wait := s.options.FailureBackoff
+	if s.canRetrySmaller(run, outcome.Result.Status()) {
+		wait = min(wait, s.options.Interval)
+	}
+	until := now.Add(wait)
 	kind := failureKindOf(outcome)
 	state, err := s.deps.Store.RecordGenerationFailure(ctx, until, string(kind), now)
 	s.mu.Lock()
@@ -122,7 +127,7 @@ func (s *Scheduler) recordFailure(ctx context.Context, run Run, outcome Outcome)
 	s.logger().Info("memory generation run failed, backing off",
 		"mode", string(run.Mode), "run", outcome.RunID, "kind", string(kind),
 		"category", outcome.ModelFailureCategory, "modelRetries", outcome.Result.Record.ModelRetries,
-		"backoffSeconds", int(s.options.FailureBackoff.Seconds()), "consecutiveFailures", failures)
+		"backoffSeconds", int(wait.Seconds()), "consecutiveFailures", failures)
 }
 
 // clearBackoff 在一次成功的运行之后清掉退避与连续失败的计数（MemoryGenerationScheduler.swift:345-349）。
