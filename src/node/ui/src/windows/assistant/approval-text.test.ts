@@ -48,6 +48,7 @@ describe('what the agent wants to do on its machine', () => {
     ['', undefined],
     ['editing files in /srv/app', '本次对话里不再询问：修改 /srv/app 中的文件'],
     ['running exactly: make test', '本次对话里不再询问：运行一模一样的命令'],
+    ['running exactly on "Studio" in ~/app: make test', '本次对话里不再询问：运行一模一样的命令'],
     ['fetching from example.com', '本次对话里不再询问：访问 example.com'],
     ['using mcp__demo__send', '本次对话里不再询问：使用 mcp__demo__send'],
     ['something new', 'something new'],

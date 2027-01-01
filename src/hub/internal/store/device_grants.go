@@ -34,7 +34,7 @@ type DeviceGrant struct {
 
 // SetDeviceGrant 授予、修改或撤销（mode 为空）一个外部 Agent 在一台设备上的一项能力。
 //
-// 命令不能设成直接执行：一条命令能做的事没有边界，总要让用户看到内容再批准。输入之后会交回截图，所以以查看为前提：
+// 命令不能设成直接执行：一条命令能做的事没有边界，要么用户看过内容再批准，要么由 Agent 按它自己的权限决定。输入之后会交回截图，所以以查看为前提：
 // 没有授权查看时不能授予输入，撤销查看时一并撤销输入。设备不存在或已吊销时 NotFound。
 func (s *Store) SetDeviceGrant(
 	ctx context.Context, principal domain.Principal, deviceID string, capability domain.DeviceCapability, mode domain.DeviceGrantMode, now time.Time,
@@ -46,10 +46,10 @@ func (s *Store) SetDeviceGrant(
 		return domain.InvalidGrant("unknown device capability")
 	}
 	switch mode {
-	case "", domain.DeviceAsk:
+	case "", domain.DeviceAsk, domain.DeviceAgent:
 	case domain.DeviceAllow:
 		if capability == domain.DeviceCommand {
-			return domain.InvalidGrant("commands always need the user's approval")
+			return domain.InvalidGrant("a command is approved by the user or decided on by the agent, never just allowed")
 		}
 	default:
 		return domain.InvalidGrant("unknown grant mode")

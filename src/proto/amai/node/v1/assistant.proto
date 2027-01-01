@@ -263,7 +263,7 @@ message AgentApproval {
   string detail = 3;
   // "本次对话都允许"会包括什么（固定的几种英文说法，见 amai-agent 的 docs/api.md）；空：只能逐次批准。
   string grant = 4;
-  // Agent 所在的机器。
+  // 在哪台机器上做：Agent 所在的，或者由它决定的另一台设备（ADR-0033）。
   string machine = 5;
   // 不是正在显示的对话时，那段对话里的问题。
   string other_question = 6;

@@ -100,8 +100,11 @@ func (s service) GetDeviceControl(ctx context.Context, _ *connect.Request[amaiv1
 	out := &amaiv1.GetDeviceControlResponse{Attached: s.c.attached()}
 	for _, g := range grants {
 		mode := amaiv1.DeviceGrantMode_DEVICE_GRANT_MODE_ASK
-		if g.Mode == domain.DeviceAllow {
+		switch g.Mode {
+		case domain.DeviceAllow:
 			mode = amaiv1.DeviceGrantMode_DEVICE_GRANT_MODE_ALLOW
+		case domain.DeviceAgent:
+			mode = amaiv1.DeviceGrantMode_DEVICE_GRANT_MODE_AGENT
 		}
 		out.Grants = append(out.Grants, &amaiv1.DeviceGrant{
 			Principal: g.Principal, DeviceId: g.DeviceID, Capability: capabilityToProto(g.Capability), Mode: mode,
@@ -127,6 +130,8 @@ func (s service) SetDeviceGrant(ctx context.Context, req *connect.Request[amaiv1
 		mode = domain.DeviceAsk
 	case amaiv1.DeviceGrantMode_DEVICE_GRANT_MODE_ALLOW:
 		mode = domain.DeviceAllow
+	case amaiv1.DeviceGrantMode_DEVICE_GRANT_MODE_AGENT:
+		mode = domain.DeviceAgent
 	default:
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unknown grant mode"))
 	}

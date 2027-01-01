@@ -481,7 +481,7 @@ Amai.app（Swift Node）── 子进程监管（AmaiHubSupervisor）──▶ a
   用合成数据在一台与两台机器上验证过两个 Node 进程的上传、断线、补传、各自的删除与吊销（[E23](../eval/experiments/E23-remote-node/README.md)）。正式的 App 可以连接另一台 Mac 上由 App 监管的 Hub（设置的「设备」页；做法与限制见 [remote-app-plan.md](remote-app-plan.md)，双机验收见 [E24](../eval/experiments/E24-remote-app/README.md)）；
   没有界面、单独常驻的 Hub 还不是产品形态。记忆生成不区分设备。
 - **授权**（ADR-0026）：Hub 是账户与授权中心，Node 只代表用户发起管理请求；设备与 Agent 各自授权、各自吊销，没有连带与继承。App 默认同时有 `sensor` 与 `owner`，不区分本机与远程。
-- **设备操控**（ADR-0031）：外部 Agent 经对外 MCP 调用设备工具 → Hub 核对「Agent × 设备 × 能力」的授权，需要时经 `WatchApprovals` 的流请用户批准 → 经设备自己建立的 `Attach` 流交给它执行 → 设备用 `Complete` 交回结果。Hub 不去连设备；设备上的开关关着时没有这条流。操作至多执行一次，等待批准的操作与「10 分钟内允许」只在内存里。
+- **设备操控**（ADR-0031）：外部 Agent 经对外 MCP 调用设备工具 → Hub 核对「Agent × 设备 × 能力」的授权，需要时经 `WatchApprovals` 的流请用户批准，授权方式是「与 Agent 所在电脑相同」时改由 Agent 决定（ADR-0033）→ 经设备自己建立的 `Attach` 流交给它执行 → 设备用 `Complete` 交回结果。Hub 不去连设备；设备上的开关关着时没有这条流。操作至多执行一次，等待批准的操作与「10 分钟内允许」只在内存里。
 
 #### 本机通道：连接、发现与停止
 

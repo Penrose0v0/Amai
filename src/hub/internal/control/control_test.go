@@ -110,9 +110,16 @@ func (f *fixture) device(id string) Device {
 
 // do 执行一个操作，返回结果类别："ok"、拒绝的类别或错误。
 func (f *fixture) do(ctx context.Context, device Device, operation *amaiv1.DeviceOperation) string {
-	result, err := f.c.Do(ctx, agent, device, operation)
+	f.t.Helper()
+	return f.decided(ctx, device, operation, Undecided)
+}
+
+func (f *fixture) decided(ctx context.Context, device Device, operation *amaiv1.DeviceOperation, decision Decision) string {
+	result, err := f.c.Do(ctx, agent, device, operation, decision)
 	var refused *Refused
 	switch {
+	case errors.Is(err, ErrAgentDecides):
+		return "agent_decides"
 	case errors.As(err, &refused):
 		return refused.outcome
 	case err != nil:
@@ -223,6 +230,35 @@ func (f *fixture) asks(device string, operation *amaiv1.DeviceOperation) string 
 			}
 		}
 	}
+}
+
+// 由 Agent 决定：它决定了才执行，不需要界面开着。不会自己决定的 Agent 仍由用户批准；它说决定了，也只在这种授权方式下算数。
+func TestDo_LeavesTheDecisionToTheAgent(t *testing.T) {
+	f := newFixture(t, Options{})
+	ctx := context.Background()
+	f.grant("mac", domain.DeviceCommand, domain.DeviceAgent)
+	want(t, "offline comes first", f.decided(ctx, f.device("mac"), run("ls"), CanDecide), "offline")
+	_, received := f.attach("mac", succeed)
+	want(t, "it has to decide", f.decided(ctx, f.device("mac"), run("ls"), CanDecide), "agent_decides")
+	want(t, "an agent that cannot, with nobody to ask", f.do(ctx, f.device("mac"), run("ls")), "unattended")
+	if got := received(); len(got) != 0 {
+		t.Fatalf("the device got %v before anybody decided", got)
+	}
+	want(t, "it decided", f.decided(ctx, f.device("mac"), run("ls"), Decided), "ok")
+	f.c.watch()
+	want(t, "an agent that cannot", f.asks("mac", run("ls")), "asks")
+	want(t, "another capability", f.decided(ctx, f.device("mac"), look(), Decided), "not_granted")
+
+	f.grant("mac", domain.DeviceCommand, domain.DeviceAsk)
+	for _, decision := range []Decision{CanDecide, Decided} {
+		ctx, cancel := context.WithCancel(ctx)
+		outcome := make(chan string, 1)
+		go func() { outcome <- f.decided(ctx, f.device("mac"), run("ls"), decision) }()
+		eventually(t, "the question to the user", func() bool { return len(f.c.waiting().Approvals) == 1 })
+		cancel()
+		<-outcome
+	}
+	want(t, "what reached the device", strings.Join(received(), " "), "run")
 }
 
 // 没有人答复时到期就算拒绝。

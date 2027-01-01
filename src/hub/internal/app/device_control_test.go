@@ -121,6 +121,7 @@ const (
 	modeNone   = amaiv1.DeviceGrantMode_DEVICE_GRANT_MODE_UNSPECIFIED
 	modeAsk    = amaiv1.DeviceGrantMode_DEVICE_GRANT_MODE_ASK
 	modeAllow  = amaiv1.DeviceGrantMode_DEVICE_GRANT_MODE_ALLOW
+	modeAgent  = amaiv1.DeviceGrantMode_DEVICE_GRANT_MODE_AGENT
 )
 
 func grant(client amaiv1connect.DeviceControlServiceClient, device string, capability amaiv1.DeviceCapability, mode amaiv1.DeviceGrantMode) error {
@@ -262,6 +263,30 @@ func TestDeviceControl_FromTheAgentToTheDeviceAndBack(t *testing.T) {
 		t.Fatalf("deciding twice: %v", err)
 	}
 
+	// 由 Agent 决定：约定在 _meta 里，它决定之后才到设备；用户不会再被问。
+	if err := grant(ui, mac.ID, canCommand, modeAgent); err != nil {
+		t.Fatal(err)
+	}
+	decided := func(decision string) *mcp.CallToolResult {
+		t.Helper()
+		result, err := session.CallTool(ctxBg, &mcp.CallToolParams{Meta: mcp.Meta{"amai/decision": decision}, Name: "run_command", Arguments: map[string]any{"command": command}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	if result := decided("offered"); !result.IsError || result.Meta["amai/decision"] != "needed" || result.Meta["amai/device"] != "测试设备" {
+		t.Fatalf("the agent has to decide: %+v", result)
+	}
+	go func() {
+		operation := <-operations
+		_, _ = device.Complete(ctxBg, connect.NewRequest(&amaiv1.CompleteRequest{OperationId: operation.GetId(),
+			Outcome: &amaiv1.CompleteRequest_Run{Run: &amaiv1.RunResult{ExitCode: new(int32(0))}}}))
+	}()
+	if result := decided("given"); result.IsError || result.Meta["amai/decision"] != nil {
+		t.Fatalf("the agent decided: %+v", result)
+	}
+
 	// 对外 MCP 的总开关也管设备工具。
 	th.setMCP(false)
 	if result, text := callTool(t, ctxBg, session, "get_current_context", nil); !result.IsError || !strings.Contains(text, "turned off") {
@@ -278,7 +303,7 @@ func TestDeviceControl_FromTheAgentToTheDeviceAndBack(t *testing.T) {
 
 	// 日志里有操作的种类与结果，没有内容。
 	logs := th.logs.String()
-	for _, expected := range []string{`"kind":"run"`, `"outcome":"unattended"`, `"outcome":"ok"`, `"kind":"read_context"`} {
+	for _, expected := range []string{`"kind":"run"`, `"outcome":"unattended"`, `"outcome":"agent_decides"`, `"outcome":"ok"`, `"kind":"read_context"`} {
 		if !strings.Contains(logs, expected) {
 			t.Fatalf("the log is missing %s", expected)
 		}

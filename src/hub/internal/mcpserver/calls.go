@@ -17,6 +17,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/assistant"
+	"github.com/Penrose0v0/Amai/src/hub/internal/control"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/privacy"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
@@ -51,7 +52,7 @@ func failure(message string) *mcp.CallToolResult {
 
 // call 执行一次工具调用。对应 AmaiMCPServer.call（AmaiMCPServer.swift:183-225）。
 // 全部读取都以 principal（external:mcp:<客户端名>）经存储层进行，过滤由存储层完成；这里不做任何权限判断。
-func (s *Server) call(ctx context.Context, principal domain.Principal, name string, raw []byte) *mcp.CallToolResult {
+func (s *Server) call(ctx context.Context, principal domain.Principal, name string, raw []byte, decision control.Decision) *mcp.CallToolResult {
 	args := parseArguments(raw)
 	var result *mcp.CallToolResult
 	err := s.checkOpen(ctx)
@@ -62,7 +63,7 @@ func (s *Server) call(ctx context.Context, principal domain.Principal, name stri
 		case slices.Contains(databaseMemoryTools, name):
 			result, err = s.callDatabaseMemoryTool(ctx, principal, name, args)
 		case isDeviceTool(name):
-			result, err = s.callDeviceTool(ctx, principal, name, args)
+			result, err = s.callDeviceTool(ctx, principal, name, args, decision)
 		default:
 			result = failure("Unknown tool " + name)
 		}

@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Penrose0v0/Amai/src/hub/internal/control"
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
@@ -208,7 +209,7 @@ func TestDifferential_MatchesSwift(t *testing.T) {
 		noError(t, json.Unmarshal(scanner.Bytes(), &golden))
 		total++
 		srv, principal := server(golden.Fixture), domain.External("mcp:"+golden.Client)
-		result := resultText(srv.call(ctxBg, principal, golden.Name, golden.Args))
+		result := resultText(srv.call(ctxBg, principal, golden.Name, golden.Args, control.Undecided))
 		golden.Text = currentNotices(t, srv, principal, golden)
 		if result.isError != golden.IsError || result.text != golden.Text {
 			mismatched++

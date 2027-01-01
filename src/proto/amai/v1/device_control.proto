@@ -67,6 +67,9 @@ enum DeviceGrantMode {
   DEVICE_GRANT_MODE_ASK = 1;
   // 直接执行，不再询问。不能用于 COMMAND：命令总要逐次批准。
   DEVICE_GRANT_MODE_ALLOW = 2;
+  // 由 Agent 按它在自己那台机器上的权限决定（ADR-0033）：它直接做的这里也直接做，它要问用户的由它来问。
+  // 不会自己决定的 Agent（例如旧版本）按 ASK 处理。
+  DEVICE_GRANT_MODE_AGENT = 3;
 }
 
 message DeviceGrant {

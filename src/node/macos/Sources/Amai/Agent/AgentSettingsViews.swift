@@ -496,6 +496,8 @@ struct DeviceControlSections: View {
             Text("先问我").tag(HubDeviceGrantMode?.some(.ask))
             // 任意命令不能设成直接执行（ADR-0031）。
             if capability != .command { Text("直接允许").tag(HubDeviceGrantMode?.some(.allow)) }
+            // 权限等级在跨平台版的设置里选（ADR-0033）；这里只如实显示。
+            if mode(capability) == .agent { Text("与 Agent 所在电脑相同").tag(HubDeviceGrantMode?.some(.agent)) }
         }
         // 点击与输入要先看得到屏幕。
         .disabled(capability == .input && mode(.view) == nil)
