@@ -19,7 +19,9 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
-use windows::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_MOUSE, SendInput};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    GetAsyncKeyState, INPUT, INPUT_MOUSE, SendInput, VK_LBUTTON, VK_RBUTTON,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
     EVENT_SYSTEM_FOREGROUND, EnumWindows, GWL_EXSTYLE, GetCursorPos, GetForegroundWindow, GetWindowLongPtrW,
     GetWindowRect, GetWindowThreadProcessId, HWND_TOPMOST, IsIconic, IsWindow, IsWindowVisible, LWA_ALPHA, SW_HIDE,
@@ -322,6 +324,20 @@ pub(super) fn come_here() -> bool {
 pub(super) fn user_has_left() -> bool {
     let was_in_front = SURFACE.with_borrow(|surface| surface.as_ref().is_some_and(|surface| surface.was_in_front));
     was_in_front && process_in_front().is_some_and(|process| process != std::process::id())
+}
+
+/// 鼠标的哪个键正按着，不管在哪个应用里。
+pub(super) fn is_mouse_down() -> bool {
+    // SAFETY: 没有调用条件。最高位是现在按着没有。
+    [VK_LBUTTON, VK_RBUTTON].into_iter().any(|button| unsafe { GetAsyncKeyState(i32::from(button.0)) } < 0)
+}
+
+pub(super) fn is_under_mouse() -> bool {
+    let Some(hwnd) = hwnd() else { return false };
+    let (mut mouse, mut frame) = (POINT::default(), RECT::default());
+    // SAFETY: 两个参数都可写。
+    let is_known = unsafe { GetCursorPos(&mut mouse).is_ok() && GetWindowRect(hwnd, &mut frame).is_ok() };
+    is_known && (frame.left..frame.right).contains(&mouse.x) && (frame.top..frame.bottom).contains(&mouse.y)
 }
 
 /// 应用到了前台就记下来。
