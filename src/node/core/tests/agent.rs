@@ -253,8 +253,17 @@ async fn what_is_said_during_a_turn_goes_into_it_or_follows_it() {
     assert!(mine.statuses().len() == 3);
     for panel in [&mine, &other] {
         panel.idle().await;
-        let expected = pairs(&[("first", "echo: first"), ("TAKE", "waiting"), ("and this", "took: and this")]);
-        until("the whole", || panel.texts() == expected).await;
+        // Agent 在中途说的话前面给执行层附一段说明，模拟的执行层一并念出来；对话里留下的问题是原话。
+        let expected = pairs(&[("first", "echo: first"), ("TAKE", "waiting")]);
+        until("the whole", || {
+            let texts = panel.texts();
+            texts.len() == 3
+                && texts[..2] == expected
+                && texts[2].0 == "and this"
+                && texts[2].1.starts_with("took: ")
+                && texts[2].1.ends_with("and this")
+        })
+        .await;
         assert_eq!(panel.statuses(), [Complete, Complete, Complete]);
     }
     assert_eq!(ids()[..2], before);
