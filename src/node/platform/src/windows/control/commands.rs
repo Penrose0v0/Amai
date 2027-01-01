@@ -51,18 +51,19 @@ impl CommandHost for PowerShellCommandHost {
 }
 
 /// 整个命令行。命令编码之后传：引号、换行与任何语言的文字都原样到达。
+///
+/// 不用 `-EncodedCommand`：那样传的时候，5.1 不管 `-OutputFormat Text`，错误输出总是 XML。
 fn command_line(program: &str, command: &str) -> String {
-    // 输出一律是 UTF-8（缺省是系统的代码页）；进度条会混进错误输出。
+    // 输出一律是 UTF-8（缺省是系统的代码页）；进度条会混进错误输出。写在命令外面：命令本身有错、整个不执行时也已经生效。
     const BEFORE: &str = "$ProgressPreference='SilentlyContinue';\
-        [Console]::OutputEncoding=$OutputEncoding=New-Object Text.UTF8Encoding $false\n";
+        [Console]::OutputEncoding=$OutputEncoding=New-Object Text.UTF8Encoding $false";
     // PowerShell 自己只区分成功与失败，这里交出最后一个程序的退出码。隔一个空行：命令最后的续行符不会接上来。
     const AFTER: &str = "\n\nif(-not $?){if($LASTEXITCODE){exit $LASTEXITCODE};exit 1}";
-    let script = format!("{BEFORE}{command}{AFTER}");
-    let script: Vec<u8> = script.encode_utf16().flat_map(u16::to_le_bytes).collect();
-    let script = BASE64_STANDARD.encode(script);
+    let script = BASE64_STANDARD.encode(format!("{command}{AFTER}"));
     // `-OutputFormat Text`：否则错误输出是 XML。不执行用户的配置脚本：它们慢，也常常要一个真的终端。
     format!(
-        "\"{program}\" -NoLogo -NoProfile -NonInteractive -InputFormat None -OutputFormat Text -EncodedCommand {script}"
+        "\"{program}\" -NoLogo -NoProfile -NonInteractive -InputFormat None -OutputFormat Text -Command {BEFORE};\
+         . ([ScriptBlock]::Create([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{script}'))))"
     )
 }
 
@@ -422,20 +423,12 @@ mod tests {
     #[test]
     fn the_command_arrives_as_it_was_written() {
         let line = command_line("p.exe", "echo \"你好\" # `");
-        let encoded = line.rsplit(' ').next().unwrap();
-        let units: Vec<u16> = BASE64_STANDARD
-            .decode(encoded)
-            .unwrap()
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|unit| u16::from_le_bytes(*unit))
-            .collect();
-        let script = String::from_utf16(&units).unwrap();
-        assert!(script.contains("\necho \"你好\" # `\n\nif("), "{script}");
+        let encoded = line.split('\'').rev().nth(1).unwrap();
+        let script = String::from_utf8(BASE64_STANDARD.decode(encoded).unwrap()).unwrap();
+        assert!(script.starts_with("echo \"你好\" # `\n\nif("), "{script}");
         // Hub 允许的最长的命令（8,000 字节）放得下。
         assert!(command_line(r"C:\Windows\System32\powershell.exe", &"x".repeat(8000)).len() < 32_767);
-        assert!(PowerShellCommandHost.start(&"x".repeat(20_000), Path::new(r"C:\")).is_err());
+        assert!(PowerShellCommandHost.start(&"x".repeat(30_000), Path::new(r"C:\")).is_err());
     }
 
     #[test]
