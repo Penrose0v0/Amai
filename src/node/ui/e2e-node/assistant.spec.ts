@@ -1,4 +1,7 @@
 /** 助手面板、真的 Node 与真的 Amai Agent（agent.ts）。回答由模拟的执行层给出，不调用任何模型。 */
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { isAgentAvailable, startAgent, type RunningAgent } from './agent'
 import { button, choose, expect, showTab, test as base, type RunningNode } from './node'
@@ -11,6 +14,9 @@ const test = base.extend<{ agent: RunningAgent }>({
     await agent.stop()
   },
 })
+
+/** 8×8 的一张。 */
+const PICTURE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFUlEQVR42mP4+u2XRt4dTJJhaEkAAHHiiuHvtdmnAAAAAElFTkSuQmCC', 'base64')
 
 const answers = (page: Page) => page.getByRole('log')
 const lastAnswer = (page: Page) => answers(page).locator('> :last-child')
@@ -134,6 +140,55 @@ test.describe('with an agent on another machine', () => {
     await ask(page, 'RUN touch report.txt')
     await button(page, '拒绝').click()
     await expect(lastAnswer(page)).toContainText('run refused')
+  })
+
+  test('files go along, more can be said during the answer, and the last question can be changed', async ({ node, agent }) => {
+    await pair(node, agent)
+    const page = await node.summonAssistant()
+    await expect(input(page)).toBeFocused()
+    // 大过一次调用的上限，分几段才交得出去。
+    const notes = { name: '第 1 版.txt', mimeType: 'text/plain', buffer: Buffer.alloc(5 << 20, 'synthetic notes\n') }
+    await page.getByTestId('file-picker').setInputFiles([{ name: 'bars.png', mimeType: 'image/png', buffer: PICTURE }, notes])
+    await ask(page, 'LOOK')
+    await expect(lastAnswer(page)).toContainText(/sees image\/png of \d+ bytes/, { timeout: 30_000 })
+    await expect(lastAnswer(page)).toContainText('第 1 版.txt')
+    // 缩略图是从 Agent 取回来的。
+    const isShown = (name: string) => expect.poll(() => button(page, `放大「${name}」`).locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+    await isShown('bars.png')
+    await expectAnswer(page, 'SEEN 第 1 版.txt', 'yes')
+
+    await ask(page, 'TAKE')
+    await expect(lastAnswer(page)).toContainText('waiting')
+    await input(page).fill('顺便看看这句')
+    await input(page).press('Enter')
+    await expect(answers(page)).toContainText(/took: [^]*顺便看看这句/)
+    await expect(button(page, '停止')).toBeHidden({ timeout: 30_000 })
+
+    await button(page, '修改问题').click()
+    await expect(input(page)).toHaveValue('顺便看看这句')
+    await input(page).fill('改过的问题')
+    await input(page).press('Enter')
+    await expect(answers(page)).toContainText('echo: 改过的问题')
+    await expect(answers(page)).not.toContainText('顺便看看这句')
+
+    // 回答里写出的图片：在 Agent 那台机器上。
+    const directory = mkdtempSync(join(tmpdir(), 'amai-ui-picture-'))
+    writeFileSync(join(directory, 'result 1.png'), PICTURE)
+    await expectAnswer(page, `![结果](<${join(directory, 'result 1.png')}>)`, 'echo:')
+    await isShown('结果')
+    rmSync(directory, { recursive: true })
+
+    await button(page, '查看历史对话').click()
+    const history = page.getByRole('dialog', { name: '对话历史' })
+    await history.getByRole('searchbox').fill('改过的问题')
+    await expect(history.getByRole('listitem')).toContainText('改过的问题')
+    await history.getByRole('listitem').hover()
+    await history.getByRole('button', { name: /改名$/ }).click()
+    await page.keyboard.type('看图')
+    await page.keyboard.press('Enter')
+    await expect(history.getByRole('button', { name: /^看图/ }).first()).toBeVisible()
+    await history.getByRole('searchbox').fill('没有说过的话')
+    await expect(history).toContainText('没有找到「没有说过的话」')
   })
 
   test('the agent reads the memory it was given, and operates the device it was allowed to', async ({ node, agent }) => {

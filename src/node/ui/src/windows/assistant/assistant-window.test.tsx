@@ -1,7 +1,7 @@
 /** 助手面板里用户能做的事，对着模拟的 Node 与 Agent。等待批准的操作在 approvals.test.tsx。 */
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { describe, expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { AgentProblemKind, AgentService, AgentStatus, BackendLogin } from '@/gen/amai/node/v1/agent_pb'
 import { AssistantService } from '@/gen/amai/node/v1/assistant_pb'
 import { setLocale } from '@/lib/i18n'
@@ -80,19 +80,24 @@ describe('writing a question', () => {
     expect(assistant.asked).toEqual(['问题'])
   })
 
-  test('while an answer is being written the next question can be typed but waits', async () => {
+  test('goes on during an answer: what is said then is read in the same turn', async () => {
     const { user, assistant } = await openPanel()
     await ready()
-    assistant.next({ text: '写了一半的回答', holdAt: 4 })
+    assistant.next({ text: '写了一半的回答', holdAt: 4 }, { text: '都看到了' })
     await user.type(input(), '第一个{Enter}')
     expect(await screen.findByText('写了一半')).toBeInTheDocument()
-    await user.type(input(), '第二个{Enter}')
-    expect(input()).toHaveValue('第二个')
-    expect(assistant.asked).toHaveLength(1)
+    // 没有写什么时只有停止。
+    expect(screen.queryByRole('button', { name: '发送 (⌘↩)' })).not.toBeInTheDocument()
+    await user.type(input(), '第二个')
+    expect(button('停止')).toBeInTheDocument()
+    await user.click(button('发送 (⌘↩)'))
+    expect(await screen.findByText('已收到，做完手上这一步就看')).toBeInTheDocument()
+    expect(input()).toHaveValue('')
+    expect(assistant.asked).toEqual(['第一个', '第二个'])
     assistant.release()
+    expect(await screen.findByText('都看到了')).toBeInTheDocument()
+    expect(screen.getByText('写了一半的回答')).toBeInTheDocument()
     await answered()
-    await user.type(input(), '{Enter}')
-    await waitFor(() => expect(assistant.asked).toHaveLength(2))
   })
 
   test('the choice to include the screen belongs to the panel', async () => {
@@ -154,6 +159,28 @@ describe('who answers, and how much is asked first', () => {
     await waitFor(() => expect(input()).toHaveFocus())
   })
 
+  test('how hard it thinks is chosen next to the model, and follows it', async () => {
+    const { user, assistant } = await openPanel()
+    const effort = (name: string) => findButton(`思考强度：${name}`)
+    await user.click(await effort('默认强度'))
+    expect(await choice(/^高/)).toBeChecked()
+    await user.click(await choice(/^最高/))
+    await effort('强度：最高')
+    expect(assistant.current.answering?.effort).toBe('max')
+    await waitFor(() => expect(input()).toHaveFocus())
+    // 新的模型也有这一级：留着。
+    await user.click(await model('默认模型'))
+    await user.click(await choice(/^Large/))
+    await model('Large')
+    await effort('强度：最高')
+    // 没有这一级的模型不能选，也就不再显示。
+    await user.click(await model('Large'))
+    await user.click(await choice(/^Small/))
+    await model('Small')
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^思考强度/ })).not.toBeInTheDocument())
+    expect(assistant.current.answering?.effort).toBe('')
+  })
+
   test('a refused choice says why and leaves everything as it was', async () => {
     const { user, agent } = await openPanel()
     await user.click(await mode('手动'))
@@ -174,6 +201,126 @@ describe('who answers, and how much is asked first', () => {
     act(() => agent.set({ settings: { ...settings, selectable: false } }))
     await waitFor(() => expect(screen.queryByRole('button', { name: /^做事之前/ })).not.toBeInTheDocument())
     expect(screen.queryByRole('button', { name: /^模型/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('files sent with a question', () => {
+  const picture = new File(['png'], '截图.png', { type: 'image/png' })
+  const notes = new File(['x'.repeat((1 << 20) + 5)], 'notes.txt', { type: 'text/plain' })
+  const attached = () => screen.queryAllByRole('button', { name: /^拿掉「/ }).map((one) => one.getAttribute('aria-label'))
+  const sent = ({ assistant }: Panel) => [...assistant.files.values()].map(({ file }) => [file.name, Number(file.size)])
+
+  beforeEach(() => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:picture')
+    vi.spyOn(URL, 'revokeObjectURL').mockReturnValue()
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  test('are chosen, pasted or dropped, can be taken out, and stay in the conversation', async () => {
+    const panel = await openPanel()
+    const { user, assistant } = panel
+    await ready()
+    await user.upload(screen.getByTestId('file-picker'), [notes, picture])
+    expect(attached()).toEqual(['拿掉「notes.txt」', '拿掉「截图.png」'])
+    await user.click(button('拿掉「截图.png」'))
+    fireEvent.paste(input(), { clipboardData: { types: ['Files'], files: [picture] } })
+    const dataTransfer = { types: ['Files'], files: [new File(['a,b'], 'table.csv')], items: [{ kind: 'file', webkitGetAsEntry: () => ({ isDirectory: false }) }] }
+    fireEvent.dragOver(document.body, { dataTransfer })
+    expect(screen.getByText('松开，随问题发送')).toBeInTheDocument()
+    fireEvent.drop(document.body, { dataTransfer })
+    expect(screen.queryByText('松开，随问题发送')).not.toBeInTheDocument()
+    expect(attached()).toEqual(['拿掉「notes.txt」', '拿掉「截图.png」', '拿掉「table.csv」'])
+
+    // 不写字也可以发。
+    assistant.next({ text: '看过了' })
+    await user.click(button('发送 (⌘↩)'))
+    expect(await screen.findByText('看过了')).toBeInTheDocument()
+    expect(attached()).toEqual([])
+    expect(sent(panel)).toEqual([
+      ['notes.txt', (1 << 20) + 5],
+      ['截图.png', 3],
+      ['table.csv', 3],
+    ])
+    const files = within(screen.getByRole('list', { name: '发送的文件' }))
+    expect(files.getByText('notes.txt')).toBeInTheDocument()
+    await user.click(files.getByRole('button', { name: '放大「截图.png」' }))
+    expect(within(await screen.findByRole('dialog')).getByRole('img', { name: '截图.png' })).toBeInTheDocument()
+  })
+
+  test('a folder is refused, pasted text is only text', async () => {
+    const { user } = await openPanel()
+    await ready()
+    fireEvent.drop(document.body, { dataTransfer: { types: ['Files'], files: [new File([], 'folder')], items: [{ kind: 'file', webkitGetAsEntry: () => ({ isDirectory: true }) }] } })
+    expect(await screen.findByRole('alert')).toHaveTextContent('不能发送文件夹，请选择里面的文件。')
+    fireEvent.paste(input(), { clipboardData: { types: ['text/plain', 'text/html', 'Files'], files: [picture] } })
+    expect(attached()).toEqual([])
+    await user.type(input(), '问题')
+    expect(input()).toHaveValue('问题')
+  })
+
+  test('come back with the words when the question was not asked', async () => {
+    const panel = await openPanel()
+    const { user, assistant } = panel
+    await ready()
+    await user.upload(screen.getByTestId('file-picker'), picture)
+    await user.type(input(), '这是什么')
+    assistant.next({ refused: { kind: AgentProblemKind.UNREACHABLE } }, { text: '一张截图' })
+    await user.type(input(), '{Enter}')
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(input()).toHaveValue('这是什么')
+    expect(attached()).toEqual(['拿掉「截图.png」'])
+    await user.type(input(), '{Enter}')
+    expect(await screen.findByText('一张截图')).toBeInTheDocument()
+  })
+})
+
+describe('the last question', () => {
+  const edit = () => findButton('修改问题')
+
+  test('can be changed and asked again, files included, while the draft waits', async () => {
+    const panel = await openPanel()
+    const { user, assistant } = panel
+    await ready()
+    await askOnce(panel, '第一个', '第一个回答')
+    await user.upload(screen.getByTestId('file-picker'), new File(['a'], 'a.txt', { type: 'text/plain' }))
+    await askOnce(panel, '写错的问题', '答错了')
+    expect(screen.getAllByRole('button', { name: '修改问题' })).toHaveLength(1)
+    await user.type(input(), '写到一半')
+
+    await user.click(await edit())
+    expect(screen.getByText('正在修改上一个问题，发送后重新回答。')).toBeInTheDocument()
+    expect(input()).toHaveValue('写错的问题')
+    expect(input()).toHaveFocus()
+    await user.click(button('不改了'))
+    expect(input()).toHaveValue('写到一半')
+    expect(screen.queryByRole('button', { name: '拿掉「a.txt」' })).not.toBeInTheDocument()
+
+    await user.click(await edit())
+    expect(button('拿掉「a.txt」')).toBeInTheDocument()
+    await user.clear(input())
+    assistant.next({ text: '答对了' })
+    await user.type(input(), '改好的问题{Enter}')
+    expect(await screen.findByText('答对了')).toBeInTheDocument()
+    expect(screen.queryByText('答错了')).not.toBeInTheDocument()
+    expect(screen.queryByText('写错的问题')).not.toBeInTheDocument()
+    expect(screen.getByText('第一个回答')).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: '发送的文件' })).getByText('a.txt')).toBeInTheDocument()
+    expect(input()).toHaveValue('写到一半')
+    expect(screen.queryByText('正在修改上一个问题，发送后重新回答。')).not.toBeInTheDocument()
+  })
+
+  test('stays as it was when the change is refused, and the change is not lost', async () => {
+    const panel = await openPanel()
+    const { user, assistant } = panel
+    await ready()
+    await askOnce(panel, '问题', '原来的回答')
+    await user.click(await edit())
+    assistant.next({ refused: { kind: AgentProblemKind.UNREACHABLE } })
+    await user.type(input(), '改过{Enter}')
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByText('原来的回答')).toBeInTheDocument()
+    expect(input()).toHaveValue('问题改过')
+    expect(screen.getByText('正在修改上一个问题，发送后重新回答。')).toBeInTheDocument()
   })
 })
 
@@ -640,6 +787,45 @@ describe('earlier conversations', () => {
     assistant.conversations.clear()
     await user.click(history.getByRole('button', { name: /^混合逻辑时钟/ }))
     expect(await screen.findByRole('alert')).toHaveTextContent('session not found')
+  })
+
+  test('are found by what was said in them', async () => {
+    const { user } = await openPanel({ scale: 'normal' })
+    await ready()
+    const history = await openHistory(user)
+    const all = history.getAllByRole('listitem').length
+    await user.type(history.getByRole('searchbox', { name: '搜索对话' }), '两台设备')
+    await waitFor(() => expect(history.getAllByRole('listitem').length).toBeLessThan(all))
+    const found = history.getByRole('button', { name: /^混合逻辑时钟/ })
+    expect(found).toHaveTextContent('两台设备')
+    await user.clear(history.getByRole('searchbox'))
+    await user.type(history.getByRole('searchbox'), '没有说过的话')
+    expect(await history.findByText('没有找到「没有说过的话」')).toBeInTheDocument()
+    // 先清空，再按一次才关上。
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(history.getAllByRole('listitem')).toHaveLength(all))
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  test('can be renamed; Escape keeps the name', async () => {
+    const { user, assistant } = await openPanel({ scale: 'normal' })
+    await ready()
+    const history = await openHistory(user)
+    const rename = async (typed: string) => {
+      await user.click(history.getAllByRole('button', { name: /^给「.*」改名$/ })[0]!)
+      const field = await history.findByRole('textbox', { name: '对话的名称' })
+      expect(field).toHaveFocus()
+      await user.clear(field)
+      await user.type(field, typed)
+    }
+    await rename('不要的名称{Escape}')
+    expect(history.queryByRole('textbox', { name: '对话的名称' })).not.toBeInTheDocument()
+    expect([...assistant.conversations].some(({ title }) => title === '不要的名称')).toBe(false)
+    await rename('时钟的笔记{Enter}')
+    expect(await history.findByRole('button', { name: /^时钟的笔记/ })).toBeInTheDocument()
+    // 以前的内置助手留下的不能改。
+    expect(history.queryByRole('button', { name: /^给「这周跑步怎么样/ })).not.toBeInTheDocument()
   })
 
   test('are walked through, opened and deleted with the keyboard', async () => {

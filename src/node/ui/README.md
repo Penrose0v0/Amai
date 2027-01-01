@@ -129,7 +129,7 @@ t('已显示全部 {0} 条结果', count)
 | `privacy` | `PrivacyBadge` `PrivacyLevelMenu` `PrivacyBasis` `PrivacyLegend` `PrivacyTopicExamples` |
 | `app-icon`、`observation-image`、`external-link`、`markdown` | 应用图标与名称、画面、外部链接、不可信的 Markdown（公式只在助手的回答里排版） |
 
-页面里没有 `<a href>` 与原始 HTML：外部链接用 `ExternalLink`（交给 Node 打开），Markdown 用 `<Markdown>`（不渲染 HTML、不加载图片）。这两条由 ESLint 检查。
+页面里没有 `<a href>` 与原始 HTML：外部链接用 `ExternalLink`（交给 Node 打开），Markdown 用 `<Markdown>`（不渲染 HTML、不加载图片；助手的回答另外显示用路径写的图片，见 `answer.tsx`）。这两条由 ESLint 检查。
 
 **键盘与读屏**：所有操作都能用键盘完成，焦点样式不要去掉；只有图标的按钮要有 `aria-label`；`useArrowKeys`、`useCommandKey` 处理窗口级的按键，对话框与菜单打开时自动让开；只有文字、又可能长到要滚动的一块加上 `ref={scrollableByKeyboard}`，方向键才滚得动。用鼠标选页面、标签时焦点不动（与 macOS 相同），方向键因此仍然归页面的内容。空、读取中、失败是三种不同的状态，读不出来时不能让用户以为数据没了。
 

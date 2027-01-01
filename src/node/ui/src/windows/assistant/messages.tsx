@@ -1,7 +1,7 @@
 import { ArrowDown } from 'lucide-react'
 import { useDeferredValue, useLayoutEffect } from 'react'
 import { Button } from '@/components/ui/button'
-import type { Conversation } from '@/gen/amai/node/v1/assistant_pb'
+import type { Conversation, Exchange } from '@/gen/amai/node/v1/assistant_pb'
 import { t } from '@/lib/i18n'
 import { isRunning } from './conversation'
 import { dragsPanel } from './panel'
@@ -18,11 +18,12 @@ interface MessagesProps {
   isWaiting: boolean
   /** 现在不能重新生成时没有。只交给最后一轮。 */
   onRegenerate: (() => void) | undefined
+  onEdit: ((exchange: Exchange) => void) | undefined
 }
 
 /** 一段对话里的全部问答。换一段对话时整个换掉（使用处给 `key`），滚动位置随之重来。 */
-export function Messages({ conversation, isBusy, isWaiting, onRegenerate }: MessagesProps) {
-  const { exchanges, withheldLine, archived } = conversation
+export function Messages({ conversation, isBusy, isWaiting, onRegenerate, onEdit }: MessagesProps) {
+  const { id: session, exchanges, withheldLine, archived } = conversation
   const { viewport, content, onScroll, follow, isAway } = useFollowing()
   const last = exchanges.at(-1)
   const shown = useDeferredValue(exchanges.length, FIRST_SHOWN)
@@ -32,16 +33,20 @@ export function Messages({ conversation, isBusy, isWaiting, onRegenerate }: Mess
 
   return (
     <div className="relative min-h-0 flex-1">
-      <div ref={viewport} onScroll={onScroll} className="assistant-scroll h-full overflow-y-auto overscroll-contain">
+      {/* `relative`：只给读屏的文字是绝对定位的，要由这里裁掉，否则整个窗口会变得可以滚动。 */}
+      <div ref={viewport} onScroll={onScroll} className="assistant-scroll relative h-full overflow-y-auto overscroll-contain">
         <div ref={content} role="log" aria-busy={isBusy} {...dragsPanel()} className="flex min-h-full flex-col gap-4 px-4 py-3.5">
           {exchanges.slice(-shown).map((exchange) => (
             <TurnView
               key={exchange.id}
+              session={session}
               exchange={exchange}
               withheldLine={withheldLine}
               isWaiting={isWaiting && isRunning(exchange)}
               isArchived={archived}
+              isLast={exchange === last}
               onRegenerate={exchange === last ? onRegenerate : undefined}
+              onEdit={exchange === last ? onEdit : undefined}
             />
           ))}
         </div>

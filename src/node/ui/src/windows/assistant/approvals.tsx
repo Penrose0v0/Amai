@@ -174,9 +174,7 @@ export function ActiveLeases({ leases, onError }: { leases: readonly DeviceLease
         return (
           <li key={`${lease.principal}\n${lease.deviceId}\n${lease.capability}`} className="flex items-center gap-1.5 text-sub">
             <MousePointerClick className="icon-13 text-warning" aria-hidden />
-            <span className="truncate" title={text}>
-              {text}
-            </span>
+            <span className="min-w-0 wrap-anywhere">{text}</span>
             <Countdown until={toDate(lease.expireTime)} />
             <Button className="ml-auto" aria-label={t('停止：{0}', text)} disabled={stop.isPending} onClick={() => stop.mutate(lease)}>
               {t('停止')}

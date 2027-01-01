@@ -26,7 +26,7 @@ export function Sources({ sources: given }: { sources: readonly AssistantMemoryS
           <li key={index} className="max-w-full">
             <button
               type="button"
-              title={source.file}
+              title={[sourceName(source), source.file].filter(Boolean).join('\n')}
               className="flex h-[22px] max-w-full items-center gap-1 rounded-full bg-secondary px-2 text-sub text-muted-foreground hover:bg-secondary-hover hover:text-foreground"
               onClick={() => openSource(source)}
             >

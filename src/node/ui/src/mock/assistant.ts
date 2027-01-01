@@ -19,6 +19,8 @@ import {
   PanelStateSchema,
   type PendingApproval,
   PendingApprovalSchema,
+  type SentFile,
+  SentFileSchema,
   type StopLeaseRequest,
   type WatchApprovalsResponse,
   WatchApprovalsResponseSchema,
@@ -36,7 +38,7 @@ export interface Reply {
   text?: string
   sources?: readonly SeedSource[]
   /** 依次用过的工具。`fails` 是没有做成。 */
-  tools?: readonly { name?: string; title?: string; input?: Record<string, string>; fails?: boolean }[]
+  tools?: readonly { name?: string; title?: string; input?: Record<string, string>; detail?: string; result?: string; fails?: boolean }[]
   /** 没有得到允许的操作。 */
   denied?: readonly string[]
   /** 停在这里，直到 `release()`：给出这么多个字之后（0 是还没有一个字），`'sending'` 是还没有交给 Agent，`'tool'` 是正在用最后一个工具。 */
@@ -47,7 +49,7 @@ export interface Reply {
   fails?: Problem
 }
 
-type Answering = Partial<Pick<Conversation, 'backend' | 'model' | 'permissions'>>
+type Answering = Partial<Pick<Conversation, 'backend' | 'model' | 'permissions' | 'effort'>>
 
 /** 一段对话。标识在第一次交给 Agent 之后才有。 */
 export interface MockConversation {
@@ -79,6 +81,11 @@ export class MockAssistant {
   readonly approvals = new Cell<WatchApprovalsResponse>(create(WatchApprovalsResponseSchema))
   /** 各个阶段等多久（毫秒）：发送、用一个工具、想第一个字、每一小段文字。 */
   pace = { sending: 350, tool: 500, thinking: 350, writing: 24 }
+
+  /** 发送过的文件，按标识。 */
+  readonly files = new Map<string, { file: SentFile; data: Blob }>()
+  /** 交出来、等着随下一个问题发送的。 */
+  readonly prepared = new Map<string, { name: string; pieces: BlobPart[] }>()
 
   // 收到过的调用，按先后。
   readonly asked: string[] = []
@@ -159,6 +166,21 @@ export class MockAssistant {
     this.#chosen = { ...this.#chosen, ...model, ...(permissions && permissions !== 'approve-all' ? { permissions } : {}) }
   }
 
+  /** 收下一个问题里的文件。有不认识的时没有。 */
+  takeFiles(ids: readonly string[]): SentFile[] | undefined {
+    const files = ids.map((id) => {
+      const prepared = this.prepared.get(id)
+      if (!prepared) return this.files.get(id)?.file
+      const type = typeOf(prepared.name)
+      const data = new Blob(prepared.pieces, { type })
+      const file = create(SentFileSchema, { id: `file-${this.files.size + 1}`, name: prepared.name, type, size: BigInt(data.size) })
+      this.files.set(file.id, { file, data })
+      return file
+    })
+    this.prepared.clear()
+    return files.every((file) => file !== undefined) ? files : undefined
+  }
+
   update(conversation: MockConversation, change: Partial<MockConversation>): void {
     Object.assign(conversation, change)
     if (conversation === this.#current) this.shown.set(asShown(conversation))
@@ -217,6 +239,12 @@ export class MockAssistant {
     this.#released = this.#waiting.size === 0
     for (const resume of [...this.#waiting]) resume()
   }
+}
+
+function typeOf(name: string): string {
+  const ending = name.split('.').at(-1)?.toLowerCase() ?? ''
+  const images: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml' }
+  return images[ending] ?? (ending === 'pdf' ? 'application/pdf' : 'text/plain')
 }
 
 function newConversation(): MockConversation {

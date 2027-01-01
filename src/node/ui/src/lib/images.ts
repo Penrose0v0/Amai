@@ -3,6 +3,8 @@
  *
  * 地址的形状在三种环境里相同：`<标识>?max_height=<像素>`，前缀由 `Backend` 给出（docs/node-architecture.md §4.2）。
  * 响应带 `no-store`，不会留在网页视图的磁盘缓存里。
+ *
+ * 助手对话里的图片走同一条路，由 Node 向 Agent 要：`agent/<对话>?file=<标识>` 或 `?path=<路径>`。
  */
 import { useSyncExternalStore } from 'react'
 import { backend } from './backend'
@@ -46,6 +48,16 @@ export function observationImageUrl(id: string, maxHeight: number): string {
 function imageTarget(id: string, maxHeight: number): string {
   const version = epoch === 0 ? '' : `&v=${epoch}`
   return `${id}?max_height=${maxHeight}${version}`
+}
+
+/** 用户随问题发送的一张图片。 */
+export function sentImageUrl(session: string, file: string): string {
+  return backend().imageUrl(`agent/${session}?file=${encodeURIComponent(file)}`)
+}
+
+/** 回答里用路径写的一张图片：在 Agent 所在的机器上，能不能取由它决定。 */
+export function shownImageUrl(session: string, path: string): string {
+  return backend().imageUrl(`agent/${session}?path=${encodeURIComponent(path)}`)
 }
 
 /** 没有画面的原因。 */
