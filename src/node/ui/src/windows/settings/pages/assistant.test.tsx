@@ -254,7 +254,8 @@ describe('what the agent runs on', () => {
   test('signing in happens on a page that may give a code', async () => {
     const { user, world } = await renderWithMock(<AgentSetup />)
     await press(user, '重新登录…')
-    expect(await screen.findByText(/^(正在准备…|Downloading 48\.2 MB…)$/)).toBeVisible()
+    // 这一行很快就换成登录页的链接，找到之后再断言时可能已经不在了。
+    await screen.findByText(/^(正在准备…|Downloading 48\.2 MB…)$/)
     await user.click(await screen.findByRole('link', { name: '打开登录页面' }))
     await waitFor(() => expect(world.opened).toEqual(['https://example.com/login/claude']))
     expect(screen.getByRole('button', { name: '提交' })).toBeDisabled()
