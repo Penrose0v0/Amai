@@ -636,4 +636,4 @@ git log --oneline --no-merges d3e99af..main -- src/node/macos src/proto src/hub 
 | 2026-12-29 | 日常实例换成 0.7.0-dev（`0275efe`），开始一周的试用，经过见 [node-migration.md](node-migration.md) §2。Rust 全量 1,105 项全过 |
 | 2026-12-30 | 试用中发现点菜单栏图标没有反应（macOS 27.2.1），修好后日常实例换成 `3c3a097`，经过见 [node-migration.md](node-migration.md) §2。外壳 67 项单元测试与 `tray-action` 通过；真的用鼠标点由用户在日常实例上确认过 |
 | 2026-12-30 | 用户试用时提出：批准太频繁，要能在面板里选权限与模型（A31）；面板收起没有动画（A12）。A31 对着 amai-agent `2f8bb98` 的真实程序（模拟执行层）与假的 Agent 都通过；Rust 全量 1,107 项、界面 948 项、Playwright 里助手与设置的 33 项（只有 Chromium）全过。收起的动画装到日常实例之后由用户看过，回复可以 |
-| 2027-01-01 | 唤起面板时让 Agent 先启动执行层（A14，用户提出）。对着假的 Agent、带 `POST /v1/warm` 的 amai-agent（未发布，模拟执行层）都通过；已发布的 amai-agent v0.3.0 没有这个接口，照以前的方式工作。Rust 全量 1,109 项全过。没有在真的面板上试过 |
+| 2027-01-01 | 唤起面板时让 Agent 先启动执行层（A14，用户提出）。对着假的 Agent、带 `POST /v1/warm` 的 amai-agent（未发布，模拟执行层）都通过；已发布的 amai-agent v0.3.0 没有这个接口，照以前的方式工作。Rust 全量 1,109 项全过。装到日常实例之后，用户唤起面板，Air 上的 Agent 同一秒建好会话并启动执行层，没有提问，约两分钟后自己退出 |
