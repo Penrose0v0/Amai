@@ -191,3 +191,22 @@ func (s *Store) RunWrites(ctx context.Context, principal domain.Principal, runID
 	}
 	return out, nil
 }
+
+// ShortestExceededRun 返回覆盖 at 这一刻、因为超出步数、预算或时间而没有做完的运行里，范围最短的那次有多长；没有时为 0。
+// 只有时长，没有内容。记忆生成用它把下一批切小。
+func (s *Store) ShortestExceededRun(ctx context.Context, mode string, at time.Time) (time.Duration, error) {
+	var seconds sql.NullFloat64
+	// 范围的起点与游标是同一个时刻的两次换算，可能差不到一毫秒。一次运行总是晚于它的范围开始，用 started_at 的索引。
+	moment := toUnix(at)
+	err := s.read(ctx, func(tx *sql.Tx) error {
+		return tx.QueryRow(
+			`SELECT MIN(range_end - range_start) FROM agent_run
+			 WHERE started_at >= ? AND mode = ? AND status IN (?, ?, ?) AND range_start <= ? AND range_end > ?`,
+			moment, mode, string(RunMaxSteps), string(RunBudget), string(RunTimeout), moment+0.001, moment+0.001,
+		).Scan(&seconds)
+	})
+	if err != nil || !seconds.Valid {
+		return 0, err
+	}
+	return time.Duration(seconds.Float64 * float64(time.Second)), nil
+}

@@ -1,6 +1,6 @@
 # 替换 Swift 版：条件、次序与退路
 
-跨平台 Node（[ADR-0029](decisions/0029-cross-platform-node.md)）替换 `src/node/macos` 的步骤。2026-12-29 起日常实例用新版（0.7.0-dev，§2 第 4 条），3 天半后检查通过，2027-01-02 经用户同意合并到本地 `main`；**没有推送，没有发布**，由用户决定。
+跨平台 Node（[ADR-0029](decisions/0029-cross-platform-node.md)）替换 `src/node/macos` 的步骤。2026-12-29 起日常实例用新版（0.7.0-dev，§2 第 4 条），3 天半后检查通过，2027-01-02 经用户同意合并 `main`，同日作为 v0.7.0 发布（只有 macOS）。
 逐项的状态见[对齐清单](node-parity.md)，与 Swift 版不同的地方见它的 §4。
 
 ## 1. 替换之前
@@ -32,8 +32,9 @@ macOS 先替换；Windows 上还没有做完的检查（§5）不挡 macOS。
    2027-01-01 23:56 换成 `fb45ab5`（`feat/prewarm`，次日合进开发分支；仍是 0.7.0-dev，Hub 没有变）：唤起面板时让 Agent 先启动执行层（A14）。备份与换包 3 分钟，`verify` 全过，自己重新连上 Air 上的 Amai Agent（先换成了带 `POST /v1/warm` 的未发布版本）。
    2027-01-02 00:47 换成 `15bd907` 加 `feat/device-level` 的改动（仍是 0.7.0-dev；Hub 有变，数据库没有新的迁移）：设备的权限等级（[ADR-0033](decisions/0033-device-permission-level.md)）。备份与换包约 4 分半，期间不记录；`verify` 全过，自己重新连上 Air 上的 Amai Agent（先换成了认得这一级的未发布版本）。
    2027-01-02 01:45 换成 `1b99e3a0`（`feat/chat-interactions`，已含 `main`；仍是 0.7.0-dev，Hub 与它的数据库没有变）：面板里平常的 AI 都有的交互（A17、A21、A27、A31 至 A34）。备份与换包约 4 分半，期间不记录；`verify` 全过，自己重新连上 Air；Air 上的 Amai Agent 先换成了认得这些请求的未发布版本 `26d8ff3`。
-   **`upgrade-rollback` 缺省用最新的备份，现在退回的是 `15bd907` 加设备权限等级**；要退回 `fb45ab5`，加 `--backup <Amai-backups>/pre-upgrade-20270102-004312`；要退回 `21ea93c`，加 `--backup <Amai-backups>/pre-upgrade-20270101-235339`；要退回 `3c3a097`，加 `--backup <Amai-backups>/pre-upgrade-20261230-010737`；要退回正式的 0.6.0，加 `--backup <Amai-backups>/pre-upgrade-20261229-143407`。
-5. 用一段时间没有问题之后，合并 `main`（2027-01-02，本地）、发布（还没有做，步骤见 [release.md](release.md)「跨平台 Node 的发布」），最后移除 `src/node/macos`。移除之前先搬走 `src/node/core` 的测试用到的
+   2027-01-02 02:01 换成 `f037947b`（已含 `main`；仍是 0.7.0-dev，Hub 有变，数据库没有新的迁移）：记忆生成按内容多少分批。备份与换包约 2 分钟，`verify` 全过。正式的 0.7.0 与它只差版本号、附带的 amai-agent（v0.2.0 → v0.4.0）、测试与文档；日常实例还没有换成正式版。
+   **`upgrade-rollback` 缺省用最新的备份，现在退回的是 `1b99e3a0`**；要退回 `15bd907` 加设备权限等级，加 `--backup <Amai-backups>/pre-upgrade-20270102-014104`；要退回 `fb45ab5`，加 `--backup <Amai-backups>/pre-upgrade-20270102-004312`；要退回 `21ea93c`，加 `--backup <Amai-backups>/pre-upgrade-20270101-235339`；要退回 `3c3a097`，加 `--backup <Amai-backups>/pre-upgrade-20261230-010737`；要退回正式的 0.6.0，加 `--backup <Amai-backups>/pre-upgrade-20261229-143407`。
+5. 用一段时间没有问题之后，合并 `main`、发布（2027-01-02，v0.7.0，步骤见 [release.md](release.md)「跨平台 Node 的发布」），最后移除 `src/node/macos`。移除之前先搬走 `src/node/core` 的测试用到的
    `src/node/macos/Tests/AmaiBenchmarkTests/Fixtures/frozen-v0.3-store`，以及由 `src/node/macos/Resources/Localizable.xcstrings` 导出的译文的来源。
 
 ## 3. 接管什么

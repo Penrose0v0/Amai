@@ -56,10 +56,10 @@ brew uninstall --cask amai                  # 卸载（数据保留；--zap 会�
 
 ## 跨平台 Node 的发布
 
-替换 Swift 版之后用的流程（条件与次序见 [node-migration.md](node-migration.md)）。macOS 一侧试打包过，**没有正式发布过**。
+替换 Swift 版之后用的流程（条件与次序见 [node-migration.md](node-migration.md)）。第一次用它发布的是 v0.7.0（2027-01-02，只有 macOS）：第 3、4 步关于 Windows 的部分跳过，Release 里只放 zip。
 
 1. 版本号与上面相同。发布之前的检查见 [src/node/README.md](../src/node/README.md)「打包与检查」；用 `--like <上一个发布的 Amai.app>` 核对签名要求没有变，变了的话用户的系统授权与钥匙串都要重来。
-2. 在 Mac 上：`./scripts/release.sh --cross-platform`，产出与 Swift 版相同的三样东西（zip、cask、发布说明）。安装与升级的方式不变，仍然是 Homebrew。
+2. 在 Mac 上：`AMAI_AGENT_SOURCE=<amai-agent 新标签的检出> ./scripts/release.sh --cross-platform`，产出与 Swift 版相同的三样东西（zip、cask、发布说明）。安装与升级的方式不变，仍然是 Homebrew。
 3. 在 Windows 上，从同一个 tag：`AMAI_VARIANT=official` 运行 `node scripts\node\bundle-windows.mjs release`，产出安装包 `Amai_X.Y.Z_x64-setup.exe` 与升级说明 `latest.json`。
 4. zip、安装包与 `latest.json` 放进**同一个** Release（`release.sh` 最后打印的命令）：已经装好的 Windows 应用从最新的 Release 里读 `latest.json`，缺了它就看不到新版本。只修 macOS 的版本也一样。
 

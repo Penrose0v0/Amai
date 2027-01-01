@@ -4,7 +4,7 @@
 
 ## 当前阶段
 
-**跨平台 Node**（2026-12-26 起，分支 `research/cross-platform-node`）：[ADR-0029](decisions/0029-cross-platform-node.md) 于 2026-12-27 确认，开始完整开发。后端统一用 Rust，macOS 与 Windows 同步，两个平台共用一套网页界面；目标是完整替代现有的 Swift 版。架构见 [node-architecture.md](node-architecture.md)，验收依据与进度见[功能对齐清单](node-parity.md)，选型的依据见 Phase 0 的[报告](cross-platform-node-plan.md)。替换的条件、次序与退路见 [node-migration.md](node-migration.md)；2026-12-29 起日常实例用新版，2027-01-02 合并到本地 `main`，没有推送、没有发布；Windows 剩下的检查暂停。
+**跨平台 Node**（2026-12-26 起，分支 `research/cross-platform-node`）：[ADR-0029](decisions/0029-cross-platform-node.md) 于 2026-12-27 确认，开始完整开发。后端统一用 Rust，macOS 与 Windows 同步，两个平台共用一套网页界面；目标是完整替代现有的 Swift 版。架构见 [node-architecture.md](node-architecture.md)，验收依据与进度见[功能对齐清单](node-parity.md)，选型的依据见 Phase 0 的[报告](cross-platform-node-plan.md)。替换的条件、次序与退路见 [node-migration.md](node-migration.md)；2026-12-29 起日常实例用新版，2027-01-02 合并 `main`，随 [v0.7.0](releases/v0.7.0.md) 发布（只有 macOS）；Windows 剩下的检查暂停。
 **助手由 Amai Agent 驱动**（分支 `feat/agent-assistant`，2026-12-28 合并 `main` 并随 [v0.6.0](releases/v0.6.0.md) 发布，与 Amai Agent v0.2.0 一起，ADR-0030 / 0031）：快捷键与面板不变，对话与执行换成独立项目 [Amai Agent](https://github.com/Penrose0v0/amai-agent)（装在本机，或者连接另一台机器上的）；Hub 与 Node 提供实时上下文与设备操控；App 里原来的助手后端移除。见下面的「助手由 Amai Agent 驱动」。
 
 **收尾**（2026-12-24 – 12-25，已完成，分支 `refactor/project-structure`）：权限的类别授权、已知缺陷与统一验收，见下面的「收尾计划」。2026-12-25 v0.4.0 候选版本部署到日常实例，冒烟测试发现的 `get_evidence` 回归已修复并复验，**v0.4.0 已合并 `main` 并发布**（[验收记录 §8.4](audits/2026-12-24-closeout-acceptance.md)）。收尾结束，下一步见「v0.4.0 之后的优先事项」。
@@ -716,5 +716,7 @@ HEVC 分段实测（2026-10-20 中午，同参数，质量 0.55，1662×1080）�
 | 2026-12-28 | 跨平台 Node 的 macOS 版做完解锁桌面上的检查，并用日常数据库的副本换上再换回（[E32](../eval/experiments/E32-node-switch-daily-copy/README.md)，27 项全过）。替换日常实例等用户决定；Windows 搁置，macOS 之后再继续（分支 `research/cross-platform-node`，未合并、未发布） |
 | 2026-12-29 | 经用户同意，日常实例换成跨平台 Node 的 0.7.0-dev 试用一周（分支 `research/cross-platform-node`，未合并、未发布） |
 | 2027-01-02 | 跨平台 Node 合并到本地 `main`（没有推送、没有发布）：macOS 的日常使用满 3 天半，检查通过，用户决定不再等满一周。Swift 版的源码还在 `src/node/macos`，新版发布之后再移除 |
+| 2027-01-02 | 记忆生成在内容密集的时段连续超出预算（01-01 晚上连续七次，12-20 至 12-30 也有过）：改为按内容多少分批，超限之后减半（[memory.md](memory.md)）。同日换到日常实例，02:23 起接着卡住的 22:15 做，104 分钟的内容约 8 分钟补完，01-01 的日终整理随后也做了。两批仍然超出预算，各减半之后做完，没有再越滚越大；已有的活动接着延长，另写出新的，没有跳过的时段。没有跑带模型的 Benchmark，小批次对记忆质量的影响没有量过 |
+| 2027-01-02 | 发布 v0.7.0（只有 macOS），第一个用跨平台 Node 的版本，附带同日发布的 Amai Agent v0.4.0（[发布说明](releases/v0.7.0.md)）。用户决定不再等观察期。Swift 版的源码之后再移除，Windows 仍然搁置 |
 | 2026-12-27 | 助手由 Amai Agent 驱动（分支 `feat/agent-assistant`，未合并）：App 直接连接本机或远程的 Amai Agent，面板与快捷键不变；实时上下文、经 Hub–Node 的设备操控与逐次批准（数据库迁移 `0009`，0.5.0 打不开升级后的数据库）；原来的助手后端移除，旧对话只读保留（[ADR-0030](decisions/0030-assistant-runs-on-amai-agent.md)、[ADR-0031](decisions/0031-device-control.md)、[E30](../eval/experiments/E30-agent-assistant/README.md)） |
 | 2026-12-28 | v0.6.0 发布（tag 在 `ccd986fb`，由它构建）：真实界面的验收通过后合并、推送；Homebrew 的 cask 与 GitHub 上的包与日常实例安装的逐字节一致（[E30](../eval/experiments/E30-agent-assistant/README.md)） |
