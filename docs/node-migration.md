@@ -1,6 +1,6 @@
 # 替换 Swift 版：条件、次序与退路
 
-跨平台 Node（[ADR-0029](decisions/0029-cross-platform-node.md)）替换 `src/node/macos` 的步骤。2026-12-29 起日常实例换成新版试用一周（0.7.0-dev，§2 第 4 条）；**没有合并 `main`，没有发布**，这两步由用户决定。
+跨平台 Node（[ADR-0029](decisions/0029-cross-platform-node.md)）替换 `src/node/macos` 的步骤。2026-12-29 起日常实例用新版（0.7.0-dev，§2 第 4 条），3 天半后检查通过，2027-01-02 经用户同意合并到本地 `main`；**没有推送，没有发布**，由用户决定。
 逐项的状态见[对齐清单](node-parity.md)，与 Swift 版不同的地方见它的 §4。
 
 ## 1. 替换之前
@@ -29,9 +29,9 @@ macOS 先替换；Windows 上还没有做完的检查（§5）不挡 macOS。
    2026-12-30 00:20 换成 `3c3a097`（仍是 0.7.0-dev）：在 macOS 27.2.1 上点菜单栏图标没有反应。系统没有把点击作为鼠标按下交给图标，而是直接请按钮执行动作，`tray-icon` 只在鼠标按下时才挂上菜单。
    之前的检查用程序打开菜单，没有走这条路；现在按执行动作的方式检查（`--check tray-action`，不弹窗口、不动鼠标，旧代码不过、新代码过），`tray` 里另有一项真的用鼠标点。
    2026-12-30 01:10 换成 `21ea93c`（仍是 0.7.0-dev，Hub 没有变）：面板里可以选权限与模型，收起时淡出。备份与换包 2 分 44 秒，`verify` 全过，自己重新连上 Air 上的 Amai Agent（同时换成 v0.3.0-rc.2）。用户当天看过后回复可以。
-   2027-01-01 23:56 换成 `fb45ab5`（`feat/prewarm`，没有合并；仍是 0.7.0-dev，Hub 没有变）：唤起面板时让 Agent 先启动执行层（A14）。备份与换包 3 分钟，`verify` 全过，自己重新连上 Air 上的 Amai Agent（先换成了带 `POST /v1/warm` 的未发布版本）。
+   2027-01-01 23:56 换成 `fb45ab5`（`feat/prewarm`，次日合进开发分支；仍是 0.7.0-dev，Hub 没有变）：唤起面板时让 Agent 先启动执行层（A14）。备份与换包 3 分钟，`verify` 全过，自己重新连上 Air 上的 Amai Agent（先换成了带 `POST /v1/warm` 的未发布版本）。
    **`upgrade-rollback` 缺省用最新的备份，现在退回的是 `21ea93c`**；要退回 `3c3a097`，加 `--backup <Amai-backups>/pre-upgrade-20261230-010737`；要退回正式的 0.6.0，加 `--backup <Amai-backups>/pre-upgrade-20261229-143407`。
-5. 用一段时间没有问题之后，合并 `main`、发布（步骤见 [release.md](release.md)「跨平台 Node 的发布」），最后移除 `src/node/macos`。移除之前先搬走 `src/node/core` 的测试用到的
+5. 用一段时间没有问题之后，合并 `main`（2027-01-02，本地）、发布（还没有做，步骤见 [release.md](release.md)「跨平台 Node 的发布」），最后移除 `src/node/macos`。移除之前先搬走 `src/node/core` 的测试用到的
    `src/node/macos/Tests/AmaiBenchmarkTests/Fixtures/frozen-v0.3-store`，以及由 `src/node/macos/Resources/Localizable.xcstrings` 导出的译文的来源。
 
 ## 3. 接管什么
