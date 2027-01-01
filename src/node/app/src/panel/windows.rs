@@ -62,6 +62,8 @@ pub(crate) fn decorate(builder: WebviewWindowBuilder<'_, Wry, AppHandle>) -> Web
         .minimizable(false)
         .maximizable(false)
         .always_on_top(true)
+        // 否则网页视图一建好就拿键盘，窗口还藏着也一样。要键盘的时候由 `take_keyboard` 去拿。
+        .focused(false)
         .transparent(true)
         // 透明的只是网页；窗口自己的画面没有人画时是白的，会盖住材质。系统画的黑色不透明度为 0，材质从那里露出来。
         .background_color(Color(0, 0, 0, 0))
@@ -79,7 +81,10 @@ pub(crate) fn prepare(window: &WebviewWindow, state_directory: &Path) -> tauri::
             window.on_window_event(move |event| {
                 if matches!(event, WindowEvent::Focused(true)) {
                     note_front();
-                    events.state::<Parts>().panel.got_keyboard();
+                    // 网页视图准备好时也说得到了焦点，那时面板可能是自己出现的，键盘还在用户的应用里。
+                    if has_keyboard() {
+                        events.state::<Parts>().panel.got_keyboard();
+                    }
                 }
             });
             SURFACE.set(Some(Surface { app, window, hwnd, file, foreground: None, was_in_front: false }));

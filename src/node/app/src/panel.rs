@@ -165,7 +165,7 @@ impl Panel {
 
     /// 页面加载好了。面板可能已经显示着：先出现，内容随后。
     pub fn page_loaded(&self) {
-        if self.state().phase == Phase::Shown {
+        if self.state().page_may_have_keyboard() {
             system::focus_page();
         }
     }
@@ -318,6 +318,11 @@ impl State {
         self.is_yielding = false;
     }
 
+    /// 刚加载好的页面能不能拿键盘。Windows 上拿了键盘，面板就到了前台：自己出现的不能拿，用户可能正在别处打字。
+    fn page_may_have_keyboard(&self) -> bool {
+        self.phase == Phase::Shown && !self.is_uninvited
+    }
+
     /// 失去键盘的面板该不该收起。
     fn may_leave(&self, turn: u64) -> bool {
         self.phase == Phase::Shown && self.turn == turn && !self.is_yielding && !self.awaits_decision
@@ -373,9 +378,9 @@ mod tests {
         let mut state = State::default();
         let turn = state.begin(Invited::ByApprovals);
         state.appear(turn);
-        assert!(state.is_uninvited);
+        assert!(state.is_uninvited && !state.page_may_have_keyboard());
         state.got_keyboard();
-        assert!(!state.is_uninvited);
+        assert!(!state.is_uninvited && state.page_may_have_keyboard());
         state.hide();
         state.begin(Invited::ByApprovals);
         // 用户在它出现之前按了快捷键：变成用户要的那一种，只出现一次。
