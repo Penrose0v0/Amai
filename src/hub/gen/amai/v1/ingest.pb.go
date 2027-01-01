@@ -856,7 +856,7 @@ type GapNotice struct {
 	SeqTo     int64                  `protobuf:"varint,2,opt,name=seq_to,json=seqTo,proto3" json:"seq_to,omitempty"`
 	StartTime *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
 	EndTime   *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
-	// 原因类别：capacity | retention | failure | reinstall。
+	// 原因类别：capacity | retention | failure | reinstall | erased（用户删除了这段记录）。
 	Reason         string `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
 	DroppedBatches int32  `protobuf:"varint,6,opt,name=dropped_batches,json=droppedBatches,proto3" json:"dropped_batches,omitempty"`
 	DroppedImages  int32  `protobuf:"varint,7,opt,name=dropped_images,json=droppedImages,proto3" json:"dropped_images,omitempty"`
@@ -1669,13 +1669,15 @@ type AccessibilityContent struct {
 	Blocks      []*AccessibilityBlock `protobuf:"bytes,3,rep,name=blocks,proto3" json:"blocks,omitempty"`
 	ContentHash string                `protobuf:"bytes,4,opt,name=content_hash,json=contentHash,proto3" json:"content_hash,omitempty"`
 	Truncated   bool                  `protobuf:"varint,5,opt,name=truncated,proto3" json:"truncated,omitempty"`
-	// 这次读取时有键盘焦点的元素。
+	// 这次读取时有键盘焦点的元素：平台原始的角色名，与它在 blocks 里的位置。
 	FocusRole    *string `protobuf:"bytes,6,opt,name=focus_role,json=focusRole,proto3,oneof" json:"focus_role,omitempty"`
 	FocusOrdinal *int32  `protobuf:"varint,7,opt,name=focus_ordinal,json=focusOrdinal,proto3,oneof" json:"focus_ordinal,omitempty"`
 	// 脱敏替换的次数（逐节点与整段两遍中较大的计数，同 TextContent.redaction_count 进入 content.redaction_count）。
 	RedactionCount int32 `protobuf:"varint,8,opt,name=redaction_count,json=redactionCount,proto3" json:"redaction_count,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// 焦点元素的平台无关的可编辑角色：取值与含义同 AccessibilityBlock.role。
+	FocusEditableRole string `protobuf:"bytes,9,opt,name=focus_editable_role,json=focusEditableRole,proto3" json:"focus_editable_role,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *AccessibilityContent) Reset() {
@@ -1764,12 +1766,25 @@ func (x *AccessibilityContent) GetRedactionCount() int32 {
 	return 0
 }
 
+func (x *AccessibilityContent) GetFocusEditableRole() string {
+	if x != nil {
+		return x.FocusEditableRole
+	}
+	return ""
+}
+
 type AccessibilityBlock struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Text  string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"` // 已脱敏
 	Box   *NormalizedBox         `protobuf:"bytes,2,opt,name=box,proto3,oneof" json:"box,omitempty"`
-	// 平台无关的角色类别与平台原始的角色名。
-	Role          string `protobuf:"bytes,3,opt,name=role,proto3" json:"role,omitempty"`
+	// 平台无关的可编辑角色：text_field | text_area | combo_box | search_field；不是可编辑的文字控件时为空。
+	// 下游据此区分"正在输入、还没有提交的内容"与"屏幕上显示的内容"。macOS 的标准角色名（AXTextField、AXTextArea、
+	// AXComboBox、AXSearchField）本身就能看出可编辑，可以不填；其他平台必须填，Hub 不从它们的 platform_role 推断。
+	//
+	// Hub 只保存一个角色名，它也进入块哈希（content_hash 由块哈希得出）：可编辑、而 platform_role 不是上面四个
+	// macOS 角色名之一时保存 role；其余保存 platform_role，没有 platform_role 时保存 role。
+	Role string `protobuf:"bytes,3,opt,name=role,proto3" json:"role,omitempty"`
+	// 平台原始的角色名（AXStaticText、UIA.Button 等），稳定的英文标识，不是本地化的控件名。
 	PlatformRole  string `protobuf:"bytes,4,opt,name=platform_role,json=platformRole,proto3" json:"platform_role,omitempty"`
 	L4            bool   `protobuf:"varint,5,opt,name=l4,proto3" json:"l4,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1846,7 +1861,7 @@ type ImageRef struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 图像文件字节的 SHA-256（十六进制）。
 	Sha256 string `protobuf:"bytes,1,opt,name=sha256,proto3" json:"sha256,omitempty"`
-	// image/heic | image/jpeg | image/webp | image/png
+	// image/heic | image/jpeg | image/png。image/webp 是预留的取值，Hub 目前没有它的解码器，会拒绝。
 	ContentType string `protobuf:"bytes,2,opt,name=content_type,json=contentType,proto3" json:"content_type,omitempty"`
 	Width       int32  `protobuf:"varint,3,opt,name=width,proto3" json:"width,omitempty"`
 	Height      int32  `protobuf:"varint,4,opt,name=height,proto3" json:"height,omitempty"`
@@ -2197,7 +2212,7 @@ const file_amai_v1_ingest_proto_rawDesc = "" +
 	"confidence\x88\x01\x01\x12\x0e\n" +
 	"\x02l4\x18\x04 \x01(\bR\x02l4B\x06\n" +
 	"\x04_boxB\r\n" +
-	"\v_confidence\"\xd2\x02\n" +
+	"\v_confidence\"\x82\x03\n" +
 	"\x14AccessibilityContent\x12\x14\n" +
 	"\x05state\x18\x01 \x01(\tR\x05state\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x123\n" +
@@ -2207,7 +2222,8 @@ const file_amai_v1_ingest_proto_rawDesc = "" +
 	"\n" +
 	"focus_role\x18\x06 \x01(\tH\x00R\tfocusRole\x88\x01\x01\x12(\n" +
 	"\rfocus_ordinal\x18\a \x01(\x05H\x01R\ffocusOrdinal\x88\x01\x01\x12'\n" +
-	"\x0fredaction_count\x18\b \x01(\x05R\x0eredactionCountB\r\n" +
+	"\x0fredaction_count\x18\b \x01(\x05R\x0eredactionCount\x12.\n" +
+	"\x13focus_editable_role\x18\t \x01(\tR\x11focusEditableRoleB\r\n" +
 	"\v_focus_roleB\x10\n" +
 	"\x0e_focus_ordinal\"\xa8\x01\n" +
 	"\x12AccessibilityBlock\x12\x12\n" +

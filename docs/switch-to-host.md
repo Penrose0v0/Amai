@@ -122,11 +122,23 @@ host-client-architecture.md §8.7、§8.8）。在此之前，从仓库打包的
 | 步骤 | 命令 | 说明 |
 |---|---|---|
 | 0 | `scripts/switch/build-official.sh` | 同上 |
-| 1 | `switch-daily.sh upgrade-preflight <包>` | 只读：正式变体、带 Hub 与 `amai-mcp`、签名有效、与已安装的包签名身份相同；列出外部客户端拉起的 `amai-hub mcp` / `amai-host mcp` 转发进程 |
+| 1 | `switch-daily.sh upgrade-preflight <包>` | 只读：正式变体、带 Hub 与 `amai-mcp`、签名有效、与已安装的包签名身份相同；并列两边附带的 Amai Agent 的版本（包里的较旧说明 `AMAI_AGENT_SOURCE` 该换了）；列出外部客户端拉起的 `amai-hub mcp` / `amai-host mcp` 转发进程 |
 | 2 | `switch-daily.sh upgrade <包>` | 退出 `/Applications/Amai.app` → `backup-daily.sh --label pre-upgrade`（App 已退出，快照是静止的）→ 原来的包原样移进备份目录 `replaced-Amai.app` → `ditto` 安装新包 |
 | 3 | `switch-daily.sh launch` | 打开新包，等 Hub 就绪 |
 | 4 | `switch-daily.sh verify --backup <第 2 步的备份>` | 同上，另外检查运行的 `serve` 进程来自新包 |
 | 回滚 | `switch-daily.sh upgrade-rollback` | 退出新包 → 移进备份目录 → 放回 `replaced-Amai.app` → 启动。数据库、偏好与外部 MCP 配置都不动 |
+
+**换成跨平台 Node、再换回来**（[node-migration.md](node-migration.md)）用同一组命令，先打两个包：
+
+| | 命令 | 输出 |
+|---|---|---|
+| 新版 | `scripts/switch/build-official.sh --cross-platform` | `dist/switch/Amai-node-<版本>-<提交>/Amai.app` |
+| 退路：Swift 版，带同一份新的 Hub | `scripts/switch/build-official.sh` | `dist/switch/Amai-<版本>-<提交>/Amai.app` |
+
+换上：`upgrade-preflight`、`upgrade`、`launch`、`verify`，包用新版的。换回有两种，都不动数据库（两份 Hub 与 0.6.0 的都是第 9 版）：
+
+- `switch-daily.sh upgrade <Swift 版的包>`，再 `launch`。记录全部能收，平时用这一种。
+- `switch-daily.sh upgrade-rollback` 放回原来的 0.6.0。它的 Hub 规则较旧，收不下新版还没有送出的记录（留在设备上，再换到新版才送达）。
 
 - 外部 MCP 配置不用改：Claude Code 与 tunnel-client 指向的 `/Applications/Amai.app/Contents/MacOS/amai-mcp` 路径不变，令牌在数据目录里。
   已在运行的转发进程继续用旧文件（`mv` 不改 inode），新开的会话用新包；App 不在的那几分钟里它们可能按需启动一个旧的 Hub，

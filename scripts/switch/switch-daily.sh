@@ -467,12 +467,19 @@ step_rollback() {
     fi
 }
 
+agent_version() {
+    local agent="$1/Contents/MacOS/amai-agent"
+    if [ -x "${agent}" ]; then "${agent}" --version 2>/dev/null | awk '{print $NF}'; else echo "没有"; fi
+}
+
 step_upgrade_preflight() {
     local pkg="${ARG:?upgrade-preflight needs the package (.app)}" ok=1
     say "→ upgrade-preflight"
     check_package "${pkg}"
     [ -d "${NEW_APP}" ] || { say "✗ ${NEW_APP} 不存在（第一次切换用 preflight / install）"; exit 1; }
     say "  已安装：${NEW_APP}（$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "${NEW_APP}/Contents/Info.plist")，Hub：$(basename "${NEW_HOST}")）"
+    # 附带的 Amai Agent 的版本号决定装在本机的那一份要不要更新：包里的较旧时照样能换，但要让人看见。
+    say "  附带的 Amai Agent：安装包 $(agent_version "${pkg}")，已安装 $(agent_version "${NEW_APP}")"
     compare_signing "${NEW_APP}" "${pkg}"
     [ -f "${STORE}/host-adoption.json" ] || [ -f "${STORE}/host.json" ] || say "  ⚠︎ ${STORE} 里没有 Hub 的运行文件：已安装的 App 可能还不是 Hub 模式"
     list_forwarders "${NEW_APP}"

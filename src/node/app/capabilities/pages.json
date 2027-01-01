@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "pages",
+  "description": "Pages only talk to the Node. No window, event, file system, shell or network command is granted.",
+  "windows": ["main", "settings", "onboarding", "pairing", "assistant"],
+  "permissions": ["allow-node-call", "allow-node-cancel"]
+}

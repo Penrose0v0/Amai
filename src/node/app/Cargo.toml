@@ -1,0 +1,92 @@
+[package]
+name = "amai-node-app"
+description = "Amai Node 的外壳：窗口、托盘、快捷键、助手面板、登录启动、升级（Tauri v2）"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+
+[lib]
+name = "amai_node_app"
+
+[[bin]]
+name = "amai"
+path = "src/main.rs"
+
+# 假的 Node 与静态页面：在没有核心与界面时验证外壳本身。不进入正式构建。
+[[bin]]
+name = "amai-shell-demo"
+path = "src/bin/amai-shell-demo.rs"
+required-features = ["demo"]
+
+[features]
+demo = [
+  "dep:jpeg-encoder", "dep:tokio-stream",
+  "windows/Win32_System_Diagnostics_ToolHelp", "windows/Win32_System_ProcessStatus",
+  "windows/Win32_System_StationsAndDesktops", "windows/Win32_UI_Input_Ime", "windows/Win32_UI_TextServices",
+]
+
+[build-dependencies]
+serde_json.workspace = true
+tauri-build = { version = "2.8", default-features = false }
+
+[dependencies]
+amai-contract.workspace = true
+amai-node-core.workspace = true
+amai-node-platform.workspace = true
+base64.workspace = true
+buffa.workspace = true
+bytes.workspace = true
+connectrpc.workspace = true
+futures.workspace = true
+http.workspace = true
+http-body-util.workspace = true
+jiff.workspace = true
+jpeg-encoder = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+# custom-protocol：界面总是随应用打包，从不连接开发服务器。common-controls-v6 让 Windows 的对话框用现在的样式。
+# macos-private-api 只用来让网页视图的底透明（助手面板）。
+tauri = { version = "2.13", default-features = false, features = ["wry", "compression", "common-controls-v6", "custom-protocol", "image-png", "macos-private-api", "tray-icon"] }
+thiserror.workspace = true
+tokio.workspace = true
+tokio-stream = { workspace = true, optional = true }
+tokio-util.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+dispatch2 = "0.3"
+objc2 = "0.6"
+objc2-app-kit = "0.3"
+objc2-core-foundation = "0.3"
+objc2-foundation = "0.3"
+objc2-quartz-core = "0.3"
+objc2-web-kit = "0.3"
+rustix.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+# 与升级插件用的是同一份；只在没有配置升级的构建里直接用，查最新的版本号。
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "system-proxy"] }
+rustls.workspace = true
+tauri-plugin-updater = { version = "2.14", default-features = false, features = ["rustls-tls", "system-proxy"] }
+# 这两个要与 Tauri 用的版本一致：窗口句柄与 WebView2 的对象在两边之间传递。
+webview2-com = "0.39"
+windows = { version = "0.62", features = [
+  "Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Security",
+  "Win32_System_Com", "Win32_System_Diagnostics_Debug", "Win32_System_LibraryLoader", "Win32_System_Registry",
+  "Win32_System_Shutdown", "Win32_System_Threading", "Win32_UI_Accessibility", "Win32_UI_Controls",
+  "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_Shell_Common",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+buffa-types.workspace = true
+http-body.workspace = true
+jpeg-encoder.workspace = true
+tauri = { version = "2.13", default-features = false, features = ["test"] }
+tempfile.workspace = true
+tokio-stream.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

@@ -23,6 +23,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/domain"
+	"github.com/Penrose0v0/Amai/src/hub/internal/localipc"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
@@ -235,8 +236,8 @@ func TestForward_MissingConfiguration(t *testing.T) {
 	expect(t, err != nil, "missing token file accepted")
 }
 
-// Unix 套接字上的端点（同机 socket）：Serve 接受 Hub: localhost，转发进程经 `unix:` 地址连接。
-func TestForward_OverUnixSocket(t *testing.T) {
+// 本机通道上的端点（Unix socket 或命名管道）：Serve 接受 Host: localhost，转发进程经 localipc.URL 的地址连接。
+func TestForward_OverTheLocalChannel(t *testing.T) {
 	s := openTestStore(t)
 	seedObservation(t, s)
 	server, err := New(Options{Store: s, Settings: alwaysOn{}, Logger: discardLogger()})
@@ -244,8 +245,8 @@ func TestForward_OverUnixSocket(t *testing.T) {
 	dir, err := os.MkdirTemp("", "amai-mcp-sock")
 	noError(t, err)
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	socket := filepath.Join(dir, "mcp.sock") // 套接字路径有长度上限：不用 t.TempDir() 的长路径
-	listener, err := net.Listen("unix", socket)
+	endpoint := localipc.DefaultMCP(dir, "") // 套接字路径有长度上限：不用 t.TempDir() 的长路径
+	listener, err := localipc.Listen(endpoint)
 	noError(t, err)
 	ctx, cancel := context.WithCancel(ctxBg)
 	done := make(chan error, 1)
@@ -258,12 +259,12 @@ func TestForward_OverUnixSocket(t *testing.T) {
 	for _, scope := range []domain.AccessScope{domain.ScopeObservation, domain.ScopeMemory("goals")} {
 		noError(t, s.SetGrant(ctxBg, domain.External("mcp:"+desktop), scope, domain.Personal, store.GrantOptions{}, base))
 	}
-	session, stderr, err := connectStdio(t, "", "--url", "unix:"+socket, "--token-file", writeTokenFile(t, token))
+	session, stderr, err := connectStdio(t, "", "--url", localipc.URL(endpoint), "--token-file", writeTokenFile(t, token))
 	if err != nil {
 		t.Fatalf("connect: %v; %s", err, stderr)
 	}
 	result := call(t, session, "get_observation", map[string]any{"id": "obs-1"})
-	expect(t, !result.isError && strings.Contains(result.text, "project"), "over the socket: %s", result.text)
+	expect(t, !result.isError && strings.Contains(result.text, "project"), "over the local channel: %s", result.text)
 }
 
 type alwaysOn struct{}

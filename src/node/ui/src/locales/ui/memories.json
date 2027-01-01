@@ -1,0 +1,14 @@
+{
+  "找到 1 条记忆": {
+    "en": "1 memory found",
+    "ja": "記憶が 1 件見つかりました"
+  },
+  "文件没有写成。请确认文件夹还在、磁盘没有满，并且 Amai 有写入的权限。": {
+    "en": "The files couldn't be written. Make sure the folder still exists, the disk isn't full, and Amai is allowed to write there.",
+    "ja": "ファイルを書き込めませんでした。フォルダが残っていること、ディスクに空きがあること、Amai に書き込みの権限があることを確認してください。"
+  },
+  "请重新选择文件夹，再导出一次。": {
+    "en": "Choose the folder again and repeat the export.",
+    "ja": "フォルダを選び直して、もう一度書き出してください。"
+  }
+}

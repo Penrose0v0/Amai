@@ -1,0 +1,29 @@
+{
+  "自动": { "en": "Auto", "ja": "自動" },
+  "手动": { "en": "Manual", "ja": "手動" },
+  "改文件不问": { "en": "Edit freely", "ja": "編集は確認なし" },
+  "都不问": { "en": "Never ask", "ja": "確認なし" },
+  "只对话": { "en": "Chat only", "ja": "会話のみ" },
+  "由模型判断，它拿不准时问我": { "en": "The model decides, and asks me when unsure", "ja": "モデルが判断し、迷ったときだけ確認" },
+  "字节": { "en": "bytes", "ja": "バイト" },
+  "设置": { "en": "Settings", "ja": "設定" },
+  "暂时连不上 Amai Hub，连上之后会自动恢复。": {
+    "en": "Amai Hub is not reachable right now. This recovers automatically once it is back.",
+    "ja": "Amai Hub に接続できません。接続が戻ると自動で復帰します。"
+  },
+  "Amai Hub 现在处理不了，请稍后再试。": { "en": "Amai Hub cannot do this right now. Please try again in a moment.", "ja": "Amai Hub が今は処理できません。しばらくしてからもう一度お試しください。" },
+  "这台设备与 Amai Hub 的配对已经失效，需要重新配对。": {
+    "en": "This device is no longer paired with Amai Hub. It has to be paired again.",
+    "ja": "このデバイスと Amai Hub のペアリングが無効になっています。もう一度ペアリングしてください。"
+  },
+  "等待超时，请再试一次。": { "en": "This took too long. Please try again.", "ja": "時間内に完了しませんでした。もう一度お試しください。" },
+  "内容已经不在了，可能刚被删除。": { "en": "This is no longer there. It may have just been deleted.", "ja": "もう存在しません。削除された可能性があります。" },
+  "内容在别处改过，请重新读取之后再试。": {
+    "en": "This was changed somewhere else. Reload it and try again.",
+    "ja": "ほかの場所で変更されています。読み込み直してからもう一度お試しください。"
+  },
+  "填写的内容不符合要求。": { "en": "Something you entered is not valid.", "ja": "入力した内容が正しくありません。" },
+  "请求太频繁，请稍后再试。": { "en": "Too many requests. Please try again in a moment.", "ja": "リクエストが多すぎます。しばらくしてからもう一度お試しください。" },
+  "Amai Hub 没有允许这次操作。": { "en": "Amai Hub did not allow this.", "ja": "Amai Hub がこの操作を許可しませんでした。" },
+  "出错了，请重试。": { "en": "Something went wrong. Please try again.", "ja": "エラーが発生しました。もう一度お試しください。" }
+}

@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"net/url"
 	"path/filepath"
 	"sync"
 
@@ -74,8 +73,7 @@ func (s *Store) SnapshotImageFiles(ctx context.Context, snapshotFile string) ([]
 		return nil, domain.Unusable("path", err)
 	}
 	// immutable：快照是一个不会再变的文件；这样打开不加锁，也不会在它旁边建出 -wal / -shm。
-	u := url.URL{Scheme: "file", Path: abs}
-	db, err := sql.Open("sqlite", u.String()+"?mode=ro&immutable=1&_pragma=query_only(ON)")
+	db, err := sql.Open("sqlite", FileURI(abs)+"?mode=ro&immutable=1&_pragma=query_only(ON)")
 	if err != nil {
 		return nil, domain.Unusable("open", err)
 	}

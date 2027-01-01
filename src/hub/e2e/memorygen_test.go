@@ -46,7 +46,7 @@ func connectLocal(t *testing.T, e *environment, p *hubProcess) localClient {
 		t.Fatal(err)
 	}
 	return localClient{
-		endpoint: apptest.Endpoint{HTTP: apptest.UnixClient(p.info.Socket), BaseURL: apptest.UnixBaseURL},
+		endpoint: apptest.Endpoint{HTTP: apptest.LocalClient(p.info.Socket), BaseURL: apptest.LocalBaseURL},
 		opts:     connect.WithInterceptors(authInterceptor{token: token}), token: token,
 	}
 }

@@ -1,0 +1,12 @@
+{
+  "无法读取设置": { "en": "Couldn't Load Settings", "ja": "設定を読み込めません" },
+  "详细说明": { "en": "Details", "ja": "詳しい説明" },
+  "已用 Claude 订阅登录（{0}）": { "en": "Signed in with a Claude subscription ({0})", "ja": "Claude サブスクリプションでログイン済み（{0}）" },
+  "读不出状态": { "en": "Status not available", "ja": "状態を確認できません" },
+  "找到了 Claude Code，但读不出它的登录状态。请在终端运行 claude，确认它能正常启动，然后点「重新检测」。": {
+    "en": "Claude Code was found, but its sign-in status could not be read. Run claude in a terminal to make sure it starts, then click “Check Again”.",
+    "ja": "Claude Code は見つかりましたが、ログイン状態を確認できませんでした。ターミナルで claude を実行し、正常に起動することを確かめてから「再確認」をクリックしてください。"
+  },
+  "接口地址要以 http:// 或 https:// 开头。": { "en": "The base URL must start with http:// or https://.", "ja": "ベース URL は http:// または https:// で始めてください。" },
+  "未在常见位置找到 claude，请在设置中指定路径": { "en": "claude wasn't found in the usual locations; set its path in Settings", "ja": "よく使われる場所に claude が見つかりません。設定でパスを指定してください" }
+}

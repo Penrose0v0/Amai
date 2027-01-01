@@ -233,3 +233,12 @@ Screenpipe 的「抽取」绝大部分是**确定性的本机文本抽取**，LL
 - GitHub contents API（经 `gh api`）：`crates/`、`crates/*/src/` 目录、`crates/screenpipe-db/src/migrations/`、`apps/screenpipe-app-tauri/src-tauri/src/`、`packages/`
 - https://docs.screenpipe.com/
 - WebSearch：screenpipe 许可证变更的第三方报道（usecarly.com、chatgate.ai），仅用于交叉确认，细节以 LICENSE.md 为准
+
+## Windows 与 Linux 感知（2026-12-26，提交 `a9950dad`）
+
+为跨平台 Node 研究，完整记录见 [screenpipe.md 审计](../audits/2026-12-26-cross-platform-node/screenpipe.md)。许可证不允许复制代码，只参考做法。
+
+- 统一用 Rust 并没有让采集层变成共享代码：截屏约 61%、辅助功能约 78% 是各平台各写的。
+- Windows 上不能由系统排除别的应用的窗口；它用整屏截取后涂黑，默认是无法确认就放行，与 Amai 相反。
+- UI Automation 取整棵子树会卡住目标应用，改为只取单个元素后，目标应用消息循环的 p95 从 114 ms 降到 3.9 ms（作者自报）。
+- Linux 实际是 X11、GNOME / KDE Wayland、wlroots 三套；窗口排除只支持 X11。

@@ -79,7 +79,7 @@ func (t *idleTracker) close() {
 }
 
 // connState 是 http.Server.ConnState 的钩子：新连接计入，关闭（或被接管）时移出。不包装连接本身——
-// 传输层要从 *net.UnixConn 取对端凭据。
+// 传输层要从连接本身取对端用户（internal/localipc）。
 func (t *idleTracker) connState(_ net.Conn, state http.ConnState) {
 	switch state {
 	case http.StateNew:

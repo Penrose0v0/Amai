@@ -49,5 +49,6 @@
 | [0026](0026-hub-as-authorization-center.md) | Hub 是账户与授权中心：设备与 Agent 各自授权、各自吊销；App 默认两种角色；重新配对后保留发件箱 | Accepted（2026-12-26；重新配对后的恢复未实现） |
 | [0027](0027-pairing-confirmed-on-a-paired-device.md) | 新设备的配对在已配对的设备上确认；远程设备上的 Agent 经 Hub 的 TLS 监听访问 MCP | Accepted（2026-12-26） |
 | [0028](0028-parallel-activities.md) | 活动可以同时进行；感知概览按设备分别生成；时长合计按并集 | Accepted（2026-12-26） |
+| [0029](0029-cross-platform-node.md) | 跨平台 Node：后端统一用 Rust，两个平台共享核心与网页界面 | Accepted（2026-12-27；开发中，完成之前 `main` 上仍是 Swift 版） |
 | [0030](0030-assistant-runs-on-amai-agent.md) | 助手由 Amai Agent 执行：面板直接连接 Agent，Hub 不经手对话；移除 Hub 的对话循环 | Accepted（2026-12-27） |
 | [0031](0031-device-control.md) | 外部 Agent 经 Hub 操控设备：设备建立的流、按 Agent × 设备 × 能力授权、逐次批准 | Accepted（2026-12-27） |

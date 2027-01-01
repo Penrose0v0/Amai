@@ -26,11 +26,13 @@ import (
 
 	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
 	"github.com/Penrose0v0/Amai/src/hub/internal/app"
+	"github.com/Penrose0v0/Amai/src/hub/internal/app/apptest"
 	"github.com/Penrose0v0/Amai/src/hub/internal/llm"
+	"github.com/Penrose0v0/Amai/src/hub/internal/localipc"
 	"github.com/Penrose0v0/Amai/src/hub/internal/transport"
 )
 
-// 子进程夹具：编译出真实的 amai-hub，在临时数据目录、Unix socket 与 TLS 上启动它；一个只在测试里存在的假模型服务
+// 子进程夹具：编译出真实的 amai-hub，在临时数据目录、本机通道与 TLS 上启动它；一个只在测试里存在的假模型服务
 // （回环地址上的 OpenAI 兼容服务）给出确定的回答与向量。没有任何真实的网络或模型调用。
 
 var (
@@ -40,9 +42,12 @@ var (
 	buildErr    error
 )
 
-// hubBinary 编译一次 amai-hub（开着竞态检测）。
+// hubBinary 编译一次 amai-hub（开着竞态检测）。没有 Go 工具链的机器上（交叉编译的测试）由 AMAI_HUB_TEST_BINARY 给出编好的程序。
 func hubBinary(t *testing.T) string {
 	t.Helper()
+	if prebuilt := os.Getenv("AMAI_HUB_TEST_BINARY"); prebuilt != "" {
+		return prebuilt
+	}
 	buildOnce.Do(func() {
 		dir, err := os.MkdirTemp("", "amai-hub-e2e-bin-")
 		if err != nil {
@@ -69,17 +74,6 @@ func TestMain(m *testing.M) {
 	os.Exit(exit)
 }
 
-// shortDir：Unix socket 的路径有长度上限，t.TempDir() 在 macOS 上太深。
-func shortDir(t *testing.T) string {
-	t.Helper()
-	dir, err := os.MkdirTemp("/tmp", "amh-e2e-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	return dir
-}
-
 type syncBuffer struct {
 	mu  sync.Mutex
 	buf bytes.Buffer
@@ -103,32 +97,34 @@ type environment struct {
 	home      string
 	dataDir   string
 	backupDir string
-	socket    string
-	mcpSocket string
 	env       []string
 	logs      *syncBuffer
 }
 
 func newEnvironment(t *testing.T) *environment {
 	t.Helper()
-	short := shortDir(t)
 	root := t.TempDir()
 	e := &environment{
-		t: t, home: filepath.Join(root, "home"), dataDir: filepath.Join(root, "data"), backupDir: filepath.Join(root, "backups"),
-		socket: filepath.Join(short, "h.sock"), mcpSocket: filepath.Join(short, "m.sock"), logs: &syncBuffer{},
+		t: t, home: filepath.Join(root, "home"), dataDir: filepath.Join(root, "data"), backupDir: filepath.Join(root, "backups"), logs: &syncBuffer{},
 	}
 	_ = os.MkdirAll(e.home, 0o700)
 	// 只保留运行 Go 程序需要的环境变量：不继承开发者机器上的 AMAI_*。
 	for _, kv := range os.Environ() {
 		key, _, _ := strings.Cut(kv, "=")
-		if key == "PATH" || key == "TMPDIR" || key == "TZ" || strings.HasPrefix(key, "GO") {
+		switch key = strings.ToUpper(key); key {
+		case "PATH", "TMPDIR", "TZ", "SYSTEMROOT", "TEMP", "TMP":
 			e.env = append(e.env, kv)
+		default:
+			if strings.HasPrefix(key, "GO") {
+				e.env = append(e.env, kv)
+			}
 		}
 	}
+	endpoint, mcpEndpoint := apptest.LocalEndpoint(t), apptest.LocalEndpoint(t)
 	e.env = append(e.env,
 		"HOME="+e.home, "USERPROFILE="+e.home,
-		"AMAI_HUB_DATA_DIR="+e.dataDir, "AMAI_HUB_SOCKET="+e.socket,
-		"AMAI_HUB_SECRETS=file", "AMAI_HUB_MCP_LISTEN=unix:"+e.mcpSocket,
+		"AMAI_HUB_DATA_DIR="+e.dataDir, "AMAI_HUB_SOCKET="+endpoint,
+		"AMAI_HUB_SECRETS=file", "AMAI_HUB_MCP_LISTEN="+localipc.URL(mcpEndpoint),
 		"AMAI_HUB_BACKUP_DIR="+e.backupDir, "AMAI_HUB_LOG_LEVEL=debug",
 	)
 	return e
@@ -138,6 +134,7 @@ func newEnvironment(t *testing.T) *environment {
 type hubProcess struct {
 	t       *testing.T
 	cmd     *exec.Cmd
+	stdin   io.Closer
 	exited  chan struct{}
 	waitErr error
 	info    app.RuntimeInfo
@@ -150,10 +147,14 @@ func (e *environment) start(extra ...string) *hubProcess {
 	cmd.Env = e.env
 	cmd.Stderr = e.logs
 	cmd.Stdout = e.logs
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		e.t.Fatal(err)
+	}
 	if err := cmd.Start(); err != nil {
 		e.t.Fatal(err)
 	}
-	p := &hubProcess{t: e.t, cmd: cmd, exited: make(chan struct{})}
+	p := &hubProcess{t: e.t, cmd: cmd, stdin: stdin, exited: make(chan struct{})}
 	go func() {
 		p.waitErr = cmd.Wait()
 		close(p.exited)
@@ -167,7 +168,7 @@ func (e *environment) start(extra ...string) *hubProcess {
 		default:
 		}
 		if info, err := app.ReadRuntimeInfo(e.dataDir); err == nil && info.PID == cmd.Process.Pid {
-			if conn, err := net.Dial("unix", info.Socket); err == nil {
+			if conn, err := localipc.Dial(context.Background(), info.Socket); err == nil {
 				_ = conn.Close()
 				p.info = info
 				return p
@@ -180,10 +181,14 @@ func (e *environment) start(extra ...string) *hubProcess {
 	}
 }
 
-// stop 发 SIGTERM 并等它优雅退出。
+// stop 让它优雅退出：发 SIGTERM；Windows 上没有，关掉给它的标准输入（--exit-with-parent）。
 func (p *hubProcess) stop() {
 	p.t.Helper()
-	_ = p.cmd.Process.Signal(syscall.SIGTERM)
+	if runtime.GOOS == "windows" {
+		_ = p.stdin.Close()
+	} else {
+		_ = p.cmd.Process.Signal(syscall.SIGTERM)
+	}
 	select {
 	case <-p.exited:
 		if p.waitErr != nil {
@@ -194,7 +199,7 @@ func (p *hubProcess) stop() {
 	}
 }
 
-// kill 发 SIGKILL（kill -9）。
+// kill 强行结束它（kill -9）。
 func (p *hubProcess) kill() {
 	select {
 	case <-p.exited:

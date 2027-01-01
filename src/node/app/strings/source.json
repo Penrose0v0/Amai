@@ -1,0 +1,190 @@
+{
+  "startup_failed": { "key": "Amai 无法启动" },
+  "startup_failed_disk_full": {
+    "zh-Hans": "磁盘空间不足，Amai 写不了自己的数据。请腾出一些空间，然后重新打开 Amai。",
+    "en": "There isn't enough disk space for Amai to write its data. Free up some space, then open Amai again.",
+    "ja": "ディスクの空き容量が足りないため、Amai のデータを書き込めません。空き容量を増やしてから、もう一度 Amai を開いてください。"
+  },
+  "startup_failed_data": {
+    "zh-Hans": "Amai 不能读写它的数据文件夹。请确认你的账户可以写入这个文件夹、所在的磁盘已经连接，然后重新打开 Amai。",
+    "en": "Amai can't use its data folder. Make sure your account can write to it and that its disk is connected, then open Amai again.",
+    "ja": "Amai のデータフォルダを読み書きできません。お使いのアカウントで書き込めることと、そのディスクが接続されていることを確認してから、もう一度 Amai を開いてください。"
+  },
+  "startup_failed_other": {
+    "zh-Hans": "启动时出了问题。请重新打开 Amai；如果仍然不行，请重新启动电脑，或者重新安装 Amai。已有的记录与记忆不受影响。",
+    "en": "Something went wrong while starting. Open Amai again. If it still doesn't start, restart your computer or reinstall Amai. Your recordings and memories aren't affected.",
+    "ja": "起動中に問題が発生しました。もう一度 Amai を開いてください。それでも起動しない場合は、コンピュータを再起動するか、Amai を再インストールしてください。これまでの記録と記憶には影響しません。"
+  },
+  "recording": { "key": "Amai 正在记录" },
+  "paused": { "key": "Amai 已暂停记录" },
+  "permission_missing": { "key": "Amai 等待屏幕录制权限" },
+  "starting": { "key": "Amai 正在启动…" },
+  "not_started": { "key": "Amai 尚未开始记录" },
+  "generation_off": { "key": "记忆生成未开启" },
+  "generated_until": { "key": "记忆整理到 %@" },
+
+  "pause": { "key": "暂停记录" },
+  "resume": { "key": "继续记录" },
+  "open": { "key": "打开 Amai" },
+  "ask": { "key": "问 Amai（%@）" },
+  "settings": { "key": "设置…" },
+  "quit": { "key": "退出 Amai" },
+  "continue_setup": { "key": "继续设置…" },
+  "update_to": { "key": "更新到 v%@" },
+  "updating_to": {
+    "zh-Hans": "正在更新到 v{0}…",
+    "en": "Updating to v{0}…",
+    "ja": "v{0} にアップデートしています…"
+  },
+  "update_failed": { "key": "更新到 v%@ 失败" },
+  "update_failed_detail": { "key": "更新到 v%@ 失败：%@" },
+  "open_downloads": { "key": "打开下载页面" },
+  "dismiss": { "key": "不再显示" },
+
+  "action_grant_screen_recording": { "key": "打开屏幕录制设置…" },
+  "action_relaunch": { "key": "重新启动 Amai" },
+  "action_open_status": { "key": "查看运行状态…" },
+  "action_open_model_settings": { "key": "打开模型设置…" },
+  "action_open_devices": { "key": "打开设备设置…" },
+  "action_reveal_config": { "key": "显示配置文件" },
+  "action_open_downloads": { "key": "打开下载页面…" },
+  "action_open_assistant_settings": { "key": "打开设置…" },
+
+  "issue_startup": { "key": "初始化失败：%@" },
+  "issue_config": {
+    "zh-Hans": "配置文件里有不能用的值，已使用默认值：{0}",
+    "en": "The configuration file has a value that can't be used; using the default: {0}",
+    "ja": "設定ファイルに使えない値があるため、デフォルト値を使っています：{0}"
+  },
+  "issue_screen_recording": { "key": "需要屏幕录制权限才能记录。在系统设置中允许后，需要重新启动 Amai 才会生效" },
+  "issue_capture_failing": { "key": "截图连续失败%@，稍后会自动重试" },
+  "issue_detail": { "zh-Hans": "（{0}）", "en": " ({0})", "ja": "（{0}）" },
+  "issue_model_not_configured": { "key": "还没有选择记忆模型，暂时无法生成记忆" },
+  "issue_model_not_confirmed": { "key": "记忆模型还没有确认发送范围，暂时无法生成记忆" },
+  "issue_model_unavailable": { "key": "记忆模型现在不可用，暂时无法生成记忆" },
+  "issue_generation_failing": { "key": "生成记忆连续失败，稍后会自动重试" },
+  "issue_hot_key": { "key": "无法注册 %@：可能已被其他应用占用，请换一个组合。" },
+  "issue_unknown": {
+    "zh-Hans": "Amai 遇到了问题",
+    "en": "Amai ran into a problem",
+    "ja": "Amai で問題が発生しました"
+  },
+
+  "hub_unreachable": { "key": "连不上 Amai Hub。" },
+  "hub_unreachable_reason": { "key": "连不上 Amai Hub。%@" },
+  "hub_adopting": { "key": "正在把现有的记录交给 Amai Hub，完成之前暂时看不到记忆。" },
+  "hub_upgrading": { "key": "正在升级数据库（%lld%%），完成之前暂时看不到记忆。现在退出的话，下次要从头再来。" },
+  "hub_restarting": { "key": "正在重新启动（第 %lld 次）。" },
+  "hub_missing_executable": { "key": "安装不完整，请重新安装 Amai。" },
+  "hub_adoption_failed": { "key": "接管现有数据没有完成，数据保持原样。" },
+  "hub_database_in_use": { "key": "主数据库正被其他程序使用（另一个 Amai 或外部 MCP 客户端），退出它们后重新启动 Amai。" },
+  "hub_upgrade_failed": { "key": "升级数据库没有完成，数据保持原样。重新启动 Amai 会再试一次。" },
+  "hub_disk_space": { "key": "磁盘空间不够升级数据库，数据保持原样。腾出空间后重新启动 Amai。" },
+  "hub_rejected": { "key": "Hub 拒绝启动。" },
+  "hub_incompatible": { "key": "Hub 的版本（%@）与这个 App 不兼容。" },
+  "hub_legacy_data": { "key": "这台 Mac 上有 Amai v0.2 的记忆还没有迁移。这个版本不再包含迁移工具：请先安装 Amai v0.3，打开它完成迁移，然后再升级到这个版本。你的数据没有任何改动。" },
+  "remote_unreachable": {
+    "key": "连不上「%@」上的 Amai Hub。屏幕记录先保存在这台 Mac 上，连上之后自动补传。",
+    "windows": {
+      "zh-Hans": "连不上「{0}」上的 Amai Hub。屏幕记录先保存在这台电脑上，连上之后自动补传。",
+      "en": "Cannot reach Amai Hub on “{0}”. Screen records are kept on this PC and uploaded once it is reachable.",
+      "ja": "「{0}」の Amai Hub に接続できません。画面の記録はこの PC に保存し、接続できたら自動的にアップロードします。"
+    }
+  },
+  "remote_needs_update": {
+    "zh-Hans": "「{0}」上的 Amai 版本太旧，还收不下这台 Mac 的记录。记录先保存在这台 Mac 上，那边更新之后自动补传。",
+    "en": "Amai on “{0}” is too old to take records from this Mac. They are kept on this Mac and uploaded once it is updated.",
+    "ja": "「{0}」の Amai はバージョンが古く、この Mac の記録を受け取れません。記録はこの Mac に保存し、アップデートされたら自動的にアップロードします。",
+    "windows": {
+      "zh-Hans": "「{0}」上的 Amai 版本太旧，还收不下这台电脑的记录。记录先保存在这台电脑上，那边更新之后自动补传。",
+      "en": "Amai on “{0}” is too old to take records from this PC. They are kept on this PC and uploaded once it is updated.",
+      "ja": "「{0}」の Amai はバージョンが古く、この PC の記録を受け取れません。記録はこの PC に保存し、アップデートされたら自動的にアップロードします。"
+    }
+  },
+  "remote_needs_pairing": {
+    "key": "「%@」上的 Amai Hub 不再接受这台 Mac，需要重新配对。",
+    "windows": {
+      "zh-Hans": "「{0}」上的 Amai Hub 不再接受这台电脑，需要重新配对。",
+      "en": "Amai Hub on “{0}” no longer accepts this PC. You need to pair again.",
+      "ja": "「{0}」の Amai Hub はこの PC を受け付けなくなりました。もう一度ペアリングしてください。"
+    }
+  },
+  "remote_identity_changed": {
+    "key": "这个地址上的不是配对时的 Amai Hub。如果那台 Mac 重装过 Amai，请重新配对。",
+    "windows": {
+      "zh-Hans": "这个地址上的不是配对时的 Amai Hub。如果那台设备重装过 Amai，请重新配对。",
+      "en": "The Amai Hub at this address is not the one you paired with. If Amai was reinstalled on that device, pair again.",
+      "ja": "このアドレスにあるのは、ペアリングしたときの Amai Hub ではありません。そのデバイスで Amai を再インストールした場合は、もう一度ペアリングしてください。"
+    }
+  },
+
+  "ago_now": { "zh-Hans": "刚刚", "en": "just now", "ja": "たった今" },
+  "ago_minute": { "zh-Hans": "1 分钟前", "en": "1 minute ago", "ja": "1 分前" },
+  "ago_minutes": { "zh-Hans": "{0} 分钟前", "en": "{0} minutes ago", "ja": "{0} 分前" },
+  "ago_hour": { "zh-Hans": "1 小时前", "en": "1 hour ago", "ja": "1 時間前" },
+  "ago_hours": { "zh-Hans": "{0} 小时前", "en": "{0} hours ago", "ja": "{0} 時間前" },
+  "ago_yesterday": { "zh-Hans": "昨天", "en": "yesterday", "ja": "昨日" },
+  "ago_days": { "zh-Hans": "{0} 天前", "en": "{0} days ago", "ja": "{0} 日前" },
+
+  "window_settings": { "zh-Hans": "Amai 设置", "en": "Amai Settings", "ja": "Amai の設定" },
+  "window_onboarding": { "key": "欢迎使用 Amai" },
+
+  "update_confirm": { "key": "更新到 Amai v%@？" },
+  "update_confirm_detail": {
+    "key": "Amai 会先退出，用 Homebrew 安装新版本后自动重新打开，通常一分钟内完成。这段时间不会记录屏幕，记忆与设置保持不变。",
+    "windows": {
+      "zh-Hans": "Amai 会先退出，安装新版本后自动重新打开，通常一分钟内完成。这段时间不会记录屏幕，记忆与设置保持不变。",
+      "en": "Amai will quit, install the new version, and reopen automatically, usually within a minute. The screen isn't recorded in the meantime; your memory and settings stay as they are.",
+      "ja": "Amai はいったん終了し、新しいバージョンをインストールしたあと自動で再び開きます。通常は 1 分以内に終わります。そのあいだ画面は記録されません。記憶と設定はそのまま残ります。"
+    }
+  },
+  "update": { "key": "更新" },
+  "cancel": { "key": "取消" },
+
+  "menu_about": { "zh-Hans": "关于 Amai", "en": "About Amai", "ja": "Amai について" },
+  "menu_hide": { "zh-Hans": "隐藏 Amai", "en": "Hide Amai", "ja": "Amai を隠す" },
+  "menu_hide_others": { "zh-Hans": "隐藏其他", "en": "Hide Others", "ja": "ほかを隠す" },
+  "menu_show_all": { "zh-Hans": "全部显示", "en": "Show All", "ja": "すべてを表示" },
+  "menu_edit": { "zh-Hans": "编辑", "en": "Edit", "ja": "編集" },
+  "menu_undo": { "zh-Hans": "撤销", "en": "Undo", "ja": "取り消す" },
+  "menu_redo": { "zh-Hans": "重做", "en": "Redo", "ja": "やり直す" },
+  "menu_cut": { "zh-Hans": "剪切", "en": "Cut", "ja": "カット" },
+  "menu_copy": { "zh-Hans": "拷贝", "en": "Copy", "ja": "コピー" },
+  "menu_paste": { "zh-Hans": "粘贴", "en": "Paste", "ja": "ペースト" },
+  "menu_select_all": { "zh-Hans": "全选", "en": "Select All", "ja": "すべてを選択" },
+  "menu_window": { "zh-Hans": "窗口", "en": "Window", "ja": "ウインドウ" },
+  "menu_minimize": { "zh-Hans": "最小化", "en": "Minimize", "ja": "しまう" },
+  "menu_zoom": { "zh-Hans": "缩放", "en": "Zoom", "ja": "拡大／縮小" },
+  "menu_close": { "zh-Hans": "关闭", "en": "Close", "ja": "閉じる" },
+
+  "pause_not_saved": {
+    "zh-Hans": "已经暂停记录，但没有存下这个选择",
+    "en": "Recording is paused, but your choice wasn't saved",
+    "ja": "記録を一時停止しましたが、設定を保存できませんでした"
+  },
+  "pause_not_saved_detail": {
+    "zh-Hans": "下次打开 Amai 时会恢复记录。请确认磁盘没有满。",
+    "en": "Recording will resume the next time Amai opens. Make sure the disk isn't full.",
+    "ja": "次に Amai を開くと記録が再開します。ディスクに空きがあることを確認してください。"
+  },
+  "resume_not_saved": { "zh-Hans": "没有开始记录", "en": "Recording didn't start", "ja": "記録を開始できませんでした" },
+  "resume_not_saved_detail": {
+    "zh-Hans": "没有存下这个选择。请确认磁盘没有满，然后再试一次。",
+    "en": "Your choice couldn't be saved. Make sure the disk isn't full, then try again.",
+    "ja": "設定を保存できませんでした。ディスクに空きがあることを確認してから、もう一度お試しください。"
+  },
+  "command_failed": { "zh-Hans": "没有打开", "en": "That didn't open", "ja": "開けませんでした" },
+  "command_failed_detail": {
+    "zh-Hans": "请再试一次。如果仍然不行，请退出 Amai，再重新打开。",
+    "en": "Try again. If it still doesn't work, quit Amai and open it again.",
+    "ja": "もう一度お試しください。それでも開かない場合は、Amai を終了してから開き直してください。"
+  },
+  "window_failed": { "zh-Hans": "窗口打不开", "en": "The window couldn't be opened", "ja": "ウィンドウを開けませんでした" },
+  "window_failed_detail": {
+    "zh-Hans": "请退出 Amai，再重新打开；如果仍然不行，请重新安装 Amai。已有的记录与记忆不受影响。",
+    "en": "Quit Amai and open it again. If it still doesn't work, reinstall Amai. Your recordings and memories aren't affected.",
+    "ja": "Amai を終了してから開き直してください。それでも開かない場合は、Amai を再インストールしてください。これまでの記録と記憶には影響しません。"
+  },
+
+  "shutdown_reason": { "zh-Hans": "正在保存最近的记录", "en": "Saving the latest records", "ja": "最新の記録を保存しています" }
+}

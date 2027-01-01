@@ -1,0 +1,100 @@
+{
+  "arch": "amd64",
+  "capture": {
+    "error": "The parameter is incorrect."
+  },
+  "events": {
+    "foreground": 4,
+    "idle_ms": 1812,
+    "raw_keys": 2,
+    "raw_mouse": 1,
+    "sent": 3
+  },
+  "impl": "go",
+  "ocr": {
+    "error": "The parameter is incorrect."
+  },
+  "soak": {
+    "error": "The parameter is incorrect."
+  },
+  "uia": {
+    "hung": {
+      "ms": 255.879,
+      "outcome": "0x800705b4"
+    },
+    "public": {
+      "chars": 226,
+      "ms": 377.835,
+      "nodes": 8,
+      "text": "Amai Probe Public\nQuarterly planning notes for the garden club\r\nMeeting moved to Thursday 14:30 in room 208\r\n季度计划：周四下午两点半开会\r\n園芸クラブの予定は木曜日です\r\nInvoice 48213 total 1,250.75\nAmai Probe Public\nSystem\nSystem\nMinimize\nMaximize\nClose\n"
+    }
+  },
+  "window_capture": {
+    "error": "The parameter is incorrect."
+  },
+  "windows": {
+    "count": 24,
+    "fixtures": [
+      {
+        "cloaked": false,
+        "exe": "fixture.exe",
+        "rect": [
+          47,
+          40,
+          673,
+          413
+        ],
+        "title": "Amai Probe Public",
+        "z": 2
+      },
+      {
+        "cloaked": false,
+        "exe": "fixture.exe",
+        "rect": [
+          427,
+          300,
+          833,
+          493
+        ],
+        "title": "Amai Probe Secret",
+        "z": 1
+      },
+      {
+        "cloaked": false,
+        "exe": "fixture.exe",
+        "rect": [
+          727,
+          40,
+          973,
+          233
+        ],
+        "title": "Amai Probe Affinity",
+        "z": 4
+      },
+      {
+        "cloaked": false,
+        "exe": "fixture.exe",
+        "rect": [
+          727,
+          520,
+          973,
+          673
+        ],
+        "title": "Amai Probe Hung",
+        "z": 3
+      }
+    ],
+    "monitors": [
+      {
+        "dpi": 96,
+        "rect": [
+          0,
+          0,
+          2560,
+          1440
+        ]
+      }
+    ],
+    "ms": 4.248
+  }
+}

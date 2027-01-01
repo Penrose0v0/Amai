@@ -18,9 +18,11 @@ cd src/hub && go vet ./... && go test ./...
 
 ```sh
 go build -o amai-hub ./cmd/amai-hub
-amai-hub serve        # 启动。默认数据目录是 Amai-Host（不是 macOS 应用的 Amai），默认只开本机 Unix socket
+amai-hub serve        # 启动。默认数据目录是 Amai-Host（不是 macOS 应用的 Amai），默认只开本机通道（Unix socket，Windows 上是命名管道）
 amai-hub serve --memory-generation=off   # 本次进程不运行记忆生成（接管演练、截图比对）；设置表不变
 amai-hub serve --exit-when-idle 10m      # 按需启动：没有连接、持续 10 分钟后自行退出（host.json 里 on_demand）
+amai-hub serve --exit-with-parent        # 启动它的进程关掉给它的标准输入（管道）、或者退出之后，优雅退出
+amai-hub stop         # 让运行中的 Hub 优雅退出（与 SIGTERM 相同），等到它放开数据目录才返回
 amai-hub mcp --token-file t --start-hub --hub-socket … [--app-lock …] [--swift-root …]   # App 不在时按需起只读的 Hub
 amai-hub pair         # 让运行中的 Hub 生成配对码，打印地址、Hub 证书指纹与配对码
 amai-hub mcp --url https://<地址>:<端口>/mcp --fingerprint <指纹> --token-file token.txt   # 另一台机器上的 Hub 的 MCP（ADR-0027）
@@ -41,7 +43,7 @@ amai-hub version
   已移除的内置推理服务的 `inference` / `inference_token_file`（与环境变量 `AMAI_HUB_INFERENCE`、`AMAI_HUB_INFERENCE_TOKEN_FILE`）仍然认得：读到时忽略，
   启动时记一条警告（旧的配置不报错）。模型都是外部服务，由 Hub 按设置直接调用（见下面的"模型"）。
 - 其他设备要连接时设置 `listen`（TLS 1.3，自签证书，Node 按指纹固定），或在运行中用 `PUT /v1/admin/network {"listen": "<地址>:<端口>"}` 打开、改换与关闭（空字符串；
-  只接受本机 socket 上的 owner；地址打不开是 409，不影响正在用的本机 socket；不保存，重启后回到启动配置）。App 用的是后一种。同机的 Node 经 Unix socket 与数据目录里的本地令牌连接，不需要配对。
+  只接受本机通道上的 owner；地址打不开是 409，不影响正在用的本机通道；不保存，重启后回到启动配置）。App 用的是后一种。同机的 Node 经本机通道与数据目录里的本地令牌连接，不需要配对。
 - 数据目录里是 v0.3.x（Swift 应用）的数据库时拒绝启动，除非带 `--adopt-swift-database`：它走与 `adoption run` 相同的完整流程（`internal/adopt`，
   docs/host-client-architecture.md §8.8）。有一次没有完成的接管时 serve 以退出码 2 拒绝启动。只有 v0.2.x 的旧数据（Markdown 记忆、旧的抽取结果）而没有数据库，
   或 Swift 的库还没有"数据库是记忆的真相"的标记而有旧数据时，`adoption run` 以**退出码 4** 拒绝（`adopt.ErrLegacyData`），不建库、不动旧数据：要先用 v0.3.x 完成迁移。
@@ -101,7 +103,7 @@ amai-hub version
   `screenUserInput`（缺省开：用户亲手输入的问题也经过 L4 检测，由 App 在设备上执行）；`agent`、`cloudAcknowledged` 留着原来的值，没有人读。
 - 设备操控（`internal/control`，契约 `src/proto/amai/v1/device_control.proto`，ADR-0031）：Agent 经对外 MCP 的设备工具（`internal/mcpserver/devices.go`）发起，
   Hub 按授权（设备的操作授权与记忆授权分开）判断、需要时请 App 批准，再经 Node 常开的流交给目标设备执行。
-- 数据目录的锁：`serve`、`adoption`、回滚、离线恢复都先拿 `<数据目录>/host.lock` 的 flock（进程死亡时内核释放）；拿不到时
+- 数据目录的锁：`serve`、`adoption`、回滚、离线恢复都先锁住 `<数据目录>/host.lock`（flock，Windows 上是 LockFileEx；进程死亡时系统释放）；拿不到时
   `serve` 与 `adoption` 以**退出码 3** 拒绝，什么都不打开。按需启动的 Hub（`mcp --start-hub` 起的 `serve --memory-generation=off
   --exit-when-idle`）不运行记忆生成；App 的监管者启动时让它退出、等锁放开后才起自己的（docs/host-client-architecture.md §8.8）。
 - 摄入的 Node 一侧在 Swift 的 `AmaiHubIngest`：持久化的发件箱、`HEAD` / `PUT /v1/blobs` 之后 `Submit`、逐条结论、连续确认、
@@ -120,12 +122,16 @@ amai-hub version
   - 引擎每次运行前按设置现取（`memorygen.EngineFactory`：API Key 与外部模型服务、ChatGPT 订阅走原生循环，一律经外发闸门；Claude 订阅走
     `claudecode.ClaudeCodeExecutor`），会发出本机的引擎没有确认发送范围、或没有选模型时跑兜底时间线。读后分类接 Hub 唯一的 `privacy.Service`（分类器可用时）；
     入库水位是各设备的确认状态（`StoreIngestWatermark`）；"一天"按设置的主时区（没有设置时是进程的本地时区）；初次回填的小时数在启动时读一次。
-  - 同机资源避让：同机的 Node 经 `SessionService.ReportRuntimeHints` 上报电源档位与"用户是否在用助手"（只接受本机 socket 上
+  - 同机资源避让：同机的 Node 经 `SessionService.ReportRuntimeHints` 上报电源档位与"用户是否在用助手"（只接受本机通道上
     同一用户的连接，提示 2 分钟内有效）。
     兜底时间线与用户发起的"识别人物"不受限制。
-  - `POST /v1/admin/memory-generation/run`（owner，本机 socket）立即查看一次，返回不含内容的结局（诊断、测试）。
+  - `POST /v1/admin/memory-generation/run`（owner，本机通道）立即查看一次，返回不含内容的结局（诊断、测试）。
 - 端到端测试在 `internal/app`（进程内）与 `e2e`（子进程启动真实的 `amai-hub serve`，模型是回环地址上的假 OpenAI 兼容服务：对话与向量），进程级的崩溃测试在 `cmd/amai-hub`。
   Swift 互操作测试默认跳过：`AMAI_TEST_SWIFT_INTEROP=1 go test -run TestSwiftInterop ./internal/app/`（需要 `swiftc`）。
+- **Windows**：`GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build ./cmd/amai-hub`，与其他平台的差别见 `docs/architecture.md` §11.1。
+  没有装 Go 的 Windows 上也能跑测试：`GOOS=windows go test -c` 编出测试程序，连同包里的 `testdata`、`src/proto/conformance` 与 `testdata/spec` 按仓库里的相对位置放好，
+  在包目录里运行。要读 Go 源文件或调用 `go` 的几项在那里跑不了；真实的凭据存储（`TestRealKeychain`）要在登录的桌面会话里跑，SSH 会话里没有它。
+  时区数据用的是 Go 自带的版本，与录制向量的机器不同时，规则改过的时区（例如 `America/Havana`）的向量会不一致。
 
 ## 测试构建
 

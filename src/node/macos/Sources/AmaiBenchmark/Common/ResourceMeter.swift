@@ -6,6 +6,7 @@ import Foundation
 ///
 /// 这些字段量的是**评测进程自己**（感知在这个进程里）。被测系统在另一个进程里，
 /// 它那一侧的读数在 `hub` 里，两个进程合起来的内存在 `combined…` 里。
+/// 评价另一个进程里的 Node 时，入库阶段的这些字段量的是那个进程（没有 GPU 与子进程的读数）；其余阶段不变。
 public struct StageResources: Codable, Sendable, Equatable {
     public var stage: String
     public var wallSeconds: Double
@@ -77,6 +78,7 @@ final class ResourceMeter: @unchecked Sendable {
 
     private let stage: String
     private let begin: Snapshot
+    private let node: Int32?
     private let hub: HubProbe?
     private let hubBegin: [ProcessReading?]
     private let lock = NSLock()
@@ -92,10 +94,12 @@ final class ResourceMeter: @unchecked Sendable {
     }()
 
     /// - Parameter hub: 被测系统所在的进程（`HubProbe.take`）；被测系统在本进程里时为 nil。
-    init(_ stage: String, hub: HubProbe? = nil) {
+    /// - Parameter node: 感知所在的进程；在本进程里时为 nil。
+    init(_ stage: String, hub: HubProbe? = nil, node: Int32? = nil) {
         self.stage = stage
         self.hub = hub
-        begin = Self.snapshot()
+        self.node = node
+        begin = Self.snapshot(of: node)
         hubBegin = (hub?.pids ?? []).map(Self.reading(of:))
         record()
         sampler = Task.detached { [weak self] in
@@ -107,7 +111,7 @@ final class ResourceMeter: @unchecked Sendable {
     }
 
     private func record() {
-        let now = Self.footprint()
+        let now = node.map { Self.reading(of: $0)?.footprint ?? 0 } ?? Self.footprint()
         if let hub {
             let other = hub.pids.reduce(UInt64(0)) { $0 + (Self.reading(of: $1)?.footprint ?? 0) }
             lock.withLock { samples.append(now); hubSamples.append(other) }
@@ -138,7 +142,14 @@ final class ResourceMeter: @unchecked Sendable {
         )
     }
 
-    private static func snapshot() -> Snapshot {
+    private static func snapshot(of node: Int32?) -> Snapshot {
+        if let node {
+            let reading = reading(of: node)
+            return Snapshot(
+                wall: DispatchTime.now().uptimeNanoseconds, cpuNanos: reading?.cpuNanos ?? 0, energyNanojoules: reading?.energyNanojoules ?? 0,
+                gpuNanos: 0, childCpu: 0
+            )
+        }
         var usage = rusage_info_v6()
         let ok = withUnsafeMutablePointer(to: &usage) {
             $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(getpid(), RUSAGE_INFO_V6, $0) }
@@ -165,7 +176,7 @@ final class ResourceMeter: @unchecked Sendable {
     func stop(contentSeconds: Double? = nil, hub end: HubProbe? = nil) -> StageResources {
         sampler?.cancel()
         record()
-        let endSnapshot = Self.snapshot()
+        let endSnapshot = Self.snapshot(of: node)
         let hubEnd = (hub?.pids ?? []).map(Self.reading(of:))
         let (all, others) = lock.withLock { (samples, hubSamples) }
         let mb = all.map { Double($0) / 1_048_576 }

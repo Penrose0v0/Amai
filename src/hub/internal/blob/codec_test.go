@@ -282,7 +282,7 @@ func TestCodec_OversizedImagesAreRefusedBeforeAnyPixelIsDecoded(t *testing.T) {
 		if _, err := codec.Decode(ctx, data, PNG); !errors.Is(err, ErrTooLarge) {
 			t.Errorf("%s: Decode = %v, want ErrTooLarge", name, err)
 		}
-		if _, err := codec.Render(ctx, data, PNG, []Box{{X: 0, Y: 0, Width: 1, Height: 1}}, 0); !errors.Is(err, ErrTooLarge) {
+		if _, err := codec.Render(ctx, data, PNG, []Box{{X: 0, Y: 0, Width: 1, Height: 1}}, RenderOptions{}); !errors.Is(err, ErrTooLarge) {
 			t.Errorf("%s: Render = %v, want ErrTooLarge", name, err)
 		}
 	}

@@ -206,15 +206,20 @@ func (h *harness) write(batch store.SealedBatch) {
 // attachImage 上传并附上一张合成画面（JPEG），与设备的顺序相同：先传图像，再引用它。
 func (h *harness) attachImage(observationID string) {
 	h.t.Helper()
+	h.attachImageData(observationID, blob.JPEG, blobtest.JPEG(blobtest.DefaultScreen(0), 90))
+}
+
+// attachImageData 保存一张给定编码的图像；data 是 blobtest.DefaultScreen(0) 的编码。
+func (h *harness) attachImageData(observationID string, format blob.Format, data []byte) {
+	h.t.Helper()
 	pixels := blobtest.DefaultScreen(0)
-	data := blobtest.JPEG(pixels, 90)
 	sum := sha256.Sum256(data)
 	digest := sha256.New()
 	_ = binary.Write(digest, binary.LittleEndian, uint64(pixels.Rect.Dx()))
 	_ = binary.Write(digest, binary.LittleEndian, uint64(pixels.Rect.Dy()))
 	digest.Write(pixels.Pix)
 	ref := store.ImageRef{
-		SHA256: hex.EncodeToString(sum[:]), ContentType: blob.JPEG.ContentType(),
+		SHA256: hex.EncodeToString(sum[:]), ContentType: format.ContentType(),
 		Width: pixels.Rect.Dx(), Height: pixels.Rect.Dy(), Bytes: int64(len(data)),
 		RedactionVersion: 1, RedactionState: store.ImageRedactionNoneNeeded, PixelDigest: digest.Sum(nil),
 	}

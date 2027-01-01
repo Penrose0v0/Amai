@@ -1,0 +1,222 @@
+/*
+ * 颜色、字号与尺寸。名称沿用 shadcn/ui 的约定（background、card、primary……），组件里只用这些名称，不写具体的色值，
+ * 也不用 `dark:` 变体：深浅色由 light-dark() 在这里一处决定，跟随系统；`data-theme` 可以固定成一种（截图与检查用）。
+ *
+ * 取值对照 macOS 版的 MainWindowStyle.swift。文字在各自的底色上都不低于 4.5:1，选中的行与次要按钮上也一样
+ * （e2e/accessibility.spec.ts 检查，悬停时的样子不在内）。
+ */
+:root {
+  color-scheme: light dark;
+
+  /* 底色 */
+  --background: light-dark(#f4f4f4, #1d1d1d);
+  --card: light-dark(#ffffff, #2b2b2b);
+  --card-border: light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.07));
+  --popover: light-dark(#ffffff, #333335);
+  --inspector: light-dark(#ecedef, #252628);
+
+  /* 文字：主要、次要、更次要（时刻、数量） */
+  --foreground: light-dark(rgb(0 0 0 / 0.86), rgb(255 255 255 / 0.88));
+  --muted-foreground: light-dark(rgb(0 0 0 / 0.62), rgb(255 255 255 / 0.64));
+  --faint-foreground: light-dark(rgb(0 0 0 / 0.56), rgb(255 255 255 / 0.56));
+
+  /* 叠在底色上的填充：凹槽、次要按钮、悬停、选中 */
+  --muted: light-dark(rgb(0 0 0 / 0.045), rgb(255 255 255 / 0.06));
+  --secondary: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.1));
+  --secondary-hover: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.15));
+  --accent: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.07));
+  --selected: light-dark(rgb(0 113 227 / 0.13), rgb(10 132 255 / 0.2));
+  --selected-border: light-dark(rgb(0 113 227 / 0.5), rgb(10 132 255 / 0.7));
+
+  --border: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.12));
+  --input: light-dark(rgb(0 0 0 / 0.16), rgb(255 255 255 / 0.18));
+  --field: light-dark(#ffffff, rgb(255 255 255 / 0.06));
+  --ring: light-dark(rgb(0 113 227 / 0.55), rgb(64 156 255 / 0.7));
+  --scrim: light-dark(rgb(0 0 0 / 0.22), rgb(0 0 0 / 0.5));
+
+  /* 强调与状态。`-soft` 是标签、提示的底色 */
+  --primary: light-dark(#0071e3, #1673e0);
+  --primary-foreground: #ffffff;
+  --link: light-dark(#0b62d0, #5aa9ff);
+  --success: light-dark(#1b7a33, #30db5b);
+  --warning: light-dark(#b84300, #ffb340);
+  --destructive: light-dark(#b80011, #ff9a94);
+  --destructive-solid: light-dark(#d70015, #d92c26);
+  --info: light-dark(#0040dd, #6cb2ff);
+  --protected: light-dark(#8944ab, #da8fff);
+
+  --shadow-popover: 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.6)), 0 8px 28px light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.45));
+  --shadow-dialog: 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.18), rgb(255 255 255 / 0.12)), 0 22px 60px light-dark(rgb(0 0 0 / 0.26), rgb(0 0 0 / 0.6));
+
+  /* 字体：macOS 按页面语言自己选中日文字体；Windows 要点名，见下 */
+  --font-interface: -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-monospace: ui-monospace, 'SF Mono', Menlo, monospace;
+
+  /* 字号 / 行高（macOS 的文字样式） */
+  --size-display: 26px;
+  --line-display: 32px;
+  --size-title1: 22px;
+  --line-title1: 26px;
+  --size-title2: 17px;
+  --line-title2: 22px;
+  --size-title3: 15px;
+  --line-title3: 20px;
+  --size-body: 13px;
+  --line-body: 18px;
+  --size-callout: 12px;
+  --line-callout: 16px;
+  --size-sub: 11px;
+  --line-sub: 14px;
+  --size-caption: 10px;
+  --line-caption: 13px;
+
+  /* 圆角 */
+  --radius-card: 14px;
+  --radius-row: 10px;
+  --radius-compact: 8px;
+  --radius-control: 6px;
+  --radius-toolbar: 18px;
+
+  /* 窗口顶栏：macOS 的红绿灯画在页面上，左侧给它留出位置 */
+  --toolbar-height: 52px;
+  --toolbar-control: 36px;
+  --titlebar-inset: 78px;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+/* Windows：Segoe UI 在同样的字号下显得更小，正文按系统的 14px；圆角更小；标题栏是系统的，页面不用避让。 */
+:root[data-platform='windows'] {
+  --font-interface: 'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', 'Yu Gothic UI', sans-serif;
+  --font-monospace: 'Cascadia Mono', Consolas, monospace;
+  --size-display: 28px;
+  --line-display: 36px;
+  --size-title1: 24px;
+  --line-title1: 32px;
+  --size-title2: 18px;
+  --line-title2: 24px;
+  --size-title3: 16px;
+  --line-title3: 22px;
+  --size-body: 14px;
+  --line-body: 20px;
+  --size-callout: 13px;
+  --line-callout: 18px;
+  --size-sub: 12px;
+  --line-sub: 16px;
+  --size-caption: 12px;
+  --line-caption: 16px;
+  --radius-card: 8px;
+  --radius-row: 6px;
+  --radius-compact: 4px;
+  --radius-control: 4px;
+  --radius-toolbar: 6px;
+  --titlebar-inset: 14px;
+}
+:root[data-platform='windows']:lang(ja) {
+  --font-interface: 'Segoe UI Variable Text', 'Segoe UI', 'Yu Gothic UI', 'Meiryo UI', sans-serif;
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --muted-foreground: var(--foreground);
+    --faint-foreground: light-dark(rgb(0 0 0 / 0.7), rgb(255 255 255 / 0.72));
+    --border: light-dark(rgb(0 0 0 / 0.4), rgb(255 255 255 / 0.45));
+    --card-border: var(--border);
+    --input: light-dark(rgb(0 0 0 / 0.55), rgb(255 255 255 / 0.6));
+  }
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-white: #ffffff;
+  --color-black: #000000;
+
+  --color-background: var(--background);
+  --color-card: var(--card);
+  --color-card-border: var(--card-border);
+  --color-popover: var(--popover);
+  --color-inspector: var(--inspector);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-faint-foreground: var(--faint-foreground);
+  --color-muted: var(--muted);
+  --color-secondary: var(--secondary);
+  --color-secondary-hover: var(--secondary-hover);
+  --color-accent: var(--accent);
+  --color-selected: var(--selected);
+  --color-selected-border: var(--selected-border);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-field: var(--field);
+  --color-ring: var(--ring);
+  --color-scrim: var(--scrim);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-link: var(--link);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-destructive: var(--destructive);
+  --color-destructive-solid: var(--destructive-solid);
+  --color-info: var(--info);
+  --color-protected: var(--protected);
+
+  --font-sans: var(--font-interface);
+  --font-mono: var(--font-monospace);
+
+  --text-*: initial;
+  --text-display: var(--size-display);
+  --text-display--line-height: var(--line-display);
+  --text-title1: var(--size-title1);
+  --text-title1--line-height: var(--line-title1);
+  --text-title2: var(--size-title2);
+  --text-title2--line-height: var(--line-title2);
+  --text-title3: var(--size-title3);
+  --text-title3--line-height: var(--line-title3);
+  --text-headline: var(--size-body);
+  --text-headline--line-height: var(--line-body);
+  --text-headline--font-weight: 600;
+  --text-body: var(--size-body);
+  --text-body--line-height: var(--line-body);
+  --text-callout: var(--size-callout);
+  --text-callout--line-height: var(--line-callout);
+  --text-sub: var(--size-sub);
+  --text-sub--line-height: var(--line-sub);
+  --text-caption: var(--size-caption);
+  --text-caption--line-height: var(--line-caption);
+
+  --radius-*: initial;
+  --radius-card: var(--radius-card);
+  --radius-row: var(--radius-row);
+  --radius-compact: var(--radius-compact);
+  --radius-control: var(--radius-control);
+  --radius-toolbar: var(--radius-toolbar);
+  --radius-full: 9999px;
+
+  --shadow-*: initial;
+  --shadow-popover: var(--shadow-popover);
+  --shadow-dialog: var(--shadow-dialog);
+
+  --ease-out: cubic-bezier(0.25, 0.8, 0.4, 1);
+  --animate-appear: appear 120ms var(--ease-out);
+  --animate-rise: rise 160ms var(--ease-out);
+  --animate-spin: spin 0.9s linear infinite;
+
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(4px) scale(0.985);
+    }
+  }
+}

@@ -1,0 +1,208 @@
+--- a/scripts/bundle.sh
++++ b/scripts/bundle.sh
+@@ -43,6 +43,11 @@
+         DISPLAY_NAME="Amai Dev"
+         DEFAULT_APP_DIR=".build/dev/Amai Dev.app"
+         ;;
++    test-takeover)
++        BUNDLE_ID="com.amai.app.test-takeover"
++        DISPLAY_NAME="Amai Test takeover"
++        DEFAULT_APP_DIR=".build/takeover/Amai Test takeover.app"
++        ;;
+     official)
+         BUNDLE_ID="com.amai.app"
+         DISPLAY_NAME="Amai"
+@@ -72,7 +77,7 @@
+ SWIFT_FLAGS=(--package-path "${NODE}" --scratch-path .build ${SWIFT_FLAGS[@]+"${SWIFT_FLAGS[@]}"})
+ 
+ echo "→ swift build -c ${CONFIG} ${SWIFT_FLAGS[*]:-}"
+-swift build -c "${CONFIG}" ${SWIFT_FLAGS[@]+"${SWIFT_FLAGS[@]}"}
++for product in Amai amai-mcp; do swift build -c "${CONFIG}" ${SWIFT_FLAGS[@]+"${SWIFT_FLAGS[@]}"} --product "${product}"; done
+ 
+ BIN_DIR="$(swift build -c "${CONFIG}" ${SWIFT_FLAGS[@]+"${SWIFT_FLAGS[@]}"} --show-bin-path)"
+ EXEC_PATH="${BIN_DIR}/${APP_NAME}"
+--- a/src/node/macos/Sources/Amai/AppModel.swift
++++ b/src/node/macos/Sources/Amai/AppModel.swift
+@@ -539,7 +539,7 @@
+         // 发布前验证用的变体包（com.amai.app.verify 等）：Hub 的凭据存在它自己的数据目录里，不进系统钥匙串。
+         // 开发变体（AmaiInstance.dev）用钥匙串，但前缀是自己的（com.amai.host.dev），子进程也知道自己属于哪个实例。
+         let instance = AmaiInstance.current
+-        configuration.secretsInFile = Self.keychainServicePrefix != "com.amai.app" && instance.isOfficial
++        configuration.secretsInFile = Self.keychainServicePrefix != "com.amai.app" && (instance.isOfficial || instance.variant == .test)
+         if !instance.isOfficial {
+             configuration.hubKeyringPrefix = instance.hubKeyringPrefix
+             configuration.environment[AmaiInstance.environmentKey] = instance.variant.rawValue
+--- a/src/node/macos/Sources/Amai/VerifyControl.swift
++++ b/src/node/macos/Sources/Amai/VerifyControl.swift
+@@ -11,9 +11,11 @@
+ import struct AmaiCore.WindowSurface
+ import AmaiHubClient
+ import AmaiHubIngest
++import AmaiHubReadPath
+ import AmaiModels
+ import enum AmaiPerception.ScreenRecordingPermission
+ import Foundation
++import Security
+ 
+ /// 双机功能验收时从外面操作隔离实例（eval/experiments/E24-remote-app）：两台 Mac 上的 App 都是真的，界面背后的模型也是同一份，
+ /// 只是按钮由脚本来按。**只在 `com.amai.app.verify…` 变体包里、并且它的偏好 `verifyControl` 给出目录时生效。**
+@@ -23,7 +25,7 @@
+ @MainActor
+ enum VerifyControl {
+     static func startIfRequested(model: AppModel) {
+-        guard Bundle.main.bundleIdentifier?.hasPrefix("com.amai.app.verify") == true,
++        guard Bundle.main.bundleIdentifier == "com.amai.app.test-takeover",
+               let path = UserDefaults.standard.string(forKey: "verifyControl"), !path.isEmpty
+         else { return }
+         let directory = URL(fileURLWithPath: path, isDirectory: true)
+@@ -83,12 +86,22 @@
+             return devices.recoveryMessage ?? ""
+         case "sample":
+             guard let sink = devices.ingest?.batches else { throw Unknown() }
+-            for n in Int(number("from"))...Int(number("to")) { try await sink.receive(sample(tag: text("tag"), n, base: number("base"))) }
++            for n in Int(number("from"))...Int(number("to")) { try await sink.receive(SyntheticCapture(tag: text("tag"), base: number("base"), imagesEvery: Int(number("images"))).batch(n)) }
+         case "erase":
+             let report = try await model.eraseEverything(
+                 from: Date(timeIntervalSince1970: number("from")), to: Date(timeIntervalSince1970: number("to"))
+             )
+             return String(describing: report)
++        case "export":
++            let report = try await HubMarkdownExport(hub: hub, root: URL(fileURLWithPath: text("directory"), isDirectory: true)).run()
++            return ["written": report.written, "unchanged": report.unchanged, "conflicts": report.conflicts.map(\.path)]
++        case "credential":
++            // 0.3 就是这样存 API Key 的；现在的 KeychainStore 只读不写。
++            let status = SecItemAdd([
++                kSecClass: kSecClassGenericPassword, kSecAttrService: text("service"), kSecAttrAccount: "api-key",
++                kSecAttrLabel: "Amai anthropic", kSecValueData: Data(text("value").utf8),
++            ] as CFDictionary, nil)
++            return Int(status)
+         case "search":
+             var query = ObservationQuery()
+             query.keywords = text("text")
+@@ -155,36 +168,22 @@
+         case .failed(let r, let message): out["approval"] = ["state": "failed", "name": r.deviceName, "message": message]
+         case nil: break
+         }
++        let perception = model.perceptionConfiguration
++        out["settings"] = [
++            "hot_key": model.assistantConfiguration.chatHotKey.title, "interface_language": model.interfaceLanguage.rawValue,
++            "interval": perception.screen.interval, "spool_bytes": perception.spool.maxBytes, "spool_age": perception.spool.maxAge,
++            "excluded": perception.exclusions.bundleIds, "excluded_names": perception.exclusions.appNames,
++            "excluded_windows": perception.exclusions.windowRules.count, "private_windows": perception.exclusions.excludePrivateBrowsing,
++        ] as [String: Any]
+         if let ingest = devices.ingest, let counts = try? ingest.outbox.counts() {
+             let s = await ingest.uploader.statistics
+             out["outbox"] = [
++                "stream": ingest.outbox.streamId, "blobs": counts.blobs,
+                 "records": counts.records, "dead": counts.deadLetters, "erases": counts.pendingHubErases, "stored": s.stored,
+                 "duplicates": s.duplicates, "failures": s.failures, "last_failure": s.lastFailure ?? "",
+             ] as [String: Any]
+         }
+         return out
+-    }
+-
+-    /// 一批合成的窗口文字：标题与内容只由代号与序号决定，全部虚构。
+-    private static func sample(tag: String, _ n: Int, base: Double) -> CaptureBatch {
+-        let time = Date(timeIntervalSince1970: base + Double(n))
+-        let frame = CGRect(x: 100, y: 100, width: 400, height: 300)
+-        let surface = CapturedSurface(
+-            id: CaptureBatch.makeId(at: time), scope: .window, displayId: 1, windowId: 7, appName: "Notes", bundleId: "com.apple.Notes",
+-            windowTitle: "Verify \(tag) \(n)", isFocused: true,
+-            text: .fresh(OCRResult(lines: [OCRLine(text: "walrus\(tag) page \(n)", confidence: 0.9, box: OCRBox(x: 0.1, y: 0.1, width: 0.6, height: 0.05))])),
+-            rawRef: nil,
+-            window: WindowSurface(
+-                pid: 42, frame: frame, layer: 0, zOrder: 0, visibleRegion: [frame], visibleFraction: 1, imageState: .changed, imageCoverage: frame
+-            ),
+-            accessibility: .skipped("budget"), image: nil
+-        )
+-        return CaptureBatch(
+-            id: CaptureBatch.makeId(at: time), wallTime: time, monoTime: UInt64(n) * 1_000_000_000, trigger: CaptureTrigger(.click), idleSeconds: 1,
+-            surfaces: [surface],
+-            displays: [CapturedDisplay(displayId: 1, bounds: CGRect(x: 0, y: 0, width: 1280, height: 800), pixelWidth: 2560, pixelHeight: 1600)],
+-            keyIdleSeconds: 1
+-        )
+     }
+ 
+     private static func write(_ object: [String: Any], to file: URL) {
+--- a/src/node/macos/Sources/AmaiCore/AmaiInstance.swift
++++ b/src/node/macos/Sources/AmaiCore/AmaiInstance.swift
+@@ -16,6 +16,7 @@
+     public enum Variant: String, Sendable, CaseIterable {
+         case official
+         case dev
++        case test = "test-takeover"
+     }
+ 
+     public let variant: Variant
+@@ -43,6 +44,7 @@
+         switch variant {
+         case .official: "com.amai.app"
+         case .dev: "com.amai.app.dev"
++        case .test: "com.amai.app.test-takeover"
+         }
+     }
+ 
+@@ -54,6 +56,7 @@
+         switch variant {
+         case .official: "Amai"
+         case .dev: "Amai Dev"
++        case .test: "Amai Test takeover"
+         }
+     }
+ 
+@@ -64,6 +67,7 @@
+         switch variant {
+         case .official: "Amai"
+         case .dev: "Amai-Dev"
++        case .test: "Amai-Test-takeover"
+         }
+     }
+ 
+@@ -77,6 +81,7 @@
+         switch variant {
+         case .official: "Amai-Host"
+         case .dev: "Amai-Dev-Host"
++        case .test: "Amai-Test-takeover-Host"
+         }
+     }
+ 
+@@ -85,6 +90,7 @@
+         switch variant {
+         case .official: "~/.amai/memory"
+         case .dev: "~/.amai-dev/memory"
++        case .test: "~/.amai-test-takeover/memory"
+         }
+     }
+ 
+@@ -98,6 +104,7 @@
+         switch variant {
+         case .official: "com.amai.host"
+         case .dev: "com.amai.host.dev"
++        case .test: "com.amai.host.test-takeover"
+         }
+     }
+ 
+@@ -106,6 +113,7 @@
+         switch variant {
+         case .official: "Amai Host Client"
+         case .dev: "Amai Dev Host Client"
++        case .test: "Amai Test takeover Host Client"
+         }
+     }
+ 
+@@ -117,6 +125,7 @@
+         switch variant {
+         case .official: 47800
+         case .dev: 47810
++        case .test: 48834
+         }
+     }
+ 
+@@ -125,6 +134,7 @@
+         switch variant {
+         case .official: "amai"
+         case .dev: "amai-dev"
++        case .test: "amai-test-takeover"
+         }
+     }
+ 

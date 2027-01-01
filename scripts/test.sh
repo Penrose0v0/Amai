@@ -5,6 +5,10 @@
 #   scripts/test.sh                全量：Swift 全部测试 + Go（vet、-race、两个构建标签）。一项功能或重构完成后、合并之前跑一次
 #   scripts/test.sh swift [过滤]   Swift：给过滤（`swift test --filter` 的正则，如 AmaiSealingTests、HubReadySync）只跑相关的测试
 #   scripts/test.sh go [包 …]      Go：给包（如 ./internal/toolloop/...）只跑这些包，不给是全部包
+#   scripts/test.sh rust [参数 …]  跨平台 Node 的 Rust：契约描述符是否过期、clippy、测试；参数原样给 cargo test（如 -p amai-node-core rules::）
+#   scripts/test.sh ui             跨平台 Node 的界面：类型检查、lint、单元测试，界面与外壳的译文是否过期
+#
+# 跨平台 Node（src/node/{contract,core,platform,app,ui}）替代 Swift 版之前，rust 与 ui 不在全量里，改动它们时单独跑。
 #
 # 不重复的约定：
 #   - Go 只跑 -race：它已经包含普通的测试，不再另跑一遍不带 -race 的；
@@ -14,7 +18,8 @@
 #
 # Benchmark、界面走查、打包与安装检查不在这里：它们只在相关变更或发布验收时手动执行（AGENTS.md §8.1）。
 #
-# 环境：AMAI_SWIFT_FLAGS 覆盖 Swift 的构建参数（缺省 `--build-system native`）。
+# 环境：AMAI_SWIFT_FLAGS 覆盖 Swift 的构建参数（缺省 `--build-system native`）；AMAI_HUB_BIN 是 rust 的集成测试用的 amai-hub，
+# 没有设置时用 go 现构建一个，构建不了时这些测试自己跳过并说明。
 #
 set -euo pipefail
 
@@ -70,6 +75,38 @@ go_tests() {
     cd "${ROOT}"
 }
 
+rust_tests() {
+    echo "→ generate-node-protos.sh --check"
+    scripts/generate-node-protos.sh --check
+    if [ -z "${AMAI_HUB_BIN:-}" ] && command -v go >/dev/null 2>&1; then
+        mkdir -p .build
+        echo "→ go build amai-hub"
+        (cd src/hub && go build -o "${ROOT}/.build/amai-hub-for-node-tests" ./cmd/amai-hub)
+        export AMAI_HUB_BIN="${ROOT}/.build/amai-hub-for-node-tests"
+    fi
+    cd "${ROOT}/src/node"
+    # 外壳不在缺省的成员里，要明确带上；它的 demo 是在真机上检查窗口、托盘与面板的程序，这里只编译。
+    echo "→ cargo clippy"
+    cargo clippy --workspace --all-targets -- -D warnings
+    cargo clippy -p amai-node-app --all-targets --features demo -- -D warnings
+    [ $# -eq 0 ] && set -- --workspace
+    echo "→ cargo test $*"
+    cargo test "$@"
+    cd "${ROOT}"
+}
+
+ui_tests() {
+    cd "${ROOT}/src/node/ui"
+    [ -d node_modules ] || npm ci
+    echo "→ npm run typecheck / lint / test"
+    npm run typecheck
+    npm run lint
+    npm test
+    cd "${ROOT}"
+    echo "→ export-shell-strings.mjs --check"
+    node scripts/node/export-shell-strings.mjs --check
+}
+
 case "${1:-all}" in
     all)
         swift_tests
@@ -83,8 +120,15 @@ case "${1:-all}" in
         shift
         go_tests "$@"
         ;;
+    rust)
+        shift
+        rust_tests "$@"
+        ;;
+    ui)
+        ui_tests
+        ;;
     *)
-        sed -n '3,8p' "$0" >&2
+        sed -n '3,12p' "$0" >&2
         exit 2
         ;;
 esac

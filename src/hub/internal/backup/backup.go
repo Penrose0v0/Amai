@@ -33,12 +33,12 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/Penrose0v0/Amai/src/hub/internal/blob"
+	"github.com/Penrose0v0/Amai/src/hub/internal/files"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
@@ -151,7 +151,7 @@ func Create(ctx context.Context, st *store.Store, chat *store.ChatSessions, opts
 		return result, fmt.Errorf("backup: %s already exists", name)
 	}
 	partial := filepath.Join(opts.Dir, partialPrefix+name)
-	if err := os.Mkdir(partial, 0o700); err != nil {
+	if err := files.CreatePrivateDirectory(partial); err != nil {
 		return result, fmt.Errorf("backup: directory: %w", err)
 	}
 	done := false
@@ -189,13 +189,13 @@ func Create(ctx context.Context, st *store.Store, chat *store.ChatSessions, opts
 	if opts.AfterSnapshot != nil {
 		opts.AfterSnapshot()
 	}
-	files, err := st.SnapshotImageFiles(ctx, snapshot)
+	images, err := st.SnapshotImageFiles(ctx, snapshot)
 	if err != nil {
 		return result, err
 	}
 	imageRoot := st.ImageDirectory()
 	var placement Placement
-	for _, f := range files {
+	for _, f := range images {
 		if err := ctx.Err(); err != nil {
 			return result, err
 		}
@@ -245,11 +245,11 @@ func Create(ctx context.Context, st *store.Store, chat *store.ChatSessions, opts
 	if err := syncTree(partial); err != nil {
 		return result, err
 	}
-	if err := os.Rename(partial, final); err != nil {
+	if err := files.Replace(partial, final); err != nil {
 		return result, fmt.Errorf("backup: %w", err)
 	}
 	done = true
-	_ = syncDir(opts.Dir)
+	_ = files.SyncDirectory(opts.Dir)
 	result = Result{Path: final, Manifest: manifest, Duration: time.Since(started), Placement: placement}
 	if opts.Keep > 0 {
 		result.Pruned, err = Prune(opts.Dir, opts.Keep, "")
@@ -277,6 +277,10 @@ type Info struct {
 func List(dir string) ([]Info, error) {
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, os.ErrNotExist) {
+		// Windows 上列一个文件的内容也报"不存在"：那里有东西时是目录不可用，不是还没有备份。
+		if _, statErr := os.Lstat(dir); statErr == nil {
+			return nil, err
+		}
 		return nil, nil
 	}
 	if err != nil {
@@ -503,23 +507,10 @@ func syncTree(root string) error {
 			return err
 		}
 		if d.IsDir() {
-			return syncDir(path)
+			return files.SyncDirectory(path)
 		}
 		return nil
 	})
-}
-
-func syncDir(path string) error {
-	dir, err := os.Open(path)
-	if err != nil {
-		return err
-	}
-	defer dir.Close()
-	if err := dir.Sync(); err != nil && runtime.GOOS != "windows" {
-		// Windows 不支持对目录调用 Sync；那里的改名本身是持久的。
-		return err
-	}
-	return nil
 }
 
 // RemoveStalePartials 删掉之前被打断（进程被杀、断电）留下的、生成到一半的备份目录，返回删掉的个数。

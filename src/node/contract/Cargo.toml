@@ -1,0 +1,22 @@
+[package]
+name = "amai-contract"
+description = "Amai 契约（src/proto）的 Rust 类型、客户端与服务接口"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+
+[dependencies]
+buffa.workspace = true
+buffa-types.workspace = true
+connectrpc.workspace = true
+futures.workspace = true
+http.workspace = true
+http-body.workspace = true
+
+[build-dependencies]
+connectrpc-build.workspace = true
+
+[lints.rust]
+unsafe_code = "forbid"

@@ -1,4 +1,4 @@
-// Package transport 是 Hub 对外的传输层：Unix socket 与 TLS 的监听、Connect 处理器与拦截器、
+// Package transport 是 Hub 对外的传输层：本机通道（internal/localipc）与 TLS 的监听、Connect 处理器与拦截器、
 // 会话服务（握手、配对、挑战、登录）、图像上传端点，以及给本机命令行用的管理端点
 // （docs/host-client-architecture.md §6.1–§6.3、§7.6；E19 的实测结论）。
 //
@@ -16,8 +16,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"os"
-	"runtime"
 	"slices"
 	"sync"
 	"time"
@@ -27,6 +25,7 @@ import (
 	amaiv1 "github.com/Penrose0v0/Amai/src/hub/gen/amai/v1"
 	"github.com/Penrose0v0/Amai/src/hub/gen/amai/v1/amaiv1connect"
 	"github.com/Penrose0v0/Amai/src/hub/internal/auth"
+	"github.com/Penrose0v0/Amai/src/hub/internal/localipc"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
@@ -65,7 +64,7 @@ type HelloInfo struct {
 
 // Config 是传输层的配置。
 type Config struct {
-	// SocketPath：Unix socket 的路径；为空时不开。TCPAddr：TLS 的监听地址（如 "127.0.0.1:47800"）；为空时不开。
+	// SocketPath：本机通道的端点（internal/localipc）；为空时不开。TCPAddr：TLS 的监听地址（如 "127.0.0.1:47800"）；为空时不开。
 	// 两者至少开一个。
 	SocketPath string
 	TCPAddr    string
@@ -85,7 +84,7 @@ type Config struct {
 	// 套上同样的门槛。为 nil 时不挂。
 	Register func(mux *http.ServeMux, s *Server, options connect.HandlerOption) error
 	// RuntimeHints 接收同机 Node 上报的运行时提示（SessionService.ReportRuntimeHints），返回提示的有效期。
-	// 传输层先确认调用方已认证、经本机 Unix socket 连接并且与 Hub 是同一用户；为 nil 时这个方法返回 UNIMPLEMENTED。
+	// 传输层先确认调用方已认证、经本机通道连接并且与 Hub 是同一用户；为 nil 时这个方法返回 UNIMPLEMENTED。
 	RuntimeHints func(ctx context.Context, report *amaiv1.ReportRuntimeHintsRequest) (validFor time.Duration, err error)
 
 	Logger *slog.Logger
@@ -110,12 +109,15 @@ type Server struct {
 	standing *limiter
 
 	mu        sync.Mutex
-	unixLn    net.Listener
+	localLn   net.Listener
 	tcpLn     net.Listener
 	servers   []*http.Server
 	serveErrs chan error
 	started   bool
 	stopping  bool
+	// streams 结束时，开着的流随之结束：订阅变更的流会一直开着，关闭时等不到它自己结束。
+	streams    context.Context
+	endStreams context.CancelFunc
 	// tcpServer 服务 tcpLn；tcpRequested 是要求监听的地址（端口可以是 0），与实际的地址不一定相同。
 	tcpServer    *http.Server
 	tcpRequested string
@@ -127,7 +129,7 @@ func New(cfg Config) (*Server, error) {
 		return nil, errors.New("transport: auth, blob store and ingest service are required")
 	}
 	if cfg.SocketPath == "" && cfg.TCPAddr == "" {
-		return nil, errors.New("transport: neither a unix socket nor a TCP address is configured")
+		return nil, errors.New("transport: neither a local endpoint nor a TCP address is configured")
 	}
 	if cfg.TCPAddr != "" && cfg.Identity == nil {
 		return nil, errors.New("transport: a hub identity is required to listen on TCP")
@@ -154,6 +156,7 @@ func New(cfg Config) (*Server, error) {
 		cfg: cfg, log: cfg.Logger, now: cfg.Now,
 		limits: newLimiter(cfg.PerDeviceConcurrency, cfg.AnonymousConcurrency), standing: newLimiter(standingConcurrency, 0),
 	}
+	s.streams, s.endStreams = context.WithCancel(context.Background())
 	handler, err := s.routes()
 	if err != nil {
 		return nil, err
@@ -197,19 +200,19 @@ func (s *Server) Listen() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.cfg.SocketPath != "" {
-		ln, err := listenUnix(s.cfg.SocketPath)
+		ln, err := localipc.Listen(s.cfg.SocketPath)
 		if err != nil {
 			return err
 		}
-		s.unixLn = ln
+		s.localLn = ln
 	}
 	if s.cfg.TCPAddr != "" {
 		ln, err := net.Listen("tcp", s.cfg.TCPAddr)
 		if err != nil {
-			if s.unixLn != nil {
-				_ = s.unixLn.Close()
-				_ = os.Remove(s.cfg.SocketPath)
-				s.unixLn = nil
+			if s.localLn != nil {
+				_ = s.localLn.Close()
+				localipc.Remove(s.cfg.SocketPath)
+				s.localLn = nil
 			}
 			return fmt.Errorf("transport: listen on %s: %w", s.cfg.TCPAddr, err)
 		}
@@ -271,11 +274,11 @@ func (s *Server) newTLSServer() *http.Server {
 	return server
 }
 
-// SocketPath 返回 Unix socket 的路径；没有开时为空。
+// SocketPath 返回本机通道的端点；没有开时为空。
 func (s *Server) SocketPath() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.unixLn == nil {
+	if s.localLn == nil {
 		return ""
 	}
 	return s.cfg.SocketPath
@@ -329,20 +332,20 @@ func (s *Server) Start() error {
 	if s.started {
 		return errors.New("transport: already started")
 	}
-	if s.unixLn == nil && s.tcpLn == nil {
+	if s.localLn == nil && s.tcpLn == nil {
 		return errors.New("transport: Listen was not called")
 	}
 	s.started = true
 	s.serveErrs = make(chan error, 2)
-	if s.unixLn != nil {
+	if s.localLn != nil {
 		server := s.newHTTPServer()
-		// Unix socket 上是明文：HTTP/1.1，以及不加密的 HTTP/2（给会说 h2c 的客户端）。
+		// 本机通道上是明文：HTTP/1.1，以及不加密的 HTTP/2（给会说 h2c 的客户端）。
 		protocols := new(http.Protocols)
 		protocols.SetHTTP1(true)
 		protocols.SetUnencryptedHTTP2(true)
 		server.Protocols = protocols
 		s.servers = append(s.servers, server)
-		ln := s.unixLn
+		ln := s.localLn
 		go func() { s.serveErrs <- serveResult(server.Serve(ln)) }()
 	}
 	if s.tcpLn != nil {
@@ -376,20 +379,22 @@ func (s *Server) Wait() error {
 	return first
 }
 
-// Shutdown 优雅关闭：停止接收新连接，等在途的请求结束；ctx 到期时强行关闭剩下的连接。最后删掉 socket 文件。
+// Shutdown 优雅关闭：停止接收新连接，结束开着的流，等在途的请求做完；ctx 到期时强行关闭剩下的连接。最后删掉 socket 文件
+// （有的话）。
 func (s *Server) Shutdown(ctx context.Context) error {
+	s.endStreams()
 	s.mu.Lock()
 	s.stopping = true
 	servers := append([]*http.Server(nil), s.servers...)
 	if s.tcpServer != nil && !slices.Contains(servers, s.tcpServer) {
 		servers = append(servers, s.tcpServer)
 	}
-	unixLn, tcpLn, started := s.unixLn, s.tcpLn, s.started
+	localLn, tcpLn, started := s.localLn, s.tcpLn, s.started
 	s.mu.Unlock()
 	var errs []error
 	if !started {
 		// 打开了监听但还没开始服务。
-		for _, ln := range []net.Listener{unixLn, tcpLn} {
+		for _, ln := range []net.Listener{localLn, tcpLn} {
 			if ln != nil {
 				_ = ln.Close()
 			}
@@ -409,8 +414,8 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	}
 	wg.Wait()
 	errs = append(errs, results...)
-	if unixLn != nil && runtime.GOOS != "windows" {
-		_ = os.Remove(s.cfg.SocketPath)
+	if localLn != nil {
+		localipc.Remove(s.cfg.SocketPath)
 	}
 	return errors.Join(errs...)
 }

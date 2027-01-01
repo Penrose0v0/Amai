@@ -27,6 +27,7 @@ import (
 	"github.com/Penrose0v0/Amai/src/hub/internal/backup"
 	"github.com/Penrose0v0/Amai/src/hub/internal/export"
 	it "github.com/Penrose0v0/Amai/src/hub/internal/ingest/ingesttest"
+	"github.com/Penrose0v0/Amai/src/hub/internal/localipc"
 	"github.com/Penrose0v0/Amai/src/hub/internal/store"
 )
 
@@ -71,7 +72,7 @@ func (c client) ingest() amaiv1connect.IngestServiceClient {
 // pair 经本机 socket 取配对码（本机命令行的做法），新设备经 TLS 配对并登录。
 func pair(t *testing.T, e *environment, p *hubProcess, roles ...string) client {
 	t.Helper()
-	local := apptest.Endpoint{HTTP: apptest.UnixClient(p.info.Socket), BaseURL: apptest.UnixBaseURL}
+	local := apptest.Endpoint{HTTP: apptest.LocalClient(p.info.Socket), BaseURL: apptest.LocalBaseURL}
 	localToken, err := auth.ReadLocalToken(e.dataDir)
 	if err != nil {
 		t.Fatal(err)
@@ -105,7 +106,7 @@ func TestEndToEnd_TheWholeHub(t *testing.T) {
 	fake := startFakeModelService(t)
 	e := newEnvironment(t)
 	p := e.start()
-	if !strings.HasPrefix(p.info.MCP, "unix:") || p.info.TCP == "" {
+	if _, ok := localipc.ParseURL(p.info.MCP); !ok || p.info.TCP == "" {
 		t.Fatalf("runtime info %+v", p.info)
 	}
 
@@ -406,7 +407,7 @@ func reconnect(t *testing.T, e *environment, p *hubProcess, old client) client {
 // runJob 经管理端点立即运行一个后台任务，检查它的结果。
 func runJob(t *testing.T, e *environment, p *hubProcess, name, want string) {
 	t.Helper()
-	local := apptest.Endpoint{HTTP: apptest.UnixClient(p.info.Socket), BaseURL: apptest.UnixBaseURL}
+	local := apptest.Endpoint{HTTP: apptest.LocalClient(p.info.Socket), BaseURL: apptest.LocalBaseURL}
 	token, err := auth.ReadLocalToken(e.dataDir)
 	if err != nil {
 		t.Fatal(err)

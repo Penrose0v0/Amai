@@ -14,8 +14,10 @@
 #
 # 附带的 Amai Agent 从 AMAI_AGENT_SOURCE（它的检出）构建，见 bundle.sh。
 #
+# --cross-platform 打跨平台 Node（src/node/app）的应用，用 scripts/node/ 里的打包与检查脚本；不写时打 Swift 版。
+#
 # 用法：
-#   scripts/switch/build-official.sh [--ref <提交>] [--out <目录>] [--work <目录>] [--keep-worktree]
+#   scripts/switch/build-official.sh [--cross-platform] [--ref <提交>] [--out <目录>] [--work <目录>] [--keep-worktree]
 #     --ref   要打包的提交（缺省 HEAD）
 #     --out   输出目录（缺省 <仓库>/dist/switch）
 #     --work  放临时检出的目录（缺省 $TMPDIR）
@@ -27,13 +29,15 @@ REF="HEAD"
 OUT="${REPO}/dist/switch"
 WORK="${TMPDIR:-/tmp}"
 KEEP=0
+CROSS_PLATFORM=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --ref) REF="$2"; shift 2 ;;
         --out) OUT="$2"; shift 2 ;;
         --work) WORK="$2"; shift 2 ;;
         --keep-worktree) KEEP=1; shift ;;
-        -h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --cross-platform) CROSS_PLATFORM=1; shift ;;
+        -h|--help) sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "unknown argument $1" >&2; exit 2 ;;
     esac
 done
@@ -61,10 +65,20 @@ git -C "${REPO}" worktree add --detach "${WT}" "${COMMIT}" >/dev/null
 PLIST="${WT}/src/node/macos/Resources/Info.plist"
 [ -f "${PLIST}" ] || PLIST="${WT}/Resources/Info.plist"
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "${PLIST}")"
+# 新版的版本号在它自己的工作区里，与仓库里的 Swift 版（退路）可以不同。
+[ "${CROSS_PLATFORM}" = 0 ] || VERSION="$(sed -nE 's/^version = "([^"]+)"$/\1/p' "${WT}/src/node/Cargo.toml" | head -1)"
 APP_REL=".build/official/Amai.app"
 (
     cd "${WT}"
-    AMAI_VARIANT=official AMAI_APP_DIR="${APP_REL}" AMAI_SWIFT_FLAGS="${AMAI_SWIFT_FLAGS:---build-system native}" ./scripts/bundle.sh release
+    export AMAI_VARIANT=official AMAI_APP_DIR="${APP_REL}"
+    if [ "${CROSS_PLATFORM}" = 1 ]; then
+        ./scripts/node/bundle-macos.sh release
+        LIKE=()
+        [ ! -d /Applications/Amai.app ] || LIKE=(--like /Applications/Amai.app)
+        ./scripts/node/verify-bundle-macos.sh "${APP_REL}" ${LIKE[@]+"${LIKE[@]}"}
+        exit
+    fi
+    AMAI_SWIFT_FLAGS="${AMAI_SWIFT_FLAGS:---build-system native}" ./scripts/bundle.sh release
     ./scripts/verify-bundle.sh "${APP_REL}" "${VERSION}"
 )
 APP="${WT}/${APP_REL}"
@@ -84,6 +98,7 @@ for helper in "${HUB_NAME}" amai-mcp; do
 done
 
 NAME="Amai-${VERSION}-${SHORT}"
+[ "${CROSS_PLATFORM}" = 0 ] || NAME="Amai-node-${VERSION}-${SHORT}"
 mkdir -p "${OUT}"
 rm -rf "${OUT:?}/${NAME}" "${OUT}/${NAME}.zip"
 mkdir -p "${OUT}/${NAME}"
@@ -100,4 +115,4 @@ ditto -c -k --keepParent "${APP}" "${OUT}/${NAME}.zip"
 } > "${OUT}/${NAME}/BUILD-INFO.txt"
 cat "${OUT}/${NAME}/BUILD-INFO.txt"
 echo "✓ ${OUT}/${NAME}/Amai.app"
-echo "  install during the switch with: scripts/switch/switch-daily.sh install \"${OUT}/${NAME}/Amai.app\""
+echo "  install it with: scripts/switch/switch-daily.sh upgrade \"${OUT}/${NAME}/Amai.app\""

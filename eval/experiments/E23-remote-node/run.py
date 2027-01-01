@@ -4,7 +4,9 @@
 Hub 与 Node 是真实的进程；每个 Node 经自己的 TCP 代理连接（代理只转发密文，可以断线、停住、丢掉响应）。
 全部数据是合成的，写在临时目录里；不读不写日常实例的目录与钥匙串，不调用任何模型。只用标准库。
 
-  python3 run.py --hub <amai-hub> --probe <amai-node-probe> [--batches 120] [--out result.json] [--keep]
+  python3 run.py --hub <amai-hub> --probe <amai-node-probe> [--probe <另一个实现>] [--batches 120] [--out result.json] [--keep]
+
+给了两个 --probe 时，同一个数据目录每启动一次换一个实现：核对一个版本留下的身份、发件箱与删除记录能由另一个接着用。
 """
 import argparse, hashlib, json, os, random, shutil, signal, socket, sqlite3, ssl, struct, subprocess, sys, tempfile, threading, time
 from pathlib import Path
@@ -85,6 +87,8 @@ class Proxy:
 class Run:
     def __init__(self, args):
         self.args, self.checks, self.metrics = args, [], {}
+        self.probes = args.probe if isinstance(args.probe, list) else [args.probe]
+        self.launches = {}
         self.root = Path(tempfile.mkdtemp(prefix="amai-e23-"))
         self.short = Path(tempfile.mkdtemp(prefix="amai-e23-", dir="/tmp"))
         self.data, self.home, self.sock = self.root / "hub", self.root / "home", self.short / "h.sock"
@@ -104,6 +108,12 @@ class Run:
     def check(self, name, ok, detail=""):
         self.checks.append({"check": name, "ok": bool(ok), "detail": str(detail)})
         print(f"  {'✓' if ok else '✗'} {name}{f'（{detail}）' if detail != '' else ''}", flush=True)
+
+    def probe(self, directory=""):
+        """这一次用哪个实现。两台设备从不同的一个开始。"""
+        turn = self.launches.get(directory, int(directory.startswith("B")))
+        self.launches[directory] = turn + 1
+        return self.probes[turn % len(self.probes)]
 
     def common(self):
         return ["--config", str(self.root / "hub.toml"), "--data-dir", str(self.data), "--socket", str(self.sock)]
@@ -137,12 +147,12 @@ class Run:
 
     def pair(self, directory, invitation, address, name):
         return subprocess.run(
-            [self.args.probe, "pair", "--dir", str(self.root / directory), "--address", address, "--name", name, "--call-timeout", "5"],
+            [self.probe(directory), "pair", "--dir", str(self.root / directory), "--address", address, "--name", name, "--call-timeout", "5"],
             input=json.dumps(invitation), env=self.env, capture_output=True, text=True)
 
     def node(self, tag, through, *extra, directory=None):
         p = subprocess.Popen(
-            [self.args.probe, "run", "--dir", str(self.root / (directory or tag)), "--tag", tag, "--base", str(self.base),
+            [self.probe(directory or tag), "run", "--dir", str(self.root / (directory or tag)), "--tag", tag, "--base", str(self.base),
              "--through", str(through), "--timeout", "60", *extra], env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.children.append(p)
         return p
@@ -205,7 +215,9 @@ class Run:
 
         first = self.invite()
         refused = self.pair("mitm", first, f"127.0.0.1:{listener.getsockname()[1]}", "mitm")
-        self.check("冒充的 Hub（另一张证书）被拒绝，没有收到任何应用数据", refused.returncode != 0 and "指纹" in refused.stderr and not any(got),
+        # Swift 版与 Rust 版的说法不同，都是"证书不是配对时的那张"。
+        mismatch = any(words in refused.stderr for words in ("指纹", "another certificate"))
+        self.check("冒充的 Hub（另一张证书）被拒绝，没有收到任何应用数据", refused.returncode != 0 and mismatch and not any(got),
                    refused.stderr.strip())
         for tag, invitation in (("A", first), ("B", self.invite())):
             done = self.pair(tag, invitation, self.addresses[tag], f"node-{tag}")
@@ -345,7 +357,7 @@ class Run:
         self.disconnect("A")
         self.finish(self.node("A", n, "--interval-ms", "0", "--no-wait"))
         state = json.loads(subprocess.run(
-            [self.args.probe, "erase", "--dir", str(self.root / "A"), "--from", str(self.base + self.erased[0] - 0.5), "--to", str(self.base + self.erased[-1] + 0.5)],
+            [self.probe("A"), "erase", "--dir", str(self.root / "A"), "--from", str(self.base + self.erased[0] - 0.5), "--to", str(self.base + self.erased[-1] + 0.5)],
             env=self.env, capture_output=True, text=True, check=True).stdout)
         self.finish(self.node("B", n))
         self.check("A 离线删除自己的一段时间：记为待执行，Hub 上还没有变化；B 照常上传",
@@ -393,7 +405,7 @@ class Run:
             for line in (self.root / tag / "images.jsonl").read_text().splitlines():
                 entry = json.loads(line)
                 sealed.setdefault(entry["surface"], set()).add(entry["sha256"])
-            out = subprocess.run([self.args.probe, "expect", "--tag", tag, "--base", str(self.base), "--through", str(n)], env=self.env, capture_output=True, text=True, check=True).stdout
+            out = subprocess.run([self.probe(), "expect", "--tag", tag, "--base", str(self.base), "--through", str(n)], env=self.env, capture_output=True, text=True, check=True).stdout
             for number, batch in enumerate(map(json.loads, out.splitlines()), 1):
                 if tag == "A" and number in self.erased:
                     if batch["batch"] in captures or any(s["id"] in observations for s in batch["surfaces"]):
@@ -431,7 +443,7 @@ class Run:
         shared = self.query("SELECT COUNT(*), COUNT(DISTINCT text) FROM block WHERE text LIKE 'shared page %'")[0]
         self.check("两台设备相同的文字只存一份", shared == (n // 4, n // 4), shared)
         for tag in "AB":
-            state = json.loads(subprocess.run([self.args.probe, "status", "--dir", str(self.root / tag)], env=self.env, capture_output=True, text=True, check=True).stdout)
+            state = json.loads(subprocess.run([self.probe(tag), "status", "--dir", str(self.root / tag)], env=self.env, capture_output=True, text=True, check=True).stdout)
             streams = self.query("SELECT id, acked_seq FROM ingest_stream WHERE device_id = ? AND id NOT LIKE 'mac-replayed%'", self.devices[tag])
             self.check(f"{tag} 的确认水位等于最后一个序号，发件箱空，没有死信与缺口{'（用户删除的除外）' if tag == 'A' else ''}",
                        streams == [(state["stream_id"], state["last_seq"])] and not (state["records"] or state["blobs"] or state["dead_letters"] or (state["gaps"] and tag != "A")),
@@ -521,7 +533,7 @@ class Run:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--hub", required=True)
-    parser.add_argument("--probe", required=True)
+    parser.add_argument("--probe", required=True, action="append", help="可以给两次：同一个目录每启动一次换一个实现")
     parser.add_argument("--batches", type=int, default=120)
     parser.add_argument("--out")
     parser.add_argument("--keep", action="store_true")

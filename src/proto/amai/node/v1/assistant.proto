@@ -1,0 +1,309 @@
+syntax = "proto3";
+
+package amai.node.v1;
+
+import "amai/v1/assistant.proto";
+import "amai/v1/device_control.proto";
+import "amai/node/v1/agent.proto";
+import "google/protobuf/timestamp.proto";
+
+// 助手面板。对话由 Amai Agent 执行并保存（ADR-0030），Node 保持着与它的连接（agent.proto）；以前的内置助手留下的对话在 Hub 上，只能查看与删除。
+// 读屏幕、检查能不能发出、截图都在 Node：界面只说"要不要带上屏幕"，看不到屏幕内容，不能自己给出一份，也不能跳过检查。
+service AssistantService {
+  // 面板的状态：先发一次当前的，之后每次变化发一次完整的。
+  rpc WatchPanel(WatchPanelRequest) returns (stream WatchPanelResponse);
+  rpc SetPanelOptions(SetPanelOptionsRequest) returns (SetPanelOptionsResponse);
+  // 收起面板，焦点还给之前的应用。
+  rpc ClosePanel(ClosePanelRequest) returns (ClosePanelResponse);
+  // 在主窗口里打开回答引用的一条来源。
+  rpc OpenSource(OpenSourceRequest) returns (OpenSourceResponse);
+
+  // 面板里的这段对话：先发一次完整的，之后每次变化发一次（只有一问一答变了时只发那一个）。
+  rpc WatchConversation(WatchConversationRequest) returns (stream WatchConversationResponse);
+  // 问一个问题，等到 Agent 开始执行才返回；回答从 WatchConversation 来。没有执行时说明原因，界面把文字还给用户。
+  rpc Ask(AskRequest) returns (AskResponse);
+  // 重新回答最后一问。沿用上次带上的屏幕上下文。
+  rpc Regenerate(RegenerateRequest) returns (RegenerateResponse);
+  // 停止正在执行的一轮；还没有交给 Agent 的问题直接撤回（Ask 以 CANCELED 返回）。
+  rpc Stop(StopRequest) returns (StopResponse);
+  // 换成新的对话。正在执行的一轮属于 Agent，照常执行。
+  rpc StartConversation(StartConversationRequest) returns (StartConversationResponse);
+  rpc OpenConversation(OpenConversationRequest) returns (OpenConversationResponse);
+  // 换由谁回答、做事之前问到什么程度，从下一个问题起生效。以后新的对话也用它，但 approve-all 只用于这一段。
+  rpc ChooseAnswering(ChooseAnsweringRequest) returns (ChooseAnsweringResponse);
+  // 一个执行层可以选的模型。第一次要一两秒：Agent 得启动它才知道。
+  rpc ListModels(ListModelsRequest) returns (ListModelsResponse);
+  // Agent 的对话与以前的内置助手留下的，最近的在前。连不上的一边只是缺这一边。
+  rpc ListConversations(ListConversationsRequest) returns (ListConversationsResponse);
+  rpc DeleteConversation(DeleteConversationRequest) returns (DeleteConversationResponse);
+  // 从 Amai（和其他用接口的客户端）开始的对话，以及以前的内置助手留下的。在 Agent 那台机器的终端里开始的不动。
+  rpc DeleteAllConversations(DeleteAllConversationsRequest) returns (DeleteAllConversationsResponse);
+
+  // 等用户决定的操作，与还没到期的"一段时间内允许"：先发一次当前的，之后每次变化发一次完整的。
+  rpc WatchApprovals(WatchApprovalsRequest) returns (stream WatchApprovalsResponse);
+  // 没有送到的决定按拒绝处理，方法返回 UNAVAILABLE。
+  rpc DecideApproval(DecideApprovalRequest) returns (DecideApprovalResponse);
+  // 提前结束"一段时间内允许"：之后又要逐次批准，正在执行的一并中止。
+  rpc StopLease(StopLeaseRequest) returns (StopLeaseResponse);
+}
+
+// 用户正在看的窗口。只有界面要显示的几项，不含选中的文字本身。
+message PanelFocus {
+  string app_id = 1;
+  string app_name = 2;
+  // 经过检查的窗口标题。
+  string window_title = 3;
+  bool has_selection = 4;
+  // 没有辅助功能权限，读不到选中的文字。
+  bool accessibility_missing = 5;
+  // 屏幕被隐私规则拦下，没有读。
+  bool screen_blocked = 6;
+}
+
+message PanelState {
+  bool visible = 1;
+  // 每次唤出加一：界面据此把焦点放进输入框。
+  int64 shown_count = 2;
+  PanelFocus focus = 3;
+  // 失去焦点时不自动收起。
+  bool pinned = 4;
+  // 每条消息都带上当前窗口的截图。
+  bool attach_screen = 5;
+}
+
+message WatchPanelRequest {}
+message WatchPanelResponse {
+  PanelState state = 1;
+}
+message SetPanelOptionsRequest {
+  optional bool pinned = 1;
+  optional bool attach_screen = 2;
+}
+message SetPanelOptionsResponse {
+  PanelState state = 1;
+}
+message ClosePanelRequest {}
+message ClosePanelResponse {}
+message OpenSourceRequest {
+  amai.v1.AssistantMemorySource source = 1;
+}
+message OpenSourceResponse {}
+
+enum ToolStatus {
+  TOOL_STATUS_UNSPECIFIED = 0;
+  TOOL_STATUS_PENDING = 1;
+  TOOL_STATUS_RUNNING = 2;
+  TOOL_STATUS_COMPLETED = 3;
+  TOOL_STATUS_FAILED = 4;
+}
+
+// 一次工具调用。
+message ToolCall {
+  string id = 1;
+  // 执行层的叫法，例如 Bash、mcp__amai__search_memory；有的不给。
+  string name = 2;
+  string title = 3;
+  ToolStatus status = 4;
+  // MCP 工具的参数（它们的标题里没有）。
+  map<string, string> input = 5;
+}
+
+enum ExchangeStatus {
+  EXCHANGE_STATUS_UNSPECIFIED = 0;
+  // 还没有得到 Agent 的确认。
+  EXCHANGE_STATUS_SENDING = 1;
+  EXCHANGE_STATUS_RUNNING = 2;
+  EXCHANGE_STATUS_COMPLETE = 3;
+  // 中断：有多少算多少。
+  EXCHANGE_STATUS_INTERRUPTED = 4;
+  // 没有得到回答，原因在 problem。
+  EXCHANGE_STATUS_FAILED = 5;
+}
+
+// 一问一答。
+message Exchange {
+  // 在这个应用运行期间不变。
+  string id = 1;
+  // 其中发出之前被拦下的行是 withheld_line 那一句。
+  string question = 2;
+  string answer = 3;
+  ExchangeStatus status = 4;
+  repeated amai.v1.AssistantMemorySource sources = 5;
+  // 工具调用与没有得到允许的操作：Agent 不保存，只有在这里看着执行的一轮才有。
+  repeated ToolCall tools = 6;
+  repeated string denied = 7;
+  AgentProblem problem = 8;
+}
+
+message Conversation {
+  // 还没有问过时为空。
+  string id = 1;
+  // 以前的内置助手留下的：只能查看。
+  bool archived = 2;
+  bool loading = 3;
+  // 回答下一个问题的执行层；还没有连上过 Agent 时为空。
+  string backend = 4;
+  repeated Exchange exchanges = 5;
+  // 正在发送或执行。
+  bool busy = 6;
+  // 发出之前被拦下的行在问题里写成的那一句（给模型看的英文），界面换成自己的说法。
+  string withheld_line = 7;
+  // 空：执行层自己的默认模型。
+  string model = 8;
+  // 与 AgentSettings.permissions 的写法相同。
+  string permissions = 9;
+}
+
+message WatchConversationRequest {}
+message WatchConversationResponse {
+  oneof update {
+    Conversation conversation = 1;
+    // 替换编号相同的那一个。
+    Exchange exchange = 2;
+  }
+}
+
+enum AskOutcome {
+  ASK_OUTCOME_UNSPECIFIED = 0;
+  ASK_OUTCOME_STARTED = 1;
+  // 一句都不剩：全是密码、验证码一类的字样，没有发出。
+  ASK_OUTCOME_WITHHELD = 2;
+  // 用户自己撤回了。
+  ASK_OUTCOME_CANCELED = 3;
+  // 没有执行，原因在 problem。
+  ASK_OUTCOME_FAILED = 4;
+}
+message AskRequest {
+  string question = 1;
+}
+message AskResponse {
+  AskOutcome outcome = 1;
+  AgentProblem problem = 2;
+}
+message RegenerateRequest {}
+message RegenerateResponse {
+  AskOutcome outcome = 1;
+  AgentProblem problem = 2;
+}
+message StopRequest {}
+message StopResponse {
+  // 没有设置表示成功。
+  AgentProblem problem = 1;
+}
+message StartConversationRequest {}
+message StartConversationResponse {}
+message OpenConversationRequest {
+  string id = 1;
+  bool archived = 2;
+}
+message OpenConversationResponse {
+  AgentProblem problem = 1;
+}
+
+message AnsweringModel {
+  string backend = 1;
+  // 空：它自己的默认模型。
+  string model = 2;
+}
+// 没有给出的不动。
+message ChooseAnsweringRequest {
+  AnsweringModel model = 1;
+  optional string permissions = 2;
+}
+message ChooseAnsweringResponse {
+  AgentProblem problem = 1;
+}
+message ListModelsRequest {
+  string backend = 1;
+}
+message Model {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+}
+message ListModelsResponse {
+  repeated Model models = 1;
+  // 没有指定时用的那一个。
+  string default_model = 2;
+  AgentProblem problem = 3;
+}
+
+message ConversationSummary {
+  string id = 1;
+  bool archived = 2;
+  string title = 3;
+  google.protobuf.Timestamp update_time = 4;
+  bool running = 5;
+}
+message ListConversationsRequest {}
+message ListConversationsResponse {
+  repeated ConversationSummary conversations = 1;
+}
+message DeleteConversationRequest {
+  string id = 1;
+  bool archived = 2;
+}
+message DeleteConversationResponse {
+  AgentProblem problem = 1;
+}
+message DeleteAllConversationsRequest {}
+message DeleteAllConversationsResponse {
+  // 没能删掉的数目：正在执行的，或中途断开了。
+  int32 left = 1;
+  // 没有做完；已经删掉的不会回来。
+  AgentProblem problem = 2;
+}
+
+// Agent 在它那台机器上要做的一件事。
+message AgentApproval {
+  // 是哪一类操作：execute、edit、delete、move、read、search、fetch 等（ACP 的类别）。
+  string kind = 1;
+  string title = 2;
+  // 关于这个操作的全部已知信息，多行，一字不改。隐藏的字符已由 Agent 转义。
+  string detail = 3;
+  // "本次对话都允许"会包括什么（固定的几种英文说法，见 amai-agent 的 docs/api.md）；空：只能逐次批准。
+  string grant = 4;
+  // Agent 所在的机器。
+  string machine = 5;
+  // 不是正在显示的对话时，那段对话里的问题。
+  string other_question = 6;
+}
+
+message PendingApproval {
+  string id = 1;
+  // 到这时还没有回答就按拒绝处理。
+  google.protobuf.Timestamp expire_time = 2;
+  oneof source {
+    AgentApproval agent = 3;
+    // 经 Hub 对某台设备的操作（ADR-0031）。
+    amai.v1.DeviceApproval device = 4;
+  }
+  // 这个版本没法如实显示它的全部内容：只能拒绝。
+  bool unknown_content = 5;
+}
+message WatchApprovalsRequest {}
+message WatchApprovalsResponse {
+  // Agent 的在前，按到期的先后；然后是设备的，从旧到新。
+  repeated PendingApproval approvals = 1;
+  repeated amai.v1.DeviceLease leases = 2;
+}
+
+enum ApprovalChoice {
+  // 按拒绝处理。
+  APPROVAL_CHOICE_UNSPECIFIED = 0;
+  APPROVAL_CHOICE_DENY = 1;
+  APPROVAL_CHOICE_ONCE = 2;
+  // 本次对话都允许（Agent），或一段时间内允许（设备）。
+  APPROVAL_CHOICE_LONGER = 3;
+}
+message DecideApprovalRequest {
+  string id = 1;
+  ApprovalChoice choice = 2;
+}
+message DecideApprovalResponse {}
+message StopLeaseRequest {
+  string principal = 1;
+  string device_id = 2;
+  amai.v1.DeviceCapability capability = 3;
+}
+message StopLeaseResponse {}

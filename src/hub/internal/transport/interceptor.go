@@ -14,6 +14,7 @@ import (
 
 	"github.com/Penrose0v0/Amai/src/hub/gen/amai/v1/amaiv1connect"
 	"github.com/Penrose0v0/Amai/src/hub/internal/auth"
+	"github.com/Penrose0v0/Amai/src/hub/internal/localipc"
 )
 
 // 不需要令牌的方法：握手、配对、取挑战、登录（session.proto、pairing.proto：其余服务都需要）。
@@ -162,8 +163,8 @@ var errRevoked = errors.New("transport: the device was revoked")
 func revokedDuring(ctx context.Context) bool { return errors.Is(context.Cause(ctx), errRevoked) }
 
 func transportName(ctx context.Context) string {
-	if auth.PeerFrom(ctx).Unix {
-		return "unix"
+	if auth.PeerFrom(ctx).Local {
+		return localipc.Network
 	}
 	return "tls"
 }
@@ -231,7 +232,10 @@ func (i *interceptor) WrapStreamingClient(next connect.StreamingClientFunc) conn
 	return next
 }
 
-// WrapStreamingHandler：流式方法同样先过认证与版本检查；设备在流开着时被吊销，流以"没有认证"结束。
+// errStopping 是流因 Hub 正在关闭而中止的原因。
+var errStopping = errors.New("the hub is shutting down")
+
+// WrapStreamingHandler：流式方法同样先过认证与版本检查；设备在流开着时被吊销，流以"没有认证"结束；Hub 关闭时以"不可用"结束。
 func (i *interceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
 	return func(ctx context.Context, conn connect.StreamingHandlerConn) error {
 		procedure := conn.Spec().Procedure
@@ -244,9 +248,15 @@ func (i *interceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) co
 			return err
 		}
 		defer release()
+		admitted, cancel := context.WithCancelCause(admitted)
+		defer cancel(nil)
+		defer context.AfterFunc(i.server.streams, func() { cancel(errStopping) })()
 		streamErr := next(admitted, conn)
-		if revokedDuring(admitted) {
+		switch {
+		case revokedDuring(admitted):
 			return authError(auth.ErrUnauthenticated)
+		case errors.Is(context.Cause(admitted), errStopping):
+			return connect.NewError(connect.CodeUnavailable, errStopping)
 		}
 		return streamErr
 	}

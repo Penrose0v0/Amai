@@ -1,0 +1,52 @@
+[package]
+name = "amai-node-probe"
+description = "没有界面的 Node：端到端验证、真机感知检查与界面开发用的本机服务"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+
+[dependencies]
+# 合成的桌面用它把文字画成真的（`serve`）。
+ab_glyph = "0.2"
+amai-contract.workspace = true
+# `testing`：`hub-check` 要隔离启动的 Hub 与合成数据。
+amai-node-core = { workspace = true, features = ["testing"] }
+amai-node-platform.workspace = true
+base64.workspace = true
+buffa.workspace = true
+bytes.workspace = true
+connectrpc.workspace = true
+futures.workspace = true
+hex.workspace = true
+http.workspace = true
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+jiff.workspace = true
+jpeg-encoder.workspace = true
+rand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+thiserror.workspace = true
+# `test-util`：评测里的场景时钟（bench-node）拨动的是 tokio 的计时器。
+tokio = { workspace = true, features = ["test-util"] }
+tokio-util.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+hyper-util = { workspace = true, features = ["client-legacy", "http1"] }
+rusqlite.workspace = true
+tempfile.workspace = true
+
+# 真实密码框的桌面测试借用平台层的合成应用。
+[target.'cfg(windows)'.dev-dependencies]
+windows = { version = "0.101", features = [
+  "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_UI_Controls", "Win32_UI_HiDpi",
+  "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging",
+] }

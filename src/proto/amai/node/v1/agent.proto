@@ -1,0 +1,295 @@
+syntax = "proto3";
+
+package amai.node.v1;
+
+import "amai/v1/common.proto";
+
+// 助手用哪一个 Amai Agent（ADR-0030）：装在这台设备上的，或另一台机器上的；它的设置；它能读到哪些个人记忆。
+// 连接、令牌与证书指纹只在 Node 里，不进页面。
+service AgentService {
+  // 先发一次当前的状态，之后每次变化发一次完整的。
+  rpc WatchAgent(WatchAgentRequest) returns (stream WatchAgentResponse);
+
+  // 下面这些方法做完才返回；没有做成的原因在 AgentState.problem，进行中是 AgentState.working。
+
+  // 在这台设备上安装并启动。已经有一个在运行（用户自己安装的）就直接用它。
+  rpc InstallAgent(InstallAgentRequest) returns (InstallAgentResponse);
+  // 停用装在这台设备上的 Agent 时，它的后台服务也停下；别的机器上的、用户自己安装的只是断开。
+  rpc SetAgentEnabled(SetAgentEnabledRequest) returns (SetAgentEnabledResponse);
+  // 不再使用这个 Agent：收回它读取个人记忆与操作设备的权限，断开。它的对话与记忆留在原处。
+  rpc ForgetAgent(ForgetAgentRequest) returns (ForgetAgentResponse);
+  // 不等下一次退避，现在就重试。
+  rpc RetryAgent(RetryAgentRequest) returns (RetryAgentResponse);
+
+  // 与另一台机器上的 Agent 配对。每一步的状态在 AgentState.pairing。
+  rpc BeginAgentPairing(BeginAgentPairingRequest) returns (BeginAgentPairingResponse);
+  rpc RequestAgentPairing(RequestAgentPairingRequest) returns (RequestAgentPairingResponse);
+  rpc SubmitAgentPairingCode(SubmitAgentPairingCodeRequest) returns (SubmitAgentPairingCodeResponse);
+  rpc CancelAgentPairing(CancelAgentPairingRequest) returns (CancelAgentPairingResponse);
+
+  // 改 Agent 那台机器上的设置，等它以新的设置重新开始。
+  rpc ChangeAgentSettings(ChangeAgentSettingsRequest) returns (ChangeAgentSettingsResponse);
+  // 在 Agent 那台机器上安装并登录一个执行层。立即返回，进展在 AgentState.backend_setup。
+  rpc SetUpBackend(SetUpBackendRequest) returns (SetUpBackendResponse);
+  rpc SubmitBackendCode(SubmitBackendCodeRequest) returns (SubmitBackendCodeResponse);
+  rpc CancelBackendSetup(CancelBackendSetupRequest) returns (CancelBackendSetupResponse);
+
+  // Agent 能读到哪些个人记忆。对 Hub 来说它是一个外部 Agent（external:mcp:amai-agent），授权在 Hub 上，对连接它的所有设备生效。
+  rpc GetMemoryAccess(GetMemoryAccessRequest) returns (GetMemoryAccessResponse);
+  // 保存授权，再让 Agent 连过来。界面先取得用户的确认。
+  rpc ApplyMemoryAccess(ApplyMemoryAccessRequest) returns (ApplyMemoryAccessResponse);
+  // 再告诉 Agent 一次怎样连到 Amai。
+  rpc ReconnectMemory(ReconnectMemoryRequest) returns (ReconnectMemoryResponse);
+}
+
+enum AgentProblemKind {
+  AGENT_PROBLEM_KIND_UNSPECIFIED = 0;
+  // 连不上 Agent。
+  AGENT_PROBLEM_KIND_UNREACHABLE = 1;
+  // 它不再接受这台设备：重新配对。
+  AGENT_PROBLEM_KIND_UNAUTHORIZED = 2;
+  // 这个地址上的不是配对时的那个 Agent。
+  AGENT_PROBLEM_KIND_IDENTITY_MISMATCH = 3;
+  // Agent 自己给出的错误：code 与 message。
+  AGENT_PROBLEM_KIND_REFUSED = 4;
+  // 版本不匹配，看不懂它的回答。
+  AGENT_PROBLEM_KIND_MALFORMED = 5;
+  // 这个版本的 Amai 没有附带 Amai Agent。
+  AGENT_PROBLEM_KIND_NOT_BUNDLED = 6;
+  // 装在这台设备上的没有启动（message 是它给出的原因）。
+  AGENT_PROBLEM_KIND_NOT_STARTED = 7;
+  // 没能把令牌保存到系统的钥匙串或凭据管理器。
+  AGENT_PROBLEM_KIND_SECRET_STORE = 8;
+  AGENT_PROBLEM_KIND_HUB_UNREACHABLE = 9;
+  // 这个版本的 Amai 没有附带 amai-mcp。
+  AGENT_PROBLEM_KIND_NO_FORWARDER = 10;
+  // 这台设备没有能让 Agent 连过来的地址。
+  AGENT_PROBLEM_KIND_NO_NETWORK = 11;
+  // 其他原因。
+  AGENT_PROBLEM_KIND_FAILED = 12;
+
+  // 以下只在配对时出现。
+  AGENT_PROBLEM_KIND_INVALID_ADDRESS = 13;
+  // 确认不了对方就是要连接的 Agent。
+  AGENT_PROBLEM_KIND_NOT_VERIFIED = 14;
+  // 验证码不对，还可以再试 attempts_left 次。
+  AGENT_PROBLEM_KIND_WRONG_CODE = 15;
+  AGENT_PROBLEM_KIND_TOO_MANY_WRONG_CODES = 16;
+  AGENT_PROBLEM_KIND_EXPIRED = 17;
+}
+
+message AgentProblem {
+  AgentProblemKind kind = 1;
+  // Agent 的错误代码：busy、login_required、not_installed、timeout、canceled……
+  string code = 2;
+  // 它的原文。界面认识 code 时用自己的说法。
+  string message = 3;
+  int32 attempts_left = 4;
+}
+
+enum AgentStatus {
+  AGENT_STATUS_UNSPECIFIED = 0;
+  // 没有选用哪一个。
+  AGENT_STATUS_NOT_SET_UP = 1;
+  AGENT_STATUS_DISABLED = 2;
+  AGENT_STATUS_CONNECTING = 3;
+  AGENT_STATUS_CONNECTED = 4;
+  // 连不上（status_problem），会自己重试。
+  AGENT_STATUS_OFFLINE = 5;
+  // 要重新配对（status_problem）。
+  AGENT_STATUS_NEEDS_PAIRING = 6;
+}
+
+enum BackendLogin {
+  // 用到时才知道。
+  BACKEND_LOGIN_UNSPECIFIED = 0;
+  BACKEND_LOGIN_OWN = 1;
+  // 用那台机器上已有的登录。
+  BACKEND_LOGIN_SHARED = 2;
+  BACKEND_LOGIN_NONE = 3;
+}
+
+// 一个执行层：Agent 用它思考和执行。
+message AgentBackend {
+  // claude、codex、pi……
+  string name = 1;
+  bool installed = 2;
+  BackendLogin login = 3;
+  // 空：它自己的默认模型。
+  string model = 4;
+  // 能自己判断哪些操作安全（权限 auto）；不能时 auto 与逐次询问相同。
+  bool judges = 5;
+}
+
+// Agent 那台机器上的设置。
+message AgentSettings {
+  string version = 1;
+  string machine = 2;
+  string default_backend = 3;
+  // approve-reads、approve-reads+edit、auto、approve-all、deny-all，或用户自己写的。
+  string permissions = 4;
+  repeated AgentBackend backends = 5;
+  // 允许其他设备连接。
+  bool open_to_network = 6;
+  // 可以在对话里换模型与权限（Amai Agent v0.3.0 起）。
+  bool selectable = 7;
+}
+
+// 要改的设置；没有给出的不动。
+message AgentSettingsChange {
+  optional string default_backend = 1;
+  optional string permissions = 2;
+  // 改 model_backend 用的模型；空字符串表示它自己的默认模型。
+  optional string model = 3;
+  string model_backend = 4;
+  optional bool open_to_network = 5;
+}
+
+enum AgentPairingStep {
+  AGENT_PAIRING_STEP_UNSPECIFIED = 0;
+  // 输入地址。
+  AGENT_PAIRING_STEP_ADDRESS = 1;
+  AGENT_PAIRING_STEP_REQUESTING = 2;
+  // 那台机器上显示着验证码，等用户在这里输入。
+  AGENT_PAIRING_STEP_CODE = 3;
+  AGENT_PAIRING_STEP_CHECKING = 4;
+}
+message AgentPairing {
+  AgentPairingStep step = 1;
+  // 输入框的初始值。
+  string address = 2;
+  AgentProblem problem = 3;
+}
+
+message BackendSetup {
+  string backend = 1;
+  // 安装程序的最近一行输出。
+  string progress = 2;
+  // 要在浏览器里打开的登录页面，已经打开过一次；空表示还没有。
+  string page_url = 3;
+  // 要在页面里输入的码。
+  string page_code = 4;
+  // 页面会给出一个码，要交回来（SubmitBackendCode）。
+  bool asks_for_code = 5;
+}
+
+enum MemoryLinkStatus {
+  // Agent 连上之后才知道。
+  MEMORY_LINK_STATUS_UNSPECIFIED = 0;
+  // 还没有由这里连接。
+  MEMORY_LINK_STATUS_OFF = 1;
+  // 它用自己的配置连接着 Amai，这里的授权对它不起作用。
+  MEMORY_LINK_STATUS_OWN = 2;
+  MEMORY_LINK_STATUS_CONNECTED = 3;
+  // 连不上 Amai（error）。
+  MEMORY_LINK_STATUS_FAILED = 4;
+}
+message MemoryLink {
+  MemoryLinkStatus status = 1;
+  // 可以使用的工具数。
+  int32 tools = 2;
+  string error = 3;
+  bool working = 4;
+  AgentProblem problem = 5;
+  // 保存之后，这台设备会开始接受来自网络的连接（Agent 在另一台机器上，Hub 在这台设备上）。
+  bool opens_network = 6;
+}
+
+message AgentState {
+  AgentStatus status = 1;
+  // 连不上、要重新配对的原因。
+  AgentProblem status_problem = 2;
+  // 它在这台设备上。
+  bool local = 3;
+  // 在哪台机器上：连过之后是它报告的名称，否则是地址。
+  string place = 4;
+  bool enabled = 5;
+  // 可以装在这台设备上：平台支持，并且这个版本附带着它。
+  bool can_install = 6;
+  // 最近一次连上时的；断开之后保留。
+  AgentSettings settings = 7;
+  // 正在安装、启用、停用或移除。
+  bool working = 8;
+  // 最近一次操作没有做成的原因。
+  AgentProblem problem = 9;
+  // 已经交给 Agent、还没有生效的修改：界面先显示新的值。
+  AgentSettingsChange changing = 10;
+  // 正在配对时才有。
+  AgentPairing pairing = 11;
+  // 正在安装、登录执行层时才有。
+  BackendSetup backend_setup = 12;
+  MemoryLink memory = 13;
+  // 其他设备可以输入的地址（open_to_network 时）。
+  repeated string reachable_addresses = 14;
+  // 这个平台能不能装 Amai Agent；不能时 can_install 总是 false。
+  bool platform_supported = 15;
+}
+message WatchAgentRequest {}
+message WatchAgentResponse {
+  AgentState state = 1;
+}
+
+message InstallAgentRequest {}
+message InstallAgentResponse {}
+message SetAgentEnabledRequest {
+  bool enabled = 1;
+}
+message SetAgentEnabledResponse {}
+message ForgetAgentRequest {}
+message ForgetAgentResponse {}
+message RetryAgentRequest {}
+message RetryAgentResponse {}
+
+message BeginAgentPairingRequest {}
+message BeginAgentPairingResponse {}
+message RequestAgentPairingRequest {
+  string address = 1;
+}
+message RequestAgentPairingResponse {}
+message SubmitAgentPairingCodeRequest {
+  string code = 1;
+}
+message SubmitAgentPairingCodeResponse {}
+message CancelAgentPairingRequest {}
+message CancelAgentPairingResponse {}
+
+message ChangeAgentSettingsRequest {
+  AgentSettingsChange change = 1;
+}
+message ChangeAgentSettingsResponse {
+  // 没有设置表示成功。
+  AgentProblem problem = 1;
+}
+message SetUpBackendRequest {
+  string backend = 1;
+}
+message SetUpBackendResponse {}
+message SubmitBackendCodeRequest {
+  string code = 1;
+}
+message SubmitBackendCodeResponse {}
+message CancelBackendSetupRequest {}
+message CancelBackendSetupResponse {}
+
+// 一个范围的等级上限。没有列出的范围禁止访问。
+message MemoryCeiling {
+  // memory:<主题>、activity、observation，与 amai.v1.AccessGrant 的写法相同。
+  string scope = 1;
+  amai.v1.PrivacyLevel level = 2;
+}
+message GetMemoryAccessRequest {}
+message GetMemoryAccessResponse {
+  repeated MemoryCeiling ceilings = 1;
+  // 还没有授权过时建议的一份：以前的内置助手有的，或默认的。
+  repeated MemoryCeiling suggestion = 2;
+}
+message ApplyMemoryAccessRequest {
+  repeated MemoryCeiling ceilings = 1;
+}
+message ApplyMemoryAccessResponse {
+  AgentProblem problem = 1;
+}
+message ReconnectMemoryRequest {}
+message ReconnectMemoryResponse {
+  AgentProblem problem = 1;
+}

@@ -1,0 +1,25 @@
+package textrules
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+)
+
+func BenchmarkRedactScreen(b *testing.B) {
+	var inputs []string
+	t := &testing.T{}
+	eachLine(t, "textrules/redaction.jsonl", func(line []byte) {
+		var v struct{ In string `json:"in"` }
+		json.Unmarshal(line, &v)
+		if len(v.In) < 200 && len(inputs) < 400 {
+			inputs = append(inputs, v.In)
+		}
+	})
+	screen := strings.Join(inputs, "\n")
+	b.ReportMetric(float64(len(screen)), "bytes")
+	b.ReportAllocs()
+	for b.Loop() {
+		Redact(screen)
+	}
+}

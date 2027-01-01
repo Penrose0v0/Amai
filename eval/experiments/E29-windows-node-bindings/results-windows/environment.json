@@ -1,0 +1,12 @@
+﻿{
+    "os":  "Microsoft Windows 11 Home",
+    "build":  "10.0.26300.0",
+    "arch":  "AMD64",
+    "cpu":  "Intel(R) Core(TM) i9-14900KF",
+    "gpu":  [
+                "NVIDIA GeForce RTX 4090 32.0.16.1724"
+            ],
+    "session":  3,
+    "remote_desktop":  false,
+    "started":  "2026-12-26T14:57:18Z"
+}

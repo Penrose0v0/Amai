@@ -338,7 +338,7 @@ public nonisolated struct Amai_V1_GapNotice: Sendable {
   /// Clears the value of `endTime`. Subsequent reads from it will return its default value.
   public mutating func clearEndTime() {self._endTime = nil}
 
-  /// 原因类别：capacity | retention | failure | reinstall。
+  /// 原因类别：capacity | retention | failure | reinstall | erased（用户删除了这段记录）。
   public var reason: String = String()
 
   public var droppedBatches: Int32 = 0
@@ -883,7 +883,7 @@ public nonisolated struct Amai_V1_AccessibilityContent: Sendable {
 
   public var truncated: Bool = false
 
-  /// 这次读取时有键盘焦点的元素。
+  /// 这次读取时有键盘焦点的元素：平台原始的角色名，与它在 blocks 里的位置。
   public var focusRole: String {
     get {_focusRole ?? String()}
     set {_focusRole = newValue}
@@ -904,6 +904,9 @@ public nonisolated struct Amai_V1_AccessibilityContent: Sendable {
 
   /// 脱敏替换的次数（逐节点与整段两遍中较大的计数，同 TextContent.redaction_count 进入 content.redaction_count）。
   public var redactionCount: Int32 = 0
+
+  /// 焦点元素的平台无关的可编辑角色：取值与含义同 AccessibilityBlock.role。
+  public var focusEditableRole: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -930,9 +933,15 @@ public nonisolated struct Amai_V1_AccessibilityBlock: Sendable {
   /// Clears the value of `box`. Subsequent reads from it will return its default value.
   public mutating func clearBox() {self._box = nil}
 
-  /// 平台无关的角色类别与平台原始的角色名。
+  /// 平台无关的可编辑角色：text_field | text_area | combo_box | search_field；不是可编辑的文字控件时为空。
+  /// 下游据此区分"正在输入、还没有提交的内容"与"屏幕上显示的内容"。macOS 的标准角色名（AXTextField、AXTextArea、
+  /// AXComboBox、AXSearchField）本身就能看出可编辑，可以不填；其他平台必须填，Hub 不从它们的 platform_role 推断。
+  ///
+  /// Hub 只保存一个角色名，它也进入块哈希（content_hash 由块哈希得出）：可编辑、而 platform_role 不是上面四个
+  /// macOS 角色名之一时保存 role；其余保存 platform_role，没有 platform_role 时保存 role。
   public var role: String = String()
 
+  /// 平台原始的角色名（AXStaticText、UIA.Button 等），稳定的英文标识，不是本地化的控件名。
   public var platformRole: String = String()
 
   public var l4: Bool = false
@@ -953,7 +962,7 @@ public nonisolated struct Amai_V1_ImageRef: Sendable {
   /// 图像文件字节的 SHA-256（十六进制）。
   public var sha256: String = String()
 
-  /// image/heic | image/jpeg | image/webp | image/png
+  /// image/heic | image/jpeg | image/png。image/webp 是预留的取值，Hub 目前没有它的解码器，会拒绝。
   public var contentType: String = String()
 
   public var width: Int32 = 0
@@ -2124,7 +2133,7 @@ nonisolated extension Amai_V1_TextBlock: SwiftProtobuf.Message, SwiftProtobuf._M
 
 nonisolated extension Amai_V1_AccessibilityContent: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".AccessibilityContent"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}state\0\u{1}reason\0\u{1}blocks\0\u{3}content_hash\0\u{1}truncated\0\u{3}focus_role\0\u{3}focus_ordinal\0\u{3}redaction_count\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}state\0\u{1}reason\0\u{1}blocks\0\u{3}content_hash\0\u{1}truncated\0\u{3}focus_role\0\u{3}focus_ordinal\0\u{3}redaction_count\0\u{3}focus_editable_role\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2140,6 +2149,7 @@ nonisolated extension Amai_V1_AccessibilityContent: SwiftProtobuf.Message, Swift
       case 6: try { try decoder.decodeSingularStringField(value: &self._focusRole) }()
       case 7: try { try decoder.decodeSingularInt32Field(value: &self._focusOrdinal) }()
       case 8: try { try decoder.decodeSingularInt32Field(value: &self.redactionCount) }()
+      case 9: try { try decoder.decodeSingularStringField(value: &self.focusEditableRole) }()
       default: break
       }
     }
@@ -2174,6 +2184,9 @@ nonisolated extension Amai_V1_AccessibilityContent: SwiftProtobuf.Message, Swift
     if self.redactionCount != 0 {
       try visitor.visitSingularInt32Field(value: self.redactionCount, fieldNumber: 8)
     }
+    if !self.focusEditableRole.isEmpty {
+      try visitor.visitSingularStringField(value: self.focusEditableRole, fieldNumber: 9)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -2186,6 +2199,7 @@ nonisolated extension Amai_V1_AccessibilityContent: SwiftProtobuf.Message, Swift
     if lhs._focusRole != rhs._focusRole {return false}
     if lhs._focusOrdinal != rhs._focusOrdinal {return false}
     if lhs.redactionCount != rhs.redactionCount {return false}
+    if lhs.focusEditableRole != rhs.focusEditableRole {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
