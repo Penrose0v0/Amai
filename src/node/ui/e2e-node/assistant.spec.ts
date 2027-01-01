@@ -208,7 +208,9 @@ test.describe('with an agent on another machine', () => {
     await page.getByRole('switch', { name: /^允许操作这台/ }).click()
     const name = (await node.call('amai.v1.PairingService/ListDevices', {})) as { devices: { name: string; isCaller?: boolean }[] }
     const device = name.devices.find(({ isCaller }) => isCaller)!.name
-    await choose(page.getByRole('region', { name: device, exact: true }), '运行命令', '先问我')
+    await choose(page.getByRole('region', { name: device, exact: true }), '权限等级', '先问我')
+    // 一个等级是四项授权，依次存下。
+    await expect.poll(async () => ((await node.call('amai.v1.DeviceControlService/GetDeviceControl', {})) as { grants?: unknown[] }).grants?.length).toBe(4)
     page = await node.summonAssistant()
     await ask(page, `CALL amai/run_command ${JSON.stringify({ device, command: 'echo from-here' })}`)
     await expect(page.getByRole('group', { name: '操作的全部内容' })).toContainText('echo from-here')

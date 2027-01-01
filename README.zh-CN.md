@@ -14,7 +14,7 @@
 [![Release](https://img.shields.io/github/v/release/Penrose0v0/Amai?label=release&color=2f6feb)](https://github.com/Penrose0v0/Amai/releases/latest)
 [![macOS 15+](https://img.shields.io/badge/macOS-15%2B-000000?logo=apple&logoColor=white)](#系统要求)
 [![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-arm64-555555)](#系统要求)
-[![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)](src/node/macos/Package.swift)
+[![Rust](https://img.shields.io/badge/Rust-Tauri-DEA584?logo=rust&logoColor=white)](src/node/README.md)
 [![MCP](https://img.shields.io/badge/MCP-server-6e40c9)](docs/mcp.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -48,7 +48,7 @@ Amai 希望通过持续的环境感知，构建一个独立于具体应用和 AI
 
 ## 功能
 
-以下是当前版本 **v0.6.0** 的功能。
+以下是当前版本 **v0.7.0** 的功能。
 
 主窗口有三个页面，对应 Amai 保存的三层信息：**活动**（你做了什么）、**记忆**（Amai 从中了解到了什么）、**屏幕记录**（Amai 实际看到了什么）。这些记忆由[助手](#助手)使用，也可以通过 MCP Server 提供给[其他 AI Agent](#接入-ai-agentmcp)。
 
@@ -104,12 +104,12 @@ Amai 把看到的内容保存成可以检索的记录：每个窗口的应用名
 
 它由 [Amai Agent](https://github.com/Penrose0v0/amai-agent) 驱动：一个独立的开源项目，用自己的登录运行 Claude Code 或 Codex。可以在设置或引导里把它装在这台 Mac 上，不需要终端；也可以填写地址和一次性的验证码，连接另一台 Mac 上的。
 
-- **知道你正在看什么**：每个问题都带上当前的应用、窗口标题、选中的文字和屏幕上的文字，在面板拿到焦点之前读取。输入框旁的开关可以再附上一张截图。
+- **知道你正在看什么**：每个问题都带上当前的应用、窗口标题、选中的文字和屏幕上的文字，在面板拿到焦点之前读取。输入框旁的开关可以再附上一张截图，也可以发送文件和图片。
 - **使用你的记忆**：Agent 在你允许的分区里查找 Amai 的活动和记忆，另外还有它自己的长期记忆。回答下方列出用到的来源。
-- **替你完成任务**：它可以在自己所在的 Mac 上处理文件、运行命令。默认情况下，除了读取自己工作目录里的内容，其他操作都先问你：面板显示完整的命令或路径，由你允许或拒绝。随时可以中断。
+- **替你完成任务**：它可以在自己所在的 Mac 上处理文件、运行命令。默认情况下，除了读取自己工作目录里的内容，其他操作都先问你：面板显示完整的命令或路径，由你允许或拒绝。问到什么程度、用哪个模型、思考强度，都在输入框下面选。执行中可以接着说，也随时可以中断。
 - **经你允许后可以操作你的 Mac**：查看屏幕、打开应用和文件、运行命令、点击与输入，是每台设备各自的四项权限，默认全部关闭。见[设备操控](#设备操控)。
 - **跨应用处理选中的文字**：在任意应用里选中文字再打开面板，翻译、润色、解释、概括会作为建议出现，一键发送；也可以带着这段文字自己提问。
-- **对话可以接着进行**：关掉面板不会停止任务；连接断开后会自动重连并补上错过的部分；以前的对话可以重新打开或删除。
+- **对话可以接着进行**：关掉面板不会停止任务；连接断开后会自动重连并补上错过的部分；以前的对话可以搜索、改名、重新打开或删除。
 - **语义检索可选**：配置好向量服务后，问法与记录的措辞不同、甚至语言不同，也能找到；没有时按关键词检索。可以是任何提供 OpenAI 兼容 `/embeddings` 接口的服务，例如本机的 Ollama、llama.cpp、LM Studio，或 OpenAI。
 
 不启用 Agent 时，记录、活动、记忆和 MCP Server 都照常工作。
@@ -119,8 +119,8 @@ Amai 把看到的内容保存成可以检索的记录：每个窗口的应用名
 任何一台机器上的 Agent 都可以经 Amai 操作一台 Mac，不用 SSH，那台 Mac 也不开放端口。需要同时满足三个条件，配对设备不会带来其中任何一个：
 
 1. **那台 Mac 允许**：在它自己的设置里打开，默认关闭。
-2. **Agent 有权限**：按设备、按操作的种类授权，可以是「先问我」或直接允许。运行命令每次都要问。
-3. **你批准这次操作**：面板显示哪台设备、具体要做什么。两分钟没有答复、连接断开或授权有变化，都算拒绝。
+2. **Agent 有权限**：按设备、按操作的种类授权，可以是「先问我」或直接允许。运行命令每次都要问，除非你让这台设备「与 Agent 所在电脑相同」：那时由 Agent 按它对自己的命令所用的权限决定。
+3. **需要询问时，你批准这次操作**：面板显示哪台设备、具体要做什么。两分钟没有答复、连接断开或授权有变化，都算拒绝。
 
 读取屏幕时遵守与记录相同的隐私规则。它不能读取或操作锁着的屏幕，不能点击 Amai 自己的窗口，也不能往终端里输入。批准的命令以你的用户身份运行，没有沙箱。
 
@@ -286,6 +286,10 @@ Amai 已签名但**尚未公证**。Homebrew cask 会自动去掉隔离属性；
 
 Amai 常驻菜单栏。首次打开会进入引导：说明会记录什么、数据去哪里，申请屏幕录制权限（辅助功能权限是可选的：有了它，Amai 可以直接读取窗口里的文字，助手也能读取你选中的文字），选择记忆模型，或者留到以后再选。在最后一步点击**开始记录**后才会开始记录。助手可以在引导中一并设置，也可以之后在设置里设置。
 
+### 从 0.6.0 升级
+
+不用重新设置：数据、设置、系统权限和授权都保持不变。用 Amai Agent 的话，在「设置 → 助手」里把它更新到 v0.4.0；装在另一台 Mac 上的，在那台上更新。几台 Mac 共用一个 Hub 时，先更新 Hub 所在的那台。
+
 ### 从 0.4.x 升级
 
 - **内置助手换掉了。** 面板和快捷键不变，但现在需要 Amai Agent：在「设置 → 助手」里启用，并选择它能读哪些记忆。以前为助手选的模型不再使用。以前的对话仍然可以查看和删除。
@@ -316,7 +320,7 @@ Amai 不再自己迁移 0.2.x 的数据。请先安装 [v0.3.0](https://github.c
 
 ## 状态与路线图
 
-Amai 目前是 **v0.6.0**，作者本人每天都在使用的早期版本，难免有不完善之处。它运行在 Apple Silicon Mac 上。
+Amai 目前是 **v0.7.0**，作者本人每天都在使用的早期版本，难免有不完善之处。它运行在 Apple Silicon Mac 上。
 
 **已发布**
 
@@ -326,19 +330,20 @@ Amai 目前是 **v0.6.0**，作者本人每天都在使用的早期版本，难�
 - **v0.3.0**：新的架构。窗口级采集，屏幕记录作为可检索的数据保存；本机数据库保存屏幕记录、活动和记忆，Markdown 改为导出；记忆由必须引用证据的 Agent 写入；可以在 App 里编辑记忆；隐私等级与按客户端的外部 Agent 授权；人物成为社交记忆的一部分；重新设计的主窗口（活动、记忆、屏幕记录）；从 0.2.x 的应用内迁移。另外：助手的记忆检索改为按 token 预算选取，不再固定取前 6 条，能认出更多日期写法，对话面板关闭超过三分钟后再打开会开始一段新对话。
 - **v0.4.0**：存储与记忆引擎移到独立的后台进程 Amai Hub；可以接入你自己运行的模型服务，删除内置的本地模型；可选的向量服务；记忆分区的授权同样限制活动和屏幕记录；更严格的隐私等级；MCP 返回记忆的来源日期。
 - **v0.6.0**：助手由 [Amai Agent](https://github.com/Penrose0v0/amai-agent) 驱动，可以执行任务、逐次审批，并有自己的记忆；经 Hub 操控设备；一个 Hub 服务多台 Mac；另一台 Mac 上的 Agent；时间上重叠的活动；登录时打开。（0.5.0 没有发布。）
+- **v0.7.0**：App 用 Rust 和网页界面重写，CPU 占用更低；助手面板可以发送文件和图片、执行中接着说、选择权限、模型和思考强度、搜索和改名对话；每台设备一个权限等级；内容多的时候记忆生成分成小批。
 
 **已知限制**
 
 - 尚未公证。
 - 记忆生成目前只用一种模型来源（Claude 订阅）在真实数据上验证过（见[模型](#模型)）。
-- 实时识别文字要占用 CPU：作者实测，识别时采集占用约 41% 的单核，推迟识别时约 1%。电量低、低电量模式和你使用助手时会推迟识别，之后补上。
+- 实时识别文字要占用 CPU：作者日常使用中，App 平均占用约 3% 的单核，短时会更高。电量低、低电量模式和你使用助手时会推迟识别，之后补上。
 - 从 0.2.x 导入的记忆没有证据关联，大多还没有隐私等级，所以在分类之前外部 Agent 读不到它们。
 - 你在 0.2.x 的 Markdown 文件里手写的笔记会被导入并显示，但目前不能在 App 里编辑。
 - 助手的回答质量没有系统地评测过。第一个字约需 1 到 4 秒，需要查记忆的问题约 10 秒。
 - 助手做的事是真的。批准是一次确认，不是沙箱：允许一条命令之前先看清楚。
 - Hub 运行在 App 里：Amai 退出或 Mac 睡眠时，其他 Mac 和远程的 Agent 连不上它。
 - Ollama 等模型服务还没有在记忆生成上评测过。
-- 不是每个应用里的选中文字都能读到（例如表格的单元格），公式显示为 LaTeX 原文，快捷键只能在几个预设组合里选。
+- 不是每个应用里的选中文字都能读到（例如表格的单元格），快捷键只能在几个预设组合里选。
 - MCP 的总开关要用命令打开。按客户端的授权在设置里。
 - 隐私等级和内容所属的分区由模型判断，可能出错。需要时可以在 App 里改。
 
@@ -351,50 +356,40 @@ Amai 目前是 **v0.6.0**，作者本人每天都在使用的早期版本，难�
 
 **探索中，不作承诺**
 
-- 其他平台。仓库中有一份 iOS 屏幕采集的调研和概念验证，尚未在真机上测量。
+- 其他平台。App 的代码也面向 Windows，但 Windows 版还没有完成。仓库中有一份 iOS 屏幕采集的调研和概念验证，尚未在真机上测量。
 - 会主动提供帮助的助手。
 
 详细进度见 [docs/roadmap.md](docs/roadmap.md)。
 
 ## 开发
 
-macOS App 需要 macOS 15+、Xcode 26 和 Swift 6；Hub 需要 Go 1.27。
+App 需要 macOS 15+、Rust 和 Node.js 22 或 24；Hub 需要 Go 1.27。更多见 [src/node/README.md](src/node/README.md)。
 
 ```bash
-swift build --build-system native --package-path src/node/macos --scratch-path .build   # 编译 macOS App（Node）
-(cd src/hub && go build ./...)   # 编译 Hub
-./scripts/test.sh                # 全部测试；只跑一部分用 `./scripts/test.sh swift <过滤>` 或 `./scripts/test.sh go <包>`
-./scripts/bundle.sh              # 组装开发变体 ".build/dev/Amai Dev.app"（含 amai-hub 与 amai-mcp，已签名）
-open ".build/dev/Amai Dev.app"   # 运行（菜单栏应用）
-./scripts/memory-preview.sh      # 只用合成示例数据打开主窗口
-./scripts/verify-instance.sh     # 在隔离的主目录里检查全新安装或升级（见 docs/release.md）
+(cd src/node/ui && npm ci && npm run build)   # 编译界面
+(cd src/hub && go build ./...)                # 编译 Hub
+./scripts/test.sh                             # Swift 与 Go 的测试；App 与它的界面用 `rust` 和 `ui`
+./scripts/node/bundle-macos.sh                # 组装开发变体 ".build/node-dev/Amai Dev.app"（含 amai-hub 与 amai-mcp，已签名）
+(cd src/node/ui && npm run dev)               # 在浏览器里用合成数据打开界面
 ```
 
-如果本机有 "Apple Development" 证书，`bundle.sh` 会用它签名，这样屏幕录制和钥匙串授权在重新打包后依然有效。没有这类证书时，改用 `./scripts/setup-dev-cert.sh` 创建的自签名证书 `Amai Local Dev`。也可以用 `AMAI_SIGN_IDENTITY` 指定签名身份。开发变体有自己的包标识符、数据目录、记忆目录、钥匙串前缀和快捷键，可以与已安装的 Amai 同时运行；`AMAI_VARIANT=official` 打正式身份的包（[docs/switch-to-host.md](docs/switch-to-host.md)）。发布打包流程见 [docs/release.md](docs/release.md)。
+如果本机有 "Apple Development" 证书，`bundle-macos.sh` 会用它签名，这样屏幕录制和钥匙串授权在重新打包后依然有效。没有这类证书时，改用 `./scripts/setup-dev-cert.sh` 创建的自签名证书 `Amai Local Dev`。也可以用 `AMAI_SIGN_IDENTITY` 指定签名身份。开发变体有自己的包标识符、数据目录、记忆目录、钥匙串前缀和快捷键，可以与已安装的 Amai 同时运行；`AMAI_VARIANT=official` 打正式身份的包（[docs/switch-to-host.md](docs/switch-to-host.md)）。发布打包流程见 [docs/release.md](docs/release.md)。
 
 ### 架构
 
-Amai 由一个 **Hub** 和一个或多个 **Node** 组成，两者只经定义好的协议通信：Hub（Go）持有主数据库以及在它上面工作的部分；Node（目前是 macOS App，Swift）负责采集、脱敏和界面。App 启动并监管自己的 Hub，自己不再打开数据库。
+Amai 由一个 **Hub** 和一个或多个 **Node** 组成，两者只经定义好的协议通信：Hub（Go）持有主数据库以及在它上面工作的部分；Node（macOS App，Rust 加网页界面）负责采集、脱敏和界面。App 启动并监管自己的 Hub，自己不再打开数据库。
 
 ```text
 src/
-├── node/macos/               macOS App（Node），一个 Swift package
-│   ├── Amai/                 菜单栏应用、对话面板、设置、首次使用引导与各层装配
-│   ├── AmaiCore/             数据契约、时钟、日志、路径、外发闸门
-│   ├── AmaiPerception/       采集触发、窗口级采集、文字识别、辅助功能文字、原始缓冲、隐私策略、交互式屏幕读取
-│   ├── AmaiSealing/          数据离开采集设备之前的凭据脱敏、受保护（L4）内容判定与图像脱敏
-│   ├── AmaiHubIngest/        持久化的发件箱与向 Hub 的上传
-│   ├── AmaiHubClient/        Hub 的协议客户端
-│   ├── AmaiAgentClient/      Amai Agent 的客户端：配对、对话、审批、重连
-│   ├── AmaiDeviceControl/    在这台 Mac 上执行得到允许的 Agent 的操作
-│   ├── AmaiHubReadPath/      主窗口的数据，经 Hub 读写
-│   ├── AmaiHubSupervisor/    启动并监管包里的 amai-hub，包括接管 0.3.x 的数据库
-│   ├── AmaiModels/           界面与 Hub 客户端共用的值类型
-│   ├── AmaiMemoryUI/         主窗口界面：活动、记忆、屏幕记录；隐私设置
-│   ├── AmaiPreviewStore/     隔离预览与界面测试用的内存合成数据
-│   ├── AmaiUpgrade/          旧版本留下的数据，在设置里列出供删除
-│   ├── AmaiMCP/、AmaiMCPServer/   amai-mcp：把外部 Agent 的 stdio 转发给 Hub 的 MCP Server
-│   └── AmaiBenchmark/、AmaiBenchmarkCLI/   评测（amai-bench，仅开发时使用）
+├── node/                     App（Node），Rust
+│   ├── contract/            界面、Node 与 Hub 之间的消息，由 proto/ 生成
+│   ├── core/                采集调度、脱敏、Protected（L4）检测、发件箱、监管 Hub、助手与设备操控
+│   ├── platform/            macOS 与 Windows 的截图、文字识别、辅助功能与系统服务
+│   ├── app/                 应用的窗口、菜单栏、快捷键与设置（Tauri）
+│   ├── ui/                  界面（React）
+│   ├── mcp/                 amai-mcp：把外部 Agent 的 stdio 转给 Hub 的 MCP Server
+│   ├── probe/               用合成屏幕的 Node，供测试与开发
+│   └── macos/               以前的 macOS App（Swift），新版稳定之后移除
 ├── hub/                      Amai Hub（Go，amai-hub）：摄入、主数据库（SQLite）、记忆生成、隐私分类、
 │                             检索、MCP Server、设备操控、导出、备份
 ├── proto/                    Hub 与 Node 之间的协议，以及两侧共用的一致性向量

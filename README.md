@@ -14,7 +14,7 @@ An open-source app that uses continuous ambient perception to build and organize
 [![Release](https://img.shields.io/github/v/release/Penrose0v0/Amai?label=release&color=2f6feb)](https://github.com/Penrose0v0/Amai/releases/latest)
 [![macOS 15+](https://img.shields.io/badge/macOS-15%2B-000000?logo=apple&logoColor=white)](#requirements)
 [![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-arm64-555555)](#requirements)
-[![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)](src/node/macos/Package.swift)
+[![Rust](https://img.shields.io/badge/Rust-Tauri-DEA584?logo=rust&logoColor=white)](src/node/README.md)
 [![MCP](https://img.shields.io/badge/MCP-server-6e40c9)](docs/mcp.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -48,7 +48,7 @@ We want AI's understanding of each person to keep growing, without it becoming t
 
 ## Features
 
-These are the features in **v0.6.0**, the current release.
+These are the features in **v0.7.0**, the current release.
 
 The main window has three pages, one for each layer of what Amai keeps: **Activity** (what you did), **Memory** (what Amai learned from it) and **Screen History** (what Amai actually saw). Memory is put to use by the [assistant](#assistant) and, through an MCP server, by [other AI agents](#connect-your-ai-agents-mcp).
 
@@ -104,12 +104,12 @@ Press **⌘⇧Space** in any app to open the chat panel. The shortcut can be cha
 
 It runs on [Amai Agent](https://github.com/Penrose0v0/amai-agent), an independent open-source project that uses Claude Code or Codex with its own sign-in. Install it on this Mac from Settings or onboarding, without a terminal, or connect to one on another Mac by typing its address and a one-time code.
 
-- **It knows what you are looking at.** Each question carries the current app, window title, selected text and the text on screen, read before the panel takes the focus. A toggle next to the input attaches a screenshot as well.
+- **It knows what you are looking at.** Each question carries the current app, window title, selected text and the text on screen, read before the panel takes the focus. A toggle next to the input attaches a screenshot as well, and you can send files and images.
 - **It uses your memory.** The agent looks up your activities and memory items in Amai, within the areas you allow, and keeps a separate long-term memory of its own. The sources it used are listed under the answer.
-- **It carries out tasks.** It can work with files and run commands on the Mac it runs on. By default it asks before anything other than reading in its own workspace; the panel shows the full command or path, and you allow or deny it. You can interrupt it at any time.
+- **It carries out tasks.** It can work with files and run commands on the Mac it runs on. By default it asks before anything other than reading in its own workspace; the panel shows the full command or path, and you allow or deny it. How much it asks, the model and its effort are chosen under the input box. You can keep talking while it works, and interrupt it at any time.
 - **It can operate your Macs, if you let it.** Viewing the screen, opening apps and files, running commands, and clicking and typing are four separate permissions per device, all off by default. See [Device control](#device-control).
 - **It works on selected text across apps.** Select text anywhere, then open the panel: translate, polish, explain and summarize appear as one-click suggestions, or ask your own question about the selection.
-- **Conversations continue.** Closing the panel does not stop a task. After a lost connection the panel reconnects and catches up. Earlier conversations can be reopened or deleted.
+- **Conversations continue.** Closing the panel does not stop a task. After a lost connection the panel reconnects and catches up. Earlier conversations can be searched, renamed, reopened or deleted.
 - **Semantic search is optional.** With an embedding service set up, memory is also found when it is worded differently or written in another language. Without one, search uses keywords. It can be any service with an OpenAI-compatible `/embeddings` endpoint, such as Ollama, llama.cpp or LM Studio on your Mac, or OpenAI.
 
 Without the agent, recording, activities, memory and the MCP server all work as usual.
@@ -119,8 +119,8 @@ Without the agent, recording, activities, memory and the MCP server all work as 
 An agent on any machine can act on a Mac through Amai, without SSH and without opening a port on that Mac. Three things have to be in place, and pairing a device grants none of them:
 
 1. **The Mac allows it**: a switch in that Mac's own settings, off by default.
-2. **The agent has permission** for that Mac and that kind of action, either "ask me each time" or "allow". Commands always ask.
-3. **You approve the action** in the panel, which shows the device and exactly what will be done. No answer within two minutes, a lost connection or a changed permission counts as no.
+2. **The agent has permission** for that Mac and that kind of action, either "ask me each time" or "allow". Commands always ask, unless you give the device the same permissions as the agent's own computer: then the agent decides as it does for its own commands.
+3. **You approve the action**, when it has to ask, in the panel, which shows the device and exactly what will be done. No answer within two minutes, a lost connection or a changed permission counts as no.
 
 The assistant's reading of the screen follows the same privacy rules as recording. It cannot read or operate a locked screen, click in Amai's own windows, or type into terminals. An approved command runs with your user account and without a sandbox.
 
@@ -286,6 +286,10 @@ Amai is signed but **not yet notarized**. The Homebrew cask removes the quaranti
 
 Amai lives in the menu bar. Open it once to start onboarding. It explains what is recorded and where data goes, asks for Screen Recording permission (Accessibility is optional: with it, Amai reads window text directly and the assistant can read your selection), and lets you choose the memory model or leave that for later. Recording starts only when you click **Start recording** at the end. The assistant can be set up in the same flow or later in Settings.
 
+### Upgrading from 0.6.0
+
+Nothing to set up: data, settings, permissions and access stay as they are. If you use Amai Agent, update it to v0.4.0 in Settings → Assistant, or on the Mac it runs on. If several Macs share one Hub, update the Mac with the Hub first.
+
 ### Upgrading from 0.4.x
 
 - **The built-in assistant is replaced.** The panel and the shortcut stay the same, but it now needs Amai Agent: enable it in Settings → Assistant and choose which memory it may read. The model you had chosen for the assistant is no longer used. Earlier conversations can still be read and deleted.
@@ -316,7 +320,7 @@ Amai no longer migrates 0.2.x data itself. Install [v0.3.0](https://github.com/P
 
 ## Status and roadmap
 
-Amai is at **v0.6.0**, an early release built and used daily by its author. Expect rough edges. It runs on Apple Silicon Macs.
+Amai is at **v0.7.0**, an early release built and used daily by its author. Expect rough edges. It runs on Apple Silicon Macs.
 
 **Released**
 
@@ -326,19 +330,20 @@ Amai is at **v0.6.0**, an early release built and used daily by its author. Expe
 - **v0.3.0**: a new architecture. Window-level capture with screen history kept as searchable records; a local database as the store for screen history, activities and memory, with Markdown as an export; memory written by an agent that must cite evidence; memory you can edit in the app; privacy levels and per-client grants for external agents; people as part of Social memory; a redesigned main window (Activity, Memory, Screen History); in-app migration from 0.2.x. Also: assistant retrieval fills a token budget instead of taking a fixed top six, recognizes more date expressions, and starts a new conversation when the panel is reopened after three minutes.
 - **v0.4.0**: storage and the memory engine moved to a separate background process, the Amai Hub; support for a model service you run yourself, and the built-in local models removed; an optional embedding service; grants for memory areas also limit activities and screen history; stricter privacy levels; source dates for memories returned over MCP.
 - **v0.6.0**: the assistant runs on [Amai Agent](https://github.com/Penrose0v0/amai-agent), with tasks, approvals and its own memory; device control through the Hub; one Hub for several Macs; agents on another Mac; overlapping activities; open at login. (0.5.0 was not published.)
+- **v0.7.0**: the app rebuilt in Rust with a web-based interface, using less CPU; in the assistant panel, files and images, talking while it works, permissions, model and effort, search and renaming; a permission level per device; memory generation split into smaller runs on busy days.
 
 **Known limitations**
 
 - Not notarized yet.
 - Memory generation has been validated on real data with one model source so far, the Claude subscription (see [Models](#models)).
-- Recognizing text in real time costs CPU: in the author's measurement, capture used about 41% of one core while recognizing, and about 1% when recognition was deferred. Recognition is postponed on low battery, in Low Power Mode and while you use the assistant, and caught up later.
+- Recognizing text in real time costs CPU: in the author's daily use the app averaged about 3% of one core, with short peaks above that. Recognition is postponed on low battery, in Low Power Mode and while you use the assistant, and caught up later.
 - Memory imported from 0.2.x has no evidence links and mostly no privacy level yet, so external agents cannot read it until it is classified.
 - Notes you wrote by hand in the 0.2.x Markdown files are imported and shown, but cannot be edited in the app yet.
 - The answers of the assistant have not been evaluated systematically. The first words take about 1 to 4 seconds, a question that needs memory about 10 seconds.
 - Actions the assistant takes are real. Approving is a check, not a sandbox: read a command before you allow it.
 - The Hub runs inside the app: while Amai is closed or the Mac sleeps, other Macs and remote agents cannot reach it.
 - Model services such as Ollama have not been evaluated yet for memory generation.
-- Selected text cannot be read in every app (spreadsheet cells, for example), formulas are shown as raw LaTeX, and the shortcut is chosen from a few presets.
+- Selected text cannot be read in every app (spreadsheet cells, for example), and the shortcut is chosen from a few presets.
 - The MCP master switch is turned on with a command. Per-client grants are in Settings.
 - Privacy levels, and which areas a piece of content belongs to, are judged by a model and can be wrong. You can correct them in the app.
 
@@ -351,50 +356,40 @@ Amai is at **v0.6.0**, an early release built and used daily by its author. Expe
 
 **Exploring, no commitment**
 
-- Other platforms. An iOS screen-capture study and proof of concept exist in the repository; nothing has been measured on a device yet.
+- Other platforms. The app is built to run on Windows as well, but that version is not finished. An iOS screen-capture study and proof of concept exist in the repository; nothing has been measured on a device yet.
 - An assistant that offers help on its own.
 
 Details and progress: [docs/roadmap.md](docs/roadmap.md).
 
 ## Development
 
-Requires macOS 15+, Xcode 26 and Swift 6 for the macOS app, and Go 1.27 for the Hub.
+Requires macOS 15+, Rust and Node.js 22 or 24 for the app, and Go 1.27 for the Hub. More in [src/node/README.md](src/node/README.md).
 
 ```bash
-swift build --build-system native --package-path src/node/macos --scratch-path .build   # build the macOS app (Node)
-(cd src/hub && go build ./...)   # build the Hub
-./scripts/test.sh                # all tests; `./scripts/test.sh swift <filter>` or `./scripts/test.sh go <packages>` for a subset
-./scripts/bundle.sh              # assemble the dev variant ".build/dev/Amai Dev.app" (with amai-hub and amai-mcp, signed)
-open ".build/dev/Amai Dev.app"   # run (menu bar app)
-./scripts/memory-preview.sh      # open the main window on synthetic sample data only
-./scripts/verify-instance.sh     # check a fresh install or an upgrade in an isolated home (see docs/release.md)
+(cd src/node/ui && npm ci && npm run build)   # build the interface
+(cd src/hub && go build ./...)                # build the Hub
+./scripts/test.sh                             # Swift and Go tests; `rust` and `ui` for the app and its interface
+./scripts/node/bundle-macos.sh                # assemble the dev variant ".build/node-dev/Amai Dev.app" (with amai-hub and amai-mcp, signed)
+(cd src/node/ui && npm run dev)               # the interface in a browser, on synthetic data
 ```
 
-`bundle.sh` signs with your "Apple Development" certificate if you have one, so Screen Recording and Keychain permissions survive rebuilds. Without one, it falls back to the self-signed `Amai Local Dev` certificate made by `./scripts/setup-dev-cert.sh`. Set `AMAI_SIGN_IDENTITY` to choose another identity. The dev variant has its own bundle id, data directory, memory directory, keychain prefixes and hot key, so it can run next to an installed Amai; `AMAI_VARIANT=official` builds the official identity ([docs/switch-to-host.md](docs/switch-to-host.md)). Release packaging is described in [docs/release.md](docs/release.md).
+`bundle-macos.sh` signs with your "Apple Development" certificate if you have one, so Screen Recording and Keychain permissions survive rebuilds. Without one, it falls back to the self-signed `Amai Local Dev` certificate made by `./scripts/setup-dev-cert.sh`. Set `AMAI_SIGN_IDENTITY` to choose another identity. The dev variant has its own bundle id, data directory, memory directory, keychain prefixes and hot key, so it can run next to an installed Amai; `AMAI_VARIANT=official` builds the official identity ([docs/switch-to-host.md](docs/switch-to-host.md)). Release packaging is described in [docs/release.md](docs/release.md).
 
 ### Architecture
 
-Amai is one **Hub** and one or more **Nodes** that talk only through a defined protocol: the Hub (Go) holds the main database and everything that works on it; a Node (today the macOS app, in Swift) captures, redacts and shows the interface. The app starts and supervises its own Hub; it no longer opens the database itself.
+Amai is one **Hub** and one or more **Nodes** that talk only through a defined protocol: the Hub (Go) holds the main database and everything that works on it; a Node (the macOS app, in Rust with a web-based interface) captures, redacts and shows the interface. The app starts and supervises its own Hub; it no longer opens the database itself.
 
 ```text
 src/
-├── node/macos/               macOS app (Node), a Swift package
-│   ├── Amai/                 Menu bar app, chat panel, settings, onboarding, wiring
-│   ├── AmaiCore/             Data contracts, clock, logging, paths, egress gate
-│   ├── AmaiPerception/       Capture triggers, window-level capture, OCR, Accessibility text, raw buffer, privacy policy, live screen reads
-│   ├── AmaiSealing/          Credential masking, Protected (L4) detection and image redaction before anything leaves the capture device
-│   ├── AmaiHubIngest/        Persistent outbox and uploader to the Hub
-│   ├── AmaiHubClient/        Protocol client for the Hub
-│   ├── AmaiAgentClient/      Client for Amai Agent: pairing, conversations, approvals, reconnecting
-│   ├── AmaiDeviceControl/    Carries out what an approved agent asks of this Mac
-│   ├── AmaiHubReadPath/      The main window's data, read from and written through the Hub
-│   ├── AmaiHubSupervisor/    Starts and supervises the bundled amai-hub, including taking over a 0.3.x database
-│   ├── AmaiModels/           Value types shared by the interface and the Hub client
-│   ├── AmaiMemoryUI/         Main window: Activity, Memory, Screen History; privacy settings
-│   ├── AmaiPreviewStore/     In-memory synthetic data for the isolated preview and interface tests
-│   ├── AmaiUpgrade/          Leftover data from earlier versions, listed for deletion in Settings
-│   ├── AmaiMCP/, AmaiMCPServer/   amai-mcp: forwards an external agent's stdio to the Hub's MCP server
-│   └── AmaiBenchmark/, AmaiBenchmarkCLI/   Evaluations (amai-bench, development only)
+├── node/                     The app (Node), in Rust
+│   ├── contract/            Messages between the interface, the Node and the Hub, generated from proto/
+│   ├── core/                Scheduling, redaction, Protected (L4) detection, outbox, Hub supervision, assistant and device control
+│   ├── platform/            Screen capture, OCR, accessibility and system services of macOS and Windows
+│   ├── app/                 Windows, menu bar, shortcut and settings of the app (Tauri)
+│   ├── ui/                  The interface (React)
+│   ├── mcp/                 amai-mcp: forwards an external agent's stdio to the Hub's MCP server
+│   ├── probe/               A Node on a synthetic screen, for tests and development
+│   └── macos/               The previous macOS app in Swift, kept until the new one has proven itself
 ├── hub/                      Amai Hub (Go, amai-hub): ingestion, main database (SQLite), memory generation, privacy
 │                             classification, retrieval, MCP server, device control, export, backup
 ├── proto/                    The Hub–Node protocol and conformance vectors shared by both sides
