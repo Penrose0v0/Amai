@@ -2809,6 +2809,22 @@
         }
       }
     },
+    "与 Agent 所在电脑相同": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Same as the agent's computer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントのコンピュータと同じ"
+          }
+        }
+      }
+    },
     "与你的关系": {
       "localizations": {
         "en": {

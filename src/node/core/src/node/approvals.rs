@@ -255,7 +255,7 @@ fn agent_approval(question: Question, machine: &str, shown: Option<&str>) -> pb:
         title: approval.title,
         detail: approval.detail,
         grant: approval.grant,
-        machine: machine.to_owned(),
+        machine: if approval.machine.is_empty() { machine.to_owned() } else { approval.machine },
         other_question: if shown == Some(&session) { String::new() } else { prompt },
         ..Default::default()
     };

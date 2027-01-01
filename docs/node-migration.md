@@ -1,6 +1,6 @@
 # 替换 Swift 版：条件、次序与退路
 
-跨平台 Node（[ADR-0029](decisions/0029-cross-platform-node.md)）替换 `src/node/macos` 的步骤。2026-12-29 起日常实例换成新版试用一周（0.7.0-dev，§2 第 4 条）；**没有合并 `main`，没有发布**，这两步由用户决定。
+跨平台 Node（[ADR-0029](decisions/0029-cross-platform-node.md)）替换 `src/node/macos` 的步骤。2026-12-29 起日常实例用新版（0.7.0-dev，§2 第 4 条），3 天半后检查通过，2027-01-02 经用户同意合并到本地 `main`；**没有推送，没有发布**，由用户决定。
 逐项的状态见[对齐清单](node-parity.md)，与 Swift 版不同的地方见它的 §4。
 
 ## 1. 替换之前
@@ -29,8 +29,10 @@ macOS 先替换；Windows 上还没有做完的检查（§5）不挡 macOS。
    2026-12-30 00:20 换成 `3c3a097`（仍是 0.7.0-dev）：在 macOS 27.2.1 上点菜单栏图标没有反应。系统没有把点击作为鼠标按下交给图标，而是直接请按钮执行动作，`tray-icon` 只在鼠标按下时才挂上菜单。
    之前的检查用程序打开菜单，没有走这条路；现在按执行动作的方式检查（`--check tray-action`，不弹窗口、不动鼠标，旧代码不过、新代码过），`tray` 里另有一项真的用鼠标点。
    2026-12-30 01:10 换成 `21ea93c`（仍是 0.7.0-dev，Hub 没有变）：面板里可以选权限与模型，收起时淡出。备份与换包 2 分 44 秒，`verify` 全过，自己重新连上 Air 上的 Amai Agent（同时换成 v0.3.0-rc.2）。用户当天看过后回复可以。
-   **`upgrade-rollback` 缺省用最新的备份，现在退回的是 `3c3a097`**；要退回正式的 0.6.0，加 `--backup <Amai-backups>/pre-upgrade-20261229-143407`。
-5. 用一段时间没有问题之后，合并 `main`、发布（步骤见 [release.md](release.md)「跨平台 Node 的发布」），最后移除 `src/node/macos`。移除之前先搬走 `src/node/core` 的测试用到的
+   2027-01-01 23:56 换成 `fb45ab5`（`feat/prewarm`，次日合进开发分支；仍是 0.7.0-dev，Hub 没有变）：唤起面板时让 Agent 先启动执行层（A14）。备份与换包 3 分钟，`verify` 全过，自己重新连上 Air 上的 Amai Agent（先换成了带 `POST /v1/warm` 的未发布版本）。
+   2027-01-02 00:47 换成 `15bd907` 加 `feat/device-level` 的改动（仍是 0.7.0-dev；Hub 有变，数据库没有新的迁移）：设备的权限等级（[ADR-0033](decisions/0033-device-permission-level.md)）。备份与换包约 4 分半，期间不记录；`verify` 全过，自己重新连上 Air 上的 Amai Agent（先换成了认得这一级的未发布版本）。
+   **`upgrade-rollback` 缺省用最新的备份，现在退回的是 `fb45ab5`**；要退回 `21ea93c`，加 `--backup <Amai-backups>/pre-upgrade-20270101-235339`；要退回 `3c3a097`，加 `--backup <Amai-backups>/pre-upgrade-20261230-010737`；要退回正式的 0.6.0，加 `--backup <Amai-backups>/pre-upgrade-20261229-143407`。
+5. 用一段时间没有问题之后，合并 `main`（2027-01-02，本地）、发布（还没有做，步骤见 [release.md](release.md)「跨平台 Node 的发布」），最后移除 `src/node/macos`。移除之前先搬走 `src/node/core` 的测试用到的
    `src/node/macos/Tests/AmaiBenchmarkTests/Fixtures/frozen-v0.3-store`，以及由 `src/node/macos/Resources/Localizable.xcstrings` 导出的译文的来源。
 
 ## 3. 接管什么
@@ -102,8 +104,8 @@ scripts/node/check-desktop-macos.sh --wait
 
 ### Windows
 
-台式机从 2026-12-27 08:17 起离线，那之后的改动（屏幕截取的超时与换设备、半透明窗口、剪贴板、退出与注销时的收尾、托盘图标、按行增量识别之后的 CPU，以及助手经 Amai Agent 与设备操控的全部代码）只在 Mac 上编译与静态检查过。
-**恢复之后先补跑自动的检查**，在解锁的桌面会话里运行；那台机器满载时会死机，构建限制在几个并行、低优先级：
+**自动的一组**在 2027-01-01 跑过（台式机 i9-14900KF，Windows 11，已登录、没有锁屏），除了应用内升级全部通过；找到并修正的问题见 [node-parity.md](node-parity.md) §6。
+要重跑时照下面的次序，在解锁的桌面会话里；那台机器满载时会死机，构建只用能效核、几个并行、低优先级，几个检查不要与构建同时进行：
 
 1. `cargo clippy` 与 `cargo test`：`core`、`platform`、`probe`、`mcp`、`app`。
 2. `cargo test -p amai-node-platform --test win_screen_desktop --test win_system_desktop --test win_private_browsing -- --ignored --test-threads=1`；`cargo test -p amai-node-probe --test win_secure_input -- --ignored`。
@@ -111,14 +113,15 @@ scripts/node/check-desktop-macos.sh --wait
 4. `examples/win_screen_soak --minutes 3.3`（release），看句柄与内存；`amai-node-probe serve --record`（release）记录合成桌面 15 分钟，看 CPU 有没有低于单核 5%。
 5. 界面接真 Node：`npm run e2e:node`（助手的几项要一个别的机器上的 `amai-agent`，经 `AMAI_AGENT_AT` 给出）；外壳：`amai-shell-demo --check`。
 6. 打 release 安装包，依次 `verify-bundle-windows.mjs`、`measure-instance.mjs`、`verify-instance.mjs --beside`、`verify-pairing.mjs`、`tour-instance.mjs`、`verify-update-windows.mjs`（最后一个要人按两次"更新"）。
-   §3 里标"没有量"的数字在这时填上。
+   `verify-update-windows.mjs` 在 12-27 用 0.5.0 → 0.5.1 走过一次，之后没有重跑。
 
-然后是要人在场的：
+`amai-agent` 不能在 Windows 上运行：第 5 步让它在 Mac 上只听回环地址，用 `ssh -R` 把它的两个端口转到台式机的回环，Hub 的端口再用 `ssh -L` 转回来，不向网络开放任何东西。
+
+还剩要人在场的：
 
 | 检查 | 怎样做 | 清单 |
 |---|---|---|
 | 锁屏、睡眠、换网络 | 记录进行中锁屏几分钟、合盖或睡眠、断开再连上网络，回来后看有没有空白、有没有自动补传 | B9、O5 |
-| 截图与窗口 | 登录的桌面上：`cargo test -p amai-node-platform --test win_screen_desktop -- --ignored --test-threads 1`，其中半透明窗口下面被排除的窗口那一项还没有在真机上跑过 | X3 |
 | 第二块屏幕与不同的缩放 | 接上后各开几个窗口，拔掉再接回 | S1、S3、S7、A13 |
 | 管理员窗口与 UAC、远程桌面 | 打开一次用户账户控制的提示、连一次远程桌面，看不采集也不报错 | V8、R7 |
 | 全屏应用上打开助手 | 全屏的视频与演示 | A11 |

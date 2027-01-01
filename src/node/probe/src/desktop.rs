@@ -198,6 +198,14 @@ pub struct Desktop {
     font: FontVec,
     state: Mutex<State>,
     activations: Mutex<Vec<ActivationHandler>>,
+    drawn: Mutex<Drawn>,
+}
+
+/// 画这个桌面花掉的时间。真实的桌面由系统画：量 Node 的 CPU 时要减去这一份。
+#[derive(Default)]
+struct Drawn {
+    pictures: u32,
+    took: Duration,
 }
 
 impl Desktop {
@@ -227,7 +235,12 @@ impl Desktop {
             last_input: Instant::now(),
             picture: None,
         };
-        Ok(Self { font: system_font()?, state: Mutex::new(state), activations: Mutex::default() })
+        Ok(Self {
+            font: system_font()?,
+            state: Mutex::new(state),
+            activations: Mutex::default(),
+            drawn: Mutex::default(),
+        })
     }
 
     /// 写下一行；写够了就换到另一个应用，打开它的下一份内容。
@@ -266,6 +279,21 @@ impl Desktop {
         }
     }
 
+    /// 画 `windows`（从后到前）。画的时候不等待任何东西，所以花掉的时间就是用掉的 CPU。
+    fn draw<'a>(&self, area: Rect, scale: f64, windows: impl Iterator<Item = &'a Window>) -> PixelImage {
+        let started = Instant::now();
+        let mut canvas = Canvas::new(area, scale, BACKGROUND);
+        windows.for_each(|window| canvas.draw(window, &self.font));
+        let mut drawn = self.drawn.lock().unwrap();
+        drawn.pictures += 1;
+        drawn.took += started.elapsed();
+        if drawn.pictures.is_multiple_of(50) {
+            let seconds = drawn.took.as_secs_f64();
+            tracing::info!(pictures = drawn.pictures, seconds, "drawing the synthetic desktop");
+        }
+        canvas.image
+    }
+
     fn screenshot(&self, target_height: u32) -> PixelImage {
         let mut state = self.state.lock().unwrap();
         if let Some((height, picture)) = &state.picture
@@ -274,11 +302,7 @@ impl Desktop {
             return picture.clone();
         }
         let scale = PIXELS_PER_POINT.min(f64::from(target_height.max(2)) / DISPLAY.height);
-        let mut canvas = Canvas::new(DISPLAY, scale, BACKGROUND);
-        for window in state.windows.iter().rev() {
-            canvas.draw(window, &self.font);
-        }
-        let picture = canvas.image;
+        let picture = self.draw(DISPLAY, scale, state.windows.iter().rev());
         state.picture = Some((target_height, picture.clone()));
         picture
     }
@@ -415,9 +439,7 @@ impl ScreenSource for Desktop {
             let state = self.state.lock().unwrap();
             Ok(state.windows.iter().find(|window| window.id == window_id).map(|window| {
                 let scale = PIXELS_PER_POINT.min(f64::from(max_height.max(2)) / window.frame.height);
-                let mut canvas = Canvas::new(window.frame, scale, BACKGROUND);
-                canvas.draw(window, &self.font);
-                canvas.image
+                self.draw(window.frame, scale, std::iter::once(window))
             }))
         }
         .boxed()

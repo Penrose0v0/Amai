@@ -32,6 +32,10 @@ func TestDeviceGrants_SetChangeRevoke(t *testing.T) {
 	})
 
 	expectError(t, s.SetDeviceGrant(ctxBg, agent, "dev-a", domain.DeviceCommand, domain.DeviceAllow, at(3)), domain.ErrInvalidGrant)
+	noError(t, s.SetDeviceGrant(ctxBg, agent, "dev-a", domain.DeviceCommand, domain.DeviceAgent, at(3)))
+	decides, err := s.DeviceGrantMode(ctxBg, "external:mcp:amai-agent", "dev-a", domain.DeviceCommand)
+	noError(t, err)
+	equal(t, "a command the agent decides on", decides, domain.DeviceAgent)
 	expectError(t, s.SetDeviceGrant(ctxBg, agent, "dev-a", "everything", domain.DeviceAsk, at(3)), domain.ErrInvalidGrant)
 	expectError(t, s.SetDeviceGrant(ctxBg, domain.Assistant(), "dev-a", domain.DeviceView, domain.DeviceAsk, at(3)), domain.ErrInvalidGrant)
 	expectError(t, s.SetDeviceGrant(ctxBg, agent, "dev-missing", domain.DeviceView, domain.DeviceAsk, at(3)), domain.ErrNotFound)

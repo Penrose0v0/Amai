@@ -33,4 +33,6 @@ const (
 	DeviceAsk DeviceGrantMode = "ask"
 	// DeviceAllow：直接执行。
 	DeviceAllow DeviceGrantMode = "allow"
+	// DeviceAgent：由 Agent 按它在自己那台机器上的权限决定（ADR-0033）。
+	DeviceAgent DeviceGrantMode = "agent"
 )

@@ -79,7 +79,24 @@ struct State {
     /// 安装执行层时依次发出的。遇到 `open` 且 `paste` 时等一个码。
     setup: Vec<Value>,
     submitted: Vec<String>,
+    /// 要求提前启动的会话，按先后。
+    warmed: Vec<String>,
     count: u64,
+}
+
+impl State {
+    fn create_session(&mut self, choice: &Value) -> Value {
+        self.count += 1;
+        let mut session = json!({
+            "id": format!("20261227-{:08x}", self.count), "backend": self.settings["default_backend"],
+            "model": "", "permissions": self.settings["permissions"],
+            "title": "", "origin": "api", "updated_at": jiff::Timestamp::now().to_string(), "unknown": [1],
+        });
+        session.as_object_mut().unwrap().extend(choice.as_object().cloned().unwrap_or_default());
+        self.messages.insert(session["id"].as_str().unwrap().into(), Vec::new());
+        self.sessions.push(session.clone());
+        session
+    }
 }
 
 struct Turn {
@@ -172,6 +189,7 @@ impl FakeAgent {
             changes: Vec::new(),
             setup: vec![json!({ "type": "done" })],
             submitted: Vec::new(),
+            warmed: Vec::new(),
             count: 0,
         };
         let port = listener.local_addr().unwrap().port();
@@ -253,6 +271,11 @@ impl FakeAgent {
     /// 安装执行层时收到的码。
     pub fn submitted(&self) -> Vec<String> {
         self.state(|state| state.submitted.clone())
+    }
+
+    /// 要求提前启动过的会话，按先后。
+    pub fn warmed(&self) -> Vec<String> {
+        self.state(|state| state.warmed.clone())
     }
 
     /// 收到过的设置修改。
@@ -348,7 +371,14 @@ impl FakeAgent {
             ("PATCH", ["settings"]) => self.change_settings(body),
             ("GET", ["amai"]) => reply(&self.state(|state| state.amai.clone())),
             ("GET", ["sessions"]) => {
-                let mut sessions = self.state(|state| state.found(&parameter(query, "q")));
+                // 只提前准备过、没有问过的不列出。
+                let mut sessions = self.state(|state| {
+                    let is_unused =
+                        |id: &str| state.warmed.iter().any(|warmed| warmed == id) && state.messages[id].is_empty();
+                    let mut sessions = state.found(&parameter(query, "q"));
+                    sessions.retain(|session| !is_unused(session["id"].as_str().unwrap()));
+                    sessions
+                });
                 sessions.sort_by_key(|session| std::cmp::Reverse(session["updated_at"].as_str().unwrap().to_owned()));
                 reply(&json!(sessions))
             }
@@ -364,17 +394,16 @@ impl FakeAgent {
                 "two" => refuse(StatusCode::CONFLICT, "login_required", "not signed in"),
                 _ => not_found(),
             },
-            ("POST", ["sessions"]) => self.state(|state| {
-                state.count += 1;
-                let mut session = json!({
-                    "id": format!("20261227-{:08x}", state.count), "backend": state.settings["default_backend"],
-                    "model": "", "permissions": state.settings["permissions"],
-                    "title": "", "origin": "api", "updated_at": jiff::Timestamp::now().to_string(), "unknown": [1],
-                });
-                session.as_object_mut().unwrap().extend(body.as_object().cloned().unwrap_or_default());
-                state.messages.insert(session["id"].as_str().unwrap().into(), Vec::new());
-                state.sessions.push(session.clone());
-                reply(&session)
+            ("POST", ["sessions"]) => reply(&self.state(|state| state.create_session(body))),
+            ("POST", ["warm"]) => self.state(|state| {
+                let session = match body["session"].as_str() {
+                    Some(id) => state.sessions.iter().find(|session| session["id"] == id).cloned(),
+                    None => Some(state.create_session(body)),
+                };
+                session.map_or_else(not_found, |session| {
+                    state.warmed.push(session["id"].as_str().unwrap().into());
+                    reply(&session)
+                })
             }),
             ("PATCH", ["sessions", id]) => self.state(|state| {
                 let names = state.settings["backends"].as_array().unwrap().iter().map(|backend| &backend["name"]);

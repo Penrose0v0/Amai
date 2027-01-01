@@ -217,6 +217,9 @@ pub struct Approval {
     /// "本会话都允许"会包括什么；空：只能逐次批准。
     #[serde(default)]
     pub grant: String,
+    /// 在哪台设备上做；空：Agent 所在的机器（ADR-0033）。
+    #[serde(default)]
+    pub machine: String,
     pub expires: Timestamp,
     /// 决定之后：`once`、`session`、`deny`、`expired`。
     #[serde(default)]
@@ -450,6 +453,13 @@ impl Choice {
         }
         self.effort = newer.effort.or(self.effort.take());
         self.permissions = newer.permissions.or(self.permissions.take());
+    }
+
+    /// 照 `older` 建的会话改成这个之后，没有留下只属于 `older` 的：没有给出的一项改不回缺省。
+    pub(super) fn replaces(&self, older: &Self) -> bool {
+        (self.backend.is_some() || older.backend.is_none())
+            && (self.permissions.is_some() || older.permissions.is_none())
+            && (self.effort.is_some() || older.effort.is_none())
     }
 }
 

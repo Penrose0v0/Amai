@@ -37,7 +37,7 @@ var deviceToolDefinitions = []toolDefinition{
 	{
 		name:        "list_devices",
 		title:       "List devices",
-		description: "List the user's devices that this client may use through Amai, whether each one is online, and what is allowed on it: \"allow\" runs directly, \"ask\" waits for the user to approve the request in Amai, \"unavailable\" is something the device cannot do right now.",
+		description: "List the user's devices that this client may use through Amai, whether each one is online, and what is allowed on it: \"allow\" runs directly, \"ask\" waits for the user to approve the request in Amai, \"agent\" follows the same permissions as your own tools on the computer you run on, \"unavailable\" is something the device cannot do right now.",
 		schema:      `{"type":"object","properties":{}}`,
 	},
 	{
@@ -61,7 +61,7 @@ var deviceToolDefinitions = []toolDefinition{
 	{
 		name:        "run_command",
 		title:       "Run a command",
-		description: "Run a shell command on one of the user's devices through Amai and get its output. This is for devices other than the one you are running on; use your own tools there. The user sees the exact command and approves it each time, so keep it short and do one thing. There is no terminal: the command cannot ask for input. list_devices says which shell the device uses.",
+		description: "Run a shell command on one of the user's devices through Amai and get its output. This is for devices other than the one you are running on; use your own tools there. Unless list_devices says \"agent\" for commands, the user sees the exact command and approves it each time. Keep it short and do one thing. There is no terminal: the command cannot ask for input. list_devices says which shell the device uses.",
 		schema:      `{"type":"object","properties":{` + deviceArgument + `,"command":{"type":"string"},"working_directory":{"type":"string","description":"Absolute path; the user's home folder if left out."},"timeout_seconds":{"type":"integer","minimum":1,"maximum":600,"default":60}},"required":["command"]}`,
 	},
 	{
@@ -101,6 +101,23 @@ func changesDevice(name string) bool {
 	return isDeviceTool(name) && !slices.Contains(deviceReaders, name)
 }
 
+// 授权方式是「由 Agent 决定」时与 Agent 的程序之间的约定（ADR-0033），写在调用与返回的 _meta 里，模型看不到也写不了：
+// 调用带 "offered" 表示它会自己决定；轮到它时返回 "needed" 与设备的名字，什么都没有做；它决定要做之后带 "given" 再调用一次。
+const (
+	metaDecision = "amai/decision"
+	metaDevice   = "amai/device"
+)
+
+func decisionOf(meta mcp.Meta) control.Decision {
+	switch v, _ := meta[metaDecision].(string); control.Decision(v) {
+	case control.CanDecide:
+		return control.CanDecide
+	case control.Decided:
+		return control.Decided
+	}
+	return control.Undecided
+}
+
 // grantedDevices 是这个客户端得到授权的设备；没有接上设备操控时为空。
 func (s *Server) grantedDevices(ctx context.Context, principal domain.Principal) ([]control.Device, error) {
 	if s.devices == nil {
@@ -109,7 +126,7 @@ func (s *Server) grantedDevices(ctx context.Context, principal domain.Principal)
 	return s.devices.Devices(ctx, principal)
 }
 
-func (s *Server) callDeviceTool(ctx context.Context, principal domain.Principal, name string, args arguments) (*mcp.CallToolResult, error) {
+func (s *Server) callDeviceTool(ctx context.Context, principal domain.Principal, name string, args arguments, decision control.Decision) (*mcp.CallToolResult, error) {
 	devices, err := s.grantedDevices(ctx, principal)
 	if err != nil {
 		return nil, err
@@ -128,7 +145,12 @@ func (s *Server) callDeviceTool(ctx context.Context, principal domain.Principal,
 	if problem != "" {
 		return failure(problem), nil
 	}
-	result, err := s.devices.Do(ctx, principal, device, operation)
+	result, err := s.devices.Do(ctx, principal, device, operation, decision)
+	if errors.Is(err, control.ErrAgentDecides) {
+		undone := failure("Nothing was done: this is for the agent to decide.")
+		undone.Meta = mcp.Meta{metaDecision: "needed", metaDevice: device.Name}
+		return undone, nil
+	}
 	var refused *control.Refused
 	if errors.As(err, &refused) {
 		return failure(refused.Message), nil

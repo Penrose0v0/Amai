@@ -351,12 +351,15 @@ pub(super) fn cancel_dialog_of_settings(app: &AppHandle) -> Option<bool> {
     }
 }
 
-/// 资源管理器开着的窗口。
+/// 资源管理器开着的窗口。它还会预先备好一个看不见的，下一次打开时拿来用：不算开着，否则认不出新打开的那一个。
 pub(super) fn explorer_windows() -> Vec<isize> {
     let (mut found, mut after) = (Vec::new(), None);
     // SAFETY: 字符串是静态的；窗口在两次调用之间没有了时调用失败，列举到此为止。
     while let Ok(window) = unsafe { FindWindowExW(None, after, w!("CabinetWClass"), PCWSTR::null()) } {
-        found.push(window.0 as isize);
+        // SAFETY: 窗口不在时是假。
+        if unsafe { IsWindowVisible(window) }.as_bool() {
+            found.push(window.0 as isize);
+        }
         after = Some(window);
     }
     found

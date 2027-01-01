@@ -101,5 +101,25 @@
   "这台设备上还不能安装 Amai Agent，要连接另一台机器上的。": {
     "en": "Amai Agent can't be installed on this device yet. Connect to one on another machine.",
     "ja": "このデバイスにはまだ Amai Agent をインストールできません。別のマシンのものに接続してください。"
+  },
+  "Agent 经 Amai 操作你的设备：查看屏幕、打开应用和文件、运行命令、点击与输入。每台设备要在它自己的设置里允许，再在下面选择权限等级。「先问我」的操作会显示在助手面板上，没有人回答就不执行。": {
+    "en": "The agent operates your devices through Amai: viewing the screen, opening apps and files, running commands, clicking and typing. Allow it in each device's own settings first, then choose its access level below. Actions set to “Ask me first” appear in the assistant panel and are not carried out if nobody answers.",
+    "ja": "エージェントは Amai を通じてデバイスを操作します（画面を見る、アプリやファイルを開く、コマンドの実行、クリックと入力）。まず各デバイスの設定で許可し、次に権限レベルを下で選びます。「先に確認する」にした操作はアシスタントのパネルに表示され、応答がなければ実行されません。"
+  },
+  "Agent 在「{0}」上运行任何命令、修改或删除任何文件之前都不再问你。权限等级是「与 Agent 所在电脑相同」的设备也一样；其他设备仍然按「设备操控」里的授权。": {
+    "en": "The agent will no longer ask before running any command or changing or deleting any file on “{0}”. The same goes for devices whose access level is “Same as the agent's computer”; other devices still follow the access under Device Control.",
+    "ja": "エージェントは「{0}」で、コマンドの実行やファイルの変更・削除の前に確認しなくなります。権限レベルが「エージェントのコンピュータと同じ」のデバイスも同様です。ほかのデバイスは、引き続き「デバイス操作」の許可に従います。"
+  },
+  "权限等级": {
+    "en": "Access level",
+    "ja": "権限レベル"
+  },
+  "每个操作都先问你。": {
+    "en": "You are asked before every action.",
+    "ja": "操作のたびに確認します。"
+  },
+  "Agent 在这里和在它自己的电脑上一样：在那边直接做的，这里也直接做；在那边会问你的，这里也问你。": {
+    "en": "The agent works here as on its own computer: what it does there without asking, it does here too, and what it asks you about there, it asks you about here.",
+    "ja": "エージェントはここでも自分のコンピュータと同じように動作します。そこで確認なしに行うことはここでも行い、そこで確認することはここでも確認します。"
   }
 }

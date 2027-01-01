@@ -100,10 +100,24 @@ impl Assistant {
     pub async fn will_open(&self) {
         // 早于读焦点：换新对话时会丢掉以前交接的选区。
         self.start_new_if_idle();
+        self.get_agent_ready();
         let focus = self.reader.live.focus_for_opening().await;
         // 上一次交接过来、没有用上的选区多半早已不是当前的选区。
         *self.handed_over.lock().unwrap() = (focus.selection_is_copied && has_selection(&focus)).then(|| focus.clone());
         self.show_focus(&focus);
+    }
+
+    /// 启动执行层要几秒，用户打字的时候就让它启动。不等它，也不为它报错：真有问题时，提问会说明。
+    fn get_agent_ready(&self) {
+        if self.chosen.cannot_ask().is_some() || self.is_answering() {
+            return;
+        }
+        let agent = self.chosen.agent().clone();
+        tokio::spawn(async move {
+            if let Err(error) = agent.get_ready().await {
+                tracing::debug!(target: "agent", %error, "the agent was not started ahead of the question");
+            }
+        });
     }
 
     pub fn did_open(&self) {

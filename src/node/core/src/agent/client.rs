@@ -56,6 +56,13 @@ impl AgentClient {
         decode("session", &self.call(Method::POST, "/v1/sessions", Some(&json!(choice))).await?)
     }
 
+    /// 马上可能要提问：让它先启动执行层，不调用模型。没有给出会话时建一个新的。不等启动完就返回；
+    /// 没有问过的会话不在 [`sessions`](Self::sessions) 里。v0.3.0 和更早的没有这个接口，那时什么都不发生。
+    pub async fn warm(&self, session: Option<&str>, choice: &Choice) -> Result<Session, AgentError> {
+        let body = session.map_or_else(|| json!(choice), |id| json!({ "session": id }));
+        decode("session", &self.call(Method::POST, "/v1/warm", Some(&body)).await?)
+    }
+
     /// 从下一轮起生效。
     pub async fn change_session(&self, id: &str, choice: &Choice) -> Result<Session, AgentError> {
         let path = format!("/v1/sessions/{}", segment(id)?);

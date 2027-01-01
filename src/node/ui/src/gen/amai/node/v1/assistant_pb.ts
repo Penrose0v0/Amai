@@ -1184,7 +1184,7 @@ export type AgentApproval = Message<"amai.node.v1.AgentApproval"> & {
   grant: string;
 
   /**
-   * Agent 所在的机器。
+   * 在哪台机器上做：Agent 所在的，或者由它决定的另一台设备（ADR-0033）。
    *
    * @generated from field: string machine = 5;
    */

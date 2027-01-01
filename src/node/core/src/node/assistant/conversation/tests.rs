@@ -228,6 +228,33 @@ async fn a_new_conversation_starts_after_the_panel_was_closed_for_a_while() {
 }
 
 #[tokio::test]
+async fn the_agent_starts_as_the_panel_opens() {
+    let agent = FakeAgent::start().await;
+    let fixture = Fixture::new(Some(&agent));
+    fixture.assistant.will_open().await;
+    until("the first time", || agent.warmed().len() == 1).await;
+    fixture.assistant.did_open();
+    assert!(fixture.assistant.conversations("").await.is_empty());
+    // 看了一眼就关上，又打开。
+    fixture.assistant.did_close();
+    fixture.assistant.will_open().await;
+    until("the second time", || agent.warmed().len() == 2).await;
+    fixture.ask("first").await;
+    assert_eq!(agent.warmed(), [fixture.session(), fixture.session()]);
+
+    // 正在回答时它已经在运行；不能提问时也不启动。
+    assert_eq!(fixture.assistant.ask("SLEEP".into()).await, Asked::Started);
+    fixture.assistant.will_open().await;
+    fixture.assistant.stop_answering().await.unwrap();
+    fixture.idle().await;
+    agent.configure(|settings| settings["backends"][0]["login"] = "none".into());
+    fixture.chosen.agent().refresh_settings().await.unwrap();
+    fixture.assistant.will_open().await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(agent.warmed().len(), 2);
+}
+
+#[tokio::test]
 async fn both_histories_are_listed_together_and_can_be_opened_and_deleted() {
     let agent = FakeAgent::start().await;
     agent.add_session("s-old", "from yesterday", "api", "2026-12-26T10:00:00Z");
