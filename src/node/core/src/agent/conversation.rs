@@ -233,6 +233,44 @@ impl Agent {
         Ok(())
     }
 
+    // MARK: 提前准备
+
+    /// 用户多半要提问了：让 Agent 先启动执行层，打字的时间就用来等它。新的对话连会话也先建好。
+    pub async fn get_ready(&self) -> Result<(), AgentError> {
+        self.connected(self.patience()).await?;
+        let (client, generation, shown, prepared, choice) = self.update(|state| {
+            let shown = state.conversation.session.as_ref().map(|session| session.id.clone());
+            let choice = state.usable_choice();
+            // 等回答的时候不留在原处：这时发出的问题要是用上了它，之后就不能再当作没有问过的。
+            let prepared = if shown.is_none() { state.prepared.take() } else { None };
+            (state.client.clone(), state.generation, shown, prepared, choice)
+        });
+        let client = client.ok_or(AgentError::NotConnected)?;
+        if let Some(shown) = shown {
+            return client.warm(Some(&shown), &choice).await.map(drop);
+        }
+        let prepared = prepared.filter(|(made_for, _)| *made_for == choice).map(|(_, session)| session.id);
+        let session = client.warm(prepared.as_deref(), &choice).await?;
+        self.update(|state| {
+            if state.generation == generation {
+                state.prepared = Some((choice, session));
+            }
+        });
+        Ok(())
+    }
+
+    /// 新的对话的会话：有提前建好的就用它。
+    async fn new_session(&self, client: &AgentClient) -> Result<Session, AgentError> {
+        let (choice, prepared) = self.update(|state| (state.usable_choice(), state.prepared.take()));
+        match prepared {
+            Some((made_for, session)) if made_for == choice => Ok(session),
+            Some((made_for, session)) if choice.replaces(&made_for) => {
+                client.change_session(&session.id, &choice).await
+            }
+            _ => client.create_session(&choice).await,
+        }
+    }
+
     // MARK: 发送与中断
 
     /// 问一个问题，等到 Agent 开始执行。失败时它没有被执行，界面把文字还给用户。
@@ -291,7 +329,7 @@ impl Agent {
         let target = match target {
             Some(target) => target,
             None => {
-                let created = client.create_session(&self.read(State::usable_choice)).await?;
+                let created = self.new_session(client).await?;
                 let target = created.id.clone();
                 self.update(|state| {
                     if state.conversation.sending.as_ref().is_some_and(|sending| sending.is(mine)) {
